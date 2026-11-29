@@ -13,16 +13,18 @@ import { loadEventInfo, loadEventStats } from "@/lib/events/event-loan-queries";
 import { loadEventMovement } from "@/lib/events/event-movement-target";
 import { listOfferedPrivateLoansForEvent } from "@/lib/ludothek/private-event-loans";
 import { listEventLoanTitleOptions } from "@/lib/events/event-loans-lookup";
+import { isEventRunningAt } from "@/lib/events/upcoming";
 import {
-  findCurrentOrLastEvent,
-  isEventRunningAt,
-} from "@/lib/events/upcoming";
+  listRecentEvents,
+  resolveSelectedEvent,
+} from "@/lib/events/event-selection";
+import { EventSelect } from "@/components/feature/event-betrieb/event-select";
 import {
   resolveEventBetriebTab,
   visibleEventBetriebTabs,
 } from "@/lib/events/event-betrieb-tabs";
 
-type SearchParams = Promise<{ tab?: string }>;
+type SearchParams = Promise<{ tab?: string; event?: string }>;
 
 export default async function EventBetriebPage({
   searchParams,
@@ -40,7 +42,8 @@ export default async function EventBetriebPage({
   const tab = resolveEventBetriebTab(params.tab, tabs);
   if (!tab) redirect("/403");
 
-  const event = await findCurrentOrLastEvent();
+  const events = await listRecentEvents();
+  const event = resolveSelectedEvent(params.event, events);
   const runningEventId = event && isEventRunningAt(event) ? event.id : null;
 
   return (
@@ -48,14 +51,25 @@ export default async function EventBetriebPage({
       <PageHeading
         eyebrow="Mitgliederbereich"
         title="Event-Betrieb"
+        action={
+          <EventSelect
+            events={events}
+            selectedId={event?.id ?? null}
+            tab={tab}
+          />
+        }
         description={
-          event ? event.title : "Kein laufendes oder zuletzt beendetes Event."
+          event
+            ? event.title
+            : "Kein Event im Betriebsfenster — wähle eins aus."
         }
       />
-      <EventBetriebView tab={tab} tabs={tabs}>
+      <EventBetriebView tab={tab} tabs={tabs} eventId={event?.id}>
         {tab === "verleih" ? (
           <div className="flex flex-col gap-4">
-            <EventMovementPanel movement={await loadEventMovement()} />
+            <EventMovementPanel
+              movement={event ? await loadEventMovement(event.id) : null}
+            />
             <EventLoanTab
               eventId={runningEventId}
               titleOptions={
@@ -68,6 +82,7 @@ export default async function EventBetriebPage({
         ) : tab === "privat" ? (
           <PrivateLoansPanel
             loans={event ? await listOfferedPrivateLoansForEvent(event.id) : []}
+            running={runningEventId !== null}
           />
         ) : !event ? (
           <p className="text-muted-foreground text-sm">

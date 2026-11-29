@@ -51,4 +51,11 @@ describe("eventBetriebHref", () => {
     expect(eventBetriebHref("verleih")).toBe("/event-ausleihe");
     expect(eventBetriebHref("info")).toBe("/event-ausleihe?tab=info");
   });
+
+  it("keeps the chosen event across tabs (#741)", () => {
+    expect(eventBetriebHref("verleih", "e1")).toBe("/event-ausleihe?event=e1");
+    expect(eventBetriebHref("privat", "e1")).toBe(
+      "/event-ausleihe?tab=privat&event=e1",
+    );
+  });
 });

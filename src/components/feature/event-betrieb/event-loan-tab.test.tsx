@@ -57,7 +57,7 @@ describe("EventLoanTab (#721)", () => {
   it("is locked without a running event", () => {
     render(<EventLoanTab eventId={null} titleOptions={[]} />);
 
-    expect(screen.getByText(/nur während eines laufenden Events/)).toBeTruthy();
+    expect(screen.getByText(/Verleih nur während des Events/)).toBeTruthy();
     expect(screen.queryByText("scan-inv-4")).toBeNull();
   });
 

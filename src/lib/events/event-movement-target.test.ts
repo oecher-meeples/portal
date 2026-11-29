@@ -3,75 +3,30 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { pickMovementEvent, findMovementEventUnit } =
-  await import("./event-movement-target");
+const { findMovementEventUnit } = await import("./event-movement-target");
 
-const NOW = new Date("2027-05-10T12:00:00Z");
-const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const ev = (id: string, startsAt: Date, endsAt: Date | null) => ({
-  id,
-  startsAt,
-  endsAt,
-});
-
-describe("pickMovementEvent (#718)", () => {
-  const running = ev("running", day("2027-05-10"), day("2027-05-11"));
-  const next = ev("next", day("2027-06-01"), day("2027-06-02"));
-  const later = ev("later", day("2027-06-05"), day("2027-06-06"));
-  const lastEnded = ev("last", day("2027-04-30"), day("2027-05-01"));
-  const olderEnded = ev("older", day("2027-04-20"), day("2027-04-21"));
-
-  it("prefers the running event", () => {
-    expect(pickMovementEvent([next, running, lastEnded], NOW)?.id).toBe(
-      "running",
-    );
-  });
-
-  it("then the next upcoming event", () => {
-    expect(pickMovementEvent([later, next, lastEnded], NOW)?.id).toBe("next");
-  });
-
-  it("then the most recently ended event", () => {
-    expect(pickMovementEvent([olderEnded, lastEnded], NOW)?.id).toBe("last");
-  });
-
-  it("ignores events outside the operation window", () => {
-    const tooFar = ev("far", day("2027-07-01"), day("2027-07-02"));
-    const tooOld = ev("old", day("2027-03-01"), day("2027-03-02"));
-    expect(pickMovementEvent([tooFar, tooOld], NOW)).toBeNull();
-  });
-
-  it("returns null without candidates", () => {
-    expect(pickMovementEvent([], NOW)).toBeNull();
-  });
-});
-
-describe("findMovementEventUnit (#718)", () => {
+describe("findMovementEventUnit (#718, #741)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("returns the event with its unit id", async () => {
-    prismaMock.storageUnit.findMany.mockResolvedValue([
-      {
-        id: "unit-1",
-        event: {
-          id: "e1",
-          title: "Spieletag",
-          startsAt: new Date(),
-          endsAt: null,
-        },
-      },
-    ] as never);
+  it("returns the chosen event with its active unit id", async () => {
+    prismaMock.storageUnit.findFirst.mockResolvedValue({
+      id: "unit-1",
+      event: { title: "Spieletag" },
+    } as never);
 
-    expect(await findMovementEventUnit()).toEqual({
+    expect(await findMovementEventUnit("e1")).toEqual({
       eventId: "e1",
       title: "Spieletag",
       unitId: "unit-1",
     });
+    expect(prismaMock.storageUnit.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { eventId: "e1", retiredAt: null } }),
+    );
   });
 
-  it("returns null when no event unit exists", async () => {
-    prismaMock.storageUnit.findMany.mockResolvedValue([]);
-    expect(await findMovementEventUnit()).toBeNull();
+  it("returns null when the event has no active unit", async () => {
+    prismaMock.storageUnit.findFirst.mockResolvedValue(null);
+    expect(await findMovementEventUnit("e1")).toBeNull();
   });
 });
 
@@ -87,20 +42,13 @@ describe("loadEventMovement (#718)", () => {
         skippedOnLoan: [],
       }),
     }));
-    prismaMock.storageUnit.findMany.mockResolvedValue([
-      {
-        id: "unit-1",
-        event: {
-          id: "e1",
-          title: "Spieletag",
-          startsAt: new Date(),
-          endsAt: null,
-        },
-      },
-    ] as never);
+    prismaMock.storageUnit.findFirst.mockResolvedValue({
+      id: "unit-1",
+      event: { title: "Spieletag" },
+    } as never);
     const { loadEventMovement } = await import("./event-movement-target");
 
-    expect(await loadEventMovement()).toEqual({
+    expect(await loadEventMovement("e1")).toEqual({
       eventId: "e1",
       eventTitle: "Spieletag",
       eventUnitId: "unit-1",

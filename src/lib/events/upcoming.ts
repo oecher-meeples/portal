@@ -150,7 +150,7 @@ export function isEventInOperationWindow(
 }
 
 /**
- * Das Event, auf das sich der Event-Betrieb bezieht (#720, #737): unter den
+ * Standard-Event des Event-Betriebs (#720, #737, #741): unter den
  * Events im Betriebsfenster das laufende, sonst das nächste anstehende, sonst
  * das zuletzt beendete. `null`, wenn keines im Fenster liegt.
  */
@@ -172,19 +172,6 @@ export function pickOperationEvent<
     .filter((event) => event.endsAt && event.endsAt < now)
     .sort((a, b) => (b.endsAt?.getTime() ?? 0) - (a.endsAt?.getTime() ?? 0));
   return ended[0] ?? null;
-}
-
-/** Event-Bezug des Event-Betriebs (#720, #737) — siehe `pickOperationEvent`. */
-export async function findCurrentOrLastEvent(now: Date = new Date()) {
-  const events = await prisma.event.findMany({
-    where: {
-      visibility: { not: "DRAFT" },
-      startsAt: { lte: new Date(now.getTime() + EVENT_PREP_DAYS * DAY_MS) },
-    },
-    orderBy: { startsAt: "asc" },
-    select: { id: true, title: true, startsAt: true, endsAt: true },
-  });
-  return pickOperationEvent(events, now);
 }
 
 /** Noch kommende Events für den Kalender auf /news (#678): alle außer

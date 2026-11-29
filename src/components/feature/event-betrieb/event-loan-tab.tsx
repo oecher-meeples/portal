@@ -50,7 +50,8 @@ export function EventLoanTab({
     return (
       <Card>
         <p className="text-muted-foreground text-sm">
-          Herausgeben und Zurücknehmen geht nur während eines laufenden Events.
+          Verleih nur während des Events — Herausgeben und Zurücknehmen geht
+          nur, solange das gewählte Event läuft.
         </p>
       </Card>
     );

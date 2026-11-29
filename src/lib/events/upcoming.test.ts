@@ -7,7 +7,6 @@ const {
   findUpcomingEvents,
   findUpcomingEventsVisibleToMembers,
   findUpcomingBringAndBuyEvents,
-  findCurrentOrLastEvent,
   isEventInOperationWindow,
   findOpenHelperRequestEvent,
   hasOpenHelperRequest,
@@ -418,46 +417,5 @@ describe("isEventInOperationWindow (#737)", () => {
     const upcoming = { startsAt: daysFromNow(10), endsAt: daysFromNow(11) };
     expect(isEventInOperationWindow(upcoming, NOW_W)).toBe(true);
     expect(isEventRunningAt(upcoming, NOW_W)).toBe(false);
-  });
-});
-
-describe("findCurrentOrLastEvent (#720, #737)", () => {
-  const event = (id: string, startDays: number, endDays: number | null) => ({
-    id,
-    title: id,
-    startsAt: daysFromNow(startDays),
-    endsAt: endDays === null ? null : daysFromNow(endDays),
-  });
-
-  it("prefers the running event", async () => {
-    const current = event("run", -1, 1);
-    prismaMock.event.findMany.mockResolvedValueOnce([
-      event("next", 5, 6),
-      current,
-    ] as never);
-    expect(await findCurrentOrLastEvent(NOW_W)).toBe(current);
-  });
-
-  it("then the next upcoming one inside the window", async () => {
-    const next = event("next", 5, 6);
-    prismaMock.event.findMany.mockResolvedValueOnce([
-      event("last", -10, -9),
-      next,
-    ] as never);
-    expect(await findCurrentOrLastEvent(NOW_W)).toBe(next);
-  });
-
-  it("then the last ended one within 14 days", async () => {
-    const last = event("last", -10, -9);
-    prismaMock.event.findMany.mockResolvedValueOnce([last] as never);
-    expect(await findCurrentOrLastEvent(NOW_W)).toBe(last);
-  });
-
-  it("ignores events outside the window", async () => {
-    prismaMock.event.findMany.mockResolvedValueOnce([
-      event("old", -40, -39),
-      event("far", 40, 41),
-    ] as never);
-    expect(await findCurrentOrLastEvent(NOW_W)).toBeNull();
   });
 });
