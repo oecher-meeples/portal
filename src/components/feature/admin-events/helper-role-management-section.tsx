@@ -1,5 +1,6 @@
 "use client";
 
+import { helperGrantScopeLabel } from "@/lib/events/event-permission-scope";
 import { cardVariants } from "@/components/ui/card";
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -71,8 +72,8 @@ export function HelperRoleManagementSection({
                   <span className="font-medium">{role.name}</span>
                   {role.grantsPermissionKey && (
                     <span className="text-muted-foreground text-xs">
-                      Gewährt „{role.grantsPermissionKey}“ während der
-                      zugewiesenen Schicht
+                      Gewährt „{role.grantsPermissionKey}“{" "}
+                      {helperGrantScopeLabel(role.grantsPermissionKey)}
                     </span>
                   )}
                 </div>
@@ -163,11 +164,7 @@ function HelperRoleDialog({
       <Field
         label="Gewährte Permission"
         htmlFor={`helper-role-permission-${role?.id ?? "new"}`}
-        hint={
-          permissions.find(
-            (permission) => permission.key === grantsPermissionKey,
-          )?.description
-        }
+        hint={grantHint(permissions, grantsPermissionKey)}
       >
         <NativeSelect
           id={`helper-role-permission-${role?.id ?? "new"}`}
@@ -192,6 +189,14 @@ function HelperRoleDialog({
       )}
     </ActionDialog>
   );
+}
+
+function grantHint(permissions: PermissionOption[], key: string) {
+  const description = permissions.find(
+    (permission) => permission.key === key,
+  )?.description;
+  if (!key) return description;
+  return `${description ?? ""} Gilt ${helperGrantScopeLabel(key)}.`.trim();
 }
 
 function DeleteHelperRoleDialog({ role }: { role: HelperRoleRow }) {
