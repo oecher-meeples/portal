@@ -1,30 +1,143 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { unstable_rethrow } from "next/navigation";
 import { requireActionPermission } from "@/lib/auth/action-guards";
-import { toResult } from "@/lib/utils/action-result";
+import { prisma } from "@/lib/utils/prisma";
+import { actionErrorMessage, toResult } from "@/lib/utils/action-result";
+import {
+  EventLoanConflictError,
+  issueEventLoan,
+  returnEventLoan,
+  type EventLoanConflictResolution,
+  type EventLoanTarget,
+} from "@/lib/events/event-loans";
+import {
+  findIssueCandidates,
+  findOpenLoansForTitle,
+  resolveEventLoanCode,
+} from "@/lib/events/event-loans-lookup";
 import {
   moveDirectEventGamesToUnsortiert,
   previewDirectEventGamesMove,
 } from "@/lib/events/event-unit-relocation";
 
+const EVENT_GAMES = "event:games";
+
+function revalidateEventLoanViews() {
+  revalidatePath("/event-ausleihe");
+  revalidatePath("/ludothek", "layout");
+}
+
+async function titleOf(boardGameId: string) {
+  return prisma.boardGame.findUniqueOrThrow({
+    where: { id: boardGameId },
+    select: { id: true, title: true, imageUrl: true },
+  });
+}
+
+export type EventLoanActionResult =
+  | {
+      success: true;
+      title: { id: string; title: string; imageUrl: string | null };
+    }
+  | {
+      conflict: { loanId: string; issuedAt: Date; issuedByName: string };
+      boardGameId: string;
+    }
+  | { error: string };
+
+/** Herausgeben (#721) — ein Konflikt kommt als strukturiertes Ergebnis zurück, nicht als Fehlertext. */
+export async function issueEventLoanAction(
+  eventId: string,
+  target: EventLoanTarget,
+  onConflict?: EventLoanConflictResolution,
+): Promise<EventLoanActionResult> {
+  const actor = await requireActionPermission(EVENT_GAMES);
+  try {
+    const loan = await issueEventLoan({
+      eventId,
+      target,
+      actorMeepleId: actor.meeple.id,
+      onConflict,
+    });
+    revalidateEventLoanViews();
+    return { success: true, title: await titleOf(loan.boardGameId) };
+  } catch (error) {
+    unstable_rethrow(error);
+    if (error instanceof EventLoanConflictError) {
+      const copy =
+        "gameCopyId" in target
+          ? await prisma.gameCopy.findUnique({
+              where: { id: target.gameCopyId },
+              select: { boardGameId: true },
+            })
+          : await prisma.privateGameCollectionEntry.findUnique({
+              where: { id: target.privateEntryId },
+              select: { boardGameId: true },
+            });
+      return { conflict: error.open, boardGameId: copy?.boardGameId ?? "" };
+    }
+    return { error: actionErrorMessage(error) };
+  }
+}
+
+export async function returnEventLoanAction(
+  eventId: string,
+  target: EventLoanTarget,
+): Promise<EventLoanActionResult> {
+  const actor = await requireActionPermission(EVENT_GAMES);
+  try {
+    const loan = await returnEventLoan({
+      eventId,
+      target,
+      actorMeepleId: actor.meeple.id,
+    });
+    revalidateEventLoanViews();
+    return { success: true, title: await titleOf(loan.boardGameId) };
+  } catch (error) {
+    return { error: actionErrorMessage(error) };
+  }
+}
+
+export async function resolveEventLoanCodeAction(raw: string) {
+  await requireActionPermission(EVENT_GAMES);
+  return toResult(() => resolveEventLoanCode(raw));
+}
+
+export async function findIssueCandidatesAction(
+  eventId: string,
+  boardGameId: string,
+  privateOnly = false,
+) {
+  await requireActionPermission(EVENT_GAMES);
+  return toResult(() =>
+    findIssueCandidates(eventId, boardGameId, { privateOnly }),
+  );
+}
+
+export async function findOpenLoansForTitleAction(
+  eventId: string,
+  boardGameId: string,
+) {
+  await requireActionPermission(EVENT_GAMES);
+  return toResult(() => findOpenLoansForTitle(eventId, boardGameId));
+}
+
 /** Vorschau für den Bestätigungsdialog „Alle Event-Spiele nach Unsortiert" (#718). */
 export async function previewMoveDirectEventGames(eventId: string) {
-  await requireActionPermission("event:games");
+  await requireActionPermission(EVENT_GAMES);
   return toResult(() => previewDirectEventGamesMove(eventId));
 }
 
 export async function moveDirectEventGamesToUnsortiertAction(eventId: string) {
-  const actor = await requireActionPermission("event:games");
+  const actor = await requireActionPermission(EVENT_GAMES);
   return toResult(
     () =>
       moveDirectEventGamesToUnsortiert({
         eventId,
         actorMeepleId: actor.meeple.id,
       }),
-    () => {
-      revalidatePath("/event-ausleihe");
-      revalidatePath("/ludothek");
-    },
+    revalidateEventLoanViews,
   );
 }
