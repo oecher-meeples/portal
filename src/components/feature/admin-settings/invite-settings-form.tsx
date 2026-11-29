@@ -3,8 +3,7 @@
 import { Card } from "@/components/ui/card";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
+import { TextField } from "@/components/ui/field";
 import { useAction } from "@/components/ui/use-action";
 import { MAX_INVITE_DAYS } from "@/lib/members/invite-format";
 import { updateDefaultInviteDays } from "@/components/feature/admin-settings/actions";
@@ -15,20 +14,17 @@ export function InviteSettingsForm({ defaultDays }: { defaultDays: number }) {
 
   return (
     <Card className="gap-4">
-      <div className="flex flex-col gap-1.5 sm:max-w-xs">
-        <Label htmlFor="default-invite-days">
-          Standard-Gültigkeitsdauer (Tage)
-        </Label>
-        <Input
-          id="default-invite-days"
-          type="number"
-          min={0}
-          max={MAX_INVITE_DAYS}
-          step={0.5}
-          value={days}
-          onChange={(event) => setDays(Number(event.target.value))}
-        />
-      </div>
+      <TextField
+        id="default-invite-days"
+        label="Standard-Gültigkeitsdauer (Tage)"
+        type="number"
+        fieldClassName="sm:max-w-xs"
+        min={0}
+        max={MAX_INVITE_DAYS}
+        step={0.5}
+        value={days}
+        onChange={(event) => setDays(Number(event.target.value))}
+      />
       {error && <p className="text-destructive text-sm">{error}</p>}
       <Button
         disabled={pending}

@@ -5,7 +5,7 @@ import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { Card, CardTitle, cardVariants } from "@/components/ui/card";
 import { CoverMedia } from "@/components/ui/cover-media";
 import { FilterPill } from "@/components/ui/filter-pill";
 import { StopRowNavigation } from "@/components/ui/stop-row-navigation";
@@ -142,7 +142,10 @@ export function DirectoryTab({
               {entries.map((entry) => (
                 <li
                   key={entry.boardGameId}
-                  className="bg-card flex items-center gap-3 rounded-lg border p-3"
+                  className={cn(
+                    cardVariants({ size: "sm" }),
+                    "flex-row items-center p-3",
+                  )}
                 >
                   <CoverMedia
                     imageUrl={entry.imageUrl}

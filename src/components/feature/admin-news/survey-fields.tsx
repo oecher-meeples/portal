@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Field } from "@/components/ui/field";
+import { Field, TextField } from "@/components/ui/field";
 
 /** Umfrage-spezifische Felder von `post-form.tsx`, nur bei `type: "umfrage"`
  * gerendert (#2) — ausgelagert, damit `post-form.tsx` unter dem
@@ -45,17 +44,14 @@ export function SurveyFields({
           onChange={(event) => onEditLinkChange(event.target.value)}
         />
       </Field>
-      <div className="flex flex-col gap-1.5 sm:col-span-2">
-        <Label htmlFor="surveyAnalysisLink">
-          Auswertungslink (falls abweichend)
-        </Label>
-        <Input
-          id="surveyAnalysisLink"
-          type="url"
-          value={analysisLink}
-          onChange={(event) => onAnalysisLinkChange(event.target.value)}
-        />
-      </div>
+      <TextField
+        id="surveyAnalysisLink"
+        label="Auswertungslink (falls abweichend)"
+        type="url"
+        fieldClassName="sm:col-span-2"
+        value={analysisLink}
+        onChange={(event) => onAnalysisLinkChange(event.target.value)}
+      />
       <p className="text-muted-foreground text-xs sm:col-span-2">
         Diese Felder sind nur im Admin-Editor sichtbar, nie auf /news. Der
         eigentliche Umfrage-Link gehört als normaler Link in den Inhalt oben.
