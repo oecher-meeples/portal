@@ -7,6 +7,7 @@ import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { createEventShelf } from "@/components/feature/admin-events/games-actions";
+import { GamesCleanupDialog } from "@/components/feature/admin-events/games-cleanup-dialog";
 import { scannerModeHref } from "@/lib/ludothek/scanner-modes";
 import { shortIdFromUnitCode } from "@/lib/short-id/short-id";
 import { STORAGE_UNIT_KIND_LABELS } from "@/lib/ludothek/storage-unit-kind";
@@ -72,17 +73,29 @@ function UnitRow({ unit }: { unit: EventUnitTreeNode }) {
 export function GamesSection({
   eventId,
   tree,
+  cleanupBlockedReason = null,
   actions,
 }: {
   eventId: string;
   tree: EventUnitTree | null;
+  /** Warum Aufräumen noch nicht geht (#757), `null` = möglich. */
+  cleanupBlockedReason?: string | null;
   /** Weitere Schaltflächen, z. B. „Print shelf QR“ (#758). */
   actions?: ReactNode;
 }) {
   if (!tree) {
     return (
       <p className="text-muted-foreground pb-2 text-sm">
-        Die Event-Einheit entsteht, sobald das Event den Entwurf verlässt.
+        Keine Event-Einheit vorhanden — sie entsteht, sobald das Event den
+        Entwurf verlässt, oder wurde bereits aufgeräumt.
+      </p>
+    );
+  }
+  if (tree.retired) {
+    return (
+      <p className="text-muted-foreground pb-2 text-sm">
+        Die Event-Einheit {tree.root.label} ({tree.root.code}) wurde aufgeräumt
+        und ist stillgelegt; die Historie bleibt erhalten.
       </p>
     );
   }
@@ -124,6 +137,11 @@ export function GamesSection({
       <div className="flex flex-wrap items-center gap-2">
         <CreateShelfDialog eventId={eventId} />
         {actions}
+        <GamesCleanupDialog
+          eventId={eventId}
+          units={attached}
+          blockedReason={cleanupBlockedReason}
+        />
         <Link
           href={scannerModeHref("uebergeben", root.id)}
           className="link-brand text-sm"

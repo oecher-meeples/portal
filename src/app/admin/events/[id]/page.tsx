@@ -1,3 +1,4 @@
+import { eventUnitCleanupBlockedReason } from "@/lib/ludothek/event-unit-cleanup";
 import { listEventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
@@ -209,6 +210,19 @@ export default async function AdminEventDetailPage({
     new Map(helperRoles.map((role) => [role.id, role.name])),
   );
 
+  const gamesTree = event.hasClubGames
+    ? await listEventUnitTree(event.id)
+    : null;
+  const gamesCleanupBlockedReason = gamesTree
+    ? eventUnitCleanupBlockedReason(
+        event,
+        [gamesTree.root, ...gamesTree.attached].reduce(
+          (sum, unit) => sum + unit.copyCount,
+          0,
+        ),
+      )
+    : null;
+
   return (
     <EventDetailView
       eventId={event.id}
@@ -219,7 +233,8 @@ export default async function AdminEventDetailPage({
       eventHelperPhase={event.helperPhase}
       eventVisibility={event.visibility}
       eventHasClubGames={event.hasClubGames}
-      gamesTree={event.hasClubGames ? await listEventUnitTree(event.id) : null}
+      gamesTree={gamesTree}
+      gamesCleanupBlockedReason={gamesCleanupBlockedReason}
       days={days}
       shifts={shifts}
       helperRoles={helperRoles}

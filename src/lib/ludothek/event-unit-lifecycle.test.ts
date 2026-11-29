@@ -17,19 +17,7 @@ const EVENT = {
   startsAt: new Date("2027-05-20T08:00:00Z"),
 };
 const LABEL = "Spieletag · 2027-05-20";
-const ACTOR = "meeple-1";
 const tx = prismaMock as never;
-
-function eventUnit(overrides: Record<string, unknown> = {}) {
-  return {
-    id: "unit-event",
-    kind: "EVENT",
-    eventId: EVENT.id,
-    retiredAt: null,
-    event: { startsAt: new Date("2027-05-10T08:00:00Z") },
-    ...overrides,
-  };
-}
 
 beforeEach(() => {
   prismaMock.storageUnit.findMany.mockResolvedValue([]);
