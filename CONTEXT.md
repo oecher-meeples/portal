@@ -223,6 +223,9 @@ Das tägliche „Ich bin da“ auf `/helfer` braucht das Recht `event:explainer`
 **Nur Schicht anzeigen** (#736):
 Filter im Erklärbär-Verzeichnis (`/erklaerbaeren?tab=verzeichnis&nurSchicht=1`, nur bei laufendem Event): zeigt nur Spiele, für die heute mindestens ein Erklärbär angemeldet ist — dieselbe Menge wie der Gäste-Filter „Erklärbär vorhanden“. Die Badge je Spiel zeigt dann `anwesend/gesamt` (z. B. `2/4`), ohne Event nur die Gesamtzahl.
 
+**Event-Test** (#742):
+Admin-Schalter im Event-Betrieb: das neueste Event (ohne Entwurf) gilt **in diesem Browser** als laufend — für Verleih, Ludothek-Filter und Gast-Sicht. Kein DB-Feld, sondern Cookie `event-test=<eventId>` (Spiegel in `localStorage`, überlebt Logout); das Cookie wird geräumt, wenn der Schalter ausgeht oder das Event gelöscht wurde. Banner „Event-Test aktiv“ auf allen Seiten. Wirkt nur auf die Zeit-/Event-Auflösung (`isEventRunning`, `findCurrentEvent`), nie auf Rechte. Schreibende Aktionen erzeugen echte `EventLoan`s des Test-Events.
+
 **Betriebsfenster** (#737):
 30 Tage vor Beginn bis 14 Tage nach Ende des Events (ohne Ende: nach Beginn). Nur darin bezieht sich der Event-Betrieb auf ein Event (Packen, Umlagern, Aufräumen, Auswertung, Bring&Buy-Ankündigung). Verleih, Gast-Aktionen und Anwesenheit bleiben streng an das **laufende** Event gebunden.
 

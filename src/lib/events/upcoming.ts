@@ -1,5 +1,9 @@
 import { prisma } from "@/lib/utils/prisma";
 import { helperPhasesAtLeast } from "@/lib/events/helper-phase";
+import {
+  findEventTestEvent,
+  readEventTestEventId,
+} from "@/lib/events/event-test-server";
 
 /**
  * "Kommend" heißt: noch nicht beendet — inklusive Events ohne Enddatum.
@@ -48,9 +52,23 @@ export async function isEventCurrentlyRunning(
 ): Promise<boolean> {
   const event = await prisma.event.findFirst({
     where: { id: eventId },
-    select: { startsAt: true, endsAt: true },
+    select: { id: true, startsAt: true, endsAt: true },
   });
-  return event !== null && isEventRunningAt(event);
+  return event !== null && (await isEventRunning(event));
+}
+
+/**
+ * Läuft dieses (bereits geladene) Event — oder ist es das per „Event-Test“
+ * (#742) simulierte? Die eine Stelle für alle Aufrufer, die ein geladenes
+ * Event prüfen; die reine Zeitprüfung bleibt `isEventRunningAt`.
+ */
+export async function isEventRunning(
+  event: { id: string; startsAt: Date; endsAt: Date | null },
+  now: Date = new Date(),
+): Promise<boolean> {
+  return (
+    isEventRunningAt(event, now) || (await readEventTestEventId()) === event.id
+  );
 }
 
 /**
@@ -110,6 +128,8 @@ export function findUpcomingEventsVisibleToMembers<
  * to show "im Raum"-style aggregates while a Spieleabend is running.
  */
 export async function findCurrentEvent() {
+  const testEvent = await findEventTestEvent();
+  if (testEvent) return { id: testEvent.id };
   return prisma.event.findFirst({
     where: {
       startsAt: { lte: new Date() },

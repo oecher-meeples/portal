@@ -2,7 +2,7 @@ import { cache } from "react";
 import { prisma } from "@/lib/utils/prisma";
 import {
   findUpcomingEventsVisibleToMembers,
-  isEventRunningAt,
+  isEventRunning,
 } from "@/lib/events/upcoming";
 import { hasEventPermissionForMeeple } from "@/lib/events/event-rights";
 import type { AutomatedNotificationDefinition } from "@/lib/notifications/registry";
@@ -28,7 +28,13 @@ export const findPendingExplainerAttendanceEvent = cache(
     if (explainerGameCount === 0) return null;
 
     const now = new Date();
-    const running = events.filter((event) => isEventRunningAt(event, now));
+    const running = (
+      await Promise.all(
+        events.map(async (event) =>
+          (await isEventRunning(event, now)) ? event : null,
+        ),
+      )
+    ).filter((event) => event !== null);
     if (running.length === 0) return null;
 
     const permitted: typeof running = [];
