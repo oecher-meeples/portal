@@ -7,7 +7,6 @@ import { getCurrentUser } from "@/lib/auth/server";
 import { getUserPermissionKeys } from "@/lib/auth/permissions";
 import { ensureMeeple, getMeepleMembership } from "@/lib/members/meeples";
 import { hasOpenHelperRequest } from "@/lib/events/upcoming";
-import { hasActiveAusleiheShift } from "@/lib/events/shift-rights";
 import { listEventRoleGrantedKeys } from "@/lib/events/event-rights";
 import { listActiveNotificationsForViewer } from "@/lib/notifications/queries";
 
@@ -22,9 +21,8 @@ export async function AppShell({ children }: { children: ReactNode }) {
   // erst nach dem obigen Promise.all starten, läuft dafür parallel zu
   // permissions. #465: meepleId fürs Header-Longpress-QR-Popup, ebenfalls
   // erst ab hier möglich (braucht `user`).
-  const [permissions, activeAusleiheShift, meeple] = await Promise.all([
+  const [permissions, meeple] = await Promise.all([
     user ? getUserPermissionKeys(user.id) : Promise.resolve([]),
-    hasActiveAusleiheShift(user?.id ?? null),
     user ? ensureMeeple(user) : Promise.resolve(null),
   ]);
   // #739: `event:*` über eine Helferrolle zeigt nur den Nav-Eintrag — die
@@ -42,7 +40,6 @@ export async function AppShell({ children }: { children: ReactNode }) {
   ]);
   const flags = {
     openHelperRequest,
-    activeAusleiheShift,
     activeMembership: membership?.membershipState !== "ausgetreten",
   };
 

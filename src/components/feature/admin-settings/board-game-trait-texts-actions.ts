@@ -25,11 +25,11 @@ export async function updateBoardGameTraitText(
     detailsMessage: input.detailsMessage.trim() || null,
   });
 
-  // Jede Anzeige-Stelle im Ludothek-/Ausleihe-Bereich liest den Text live,
+  // Jede Anzeige-Stelle im Ludothek-/Event-Bereich liest den Text live,
   // kein eigener Cache-Key nötig — revalidatePath genügt für die
   // server-gerenderten Seiten.
   revalidatePath("/ludothek");
-  revalidatePath("/ausleihe");
+  revalidatePath("/event-ausleihe");
   revalidatePath("/admin/spiel-traits");
   return { success: true as const };
 }
