@@ -17,7 +17,7 @@ const EVENT = {
   title: "Spieletag",
   startsAt: new Date("2027-05-20T08:00:00Z"),
 };
-const CODE = "OM-EVENT-spieletag-2027-05-20";
+const LABEL = "Spieletag · 2027-05-20";
 const ACTOR = "meeple-1";
 const tx = prismaMock as never;
 
@@ -37,32 +37,33 @@ beforeEach(() => {
   prismaMock.gameHolding.count.mockResolvedValue(0);
 });
 
-describe("ensureEventUnit (#273, #718)", () => {
-  it("creates the unit with the title-and-day code and the eventId", async () => {
+describe("ensureEventUnit (#273, #718, #738)", () => {
+  it("creates the unit with the next box code, title/date label and eventId", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    prismaMock.storageUnit.findMany.mockResolvedValue([
+      { code: "OM-BOX-0000" },
+      { code: "OM-BOX-0001" },
+      { code: "OM-BOX-0003" },
+    ] as never);
     prismaMock.storageUnit.create.mockResolvedValue({ id: "u" } as never);
 
     await ensureEventUnit(EVENT);
 
     expect(prismaMock.storageUnit.create).toHaveBeenCalledWith({
       data: {
-        code: CODE,
+        code: "OM-BOX-0002",
         kind: "EVENT",
-        label: "Spieletag",
+        label: LABEL,
         eventId: EVENT.id,
       },
     });
   });
 
-  it("finds an existing unit by eventId even after a title and date change", async () => {
-    const existing = { id: "u", label: "Spieletag", retiredAt: null };
+  it("finds an existing unit by eventId and keeps its code", async () => {
+    const existing = { id: "u", label: LABEL, retiredAt: null };
     prismaMock.storageUnit.findUnique.mockResolvedValue(existing as never);
 
-    const unit = await ensureEventUnit({
-      ...EVENT,
-      title: "Spieletag",
-      startsAt: new Date("2027-06-01T08:00:00Z"),
-    });
+    const unit = await ensureEventUnit(EVENT);
 
     expect(unit).toBe(existing);
     expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
@@ -71,10 +72,10 @@ describe("ensureEventUnit (#273, #718)", () => {
     expect(prismaMock.storageUnit.create).not.toHaveBeenCalled();
   });
 
-  it("syncs the label to the event title", async () => {
+  it("syncs the label after a title or date change without touching the code", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue({
       id: "u",
-      label: "Alt",
+      label: "Alt · 2027-01-01",
       retiredAt: null,
     } as never);
 
@@ -82,14 +83,14 @@ describe("ensureEventUnit (#273, #718)", () => {
 
     expect(prismaMock.storageUnit.update).toHaveBeenCalledWith({
       where: { id: "u" },
-      data: { label: "Spieletag", retiredAt: null },
+      data: { label: LABEL, retiredAt: null },
     });
   });
 
   it("revives a retired unit", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue({
       id: "u",
-      label: "Spieletag",
+      label: LABEL,
       retiredAt: NOW,
     } as never);
 
@@ -97,32 +98,7 @@ describe("ensureEventUnit (#273, #718)", () => {
 
     expect(prismaMock.storageUnit.update).toHaveBeenCalledWith({
       where: { id: "u" },
-      data: { label: "Spieletag", retiredAt: null },
-    });
-  });
-
-  it("adopts an orphaned unit that still carries the code", async () => {
-    prismaMock.storageUnit.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: "orphan", eventId: null } as never);
-
-    await ensureEventUnit(EVENT);
-
-    expect(prismaMock.storageUnit.update).toHaveBeenCalledWith({
-      where: { id: "orphan" },
-      data: expect.objectContaining({ eventId: EVENT.id }),
-    });
-  });
-
-  it("uses a suffixed code if another event's unit holds the code", async () => {
-    prismaMock.storageUnit.findUnique
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({ id: "x", eventId: "other" } as never);
-
-    await ensureEventUnit(EVENT);
-
-    expect(prismaMock.storageUnit.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ code: `${CODE}-123456` }),
+      data: { label: LABEL, retiredAt: null },
     });
   });
 });

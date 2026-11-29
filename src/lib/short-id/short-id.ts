@@ -137,7 +137,7 @@ export function unitCodeFromShortId(shortId: UnitShortId): string {
 }
 
 /** `OM-BOX-0001` → `box-0001`; `null` für Codes ohne Short-ID (z. B.
- * `OM-EVENT-…`, die nie als Etikett gedruckt werden). */
+ * alte `OM-EVENT-…`-Codes). */
 export function shortIdFromUnitCode(code: string): UnitShortId | null {
   const match = UNIT_CODE_PATTERN.exec(code.trim());
   if (!match) return null;

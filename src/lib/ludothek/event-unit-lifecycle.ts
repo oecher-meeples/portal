@@ -1,7 +1,8 @@
 import { StorageUnitKind } from "@prisma/client";
 import { prisma, type DbClient } from "@/lib/utils/prisma";
 import { MAX_UNIT_CHAIN_DEPTH } from "@/lib/ludothek/unit-chain";
-import { eventUnitCode } from "@/lib/ludothek/event-unit-code";
+import { nextUnitCode } from "@/lib/inventory/codes";
+import { eventUnitLabel } from "@/lib/ludothek/event-unit-label";
 import { eventOperationWindow } from "@/lib/events/upcoming";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
 
@@ -14,40 +15,38 @@ type EventUnitSource = {
 /**
  * Die Event-Einheit eines Events (#273, #718) — gefunden über `eventId`, nicht
  * über den Code, damit eine Titel-/Datumsänderung sie nicht verwaist. Der Code
- * (`OM-EVENT-<titel>-<YYYY-MM-DD>`, #738) ist nur das Etikett, entsteht beim
- * Anlegen und bleibt danach unverändert. Eine
- * stillgelegte Einheit wird zurückgeholt, das Label folgt dem Event-Titel.
+ * ist ein fortlaufender Box-Code (`OM-BOX-nnnn`, #738), entsteht beim Anlegen
+ * und bleibt unverändert; das Label (`<Titel> · <Datum>`) folgt dem Event.
+ * Eine stillgelegte Einheit wird zurückgeholt.
  */
 export async function ensureEventUnit(
   event: EventUnitSource,
   tx: DbClient = prisma,
 ) {
+  const label = eventUnitLabel(event);
   const existing = await tx.storageUnit.findUnique({
     where: { eventId: event.id },
   });
   if (existing) {
-    if (existing.label === event.title && !existing.retiredAt) return existing;
+    if (existing.label === label && !existing.retiredAt) return existing;
     return tx.storageUnit.update({
       where: { id: existing.id },
-      data: { label: event.title, retiredAt: null },
+      data: { label, retiredAt: null },
     });
   }
 
-  const baseCode = eventUnitCode(event);
-  const sameCode = await tx.storageUnit.findUnique({
-    where: { code: baseCode },
+  const codes = await tx.storageUnit.findMany({
+    where: { code: { startsWith: "OM-BOX-" } },
+    select: { code: true },
   });
-  if (sameCode && !sameCode.eventId) {
-    return tx.storageUnit.update({
-      where: { id: sameCode.id },
-      data: { eventId: event.id, label: event.title, retiredAt: null },
-    });
-  }
   return tx.storageUnit.create({
     data: {
-      code: sameCode ? `${baseCode}-${event.id.slice(-6)}` : baseCode,
+      code: nextUnitCode(
+        StorageUnitKind.BOX,
+        codes.map((u) => u.code),
+      ),
       kind: StorageUnitKind.EVENT,
-      label: event.title,
+      label,
       eventId: event.id,
     },
   });
