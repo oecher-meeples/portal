@@ -58,7 +58,7 @@ function MarketImageThumbnail({
     <div
       className={cn(
         "border-border flex flex-col gap-1.5 rounded-lg border p-1.5",
-        isDragTarget && "border-primary",
+        isDragTarget && "border-foreground",
       )}
       draggable
       onDragStart={() => onDragStart(index)}

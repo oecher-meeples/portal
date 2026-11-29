@@ -329,7 +329,7 @@ export function VereinsmitgliederTable({
                           member.meepleId ? (
                             <Link
                               href={`/admin/mitglieder?meepleId=${member.meepleId}#mitglieder`}
-                              className="text-primary hover:underline"
+                              className="link-brand"
                               title="Zum Meeple-Profil im Benutzer-Akkordeon"
                             >
                               vorhanden
@@ -340,7 +340,7 @@ export function VereinsmitgliederTable({
                         ) : member.openInviteToken ? (
                           <Link
                             href="/admin/mitglieder#einladungen"
-                            className="text-primary hover:underline"
+                            className="link-brand"
                             title="Zur Einladungsverwaltung"
                           >
                             Eingeladen

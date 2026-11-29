@@ -23,7 +23,7 @@ export function PrivateSpieleSection({ meepleId }: { meepleId: string }) {
           Dieses Mitglied hat seine private BGG-Collection für andere Meeple
           freigegeben.
         </p>
-        <span className="text-primary flex w-fit items-center gap-1.5 text-base font-medium underline-offset-2 group-hover:underline">
+        <span className="link-brand flex w-fit items-center gap-1.5 text-base font-medium">
           In der Ludothek ansehen
           <ExternalLink className="size-4" />
         </span>

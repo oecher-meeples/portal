@@ -56,7 +56,7 @@ export function SelectionTargetButton({
       }}
       className={cn(
         "h-auto min-h-16 w-full flex-col gap-1.5 border-2 border-dashed py-3 whitespace-normal",
-        isDragOver && "border-primary bg-primary/10",
+        isDragOver && "border-foreground bg-primary/10",
       )}
     >
       {icon}

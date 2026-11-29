@@ -139,7 +139,7 @@ export function GuestAreaView({
               href={state.detail.explainerVideoUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-primary text-sm hover:underline"
+              className="link-brand text-sm"
             >
               Erklärvideo ansehen →
             </a>

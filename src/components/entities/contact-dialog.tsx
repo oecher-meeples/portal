@@ -99,10 +99,7 @@ export function ContactDialog({
         render={
           <button
             type="button"
-            className={cn(
-              "hover:text-primary underline-offset-2 hover:underline",
-              className,
-            )}
+            className={cn("hover:brand-underline", className)}
           >
             {name}
           </button>

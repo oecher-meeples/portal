@@ -62,7 +62,7 @@ export function GameCard({
         aspect="aspect-[2/1] sm:aspect-video"
       />
       <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <h3 className="group-hover:text-primary font-serif text-lg leading-snug font-semibold">
+        <h3 className="group-hover:brand-underline font-serif text-lg leading-snug font-semibold">
           {game.title}
           <EditionFlag languages={game.editionLanguages} className="ml-1.5" />
           <CopyCountSuffix copyCount={game.copyCount} />

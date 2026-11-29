@@ -7,6 +7,7 @@ import { MeepleQrDialog } from "@/components/layout/meeple-qr-dialog";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useLongPress } from "@/components/ui/use-long-press";
 import { cn } from "@/lib/utils/cn";
+import { ICON_BADGE_CLASS } from "@/components/ui/icon-badge";
 
 /**
  * Link aufs eigene Profil mit Longpress-QR (#465) — geteilt von Header und
@@ -55,7 +56,7 @@ export function ProfileLink({
       }}
       {...handlers}
     >
-      <UserRound className="text-primary size-4 shrink-0" />
+      <UserRound className={cn(ICON_BADGE_CLASS, "size-4")} />
       <span className={cn("truncate", labelClassName)}>{user.name}</span>
     </Link>
   );

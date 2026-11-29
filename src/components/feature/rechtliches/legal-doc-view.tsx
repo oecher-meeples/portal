@@ -74,11 +74,7 @@ export function LegalDocView({
                   <p key={index}>{paragraph}</p>
                 ))}
                 {section.links?.map((link) => (
-                  <a
-                    key={link.href}
-                    href={link.href}
-                    className="text-primary hover:underline"
-                  >
+                  <a key={link.href} href={link.href} className="link-brand">
                     {link.label}
                   </a>
                 ))}

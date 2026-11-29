@@ -89,7 +89,7 @@ export default async function LudothekPage({
       {hasUnconfirmedOwnHoldings && (
         <p className={cn(cardVariants({ size: "sm" }), "block text-sm")}>
           Du hast noch unbestätigte Spiele.{" "}
-          <Link href="/dashboard" className="text-primary hover:underline">
+          <Link href="/dashboard" className="link-brand">
             Zum Dashboard
           </Link>
         </p>
@@ -110,14 +110,14 @@ export default async function LudothekPage({
             href={buildHref("/ludothek", rawSearchParams, {
               einheit: undefined,
             })}
-            className="text-primary hover:underline"
+            className="link-brand"
           >
             Filter entfernen
           </Link>
           {unitFilter && canManageGames && (
             <Link
               href={`/admin/einheiten/${unitFilter.unit.id}`}
-              className="text-primary hover:underline"
+              className="link-brand"
             >
               Zur Einheit
             </Link>

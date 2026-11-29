@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils/cn";
  * post-detail-view.tsx / post-form.tsx / content-timeline-entry.tsx (#319). */
 const MARKDOWN_CLASSES = cn(
   "flex flex-col gap-4 text-base leading-relaxed",
-  "[&_a]:text-primary [&_a]:underline",
+  "[&_a]:link-brand",
   "[&_strong]:font-semibold",
   "[&_h1]:font-serif [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight",
   "[&_h2]:font-serif [&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-tight",

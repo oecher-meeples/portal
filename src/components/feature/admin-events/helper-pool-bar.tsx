@@ -149,7 +149,7 @@ function PoolEntry({
       title={poolEntryTitle(entry)}
       className={`rounded px-2 py-1 text-xs font-medium ${helperColorClass(entry.helperId)} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
-      } ${entry.alreadyPlanned ? "ring-2 ring-amber-500 ring-offset-1" : ""}`}
+      } ${entry.alreadyPlanned ? "ring-2 ring-amber-600 ring-offset-1" : ""}`}
     >
       {entry.displayName}
       {entry.comment && (

@@ -22,6 +22,7 @@ import {
   type Tier,
 } from "@/lib/utils/nav-config";
 import { cn } from "@/lib/utils/cn";
+import { NAV_ACTIVE_BG, NAV_ACTIVE_ITEM } from "./nav-active";
 
 /**
  * Mobile Bottom-Bar (#437) für `< sm` — dort ist die Sidebar komplett
@@ -85,7 +86,7 @@ export function MobileNav({
               <span
                 className={cn(
                   "flex items-center justify-center rounded-md px-3 py-1",
-                  active && "bg-sidebar-primary/15",
+                  active && NAV_ACTIVE_BG,
                 )}
               >
                 <Icon className="size-5 shrink-0" />
@@ -177,7 +178,7 @@ export function MobileNav({
                         className={cn(
                           "flex items-center gap-3 rounded-md px-3 py-2.5 font-medium transition-colors",
                           itemActive
-                            ? "bg-sidebar-primary/15 text-foreground"
+                            ? `${NAV_ACTIVE_ITEM} text-foreground`
                             : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",
                         )}
                       >

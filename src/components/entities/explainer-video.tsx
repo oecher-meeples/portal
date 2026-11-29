@@ -10,7 +10,7 @@ export function ExplainerVideo({ url }: { url: string }) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="text-primary text-sm underline underline-offset-3"
+        className="link-brand text-sm"
       >
         Erklärvideo ansehen
       </a>

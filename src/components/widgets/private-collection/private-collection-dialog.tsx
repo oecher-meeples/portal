@@ -244,7 +244,7 @@ export function PrivateCollectionDialog({
                     <span className="flex min-w-0 items-baseline gap-1.5">
                       <Link
                         href={`/ludothek/${entry.boardGame.slug}`}
-                        className="hover:text-primary flex min-w-0 items-center gap-1 truncate underline-offset-2 hover:underline"
+                        className="hover:brand-underline flex min-w-0 items-center gap-1 truncate"
                       >
                         <span className="truncate">
                           {entry.boardGame.title}

@@ -142,7 +142,7 @@ export function AdminEinheitenView({
                         />
                         <Link
                           href={`/admin/einheiten/${unit.id}`}
-                          className="text-primary text-sm hover:underline"
+                          className="link-brand text-sm"
                         >
                           Details
                         </Link>
@@ -159,7 +159,7 @@ export function AdminEinheitenView({
       {isAdmin && (
         <Link
           href="/admin/einheiten/etiketten"
-          className="text-primary w-fit text-sm hover:underline"
+          className="link-brand w-fit text-sm"
         >
           Etiketten drucken →
         </Link>

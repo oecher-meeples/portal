@@ -256,7 +256,7 @@ function CashierItemRow({
         {canSelect && (
           <input
             type="checkbox"
-            className="accent-primary size-4"
+            className="accent-foreground size-4"
             checked={selected}
             onChange={onToggleSelected}
             aria-label={`${item.title} in den Warenkorb`}

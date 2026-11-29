@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { CoverMedia } from "@/components/ui/cover-media";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { ICON_BADGE_CLASS } from "@/components/ui/icon-badge";
 import { cn } from "@/lib/utils/cn";
 
 export type LinkGridItem = {
@@ -42,7 +43,7 @@ export function ImportantLinksGrid({ items }: { items: LinkGridItem[] }) {
         const content = (
           <>
             {item.icon ? (
-              <item.icon className="text-primary size-6" />
+              <item.icon className={cn(ICON_BADGE_CLASS, "size-6")} />
             ) : (
               <CoverMedia
                 sizes="32px"

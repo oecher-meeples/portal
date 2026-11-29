@@ -161,7 +161,7 @@ export function PrivateCollectionCard({
             )}
           </StopRowNavigation>
           {cooldownEndsAt && (
-            <p className="text-xs text-amber-600 dark:text-amber-400">
+            <p className="text-xs text-amber-700 dark:text-amber-400">
               Import gerade nicht möglich — nächster Import ab{" "}
               {formatTimePlain(cooldownEndsAt)} (1h Cooldown zwischen zwei
               Importen).

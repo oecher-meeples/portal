@@ -42,7 +42,7 @@ export function ForTradeOfferCard({ game }: { game: ForTradeGame }) {
           href={`/ludothek/${game.boardGameSlug}`}
           target="_blank"
           rel="noreferrer"
-          className="hover:text-primary flex min-w-0 flex-1 items-center gap-1 font-medium underline-offset-2 hover:underline"
+          className="hover:brand-underline flex min-w-0 flex-1 items-center gap-1 font-medium"
         >
           <span className="truncate">{game.title}</span>
           <ExternalLink className="size-3.5 shrink-0" />

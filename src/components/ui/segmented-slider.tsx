@@ -90,7 +90,7 @@ export function SegmentedSlider<T extends string>({
             onClick={() => commit(i)}
             className={cn(
               "text-muted-foreground text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50",
-              i === nearestIndex && "text-primary",
+              i === nearestIndex && "text-foreground font-semibold",
             )}
           >
             {option.label}
@@ -109,7 +109,7 @@ export function SegmentedSlider<T extends string>({
       >
         <SliderPrimitive.Control className="flex w-full items-center py-1">
           <SliderPrimitive.Track className="bg-muted relative h-1.5 w-full rounded-full">
-            <SliderPrimitive.Thumb className="border-primary bg-background focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-3" />
+            <SliderPrimitive.Thumb className="border-foreground bg-primary focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-3" />
           </SliderPrimitive.Track>
         </SliderPrimitive.Control>
       </SliderPrimitive.Root>

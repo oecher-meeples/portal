@@ -104,7 +104,7 @@ export function MarketListingDetailView({
         <div className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <PageTitle size="sm">{listing.title}</PageTitle>
-            <span className="text-primary shrink-0 font-serif text-2xl font-bold">
+            <span className="text-foreground shrink-0 font-serif text-2xl font-bold">
               {listing.priceEuros} €
             </span>
           </div>
@@ -175,7 +175,7 @@ export function MarketListingDetailView({
                       className={cn(
                         "size-14 shrink-0 overflow-hidden rounded-md border-2",
                         index === lightboxIndex
-                          ? "border-primary"
+                          ? "border-foreground"
                           : "border-transparent",
                       )}
                     >

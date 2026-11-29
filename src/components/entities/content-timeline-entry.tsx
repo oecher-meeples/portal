@@ -64,7 +64,7 @@ export function ContentTimelineEntry({
           // #678: Event-Termin als Platzhalter — kein Link.
           item.title
         ) : (
-          <Link href={`/news/${item.slug}`} className="hover:text-primary">
+          <Link href={`/news/${item.slug}`} className="hover:brand-underline">
             {item.title}
           </Link>
         )}

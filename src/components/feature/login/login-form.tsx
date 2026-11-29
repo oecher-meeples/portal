@@ -103,14 +103,14 @@ export function LoginForm() {
         </Button>
         <Link
           href={`/passwort-vergessen${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-          className="text-primary text-center text-sm hover:underline"
+          className="link-brand text-center text-sm"
         >
           Passwort vergessen?
         </Link>
       </form>
       <p className="text-muted-foreground text-center text-sm">
         Einladung erhalten?{" "}
-        <Link href="/registrieren" className="text-primary hover:underline">
+        <Link href="/registrieren" className="link-brand">
           Konto einrichten
         </Link>
       </p>

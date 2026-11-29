@@ -183,7 +183,7 @@ export function AdminNewsView({
                     <div className="flex items-center gap-2">
                       <Link
                         href={`/news/${post.slug}`}
-                        className="hover:text-primary hover:underline"
+                        className="hover:brand-underline"
                       >
                         {post.title}
                       </Link>
@@ -208,7 +208,7 @@ export function AdminNewsView({
                         <TypeIcon
                           role="img"
                           aria-label={typeLabel}
-                          className="text-accent size-4"
+                          className="text-foreground size-4"
                         />
                         {typeLabel}
                       </span>

@@ -38,10 +38,7 @@ export function ErziehungsberechtigteSection({
               // Kein Meeple (Erziehungsberechtigte:r ohne eigenen Login) —
               // kein ContactDialog möglich, aber ein Profil unter
               // `/profil/<slug>` gibt es trotzdem.
-              <Link
-                href={`/profil/${guardian.slug}`}
-                className="text-primary underline underline-offset-2"
-              >
+              <Link href={`/profil/${guardian.slug}`} className="link-brand">
                 {guardian.displayName}
               </Link>
             )}
