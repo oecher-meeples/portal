@@ -53,7 +53,7 @@ const ROLES: SeedRole[] = [
       "members:manage-system-accounts",
       "invites:manage",
       "events:manage",
-      "events:bestand",
+      "event:games",
       "games:manage",
       "downloads:manage",
       "legal:manage",
@@ -70,7 +70,7 @@ const ROLES: SeedRole[] = [
   {
     name: "Spielewart",
     description: "Ludothek verwalten",
-    permissionKeys: ["games:manage", "events:bestand"],
+    permissionKeys: ["games:manage", "event:games"],
   },
   {
     name: "Redakteur",

@@ -11,7 +11,7 @@ export default async function EventAusgabePage({
 }: {
   searchParams: Promise<{ event?: string }>;
 }) {
-  await requireAdminPermission("events:bestand");
+  await requireAdminPermission("event:games");
   const { event: requestedEventId } = await searchParams;
 
   const events = await findUpcomingEvents({
