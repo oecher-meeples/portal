@@ -50,3 +50,18 @@ describe("Nav-Sichtbarkeit Scanner (#537)", () => {
     expect(hrefsFor(false)).not.toContain("/scan");
   });
 });
+
+describe("Nav-Sichtbarkeit 'Event-Betrieb' (#720)", () => {
+  const labelsFor = (permissions: string[]) =>
+    getVisibleNavGroups("mitglied", new Set(permissions), false, NO_FLAGS)
+      .flatMap((group) => group.items)
+      .map((item) => item.label);
+
+  it("is hidden without event permissions", () => {
+    expect(labelsFor([])).not.toContain("Event-Betrieb");
+  });
+
+  it.each(["event:games", "event:stats"])("is shown with %s", (permission) => {
+    expect(labelsFor([permission])).toContain("Event-Betrieb");
+  });
+});

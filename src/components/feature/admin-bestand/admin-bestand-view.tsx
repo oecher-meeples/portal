@@ -4,12 +4,11 @@ import { Card } from "@/components/ui/card";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Search, PackageOpen, PackageCheck } from "lucide-react";
+import { Search } from "lucide-react";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StatTile } from "@/components/ui/stat-tile";
-import { QuickActionCard } from "@/components/ui/quick-action-card";
 import {
   Table,
   TableBody,
@@ -138,16 +137,6 @@ export function AdminBestandView({
             }
           />
         )}
-        <QuickActionCard
-          href="/admin/bestand/event-ausgabe"
-          label="Event-Ausgabe"
-          icon={PackageOpen}
-        />
-        <QuickActionCard
-          href="/admin/bestand/event-rueckgabe"
-          label="Event-Rückgabe"
-          icon={PackageCheck}
-        />
       </div>
 
       <div className="bg-background sticky top-24 z-10 flex flex-wrap items-center gap-3 py-2">
