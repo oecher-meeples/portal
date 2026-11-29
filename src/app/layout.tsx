@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { PageViewBeacon } from "@/components/layout/page-view-beacon";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { EventTestBanner } from "@/components/layout/event-test-banner";
 import { BackgroundPattern } from "@/components/layout/background-pattern";
 import { CryptoRandomUuidPolyfill } from "@/components/layout/crypto-randomuuid-polyfill";
 import "./globals.css";
@@ -50,6 +51,7 @@ export default async function RootLayout({
           disableTransitionOnChange
           nonce={nonce}
         >
+          <EventTestBanner />
           <AppShell>{children}</AppShell>
         </ThemeProvider>
         <PageViewBeacon />

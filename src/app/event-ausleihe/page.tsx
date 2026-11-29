@@ -13,11 +13,14 @@ import { loadEventInfo, loadEventStats } from "@/lib/events/event-loan-queries";
 import { loadEventMovement } from "@/lib/events/event-movement-target";
 import { listOfferedPrivateLoansForEvent } from "@/lib/ludothek/private-event-loans";
 import { listEventLoanTitleOptions } from "@/lib/events/event-loans-lookup";
-import { isEventRunningAt } from "@/lib/events/upcoming";
+import { isEventRunning } from "@/lib/events/upcoming";
 import {
   listRecentEvents,
   resolveSelectedEvent,
 } from "@/lib/events/event-selection";
+import { EventTestSwitch } from "@/components/feature/event-betrieb/event-test-switch";
+import { readEventTestEventId } from "@/lib/events/event-test-server";
+import { hasPermission } from "@/lib/auth/permissions";
 import { EventSelect } from "@/components/feature/event-betrieb/event-select";
 import {
   resolveEventBetriebTab,
@@ -43,8 +46,14 @@ export default async function EventBetriebPage({
   if (!tab) redirect("/403");
 
   const events = await listRecentEvents();
-  const event = resolveSelectedEvent(params.event, events);
-  const runningEventId = event && isEventRunningAt(event) ? event.id : null;
+  const testEventId = await readEventTestEventId();
+  const event = resolveSelectedEvent(
+    params.event ?? testEventId ?? undefined,
+    events,
+  );
+  const isAdmin = await hasPermission(user.id, "admin:access");
+  const runningEventId =
+    event && (await isEventRunning(event)) ? event.id : null;
 
   return (
     <PageContainer>
@@ -64,6 +73,7 @@ export default async function EventBetriebPage({
             : "Kein Event im Betriebsfenster — wähle eins aus."
         }
       />
+      {isAdmin && <EventTestSwitch active={testEventId !== null} />}
       <EventBetriebView tab={tab} tabs={tabs} eventId={event?.id}>
         {tab === "verleih" ? (
           <div className="flex flex-col gap-4">

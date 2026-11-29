@@ -3,6 +3,13 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
+let testEventId: string | null = null;
+vi.mock("@/lib/events/event-test-server", () => ({
+  readEventTestEventId: async () => testEventId,
+  findEventTestEvent: async () =>
+    testEventId ? { id: testEventId, title: "Test" } : null,
+}));
+
 const {
   findUpcomingEvents,
   findUpcomingEventsVisibleToMembers,
@@ -12,7 +19,9 @@ const {
   hasOpenHelperRequest,
   isBringAndBuyMarketOpen,
   isEventCurrentlyRunning,
+  isEventRunning,
   isEventRunningAt,
+  findCurrentEvent,
   resolveSelectedEventId,
 } = await import("./upcoming");
 
@@ -105,7 +114,7 @@ describe("isEventCurrentlyRunning", () => {
 
     expect(prismaMock.event.findFirst).toHaveBeenCalledWith({
       where: { id: "event-1" },
-      select: { startsAt: true, endsAt: true },
+      select: { id: true, startsAt: true, endsAt: true },
     });
   });
 });
@@ -417,5 +426,41 @@ describe("isEventInOperationWindow (#737)", () => {
     const upcoming = { startsAt: daysFromNow(10), endsAt: daysFromNow(11) };
     expect(isEventInOperationWindow(upcoming, NOW_W)).toBe(true);
     expect(isEventRunningAt(upcoming, NOW_W)).toBe(false);
+  });
+});
+
+describe("Event-Test-Flag (#742)", () => {
+  const past = {
+    id: "e-old",
+    startsAt: new Date("2020-01-01T10:00:00Z"),
+    endsAt: new Date("2020-01-01T12:00:00Z"),
+  };
+
+  afterEach(() => {
+    testEventId = null;
+  });
+
+  it("treats the flagged event as running although it is not", async () => {
+    expect(await isEventRunning(past)).toBe(false);
+    testEventId = "e-old";
+    expect(await isEventRunning(past)).toBe(true);
+  });
+
+  it("does not affect other events", async () => {
+    testEventId = "other";
+    expect(await isEventRunning(past)).toBe(false);
+  });
+
+  it("makes isEventCurrentlyRunning true for the flagged event", async () => {
+    testEventId = "e-old";
+    prismaMock.event.findFirst.mockResolvedValue(past as never);
+    expect(await isEventCurrentlyRunning("e-old")).toBe(true);
+  });
+
+  it("findCurrentEvent returns the flagged event without a time query", async () => {
+    testEventId = "e-old";
+    prismaMock.event.findFirst.mockClear();
+    expect(await findCurrentEvent()).toEqual({ id: "e-old" });
+    expect(prismaMock.event.findFirst).not.toHaveBeenCalled();
   });
 });

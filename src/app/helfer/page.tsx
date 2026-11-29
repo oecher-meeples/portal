@@ -7,7 +7,7 @@ import { prisma } from "@/lib/utils/prisma";
 import { signedBlobUrl } from "@/lib/utils/blob-access";
 import {
   findUpcomingEventsVisibleToMembers,
-  isEventRunningAt,
+  isEventRunning,
 } from "@/lib/events/upcoming";
 import {
   HelferView,
@@ -131,10 +131,10 @@ export default async function HelferPage() {
       days: daysByEventId[event.id] ?? [],
       isAttendingAsExplainer: attendingEventIds.has(event.id),
       // #338: An-/Abmelde-Banner nur bei laufendem Event zeigen.
-      isCurrentlyRunning: isEventRunningAt(event),
+      isCurrentlyRunning: await isEventRunning(event),
       // #740: Anmelden nur mit `event:explainer` (dauerhaft oder Helferrolle).
       canMarkAttendance:
-        isEventRunningAt(event) &&
+        (await isEventRunning(event)) &&
         (await hasEventPermission(who, "event:explainer", event.id)),
     })),
   );
