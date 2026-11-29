@@ -4,8 +4,11 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { listOpenStammdatenChanges, formatStammdatenDiffSummary } =
-  await import("./stammdaten");
+const {
+  listOpenStammdatenChanges,
+  formatStammdatenDiffSummary,
+  toStammdatenPanelRow,
+} = await import("./stammdaten");
 
 beforeEach(() => {
   prismaMock.pendingChange.findMany.mockResolvedValue([]);
@@ -72,5 +75,36 @@ describe("formatStammdatenDiffSummary (#380)", () => {
     expect(formatStammdatenDiffSummary(fieldsJson, {})).toBe(
       "T-Shirt-Größe: size-deleted",
     );
+  });
+});
+
+describe("toStammdatenPanelRow (#590)", () => {
+  it("maps an open Stammdaten request to a panel entry with diff summary and profile slug", () => {
+    const row = toStammdatenPanelRow(
+      {
+        id: "pc-1",
+        fieldsJson: JSON.stringify({ city: { old: "Aachen", new: "Köln" } }),
+        requestedAt: new Date("2026-08-01T10:00:00Z"),
+        member: {
+          slug: "erika-muster",
+          memberNumber: 7,
+          firstName: "Erika",
+          lastName: "Muster",
+          email: null,
+          meeple: null,
+        },
+      },
+      {},
+    );
+
+    expect(row).toEqual({
+      id: "pc-1",
+      memberDisplayName: "Erika Muster",
+      memberNumber: 7,
+      memberSlug: "erika-muster",
+      displayValue: expect.stringContaining("Köln"),
+      requestedAt: "2026-08-01T10:00:00.000Z",
+      confirmed: true,
+    });
   });
 });
