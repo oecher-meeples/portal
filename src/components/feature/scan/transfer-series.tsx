@@ -207,7 +207,7 @@ export function TransferSeries({
         ? { tone: "error", text: `${targetName(unit)} – ${result.error}` }
         : {
             tone: "success",
-            text: `Einheit ${targetName(unit)} → ${targetName(into)} eingelagert`,
+            text: `${targetName(unit)} → ${targetName(into)} hineingelagert`,
           },
     );
   }
@@ -341,7 +341,9 @@ export function TransferSeries({
                 size="sm"
                 onClick={() => void transferAll(pendingContents)}
               >
-                Alle {spieleCount(pendingContents.length)} übergeben
+                {target.kind === "unit"
+                  ? `Alle Spiele aus ${targetName(pendingTarget)} nach ${targetName(target)} umlagern (${pendingContents.length})`
+                  : `Alle ${spieleCount(pendingContents.length)} übergeben`}
               </Button>
             )}
             <Button
@@ -357,7 +359,7 @@ export function TransferSeries({
                 variant="outline"
                 onClick={() => void einlagern(pendingTarget, target)}
               >
-                {pendingTarget.code} in {target.code} einlagern
+                {targetName(pendingTarget)} in {targetName(target)} hineinlagern
               </Button>
             )}
             <Button

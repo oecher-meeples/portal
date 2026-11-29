@@ -161,7 +161,7 @@ describe("ScanView — Einlagern-Serie geht in Übergeben auf (#539)", () => {
     scan(UNIT_B.code);
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "OM-BOX-0002 in OM-BOX-0001 einlagern",
+        name: "Kiste B (OM-BOX-0002) in Kiste A (OM-BOX-0001) hineinlagern",
       }),
     );
 
@@ -170,7 +170,7 @@ describe("ScanView — Einlagern-Serie geht in Übergeben auf (#539)", () => {
     });
     expect(
       await screen.findByText(
-        "Einheit Kiste B (OM-BOX-0002) → Kiste A (OM-BOX-0001) eingelagert",
+        "Kiste B (OM-BOX-0002) → Kiste A (OM-BOX-0001) hineingelagert",
       ),
     ).toBeInTheDocument();
   });

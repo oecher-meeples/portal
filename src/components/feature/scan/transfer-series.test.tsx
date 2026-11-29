@@ -191,7 +191,7 @@ describe("TransferSeries — Zielphase (#539)", () => {
     ).toBeInTheDocument();
     // Einlagern gibt es nur bei Einheit in Einheit.
     expect(
-      screen.queryByRole("button", { name: /einlagern/ }),
+      screen.queryByRole("button", { name: /hineinlagern/ }),
     ).not.toBeInTheDocument();
 
     await press("Abbrechen");
@@ -309,5 +309,37 @@ describe("TransferSeries — alle Spiele einer Einheit übergeben", () => {
     expect(
       screen.queryByRole("button", { name: "Ziel wechseln" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("TransferSeries — Einheit in Einheit (#720)", () => {
+  const UNIT_A = {
+    kind: "unit",
+    unit: { id: "unit-a", code: "OM-EVENT-test", label: "Event" },
+    contents: [],
+  };
+  const UNIT_B = {
+    kind: "unit",
+    unit: { id: "unit-b", code: "OM-BOX-0001", label: "Kiste 1" },
+    contents: [GAME],
+  };
+
+  it("labels the bulk move and the nesting action with both unit names", async () => {
+    const scan = setup();
+    resolveMock.mockResolvedValueOnce(UNIT_A).mockResolvedValueOnce(UNIT_B);
+
+    await scan("OM-EVENT-test");
+    await scan("OM-BOX-0001");
+
+    expect(
+      screen.getByRole("button", {
+        name: "Alle Spiele aus Kiste 1 (OM-BOX-0001) nach Event (OM-EVENT-test) umlagern (1)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Kiste 1 (OM-BOX-0001) in Event (OM-EVENT-test) hineinlagern",
+      }),
+    ).toBeInTheDocument();
   });
 });
