@@ -53,20 +53,22 @@ export async function ensureEventUnit(
 }
 
 /**
- * Legt die Event-Einheit an, sobald ein Event den Entwurf verlässt und noch
- * aus dem Betriebsfenster gefallen ist (#718, #737); synchronisiert sonst nur
- * das Label. Entwürfe und Events nach dem Nachlauf bekommen keine neue Einheit.
+ * Legt die Event-Einheit an, sobald ein Event mit „Vereinsspiele dabei“ (#755)
+ * den Entwurf verlässt und noch nicht aus dem Betriebsfenster gefallen ist
+ * (#718, #737); synchronisiert sonst nur das Label. Entwürfe, Events ohne
+ * Flag und Events nach dem Nachlauf bekommen keine neue Einheit.
  */
 export async function syncEventUnit(
   event: EventUnitSource & {
     visibility: string;
+    hasClubGames: boolean;
     startsAt: Date;
     endsAt: Date | null;
   },
   now: Date = new Date(),
   tx: DbClient = prisma,
 ) {
-  if (event.visibility === "DRAFT") return null;
+  if (!event.hasClubGames || event.visibility === "DRAFT") return null;
   if (
     eventOperationWindow({ startsAt: event.startsAt, endsAt: event.endsAt })
       .until < now
@@ -77,7 +79,7 @@ export async function syncEventUnit(
 }
 
 /** `rootId` und alle darunter hängenden Einheiten (breitenweise, tiefenbegrenzt). */
-async function collectUnitTree(tx: DbClient, rootId: string) {
+export async function collectUnitTree(tx: DbClient, rootId: string) {
   const ids = [rootId];
   let frontier = [rootId];
   for (

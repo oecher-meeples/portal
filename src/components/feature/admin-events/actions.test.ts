@@ -48,6 +48,38 @@ describe("without the events:manage permission", () => {
   });
 });
 
+describe("hasClubGames flag (#755)", () => {
+  it("defaults to false on create and passes the flag on update", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.create.mockResolvedValue({ id: "e", slug: "s" } as never);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await createEvent(VALID_INPUT);
+    expect(prismaMock.event.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ hasClubGames: false }),
+    });
+
+    await updateEvent("e", { ...VALID_INPUT, hasClubGames: true });
+    expect(prismaMock.event.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ hasClubGames: true }),
+      }),
+    );
+  });
+
+  it("leaves the flag untouched on update when not given", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await updateEvent("e", VALID_INPUT);
+
+    const { data } = prismaMock.event.update.mock.calls.at(-1)![0] as {
+      data: Record<string, unknown>;
+    };
+    expect(data).not.toHaveProperty("hasClubGames");
+  });
+});
+
 describe("event unit sync (#718)", () => {
   it("syncs the event unit after create and update", async () => {
     prismaMock.event.findUnique.mockResolvedValue(null);

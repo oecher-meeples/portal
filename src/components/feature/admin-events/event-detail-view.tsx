@@ -37,6 +37,7 @@ export function EventDetailView({
   eventLocation,
   eventHelperPhase,
   eventVisibility,
+  eventHasClubGames,
   days,
   shifts,
   helperRoles,
@@ -51,6 +52,7 @@ export function EventDetailView({
   eventLocation: string | null;
   eventHelperPhase: HelperPhase;
   eventVisibility: EventVisibility;
+  eventHasClubGames: boolean;
   days: EditableEventDay[];
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
@@ -101,6 +103,7 @@ export function EventDetailView({
                 location: eventLocation,
                 helperPhase: eventHelperPhase,
                 visibility: eventVisibility,
+                hasClubGames: eventHasClubGames,
               }}
               days={days}
             />

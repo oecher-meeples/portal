@@ -46,6 +46,7 @@ export function EventMasterDataForm({
         endsAt: values.endsAt ? new Date(values.endsAt) : null,
         location: values.location || null,
         visibility: values.visibility,
+        hasClubGames: values.hasClubGames,
       });
       if ("error" in result) return result;
       if (values.helperPhase !== event.helperPhase) {

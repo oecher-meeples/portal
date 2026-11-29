@@ -217,6 +217,7 @@ export default async function AdminEventDetailPage({
       eventLocation={event.location}
       eventHelperPhase={event.helperPhase}
       eventVisibility={event.visibility}
+      eventHasClubGames={event.hasClubGames}
       days={days}
       shifts={shifts}
       helperRoles={helperRoles}

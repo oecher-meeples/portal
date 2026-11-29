@@ -15,6 +15,8 @@ export type EventInput = {
   endsAt?: Date | null;
   location?: string | null;
   visibility?: EventVisibility;
+  /** „Vereinsspiele dabei“ (#755); `undefined` lässt den Wert beim Ändern unverändert. */
+  hasClubGames?: boolean;
 };
 
 /** Bring `EventDay` in sync with the (possibly changed) `startsAt`/`endsAt` range:
@@ -77,6 +79,7 @@ export async function createEvent(input: EventInput) {
       // setEventHelperPhase die Helfersichtbarkeit.
       helperPhase: "PLANNING",
       visibility: input.visibility ?? "DRAFT",
+      hasClubGames: input.hasClubGames ?? false,
     },
   });
   await syncEventDays(event.id, input);
@@ -106,6 +109,9 @@ export async function updateEvent(id: string, input: EventInput) {
       endsAt: input.endsAt ? endOfUtcDay(input.endsAt) : null,
       location: input.location || null,
       visibility: input.visibility ?? "DRAFT",
+      ...(input.hasClubGames === undefined
+        ? {}
+        : { hasClubGames: input.hasClubGames }),
     },
   });
   await syncEventDays(id, input);

@@ -103,12 +103,24 @@ describe("ensureEventUnit (#273, #718, #738)", () => {
   });
 });
 
-describe("syncEventUnit (#718)", () => {
+describe("syncEventUnit (#718, #755)", () => {
   const base = {
     ...EVENT,
     startsAt: new Date("2027-05-20T00:00:00Z"),
     endsAt: null as Date | null,
+    hasClubGames: true,
   };
+
+  it("creates nothing without the club games flag", async () => {
+    expect(
+      await syncEventUnit(
+        { ...base, hasClubGames: false, visibility: "PUBLIC" },
+        NOW,
+      ),
+    ).toBeNull();
+    expect(prismaMock.storageUnit.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.storageUnit.create).not.toHaveBeenCalled();
+  });
 
   it("creates nothing for a draft", async () => {
     expect(
