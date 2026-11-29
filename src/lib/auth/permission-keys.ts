@@ -66,6 +66,11 @@ export const PERMISSIONS = [
     description: "Event-Betrieb: Info und Auswertung einsehen (#719)",
   },
   {
+    key: "event:explainer",
+    description:
+      "Event-Betrieb: sich als Erklärbär zum laufenden Event an- und abmelden (#740)",
+  },
+  {
     key: "downloads:manage",
     description:
       "Downloads verwalten (hochladen, Sichtbarkeit ändern, löschen)",

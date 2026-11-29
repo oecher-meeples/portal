@@ -3,9 +3,19 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/utils/prisma";
 import { requireMeeple } from "@/lib/members/meeples";
+import { findActionActor } from "@/lib/auth/action-guards";
 
+/** Anmelden braucht `event:explainer` — dauerhaft oder über eine Helferrolle für dieses Event (#740, #739). Abmelden bleibt immer erlaubt. */
 export async function markAttending(eventId: string) {
-  const meeple = await requireMeeple();
+  const actor = await findActionActor("event:explainer", {
+    eventRole: { eventId },
+  });
+  if (!actor) {
+    return {
+      error: "Dir fehlt das Recht, dich als Erklärbär anzumelden.",
+    };
+  }
+  const meeple = actor.meeple;
 
   const hasExplainerGame = await prisma.explainerGame.count({
     where: { meepleId: meeple.id },

@@ -13,6 +13,11 @@ vi.mock("@/lib/members/meeples", async () => {
   return { ...actual, requireMeeple: requireMeepleMock };
 });
 
+const findActionActorMock = vi.fn();
+vi.mock("@/lib/auth/action-guards", () => ({
+  findActionActor: (...args: unknown[]) => findActionActorMock(...args),
+}));
+
 const { markAttending, markNotAttending } =
   await import("./attendance-actions");
 
@@ -20,9 +25,24 @@ const ME = { id: "meeple-1", neonAuthUserId: "auth-1" };
 
 beforeEach(() => {
   requireMeepleMock.mockResolvedValue(ME);
+  findActionActorMock.mockResolvedValue({ meeple: ME });
 });
 
 describe("markAttending", () => {
+  it("rejects without the event:explainer right and does not touch the DB (#740)", async () => {
+    findActionActorMock.mockResolvedValue(null);
+
+    const result = await markAttending("event-1");
+
+    expect(result).toEqual({
+      error: "Dir fehlt das Recht, dich als Erklärbär anzumelden.",
+    });
+    expect(findActionActorMock).toHaveBeenCalledWith("event:explainer", {
+      eventRole: { eventId: "event-1" },
+    });
+    expect(prismaMock.explainerAttendance.upsert).not.toHaveBeenCalled();
+  });
+
   it("rejects when the caller has no ExplainerGame entry", async () => {
     prismaMock.explainerGame.count.mockResolvedValue(0);
 

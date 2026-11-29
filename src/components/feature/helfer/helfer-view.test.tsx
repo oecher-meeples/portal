@@ -34,6 +34,7 @@ function makeEvent(
     days: [],
     isAttendingAsExplainer: false,
     isCurrentlyRunning: false,
+    canMarkAttendance: true,
     ...overrides,
   };
 }
@@ -68,6 +69,46 @@ describe("HelferView — Erklärbär-An-/Abmelde-Banner (#338)", () => {
 
     expect(
       screen.getByRole("button", { name: "Ich bin da" }),
+    ).toBeInTheDocument();
+  });
+
+  it("hides the sign-up button without the event:explainer right (#740)", () => {
+    render(
+      <HelferView
+        events={[
+          makeEvent({ isCurrentlyRunning: true, canMarkAttendance: false }),
+        ]}
+        dayRolesByDayId={{}}
+        ownAvailabilityByDayId={{}}
+        assignedShifts={[]}
+        guides={[]}
+        isExplainer={true}
+      />,
+    );
+
+    expect(screen.queryByText("Ich bin da")).not.toBeInTheDocument();
+  });
+
+  it("keeps Abmelden available even after the right is gone (#740)", () => {
+    render(
+      <HelferView
+        events={[
+          makeEvent({
+            isCurrentlyRunning: true,
+            canMarkAttendance: false,
+            isAttendingAsExplainer: true,
+          }),
+        ]}
+        dayRolesByDayId={{}}
+        ownAvailabilityByDayId={{}}
+        assignedShifts={[]}
+        guides={[]}
+        isExplainer={true}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Abmelden" }),
     ).toBeInTheDocument();
   });
 

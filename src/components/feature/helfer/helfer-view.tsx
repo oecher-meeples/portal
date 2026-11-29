@@ -72,6 +72,8 @@ export type HelferEventGroup = {
   location: string | null;
   days: EventDayOption[];
   isAttendingAsExplainer: boolean;
+  /** `event:explainer` (dauerhaft oder Helferrolle) und Event läuft — nur dann darf man sich anmelden (#740). */
+  canMarkAttendance: boolean;
   /** #338: das An-/Abmelde-Banner ist sonst schon Tage vor Eventbeginn
    * sichtbar, sobald der Helferplan-Akkordeon-Eintrag existiert. */
   isCurrentlyRunning: boolean;
@@ -155,35 +157,38 @@ export function HelferView({
                         />
                       ))}
 
-                      {isExplainer && event.isCurrentlyRunning && (
-                        <div className="bg-primary/10 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md p-3 text-sm">
-                          <span>
-                            {event.isAttendingAsExplainer
-                              ? "Du bist zu diesem Event als Erklärbär angemeldet."
-                              : "Du kannst dich für dieses Event als Erklärbär anmelden."}
-                          </span>
-                          <Button
-                            size="sm"
-                            variant={
-                              event.isAttendingAsExplainer
-                                ? "outline"
-                                : "default"
-                            }
-                            disabled={isPending}
-                            onClick={() =>
-                              run(() =>
+                      {isExplainer &&
+                        event.isCurrentlyRunning &&
+                        (event.canMarkAttendance ||
+                          event.isAttendingAsExplainer) && (
+                          <div className="bg-primary/10 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md p-3 text-sm">
+                            <span>
+                              {event.isAttendingAsExplainer
+                                ? "Du bist zu diesem Event als Erklärbär angemeldet."
+                                : "Du kannst dich für dieses Event als Erklärbär anmelden."}
+                            </span>
+                            <Button
+                              size="sm"
+                              variant={
                                 event.isAttendingAsExplainer
-                                  ? markNotAttending(event.id)
-                                  : markAttending(event.id),
-                              )
-                            }
-                          >
-                            {event.isAttendingAsExplainer
-                              ? "Abmelden"
-                              : "Ich bin da"}
-                          </Button>
-                        </div>
-                      )}
+                                  ? "outline"
+                                  : "default"
+                              }
+                              disabled={isPending}
+                              onClick={() =>
+                                run(() =>
+                                  event.isAttendingAsExplainer
+                                    ? markNotAttending(event.id)
+                                    : markAttending(event.id),
+                                )
+                              }
+                            >
+                              {event.isAttendingAsExplainer
+                                ? "Abmelden"
+                                : "Ich bin da"}
+                            </Button>
+                          </div>
+                        )}
                     </div>
                   </AccordionPanel>
                 </AccordionItem>

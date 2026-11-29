@@ -217,6 +217,9 @@ _Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rüc
 **Event-Recht über Helferrolle** (#739, ADR-0018):
 Hat eine Helferrolle einen `event:*`-Schlüssel als gewährte Permission, gilt er für die **ganze Eventdauer** des Events, in dem das Meeple gebucht ist — nicht nur im Schichtblock. Kasse/Flohmarkt bleibt blockgebunden.
 
+**Erklärbär-Anwesenheit** (#740):
+Das tägliche „Ich bin da“ auf `/helfer` braucht das Recht `event:explainer` (dauerhaft oder über eine Helferrolle für die Eventdauer, ADR-0018) **und** mindestens ein Spiel im Erklärbär-Profil. Ohne Recht gibt es weder Button noch Erinnerung; Abmelden bleibt immer möglich.
+
 **Betriebsfenster** (#737):
 30 Tage vor Beginn bis 14 Tage nach Ende des Events (ohne Ende: nach Beginn). Nur darin bezieht sich der Event-Betrieb auf ein Event (Packen, Umlagern, Aufräumen, Auswertung, Bring&Buy-Ankündigung). Verleih, Gast-Aktionen und Anwesenheit bleiben streng an das **laufende** Event gebunden.
 

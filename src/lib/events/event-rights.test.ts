@@ -3,8 +3,16 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { hasEventRoleGrantedPermission, listEventRoleGrantedKeys } =
-  await import("./event-rights");
+const hasPermissionMock = vi.fn();
+vi.mock("@/lib/auth/permissions", () => ({
+  hasPermission: (...args: unknown[]) => hasPermissionMock(...args),
+}));
+
+const {
+  hasEventRoleGrantedPermission,
+  listEventRoleGrantedKeys,
+  hasEventPermissionForMeeple,
+} = await import("./event-rights");
 
 const NOW = new Date("2027-05-10T22:00:00Z");
 
@@ -68,5 +76,41 @@ describe("listEventRoleGrantedKeys (#739)", () => {
     ] as never);
 
     expect(await listEventRoleGrantedKeys("m1", NOW)).toEqual(["event:games"]);
+  });
+});
+
+describe("hasEventPermissionForMeeple (#740)", () => {
+  it("is true for a durable permission without consulting bookings", async () => {
+    prismaMock.meeple.findUnique.mockResolvedValue({
+      neonAuthUserId: "u1",
+    } as never);
+    hasPermissionMock.mockResolvedValue(true);
+
+    expect(await hasEventPermissionForMeeple("m1", "event:explainer")).toBe(
+      true,
+    );
+    expect(prismaMock.shiftBooking.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("falls back to the helper-role grant", async () => {
+    prismaMock.meeple.findUnique.mockResolvedValue({
+      neonAuthUserId: null,
+    } as never);
+    prismaMock.shiftBooking.findFirst.mockResolvedValue({ id: "b" } as never);
+
+    expect(
+      await hasEventPermissionForMeeple("m1", "event:explainer", "e1", NOW),
+    ).toBe(true);
+  });
+
+  it("is false without either", async () => {
+    prismaMock.meeple.findUnique.mockResolvedValue({
+      neonAuthUserId: "u1",
+    } as never);
+    hasPermissionMock.mockResolvedValue(false);
+
+    expect(await hasEventPermissionForMeeple("m1", "event:explainer")).toBe(
+      false,
+    );
   });
 });
