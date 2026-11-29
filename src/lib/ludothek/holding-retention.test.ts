@@ -7,6 +7,7 @@ const { deleteOldClosedHoldings } = await import("./holding-retention");
 
 beforeEach(() => {
   prismaMock.gameHolding.deleteMany.mockResolvedValue({ count: 3 } as never);
+  prismaMock.storageUnit.deleteMany.mockResolvedValue({ count: 1 } as never);
 });
 
 describe("deleteOldClosedHoldings", () => {
@@ -15,9 +16,20 @@ describe("deleteOldClosedHoldings", () => {
       new Date("2027-01-02T02:00:00Z"),
     );
 
-    expect(result).toEqual({ deleted: 3 });
+    expect(result).toEqual({ deleted: 3, eventUnitsDeleted: 1 });
     expect(prismaMock.gameHolding.deleteMany).toHaveBeenCalledWith({
       where: { endedAt: { not: null, lt: new Date("2026-01-02T02:00:00Z") } },
+    });
+  });
+
+  it("also removes retired event units that lost their history (#718)", async () => {
+    await deleteOldClosedHoldings();
+    expect(prismaMock.storageUnit.deleteMany).toHaveBeenCalledWith({
+      where: {
+        kind: "EVENT",
+        retiredAt: { not: null },
+        holdings: { none: {} },
+      },
     });
   });
 

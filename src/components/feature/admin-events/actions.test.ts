@@ -9,6 +9,11 @@ vi.mock("@/lib/auth/action-guards", async () =>
   ),
 );
 
+const syncEventUnitMock = vi.fn();
+vi.mock("@/lib/ludothek/event-unit-lifecycle", () => ({
+  syncEventUnit: (...args: unknown[]) => syncEventUnitMock(...args),
+}));
+
 const requirePermissionMock = vi.fn();
 
 const { createEvent, updateEvent, deleteEvent, setEventHelperPhase } =
@@ -40,6 +45,21 @@ describe("without the events:manage permission", () => {
     expect(prismaMock.event.create).not.toHaveBeenCalled();
     expect(prismaMock.event.update).not.toHaveBeenCalled();
     expect(prismaMock.event.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("event unit sync (#718)", () => {
+  it("syncs the event unit after create and update", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    const event = { id: "event-1", slug: "spieletag-herbst", title: "T" };
+    prismaMock.event.create.mockResolvedValue(event as never);
+    prismaMock.event.update.mockResolvedValue(event as never);
+
+    await createEvent(VALID_INPUT);
+    await updateEvent("event-1", VALID_INPUT);
+
+    expect(syncEventUnitMock).toHaveBeenCalledTimes(2);
+    expect(syncEventUnitMock).toHaveBeenCalledWith(event);
   });
 });
 

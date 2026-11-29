@@ -17,7 +17,7 @@ export type YearTurnCronSummary = {
   stufe2: { anonymised: number; blocked: BlockedMember[] };
   stufe3: { deleted: number; blocked: BlockedMember[] };
   /** Retention abgeschlossener Aufenthalte (#602); `error` statt Abbruch. */
-  holdings: { deleted: number; error?: string };
+  holdings: { deleted: number; eventUnitsDeleted?: number; error?: string };
 };
 
 /** Jahreswechsel-Aufräum-Job (2.1., 02:00, #331/#602) — läuft einmal jährlich,

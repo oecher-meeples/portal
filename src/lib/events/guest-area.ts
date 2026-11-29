@@ -50,20 +50,16 @@ export function findAssignedAncestor(
 }
 
 /**
- * Die Event-`StorageUnit` für `eventId` (#273) — `null`, solange noch
- * niemand ein Exemplar dorthin gebucht hat (die Unit wird lazy per
- * `ensureEventUnit()` erzeugt, nicht hier). Ersetzt `EventShelfAssignment`
- * als Grundlage der "im Raum"-Frage für dieses gesamte Modul.
+ * Die Event-`StorageUnit` für `eventId` (#273, #718) — über `eventId`
+ * gefunden, `null`, solange das Event (noch) keine Einheit hat: Entwurf,
+ * beendet und aufgeräumt. Ersetzt `EventShelfAssignment` als Grundlage der
+ * "im Raum"-Frage für dieses gesamte Modul.
  */
-async function resolveEventUnitId(eventId: string): Promise<string | null> {
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
-    select: { slug: true },
-  });
-  if (!event) return null;
-
+export async function resolveEventUnitId(
+  eventId: string,
+): Promise<string | null> {
   const unit = await prisma.storageUnit.findUnique({
-    where: { code: `OM-EVENT-${event.slug}` },
+    where: { eventId },
     select: { id: true },
   });
   return unit?.id ?? null;
