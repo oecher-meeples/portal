@@ -12,7 +12,12 @@ const {
 } = await import("./event-unit-lifecycle");
 
 const NOW = new Date("2027-05-10T12:00:00Z");
-const EVENT = { id: "event-123456", slug: "spieletag", title: "Spieletag" };
+const EVENT = {
+  id: "event-123456",
+  title: "Spieletag",
+  startsAt: new Date("2027-05-20T08:00:00Z"),
+};
+const CODE = "OM-EVENT-spieletag-2027-05-20";
 const ACTOR = "meeple-1";
 const tx = prismaMock as never;
 
@@ -33,7 +38,7 @@ beforeEach(() => {
 });
 
 describe("ensureEventUnit (#273, #718)", () => {
-  it("creates the unit with the slug-derived code and the eventId", async () => {
+  it("creates the unit with the title-and-day code and the eventId", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue(null);
     prismaMock.storageUnit.create.mockResolvedValue({ id: "u" } as never);
 
@@ -41,7 +46,7 @@ describe("ensureEventUnit (#273, #718)", () => {
 
     expect(prismaMock.storageUnit.create).toHaveBeenCalledWith({
       data: {
-        code: "OM-EVENT-spieletag",
+        code: CODE,
         kind: "EVENT",
         label: "Spieletag",
         eventId: EVENT.id,
@@ -49,11 +54,15 @@ describe("ensureEventUnit (#273, #718)", () => {
     });
   });
 
-  it("finds an existing unit by eventId even after a slug change", async () => {
+  it("finds an existing unit by eventId even after a title and date change", async () => {
     const existing = { id: "u", label: "Spieletag", retiredAt: null };
     prismaMock.storageUnit.findUnique.mockResolvedValue(existing as never);
 
-    const unit = await ensureEventUnit({ ...EVENT, slug: "neuer-slug" });
+    const unit = await ensureEventUnit({
+      ...EVENT,
+      title: "Spieletag",
+      startsAt: new Date("2027-06-01T08:00:00Z"),
+    });
 
     expect(unit).toBe(existing);
     expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
@@ -113,7 +122,7 @@ describe("ensureEventUnit (#273, #718)", () => {
     await ensureEventUnit(EVENT);
 
     expect(prismaMock.storageUnit.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ code: "OM-EVENT-spieletag-123456" }),
+      data: expect.objectContaining({ code: `${CODE}-123456` }),
     });
   });
 });
