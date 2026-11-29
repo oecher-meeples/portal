@@ -56,6 +56,7 @@ function entry(
 ): OwnPrivateCollectionEntry {
   return {
     id: "entry-1",
+    privateInventoryNumber: 12,
     rating: null,
     forTrade: false,
     wantToPlay: false,

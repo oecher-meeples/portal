@@ -1,5 +1,6 @@
 "use client";
 
+import { formatPrivateInventoryNumber } from "@/lib/ludothek/private-inventory-number";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Dices, ExternalLink, Pencil } from "lucide-react";
@@ -262,6 +263,11 @@ export function PrivateCollectionDialog({
                           ★ {entry.rating.toFixed(1)}
                         </span>
                       )}
+                      <span className="text-muted-foreground shrink-0 text-xs">
+                        {formatPrivateInventoryNumber(
+                          entry.privateInventoryNumber,
+                        )}
+                      </span>
                     </span>
                     {editing ? (
                       <span className="flex shrink-0 items-center gap-1.5">
