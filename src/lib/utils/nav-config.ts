@@ -21,6 +21,7 @@ import {
   CalendarClock,
   HandHeart,
   PackageOpen,
+  ClipboardList,
   Bell,
   Activity,
   type LucideIcon,
@@ -233,6 +234,13 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: PackageOpen,
         section: "Mitgliederbereich",
         requiresFlag: "activeAusleiheShift",
+      },
+      {
+        label: "Event-Betrieb",
+        href: "/event-ausleihe",
+        icon: ClipboardList,
+        section: "Mitgliederbereich",
+        permission: ["event:games", "event:stats"],
       },
       {
         label: "Erklärbären",

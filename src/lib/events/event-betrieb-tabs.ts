@@ -1,0 +1,38 @@
+export type EventBetriebTab = "verleih" | "info" | "auswertung";
+
+export const EVENT_BETRIEB_TAB_LABELS: Record<EventBetriebTab, string> = {
+  verleih: "Verleih",
+  info: "Info",
+  auswertung: "Auswertung",
+};
+
+/**
+ * Tab-Sichtbarkeit des Event-Betriebs (#720): Verleih = `event:games`,
+ * Info = `event:games` oder `event:stats`, Auswertung = `event:stats`.
+ */
+export function visibleEventBetriebTabs({
+  canGames,
+  canStats,
+}: {
+  canGames: boolean;
+  canStats: boolean;
+}): EventBetriebTab[] {
+  const tabs: EventBetriebTab[] = [];
+  if (canGames) tabs.push("verleih");
+  if (canGames || canStats) tabs.push("info");
+  if (canStats) tabs.push("auswertung");
+  return tabs;
+}
+
+/** `?tab=` → sichtbarer Tab, sonst der erste sichtbare. */
+export function resolveEventBetriebTab(
+  value: string | undefined,
+  visible: readonly EventBetriebTab[],
+): EventBetriebTab | null {
+  const requested = visible.find((tab) => tab === value);
+  return requested ?? visible[0] ?? null;
+}
+
+export function eventBetriebHref(tab: EventBetriebTab): string {
+  return tab === "verleih" ? "/event-ausleihe" : `/event-ausleihe?tab=${tab}`;
+}
