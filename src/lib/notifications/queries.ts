@@ -38,6 +38,17 @@ function isVisibleToViewer(
   );
 }
 
+/** Manuelle Zielgruppe (#777): leer = alle, sonst mindestens eine Rolle. */
+function isVisibleForRoles(
+  audienceRoleIds: readonly string[],
+  roleIds: readonly string[],
+): boolean {
+  return (
+    audienceRoleIds.length === 0 ||
+    audienceRoleIds.some((id) => roleIds.includes(id))
+  );
+}
+
 /**
  * Aktive, für den aktuellen Betrachter sichtbare Notifications — manuelle
  * (DB) und automatisierte (Code-Registry, siehe `registry.ts`) gemischt.
@@ -48,6 +59,7 @@ function isVisibleToViewer(
 export async function listActiveNotificationsForViewer(
   permissionKeys: readonly string[],
   meepleId: string | null = null,
+  roleIds: readonly string[] = [],
 ): Promise<ActiveNotification[]> {
   const viewer: NotificationViewer = { permissionKeys, meepleId };
   const manualRows = await prisma.systemNotification.findMany({
@@ -55,9 +67,7 @@ export async function listActiveNotificationsForViewer(
     orderBy: { createdAt: "asc" },
   });
   const manual: ActiveNotification[] = manualRows
-    .filter((row) =>
-      isVisibleToViewer(row.audiencePermissionKey, permissionKeys),
-    )
+    .filter((row) => isVisibleForRoles(row.audienceRoleIds, roleIds))
     .map((row) => ({
       id: `manual:${row.id}`,
       type: DB_TO_TYPE[row.type],

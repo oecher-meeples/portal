@@ -34,7 +34,8 @@ export type ManualNotificationRow = {
   id: string;
   name: string;
   type: NotificationType;
-  audiencePermissionKey: string | null;
+  /** Rollennamen; leer = alle. */
+  audienceRoles: string[];
   closeable: NotificationCloseable;
   message: string;
   isActive: boolean;
@@ -43,24 +44,29 @@ export type ManualNotificationRow = {
 export type AutomatedNotificationRow = {
   name: string;
   type: NotificationType;
-  audiencePermissionKey: string | null;
+  /** Rollen, die die Ziel-Berechtigung halten; leer = alle. */
+  audienceRoles: string[];
   closeable: NotificationCloseable;
   isDisabled: boolean;
 };
 
-/** CRUD-Seite für globale System-Notifications (#339), Recht
+function formatAudience(roles: string[]): string {
+  return roles.length === 0 ? "Alle (auch Gäste)" : roles.join(", ");
+}
+
+/** CRUD-Seite für globale Benachrichtigungen (#339), Recht
  * `notifications:manage`. Manuelle Notifications: anlegen/deaktivieren/
  * löschen. Automatisierte (Code-Registry, `registry.ts`): nur deaktivierbar
  * — Name, Typ, Zielgruppe, Text bleiben Code, nicht hier editierbar. */
 export function AdminNotificationsView({
   manual,
   automated,
-  permissions,
+  roles,
   children,
 }: {
   manual: ManualNotificationRow[];
   automated: AutomatedNotificationRow[];
-  permissions: { key: string; description: string }[];
+  roles: { id: string; name: string }[];
   /** Weitere Sektionen unterhalb (z. B. das Cron-Protokoll, #714). */
   children?: ReactNode;
 }) {
@@ -68,16 +74,18 @@ export function AdminNotificationsView({
     <PageContainer className="gap-6">
       <PageHeading
         eyebrow="Administration"
-        title="System-Notifications"
+        title="Benachrichtigungen"
         description="Banner (dringendste) und Glocken-Liste (alle) im Header — für systemweite Hinweise, die an niemanden feature-spezifisch gebunden sind."
-        action={<CreateNotificationDialog permissions={permissions} />}
+        action={<CreateNotificationDialog roles={roles} />}
       />
 
       <div className="flex flex-col gap-3">
-        <h2 className="font-serif text-lg font-bold">Manuelle Notifications</h2>
+        <h2 className="font-serif text-lg font-bold">
+          Manuelle Benachrichtigungen
+        </h2>
         {manual.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Noch keine manuellen Notifications angelegt.
+            Noch keine manuellen Benachrichtigungen angelegt.
           </p>
         ) : (
           <div className="overflow-hidden rounded-lg border">
@@ -108,8 +116,7 @@ export function AdminNotificationsView({
                       />
                     </TableCell>
                     <TableCell className="text-muted-foreground text-sm">
-                      {notification.audiencePermissionKey ??
-                        "Alle (auch Gäste)"}
+                      {formatAudience(notification.audienceRoles)}
                     </TableCell>
                     <TableCell className="text-muted-foreground text-sm">
                       {NOTIFICATION_CLOSEABLE_LABELS[notification.closeable]}
@@ -138,7 +145,7 @@ export function AdminNotificationsView({
                         <ActionButton
                           variant="destructive"
                           size="icon-sm"
-                          confirm="Notification wirklich löschen?"
+                          confirm="Benachrichtigung wirklich löschen?"
                           action={deleteManualNotification.bind(
                             null,
                             notification.id,
@@ -159,12 +166,12 @@ export function AdminNotificationsView({
 
       <div className="flex flex-col gap-3">
         <h2 className="font-serif text-lg font-bold">
-          Automatisierte Notifications
+          Automatisierte Benachrichtigungen
         </h2>
         {automated.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            Aktuell keine automatisierten Notifications registriert — konkrete
-            erste (z. B. DB-Füllstand, verdächtige Logins) sind eigene
+            Aktuell keine automatisierten Benachrichtigungen registriert —
+            konkrete erste (z. B. DB-Füllstand, verdächtige Logins) sind eigene
             Folge-Issues.
           </p>
         ) : (
@@ -192,8 +199,7 @@ export function AdminNotificationsView({
                       />
                     </TableCell>
                     <TableCell className="text-muted-foreground text-sm">
-                      {notification.audiencePermissionKey ??
-                        "Alle (auch Gäste)"}
+                      {formatAudience(notification.audienceRoles)}
                     </TableCell>
                     <TableCell>
                       <StatusPill

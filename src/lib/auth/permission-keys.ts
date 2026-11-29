@@ -109,7 +109,7 @@ export const PERMISSIONS = [
   {
     key: "notifications:manage",
     description:
-      "Globale System-Notifications verwalten: manuelle anlegen/deaktivieren/löschen, automatisierte deaktivieren (#339)",
+      "Globale Benachrichtigungen verwalten: manuelle anlegen/deaktivieren/löschen, automatisierte deaktivieren (#339)",
   },
 ] as const;
 

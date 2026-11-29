@@ -324,7 +324,7 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: EINSTELLUNGEN_PERMISSIONS,
       },
       {
-        label: "System-Notifications",
+        label: "Benachrichtigungen",
         href: "/admin/notifications",
         icon: Bell,
         section: "Administration",

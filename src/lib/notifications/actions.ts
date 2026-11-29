@@ -19,7 +19,7 @@ function revalidateNotificationPaths() {
 export type ManualNotificationInput = {
   name: string;
   type: NotificationType;
-  audiencePermissionKey: string | null;
+  audienceRoleIds: string[];
   closeable: NotificationCloseable;
   message: string;
 };
@@ -32,7 +32,7 @@ export async function createManualNotification(input: ManualNotificationInput) {
     data: {
       name: input.name,
       type: TYPE_TO_DB[input.type],
-      audiencePermissionKey: input.audiencePermissionKey,
+      audienceRoleIds: input.audienceRoleIds,
       closeable: CLOSEABLE_TO_DB[input.closeable],
       message: input.message,
     },

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { Field, TextField, TextAreaField } from "@/components/ui/field";
+import { MultiSelectCombobox } from "@/components/ui/multi-select-combobox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { createManualNotification } from "@/lib/notifications/actions";
 import {
@@ -15,42 +16,38 @@ import type {
   NotificationType,
 } from "@/lib/notifications/types";
 
-const EVERYONE_VALUE = "__everyone__";
-
 export function CreateNotificationDialog({
-  permissions,
+  roles,
 }: {
-  permissions: { key: string; description: string }[];
+  roles: { id: string; name: string }[];
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState<NotificationType>("info");
-  const [audiencePermissionKey, setAudiencePermissionKey] =
-    useState(EVERYONE_VALUE);
+  const [audienceRoleNames, setAudienceRoleNames] = useState<string[]>([]);
   const [closeable, setCloseable] = useState<NotificationCloseable>("yes");
   const [message, setMessage] = useState("");
 
   function reset() {
     setName("");
     setType("info");
-    setAudiencePermissionKey(EVERYONE_VALUE);
+    setAudienceRoleNames([]);
     setCloseable("yes");
     setMessage("");
   }
 
   return (
     <ActionDialog
-      trigger={<Button size="sm">+ Neue Notification</Button>}
-      title="Neue System-Notification"
+      trigger={<Button size="sm">+ Neue Benachrichtigung</Button>}
+      title="Neue Benachrichtigung"
       submitLabel="Anlegen"
       canSubmit={Boolean(name.trim() && message.trim())}
       action={() =>
         createManualNotification({
           name: name.trim(),
           type,
-          audiencePermissionKey:
-            audiencePermissionKey === EVERYONE_VALUE
-              ? null
-              : audiencePermissionKey,
+          audienceRoleIds: roles
+            .filter((role) => audienceRoleNames.includes(role.name))
+            .map((role) => role.id),
           closeable,
           message: message.trim(),
         })
@@ -91,20 +88,13 @@ export function CreateNotificationDialog({
           </NativeSelect>
         </Field>
         <Field label="Zielgruppe" htmlFor="notification-audience">
-          <NativeSelect
+          <MultiSelectCombobox
             id="notification-audience"
-            size="md"
-            className="w-full"
-            value={audiencePermissionKey}
-            onChange={(event) => setAudiencePermissionKey(event.target.value)}
-          >
-            <option value={EVERYONE_VALUE}>Alle (auch Gäste)</option>
-            {permissions.map((permission) => (
-              <option key={permission.key} value={permission.key}>
-                {permission.key} — {permission.description}
-              </option>
-            ))}
-          </NativeSelect>
+            options={roles.map((role) => role.name)}
+            value={audienceRoleNames}
+            onValueChange={setAudienceRoleNames}
+            placeholder="Alle (auch Gäste) — oder Rollen wählen"
+          />
         </Field>
         <Field
           label="Schließbarkeit im Banner"

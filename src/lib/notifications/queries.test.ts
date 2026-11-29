@@ -25,7 +25,7 @@ function makeManualRow(overrides: Partial<Record<string, unknown>> = {}) {
     id: "notif-1",
     name: "Wartung",
     type: "INFO" as const,
-    audiencePermissionKey: null,
+    audienceRoleIds: [] as string[],
     closeable: "YES" as const,
     message: "Geplante Wartung am Wochenende.",
     isActive: true,
@@ -57,24 +57,30 @@ describe("listActiveNotificationsForViewer (#339)", () => {
     ]);
   });
 
-  it("hides a manual notification whose audience permission the viewer lacks", async () => {
+  it("hides a manual notification whose audience role the viewer lacks", async () => {
     prismaMock.systemNotification.findMany.mockResolvedValue([
-      makeManualRow({ audiencePermissionKey: "bank:read" }),
+      makeManualRow({ audienceRoleIds: ["role-vorstand"] }),
     ]);
     prismaMock.automatedNotificationDisable.findMany.mockResolvedValue([]);
 
-    const result = await listActiveNotificationsForViewer(["events:manage"]);
+    const result = await listActiveNotificationsForViewer(
+      ["events:manage"],
+      null,
+      ["role-other"],
+    );
 
     expect(result).toEqual([]);
   });
 
-  it("shows a manual notification once the viewer has the required permission", async () => {
+  it("shows a manual notification once the viewer holds a target role", async () => {
     prismaMock.systemNotification.findMany.mockResolvedValue([
-      makeManualRow({ audiencePermissionKey: "bank:read" }),
+      makeManualRow({ audienceRoleIds: ["role-vorstand"] }),
     ]);
     prismaMock.automatedNotificationDisable.findMany.mockResolvedValue([]);
 
-    const result = await listActiveNotificationsForViewer(["bank:read"]);
+    const result = await listActiveNotificationsForViewer(["bank:read"], null, [
+      "role-vorstand",
+    ]);
 
     expect(result).toHaveLength(1);
   });
