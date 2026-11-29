@@ -34,10 +34,15 @@ export function DirectoryTab({
   entries,
   filter,
   query,
+  eventRunning = false,
+  onlyPresent = false,
 }: {
   entries: ExplainerDirectoryEntry[];
   filter: ExplainerDirectoryFilter;
   query: string;
+  /** Läuft ein Event? Nur dann gibt es den Filter „Nur Schicht anzeigen“ und die `x/y`-Badge (#736). */
+  eventRunning?: boolean;
+  onlyPresent?: boolean;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState(query);
@@ -53,9 +58,10 @@ export function DirectoryTab({
         tab: "verzeichnis",
         filter: filterSlug,
         q: debounced,
+        nurSchicht: onlyPresent,
       }),
     );
-  }, [debounced, query, filterSlug, router]);
+  }, [debounced, query, filterSlug, onlyPresent, router]);
 
   return (
     <div className="flex flex-col gap-4">
@@ -69,9 +75,22 @@ export function DirectoryTab({
               tab: "verzeichnis",
               filter: EXPLAINER_DIRECTORY_FILTER_SLUGS[key],
               q: search.trim(),
+              nurSchicht: onlyPresent,
             })}
           />
         ))}
+        {eventRunning && (
+          <FilterPill
+            label="Nur Schicht anzeigen"
+            active={onlyPresent}
+            href={erklaerbaerenHref({
+              tab: "verzeichnis",
+              filter: filterSlug,
+              q: search.trim(),
+              nurSchicht: !onlyPresent,
+            })}
+          />
+        )}
       </nav>
       <p className="text-muted-foreground -mt-2 text-sm">
         {EXPLAINER_DIRECTORY_FILTER_HINTS[filter]}
@@ -143,6 +162,7 @@ export function DirectoryTab({
                     display="count"
                     boardGameTitle={entry.boardGameTitle}
                     explainers={entry.explainers}
+                    presentCount={entry.presentCount}
                   />
                   {isWantedFilter && (
                     <StopRowNavigation>

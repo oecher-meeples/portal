@@ -42,7 +42,7 @@ describe("unitOrAncestorAssigned", () => {
 });
 
 /** #273: `resolveEventUnitId()` looks up the event's slug, then the
- * `OM-EVENT-{slug}` storage unit by code. `eventUnitId: null` simulates
+ * event storage unit by code. `eventUnitId: null` simulates
  * "nobody has checked anything into this event yet". */
 function mockEventUnit(eventUnitId: string | null) {
   prismaMock.event.findUnique.mockResolvedValue({ slug: "spieletag" } as never);

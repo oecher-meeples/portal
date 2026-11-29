@@ -15,10 +15,13 @@ import {
 export function EventBetriebView({
   tab,
   tabs,
+  eventId = null,
   children,
 }: {
   tab: EventBetriebTab;
   tabs: readonly EventBetriebTab[];
+  /** Gewähltes Event — bleibt beim Tab-Wechsel erhalten (#741). */
+  eventId?: string | null;
   children: ReactNode;
 }) {
   const router = useRouter();
@@ -28,7 +31,10 @@ export function EventBetriebView({
       value={tab}
       onValueChange={(value) =>
         router.push(
-          eventBetriebHref(resolveEventBetriebTab(String(value), tabs) ?? tab),
+          eventBetriebHref(
+            resolveEventBetriebTab(String(value), tabs) ?? tab,
+            eventId,
+          ),
         )
       }
     >

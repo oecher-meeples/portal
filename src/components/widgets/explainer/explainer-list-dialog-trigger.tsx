@@ -25,6 +25,7 @@ export function ExplainerListDialogTrigger({
   explainers,
   badgeCount,
   display = "icon",
+  presentCount = null,
   className,
 }: {
   boardGameTitle: string;
@@ -36,6 +37,8 @@ export function ExplainerListDialogTrigger({
   /** "count": der Trigger ist selbst die Badge mit der Erklärer-Anzahl
    * (Verzeichnis-Grid, #664) statt eines Such-Icons. */
   display?: "icon" | "count";
+  /** Anwesende beim laufenden Event: die Badge zeigt dann `x/y` statt nur `y` (#736). */
+  presentCount?: number | null;
   className?: string;
 }) {
   return (
@@ -46,9 +49,17 @@ export function ExplainerListDialogTrigger({
             <button
               type="button"
               className={cn("group rounded-4xl", className)}
-              aria-label={`${explainers.length} Erklärbären für ${boardGameTitle} ansehen`}
+              aria-label={`${
+                presentCount === null
+                  ? `${explainers.length} Erklärbären`
+                  : `${presentCount} von ${explainers.length} Erklärbären anwesend`
+              } für ${boardGameTitle} ansehen`}
             >
-              <Badge>{explainers.length}</Badge>
+              <Badge>
+                {presentCount === null
+                  ? explainers.length
+                  : `${presentCount}/${explainers.length}`}
+              </Badge>
             </button>
           }
         />

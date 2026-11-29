@@ -1,47 +1,52 @@
 import { StorageUnitKind } from "@prisma/client";
 import { prisma, type DbClient } from "@/lib/utils/prisma";
 import { MAX_UNIT_CHAIN_DEPTH } from "@/lib/ludothek/unit-chain";
-import { EVENT_UNIT_CODE_PREFIX } from "@/lib/inventory/codes";
+import { nextUnitCode } from "@/lib/inventory/codes";
+import { eventUnitLabel } from "@/lib/ludothek/event-unit-label";
+import { eventOperationWindow } from "@/lib/events/upcoming";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
 
-type EventUnitSource = { id: string; slug: string; title: string };
+type EventUnitSource = {
+  id: string;
+  title: string;
+  startsAt: Date;
+};
 
 /**
  * Die Event-Einheit eines Events (#273, #718) — gefunden über `eventId`, nicht
- * über den Code, damit eine Slug-Änderung sie nicht verwaist. Der Code
- * (`OM-EVENT-<slug>`) ist nur das Etikett und entsteht beim Anlegen. Eine
- * stillgelegte Einheit wird zurückgeholt, das Label folgt dem Event-Titel.
+ * über den Code, damit eine Titel-/Datumsänderung sie nicht verwaist. Der Code
+ * ist ein fortlaufender Box-Code (`OM-BOX-nnnn`, #738), entsteht beim Anlegen
+ * und bleibt unverändert; das Label (`<Titel> · <Datum>`) folgt dem Event.
+ * Eine stillgelegte Einheit wird zurückgeholt.
  */
 export async function ensureEventUnit(
   event: EventUnitSource,
   tx: DbClient = prisma,
 ) {
+  const label = eventUnitLabel(event);
   const existing = await tx.storageUnit.findUnique({
     where: { eventId: event.id },
   });
   if (existing) {
-    if (existing.label === event.title && !existing.retiredAt) return existing;
+    if (existing.label === label && !existing.retiredAt) return existing;
     return tx.storageUnit.update({
       where: { id: existing.id },
-      data: { label: event.title, retiredAt: null },
+      data: { label, retiredAt: null },
     });
   }
 
-  const baseCode = `${EVENT_UNIT_CODE_PREFIX}${event.slug}`;
-  const sameCode = await tx.storageUnit.findUnique({
-    where: { code: baseCode },
+  const codes = await tx.storageUnit.findMany({
+    where: { code: { startsWith: "OM-BOX-" } },
+    select: { code: true },
   });
-  if (sameCode && !sameCode.eventId) {
-    return tx.storageUnit.update({
-      where: { id: sameCode.id },
-      data: { eventId: event.id, label: event.title, retiredAt: null },
-    });
-  }
   return tx.storageUnit.create({
     data: {
-      code: sameCode ? `${baseCode}-${event.id.slice(-6)}` : baseCode,
+      code: nextUnitCode(
+        StorageUnitKind.BOX,
+        codes.map((u) => u.code),
+      ),
       kind: StorageUnitKind.EVENT,
-      label: event.title,
+      label,
       eventId: event.id,
     },
   });
@@ -49,16 +54,25 @@ export async function ensureEventUnit(
 
 /**
  * Legt die Event-Einheit an, sobald ein Event den Entwurf verlässt und noch
- * nicht beendet ist (#718); synchronisiert sonst nur das Label. Entwürfe und
- * beendete Events bekommen keine neue Einheit.
+ * aus dem Betriebsfenster gefallen ist (#718, #737); synchronisiert sonst nur
+ * das Label. Entwürfe und Events nach dem Nachlauf bekommen keine neue Einheit.
  */
 export async function syncEventUnit(
-  event: EventUnitSource & { visibility: string; endsAt: Date | null },
+  event: EventUnitSource & {
+    visibility: string;
+    startsAt: Date;
+    endsAt: Date | null;
+  },
   now: Date = new Date(),
   tx: DbClient = prisma,
 ) {
   if (event.visibility === "DRAFT") return null;
-  if (event.endsAt && event.endsAt < now) return null;
+  if (
+    eventOperationWindow({ startsAt: event.startsAt, endsAt: event.endsAt })
+      .until < now
+  ) {
+    return null;
+  }
   return ensureEventUnit(event, tx);
 }
 

@@ -9,7 +9,7 @@ describe("visibleEventBetriebTabs (#720)", () => {
   it("shows Verleih and Info with only event:games", () => {
     expect(
       visibleEventBetriebTabs({ canGames: true, canStats: false }),
-    ).toEqual(["verleih", "info"]);
+    ).toEqual(["verleih", "privat", "info"]);
   });
 
   it("shows Info and Auswertung with only event:stats", () => {
@@ -20,7 +20,7 @@ describe("visibleEventBetriebTabs (#720)", () => {
 
   it("shows all three tabs with both permissions", () => {
     expect(visibleEventBetriebTabs({ canGames: true, canStats: true })).toEqual(
-      ["verleih", "info", "auswertung"],
+      ["verleih", "privat", "info", "auswertung"],
     );
   });
 
@@ -50,5 +50,12 @@ describe("eventBetriebHref", () => {
   it("omits the default tab", () => {
     expect(eventBetriebHref("verleih")).toBe("/event-ausleihe");
     expect(eventBetriebHref("info")).toBe("/event-ausleihe?tab=info");
+  });
+
+  it("keeps the chosen event across tabs (#741)", () => {
+    expect(eventBetriebHref("verleih", "e1")).toBe("/event-ausleihe?event=e1");
+    expect(eventBetriebHref("privat", "e1")).toBe(
+      "/event-ausleihe?tab=privat&event=e1",
+    );
   });
 });

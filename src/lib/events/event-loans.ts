@@ -3,7 +3,7 @@ import { prisma } from "@/lib/utils/prisma";
 import { UserFacingError } from "@/lib/utils/action-result";
 import { HoldingConflictError } from "@/lib/ludothek/errors";
 import { isGameInEventRoom } from "@/lib/events/guest-area";
-import { isEventRunningAt } from "@/lib/events/upcoming";
+import { isEventRunning } from "@/lib/events/upcoming";
 import { EVENT_LOAN_CORRECTION_THRESHOLD_MS } from "@/lib/events/event-loan-stats";
 import {
   getOpenEventLoanFor,
@@ -30,9 +30,9 @@ export class EventLoanConflictError extends UserFacingError {
 async function requireRunningEvent(eventId: string) {
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: { startsAt: true, endsAt: true },
+    select: { id: true, startsAt: true, endsAt: true },
   });
-  if (!event || !isEventRunningAt(event)) {
+  if (!event || !(await isEventRunning(event))) {
     throw new HoldingConflictError(
       "Herausgeben und Zurücknehmen geht nur während eines laufenden Events.",
     );

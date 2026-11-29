@@ -211,8 +211,23 @@ Die Angabe, welche Regale bei einem Event aufgebaut sind. Rein informativ — si
 _Avoid_: Event-Standort, Event als Aufbewahrungseinheit
 
 **Event-Betrieb** (`/event-ausleihe`, #718):
-Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich immer auf das laufende, sonst das zuletzt beendete Event. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
-_Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (das ist der vereinsinterne Verleih mit Schicht)
+Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich auf das per Dropdown (`?event=`, die letzten 10 Events ohne Entwurf) gewählte Event; Standard ist das laufende, sonst das nächste, sonst das zuletzt beendete Event im **Betriebsfenster**. Verleih und Ausgeben/Zurücknehmen privater Spiele gehen nur, wenn das gewählte Event läuft; „Spiele bewegen“ gilt für die Einheit des gewählten Events. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
+_Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (die frühere Seite `/ausleihe` mit Schichtbindung an die Rolle „Leihe“, entfernt in #745)
+
+**Event-Recht über Helferrolle** (#739, ADR-0018):
+Hat eine Helferrolle einen `event:*`-Schlüssel als gewährte Permission, gilt er für die **ganze Eventdauer** des Events, in dem das Meeple gebucht ist — nicht nur im Schichtblock. Kasse/Flohmarkt bleibt blockgebunden.
+
+**Erklärbär-Anwesenheit** (#740):
+Das tägliche „Ich bin da“ auf `/helfer` braucht das Recht `event:explainer` (dauerhaft oder über eine Helferrolle für die Eventdauer, ADR-0018) **und** mindestens ein Spiel im Erklärbär-Profil. Ohne Recht gibt es weder Button noch Erinnerung; Abmelden bleibt immer möglich.
+
+**Nur Schicht anzeigen** (#736):
+Filter im Erklärbär-Verzeichnis (`/erklaerbaeren?tab=verzeichnis&nurSchicht=1`, nur bei laufendem Event): zeigt nur Spiele, für die heute mindestens ein Erklärbär angemeldet ist — dieselbe Menge wie der Gäste-Filter „Erklärbär vorhanden“. Die Badge je Spiel zeigt dann `anwesend/gesamt` (z. B. `2/4`), ohne Event nur die Gesamtzahl.
+
+**Event-Test** (#742):
+Admin-Schalter im Event-Betrieb: das neueste Event (ohne Entwurf) gilt **in diesem Browser** als laufend — für Verleih, Ludothek-Filter und Gast-Sicht. Kein DB-Feld, sondern Cookie `event-test=<eventId>` (Spiegel in `localStorage`, überlebt Logout); das Cookie wird geräumt, wenn der Schalter ausgeht oder das Event gelöscht wurde. Banner „Event-Test aktiv“ auf allen Seiten. Wirkt nur auf die Zeit-/Event-Auflösung (`isEventRunning`, `findCurrentEvent`), nie auf Rechte. Schreibende Aktionen erzeugen echte `EventLoan`s des Test-Events.
+
+**Betriebsfenster** (#737):
+30 Tage vor Beginn bis 14 Tage nach Ende des Events (ohne Ende: nach Beginn). Nur darin bezieht sich der Event-Betrieb auf ein Event (Packen, Umlagern, Aufräumen, Auswertung, Bring&Buy-Ankündigung). Verleih, Gast-Aktionen und Anwesenheit bleiben streng an das **laufende** Event gebunden.
 
 **EventLoan**:
 Eine personenfreie Schnellleihe an einen Event-Gast: Exemplar (Verein oder privat), Event, Zeitpunkt raus/rein und wer es gebucht hat — **kein** Gast, keine Person. Bewusst getrennt von `GameHolding` (Standort-/Besitzhistorie): die Leihe ändert weder Einheit noch Zustand des Exemplars. „Offen" heißt `returnedAt` leer; je Exemplar gibt es höchstens eine offene Zeile. Ein offenes Exemplar gilt für Gäste und im Ludothek-Filter als nicht verfügbar, bleibt aber „im Raum".
@@ -225,7 +240,7 @@ Eine `EventLoan` mit Dauer unter 3 Minuten ist eine Korrekturbuchung (Fehlscan):
 Fortlaufende, vereinsweit eindeutige Nummer eines privaten Exemplars (`PrivateGameCollectionEntry.privateInventoryNumber`). Wird beim ersten Import vergeben, bleibt beim BGG-Re-Import über den Titel (`boardGameId`/BGG-ID) erhalten und verschwindet, wenn der Titel aus der privaten Sammlung verschwindet; eine freie Nummer wird nie wiederverwendet. Eingabe und Scan akzeptieren `pinv-12`, `pinv12` und Groß-/Kleinschreibung; gespeichert wird nie die Zeichenkette, sondern die Entry-Id (Fremdschlüssel).
 
 **Event-Einheit**:
-Die `StorageUnit` (Art EVENT), unter der die Spiele eines Events „im Raum" liegen. Gehört per `eventId` zum Event (nicht per Code), entsteht automatisch, sobald das Event den Entwurf verlässt und noch nicht beendet ist, und wird nach Eventbeginn aufgeräumt, sobald im ganzen Baum kein Spiel mehr liegt (gelöscht, bei vorhandener Historie stillgelegt). Spiele und Boxen kommen per Scanner-Modus „Übergeben" hin und zurück.
+Die `StorageUnit` (Art EVENT), unter der die Spiele eines Events „im Raum" liegen. Gehört per `eventId` zum Event (nicht per Code); Code ist ein fortlaufender Box-Code `OM-BOX-nnnn` (gemeinsamer Zähler mit Boxen, per Scan wie jede Box auflösbar), Label `<Titel> · <Datum>`. Entsteht automatisch, sobald das Event den Entwurf verlässt und noch nicht beendet ist, und wird nach Eventbeginn aufgeräumt, sobald im ganzen Baum kein Spiel mehr liegt (gelöscht, bei vorhandener Historie stillgelegt). Spiele und Boxen kommen per Scanner-Modus „Übergeben" hin und zurück.
 
 **Erklärbär**:
 Ein Meeple mit einem dauerhaften Profil aus Spielen (Bezug auf echte `BoardGame`-Einträge) und je Spiel einer Erfahrungsstufe. Getrennt davon meldet er sich pro Event einfach als anwesend an; erst die Kombination aus Profil und Event-Anwesenheit ergibt „heute hier erklärbar".
@@ -274,7 +289,7 @@ Ein Titel, den ein Mitglied privat besitzt und nicht im Vereinsbestand geführt 
 _Avoid_: Exemplar für Privatbesitz (Privatbesitz hat kein `GameCopy`), manueller Eintrag ohne BGG-Sync (bewusst nicht vorgesehen)
 
 **Private Event-Ausleihe** (`PrivateEventLoan`, #122):
-Ein Mitglied gibt einen Titel aus der eigenen `PrivateGameCollectionEntry` explizit für ein bestimmtes Event zur Ausleihe frei — die Event-Anmeldung (z. B. als Erklärbär) allein reicht dafür nicht. Bewusst kein `GameCopy`-Klon: kein Standort, keine `GameHolding`-Kette, keine Zustandsverwaltung — nur drei Zustände (angeboten/ausgeliehen/zurückgegeben). Ausgabe/Rückgabe läuft über dieselbe Ausleihe-Schicht-Berechtigung wie beim Vereinsbestand (`/ausleihe`, siehe #121). Haftungsfragen bei Verlust/Schaden sind bewusst nicht Teil dieses Modells, siehe #277.
+Ein Mitglied gibt einen Titel aus der eigenen `PrivateGameCollectionEntry` explizit für ein bestimmtes Event zur Ausleihe frei — die Event-Anmeldung (z. B. als Erklärbär) allein reicht dafür nicht. Bewusst kein `GameCopy`-Klon: kein Standort, keine `GameHolding`-Kette, keine Zustandsverwaltung — nur drei Zustände (angeboten/ausgeliehen/zurückgegeben). Ausgabe/Rückgabe läuft im Event-Betrieb (Tab „Private Spiele“, `event:games` dauerhaft oder über eine Helferrolle, #745) — die frühere schichtgebundene Seite `/ausleihe` (#121) gibt es nicht mehr. Haftungsfragen bei Verlust/Schaden sind bewusst nicht Teil dieses Modells, siehe #277.
 _Avoid_: `GameHolding` (das ist Vereinsbestand-Nachverfolgung mit Standort), `PrivateGameCollectionEntry` (das ist der Besitz-Eintrag selbst, nicht die Event-Freigabe)
 
 ### Newsletter

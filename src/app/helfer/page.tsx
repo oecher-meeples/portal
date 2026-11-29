@@ -1,4 +1,5 @@
 import { requireMember } from "@/lib/auth/session";
+import { hasEventPermission } from "@/lib/events/event-permission";
 import { computeDayShiftBounds } from "@/lib/events/helfer-days";
 import { MINUTES_PER_DAY, minutesSinceMidnight } from "@/lib/utils/time-of-day";
 import { findOwnVisibleShiftBookings } from "@/lib/events/own-bookings";
@@ -6,7 +7,7 @@ import { prisma } from "@/lib/utils/prisma";
 import { signedBlobUrl } from "@/lib/utils/blob-access";
 import {
   findUpcomingEventsVisibleToMembers,
-  isEventRunningAt,
+  isEventRunning,
 } from "@/lib/events/upcoming";
 import {
   HelferView,
@@ -20,7 +21,7 @@ import type {
 } from "@/components/feature/helfer/helper-availability-form";
 
 export default async function HelferPage() {
-  const { meeple } = await requireMember();
+  const { user, meeple } = await requireMember();
 
   const events = await findUpcomingEventsVisibleToMembers({
     id: true,
@@ -119,17 +120,24 @@ export default async function HelferPage() {
     dayRolesByDayId[day.id] = [...rolesById.values()];
   }
 
-  const eventGroups: HelferEventGroup[] = events.map((event) => ({
-    id: event.id,
-    title: event.title,
-    startsAt: event.startsAt.toISOString(),
-    endsAt: event.endsAt?.toISOString() ?? null,
-    location: event.location,
-    days: daysByEventId[event.id] ?? [],
-    isAttendingAsExplainer: attendingEventIds.has(event.id),
-    // #338: An-/Abmelde-Banner nur bei laufendem Event zeigen.
-    isCurrentlyRunning: isEventRunningAt(event),
-  }));
+  const who = { userId: user.id, meepleId: meeple.id };
+  const eventGroups: HelferEventGroup[] = await Promise.all(
+    events.map(async (event) => ({
+      id: event.id,
+      title: event.title,
+      startsAt: event.startsAt.toISOString(),
+      endsAt: event.endsAt?.toISOString() ?? null,
+      location: event.location,
+      days: daysByEventId[event.id] ?? [],
+      isAttendingAsExplainer: attendingEventIds.has(event.id),
+      // #338: An-/Abmelde-Banner nur bei laufendem Event zeigen.
+      isCurrentlyRunning: await isEventRunning(event),
+      // #740: Anmelden nur mit `event:explainer` (dauerhaft oder Helferrolle).
+      canMarkAttendance:
+        (await isEventRunning(event)) &&
+        (await hasEventPermission(who, "event:explainer", event.id)),
+    })),
+  );
 
   const assignedShifts: HelferShiftRow[] = ownBookings.map((booking) => ({
     id: booking.shiftId,

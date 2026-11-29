@@ -3,16 +3,25 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
+let testEventId: string | null = null;
+vi.mock("@/lib/events/event-test-server", () => ({
+  readEventTestEventId: async () => testEventId,
+  findEventTestEvent: async () =>
+    testEventId ? { id: testEventId, title: "Test" } : null,
+}));
+
 const {
   findUpcomingEvents,
   findUpcomingEventsVisibleToMembers,
   findUpcomingBringAndBuyEvents,
-  findCurrentOrLastEvent,
+  isEventInOperationWindow,
   findOpenHelperRequestEvent,
   hasOpenHelperRequest,
   isBringAndBuyMarketOpen,
   isEventCurrentlyRunning,
+  isEventRunning,
   isEventRunningAt,
+  findCurrentEvent,
   resolveSelectedEventId,
 } = await import("./upcoming");
 
@@ -105,7 +114,7 @@ describe("isEventCurrentlyRunning", () => {
 
     expect(prismaMock.event.findFirst).toHaveBeenCalledWith({
       where: { id: "event-1" },
-      select: { startsAt: true, endsAt: true },
+      select: { id: true, startsAt: true, endsAt: true },
     });
   });
 });
@@ -379,42 +388,79 @@ describe("resolveSelectedEventId", () => {
   });
 });
 
-describe("findCurrentOrLastEvent (#720)", () => {
-  const event = (id: string) => ({
-    id,
-    title: id,
-    startsAt: new Date(),
-    endsAt: null,
+const NOW_W = new Date("2027-05-10T12:00:00Z");
+const daysFromNow = (days: number, extraMs = 0) =>
+  new Date(NOW_W.getTime() + days * 86_400_000 + extraMs);
+
+describe("isEventInOperationWindow (#737)", () => {
+  it("opens exactly 30 days before the start", () => {
+    const at = (days: number, extraMs = 0) => ({
+      startsAt: daysFromNow(days, extraMs),
+      endsAt: daysFromNow(days + 1),
+    });
+    expect(isEventInOperationWindow(at(30), NOW_W)).toBe(true);
+    expect(isEventInOperationWindow(at(30, 1), NOW_W)).toBe(false);
+    expect(isEventInOperationWindow(at(31), NOW_W)).toBe(false);
   });
 
-  it("returns the running event without a second lookup", async () => {
-    const current = event("e1");
-    prismaMock.event.findFirst.mockResolvedValueOnce(current as never);
-
-    expect(await findCurrentOrLastEvent()).toBe(current);
-    expect(prismaMock.event.findFirst).toHaveBeenCalledTimes(1);
+  it("closes 14 days after the end", () => {
+    const endedDaysAgo = (days: number, extraMs = 0) => ({
+      startsAt: daysFromNow(-days - 1),
+      endsAt: daysFromNow(-days, extraMs),
+    });
+    expect(isEventInOperationWindow(endedDaysAgo(14), NOW_W)).toBe(true);
+    expect(isEventInOperationWindow(endedDaysAgo(14, -1), NOW_W)).toBe(false);
+    expect(isEventInOperationWindow(endedDaysAgo(15), NOW_W)).toBe(false);
   });
 
-  it("falls back to the most recently ended non-draft event", async () => {
-    const last = event("e0");
-    prismaMock.event.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce(last as never);
-
-    expect(await findCurrentOrLastEvent()).toBe(last);
-    expect(prismaMock.event.findFirst).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        where: {
-          endsAt: { lt: expect.any(Date) },
-          visibility: { not: "DRAFT" },
-        },
-        orderBy: { endsAt: "desc" },
-      }),
-    );
+  it("uses the start as end when there is no end date", () => {
+    const base = (days: number) => ({
+      startsAt: daysFromNow(days),
+      endsAt: null,
+    });
+    expect(isEventInOperationWindow(base(-14), NOW_W)).toBe(true);
+    expect(isEventInOperationWindow(base(-15), NOW_W)).toBe(false);
   });
 
-  it("returns null when there never was an event", async () => {
-    prismaMock.event.findFirst.mockResolvedValue(null);
-    expect(await findCurrentOrLastEvent()).toBeNull();
+  it("stays stricter than running for loans", () => {
+    const upcoming = { startsAt: daysFromNow(10), endsAt: daysFromNow(11) };
+    expect(isEventInOperationWindow(upcoming, NOW_W)).toBe(true);
+    expect(isEventRunningAt(upcoming, NOW_W)).toBe(false);
+  });
+});
+
+describe("Event-Test-Flag (#742)", () => {
+  const past = {
+    id: "e-old",
+    startsAt: new Date("2020-01-01T10:00:00Z"),
+    endsAt: new Date("2020-01-01T12:00:00Z"),
+  };
+
+  afterEach(() => {
+    testEventId = null;
+  });
+
+  it("treats the flagged event as running although it is not", async () => {
+    expect(await isEventRunning(past)).toBe(false);
+    testEventId = "e-old";
+    expect(await isEventRunning(past)).toBe(true);
+  });
+
+  it("does not affect other events", async () => {
+    testEventId = "other";
+    expect(await isEventRunning(past)).toBe(false);
+  });
+
+  it("makes isEventCurrentlyRunning true for the flagged event", async () => {
+    testEventId = "e-old";
+    prismaMock.event.findFirst.mockResolvedValue(past as never);
+    expect(await isEventCurrentlyRunning("e-old")).toBe(true);
+  });
+
+  it("findCurrentEvent returns the flagged event without a time query", async () => {
+    testEventId = "e-old";
+    prismaMock.event.findFirst.mockClear();
+    expect(await findCurrentEvent()).toEqual({ id: "e-old" });
+    expect(prismaMock.event.findFirst).not.toHaveBeenCalled();
   });
 });

@@ -2,8 +2,9 @@ import { cache } from "react";
 import { prisma } from "@/lib/utils/prisma";
 import {
   findUpcomingEventsVisibleToMembers,
-  isEventRunningAt,
+  isEventRunning,
 } from "@/lib/events/upcoming";
+import { hasEventPermissionForMeeple } from "@/lib/events/event-rights";
 import type { AutomatedNotificationDefinition } from "@/lib/notifications/registry";
 
 /**
@@ -27,21 +28,37 @@ export const findPendingExplainerAttendanceEvent = cache(
     if (explainerGameCount === 0) return null;
 
     const now = new Date();
-    const running = events.filter((event) => isEventRunningAt(event, now));
+    const running = (
+      await Promise.all(
+        events.map(async (event) =>
+          (await isEventRunning(event, now)) ? event : null,
+        ),
+      )
+    ).filter((event) => event !== null);
     if (running.length === 0) return null;
 
+    const permitted: typeof running = [];
+    for (const event of running) {
+      if (
+        await hasEventPermissionForMeeple(meepleId, "event:explainer", event.id)
+      ) {
+        permitted.push(event);
+      }
+    }
+    if (permitted.length === 0) return null;
+
     const attending = await prisma.explainerAttendance.findMany({
-      where: { meepleId, eventId: { in: running.map((event) => event.id) } },
+      where: { meepleId, eventId: { in: permitted.map((event) => event.id) } },
       select: { eventId: true },
     });
     const attendingIds = new Set(attending.map((row) => row.eventId));
-    const pending = running.find((event) => !attendingIds.has(event.id));
+    const pending = permitted.find((event) => !attendingIds.has(event.id));
     return pending ? { id: pending.id, title: pending.title } : null;
   },
 );
 
-/** Automatisierte Notification (#338 über #339): erinnert Erklärbären bei
- * laufendem Event an die tägliche Anmeldung — der Reset um 05:00 Uhr
+/** Automatisierte Notification (#338 über #339): erinnert Erklärbären mit Recht
+ * `event:explainer` bei laufendem Event an die tägliche Anmeldung — der Reset um 05:00 Uhr
  * (`attendance-cleanup.ts`) lässt sie am nächsten Eventtag wieder
  * erscheinen. `temporary`: weggeklickt kommt sie nach 18 h zurück. */
 export const EXPLAINER_ATTENDANCE_REMINDER: AutomatedNotificationDefinition = {
