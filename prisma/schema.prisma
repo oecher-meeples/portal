@@ -425,6 +425,8 @@ model Meeple {
   deletionRequests            DeletionRequest[]            @relation("DeletionRequestMeeple")
   privateEventLoansOffered    PrivateEventLoan[]           @relation("PrivateEventLoanOwner")
   privateEventLoansIssued     PrivateEventLoan[]           @relation("PrivateEventLoanIssuedBy")
+  eventLoansIssued            EventLoan[]                  @relation("EventLoanIssuedBy")
+  eventLoansReturned          EventLoan[]                  @relation("EventLoanReturnedBy")
   newsletterSubscription      NewsletterSubscriber?
   member                      Member?
 
@@ -1019,6 +1021,7 @@ model BoardGame {
   marketListings           MarketListing[]
   alternateNames           BoardGameAlternateName[]     @relation("BoardGameAlternateNames")
   privateEventLoans        PrivateEventLoan[]
+  eventLoans               EventLoan[]
   contributors             BoardGameContributor[]
   tags                     BoardGameTag[]
   versions                 BoardGameVersion[]
@@ -1224,10 +1227,11 @@ model GameCopy {
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
-  boardGame BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
-  version   BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
-  holdings  GameHolding[]
-  checks    GameCopyCheck[]
+  boardGame  BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
+  version    BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  holdings   GameHolding[]
+  checks     GameCopyCheck[]
+  eventLoans EventLoan[]
 
   @@index([boardGameId])
   @@index([versionId])
@@ -1307,22 +1311,26 @@ model MarketListing {
 /// demo (step 12) — not a real BGG sync, see the plan's BGG-blocked note.
 /// References the shared title (BoardGame); no GameCopy exists for private ownership.
 model PrivateGameCollectionEntry {
-  id          String   @id @default(cuid())
-  meepleId    String
-  boardGameId String
+  id                     String   @id @default(cuid())
+  meepleId               String
+  boardGameId            String
   /// Optionale Edition dieses Privateintrags — ohne Version bleiben Verlag
   /// und Sprache leer.
-  versionId   String?
-  syncedAt    DateTime
+  versionId              String?
+  syncedAt               DateTime
   /// Persönliche BGG-Bewertung (`stats.rating`), `null` wenn unbewertet.
-  rating      Float?
+  rating                 Float?
   /// BGG-Collection-Status-Flags dieses Titels (nur die zwei, die die
   /// Übersicht anzeigt — andere Stati werden beim Sync ignoriert).
-  forTrade    Boolean  @default(false)
+  forTrade               Boolean  @default(false)
+  /// Vereinsweit eindeutige Nummer für private Exemplare (`pinv-<Nr>`), bleibt
+  /// beim BGG-Re-Import über die `boardGameId` erhalten.
+  privateInventoryNumber Int      @unique @default(autoincrement())
 
-  meeple    Meeple            @relation("PrivateGameCollectionEntryMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
-  boardGame BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
-  version   BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  eventLoans EventLoan[]
+  meeple     Meeple            @relation("PrivateGameCollectionEntryMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
+  boardGame  BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
+  version    BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
   @@unique([meepleId, boardGameId])
   @@index([meepleId])
@@ -1358,9 +1366,12 @@ model StorageUnit {
   /// Kategorie tragen.
   category       ShelfCategory?
   retiredAt      DateTime?
+  /// Gesetzt bei der automatisch verwalteten Event-Einheit (#718).
+  eventId        String?         @unique
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
+  event                 Event?                 @relation(fields: [eventId], references: [id], onDelete: SetNull)
   parentUnit            StorageUnit?           @relation("StorageUnitTree", fields: [parentUnitId], references: [id], onDelete: SetNull)
   childUnits            StorageUnit[]          @relation("StorageUnitTree")
   keeper                Meeple?                @relation("StorageUnitKeeper", fields: [keeperMeepleId], references: [id], onDelete: SetNull)
@@ -1465,6 +1476,8 @@ model Event {
   fleaMarketExternalSellers FleaMarketExternalSeller[]
   fleaMarketCarts           FleaMarketCart[]
   privateEventLoans         PrivateEventLoan[]
+  eventLoans                EventLoan[]
+  storageUnit               StorageUnit?
 
   @@map("events")
 }
@@ -1644,7 +1657,7 @@ model ShiftBooking {
   slotIndex   Int?
   createdAt   DateTime  @default(now())
 
-  shift  Shift  @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  shift  Shift   @relation(fields: [shiftId], references: [id], onDelete: Cascade)
   meeple Meeple? @relation("ShiftBookingMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
   guest  Guest?  @relation(fields: [guestId], references: [id], onDelete: Cascade)
 
@@ -1929,4 +1942,31 @@ model PageView {
 
   @@index([createdAt])
   @@map("page_views")
+}
+
+/// Personenfreier Schnellverleih an Event-Gäste (#721), getrennt von
+/// `GameHolding`. Genau eins von `gameCopyId`/`privateEntryId` (CHECK im SQL).
+model EventLoan {
+  id                 String    @id @default(cuid())
+  eventId            String
+  boardGameId        String
+  gameCopyId         String?
+  privateEntryId     String?
+  issuedAt           DateTime  @default(now())
+  returnedAt         DateTime?
+  issuedByMeepleId   String
+  returnedByMeepleId String?
+
+  event        Event                       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  boardGame    BoardGame                   @relation(fields: [boardGameId], references: [id], onDelete: Cascade)
+  gameCopy     GameCopy?                   @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
+  privateEntry PrivateGameCollectionEntry? @relation(fields: [privateEntryId], references: [id], onDelete: SetNull)
+  issuedBy     Meeple                      @relation("EventLoanIssuedBy", fields: [issuedByMeepleId], references: [id], onDelete: Restrict)
+  returnedBy   Meeple?                     @relation("EventLoanReturnedBy", fields: [returnedByMeepleId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, returnedAt])
+  @@index([boardGameId])
+  @@index([gameCopyId])
+  @@index([privateEntryId])
+  @@map("event_loans")
 }
