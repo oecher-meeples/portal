@@ -1,6 +1,7 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
+import { cardVariants } from "@/components/ui/card";
 import { CoverMedia } from "@/components/ui/cover-media";
 import { useAction } from "@/components/ui/use-action";
 import { ExplainerLevelPicker } from "@/components/entities/explainer-level-picker";
@@ -17,7 +18,8 @@ export function ExplainerGameRow({ game }: { game: Row }) {
   return (
     <li
       className={cn(
-        "bg-card flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-center sm:gap-4",
+        cardVariants({ size: "sm" }),
+        "gap-2 p-3 sm:flex-row sm:items-center sm:gap-4",
         game.isExpansion && "ml-4 sm:ml-8",
       )}
     >
