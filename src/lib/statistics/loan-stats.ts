@@ -1,14 +1,8 @@
-import type { HoldingOrigin } from "@prisma/client";
-
-const LOAN_ORIGINS: HoldingOrigin[] = ["LOAN", "HANDOVER"];
-
-export type LoanStatsHolding = {
-  boardGameId: string;
-  origin: HoldingOrigin;
-  startedAt: Date;
+export type LoanStatsBoardGame = {
+  id: string;
+  title: string;
+  loanCount: number;
 };
-
-export type LoanStatsBoardGame = { id: string; title: string };
 
 export type MostBorrowedGame = {
   boardGameId: string;
@@ -17,29 +11,20 @@ export type MostBorrowedGame = {
 };
 
 /**
- * Anonymised: counts only, no meeple references. Ties break stably by title.
+ * Anonymised: counts only, no meeple references. Liest die Zähler
+ * `BoardGame.loanCount` (#602), nicht die Roh-Aufenthalte. Ties break stably
+ * by title.
  */
 export function mostBorrowedGames(
-  holdings: LoanStatsHolding[],
   boardGames: LoanStatsBoardGame[],
   limit = 10,
 ): MostBorrowedGame[] {
-  const titleById = new Map(boardGames.map((g) => [g.id, g.title]));
-  const countByGameId = new Map<string, number>();
-
-  for (const holding of holdings) {
-    if (!LOAN_ORIGINS.includes(holding.origin)) continue;
-    countByGameId.set(
-      holding.boardGameId,
-      (countByGameId.get(holding.boardGameId) ?? 0) + 1,
-    );
-  }
-
-  return [...countByGameId.entries()]
-    .map(([boardGameId, count]) => ({
-      boardGameId,
-      title: titleById.get(boardGameId) ?? boardGameId,
-      count,
+  return boardGames
+    .filter((game) => game.loanCount > 0)
+    .map((game) => ({
+      boardGameId: game.id,
+      title: game.title,
+      count: game.loanCount,
     }))
     .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title))
     .slice(0, limit);
@@ -47,16 +32,15 @@ export function mostBorrowedGames(
 
 export type WeekdayCount = { weekday: number; count: number };
 
-/** Histogram over `startedAt.getDay()` (0 = Sunday … 6 = Saturday), always 7 entries. */
+/** Summe über `BoardGame.loansByWeekday` (0 = Sunday … 6 = Saturday), always 7 entries. */
 export function mostActiveLoanWeekdays(
-  holdings: LoanStatsHolding[],
+  boardGames: { loansByWeekday: number[] }[],
 ): WeekdayCount[] {
   const counts = new Array(7).fill(0);
-
-  for (const holding of holdings) {
-    if (!LOAN_ORIGINS.includes(holding.origin)) continue;
-    counts[holding.startedAt.getDay()] += 1;
+  for (const game of boardGames) {
+    game.loansByWeekday.forEach((n, weekday) => {
+      if (weekday < 7) counts[weekday] += n;
+    });
   }
-
   return counts.map((count, weekday) => ({ weekday, count }));
 }

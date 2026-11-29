@@ -171,7 +171,7 @@ Eine Aufbewahrungseinheit steht bei einem Meeple. Die enthaltenen Spiele sind da
 _Avoid_: Ausleihe eines Kartons, Karton-Verleih, Besitz
 
 **Ausleihe**:
-Ein Spiel ist bei einem Meeple statt an einem Karton-Standort. Jede Entnahme aus einem Karton ist eine Ausleihe — auch durch den Meeple, bei dem der Karton eingelagert ist. Es gibt keine Leihfrist.
+Ein Spiel ist bei einem Meeple statt an einem Karton-Standort. Jede Entnahme aus einem Karton ist eine Ausleihe — auch durch den Meeple, bei dem der Karton eingelagert ist. Es gibt keine Leihfrist. **Ausleih-Zähler (#602):** Jede Ausleihe (`LOAN`/`HANDOVER` an ein Vereinsmitglied) zählt `BoardGame.loanCount`, `lastLoanedAt`, `loansByWeekday` (Europe/Berlin) und `Member.loanCount` hoch (`recordLoan()`); die Statistik liest nur diese Zähler. Der Jahreswechsel-Cron löscht abgeschlossene Aufenthalte, die vor mehr als einem Jahr endeten — die Zähler bleiben.
 _Avoid_: Verleih, Borrow als Vorgang, Reservierung
 
 **Weitergabe**:
