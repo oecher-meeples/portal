@@ -71,6 +71,7 @@ export function GameDetailView({
   forTrade,
   createLfgAction,
   marketListingAction,
+  eventLoanAction,
   traitTexts,
   selectedCopy,
   selectedCopyId,
@@ -120,6 +121,8 @@ export function GameDetailView({
    * `createLfgAction`, hält diesen Titel von `components/feature/markt`
    * isoliert (#278). */
   marketListingAction?: GameTitleAction;
+  /** „Herausgeben"/„Zurücknehmen" des Event-Betriebs (#725) — nur mit `event:games`, laufendem Event und Exemplar im Raum. */
+  eventLoanAction?: GameTitleAction;
   /** Admin-editierbare Anzeige-Texte je gesetztem Trait (#487-Konzept) — für
    * alle (auch Gäste) geladen, analog `game.traits` selbst. */
   traitTexts?: Partial<Record<BoardGameTrait, BoardGameTraitTextData>>;
@@ -150,6 +153,7 @@ export function GameDetailView({
     },
     createLfgAction,
     marketListingAction,
+    eventLoanAction,
     bggUrl && {
       key: "bgg",
       label: "Auf BoardGameGeek ansehen",

@@ -55,13 +55,17 @@ export function useEventLoanIssue(
     target: EventLoanTarget,
     onConflict?: EventLoanConflictResolution,
   ) {
-    return run(async () => {
+    let failure: string | undefined;
+    const ok = await run(async () => {
       const result: EventLoanActionResult = await issueEventLoanAction(
         eventId,
         target,
         onConflict,
       );
-      if ("error" in result) return { error: result.error };
+      if ("error" in result) {
+        failure = result.error;
+        return { error: result.error };
+      }
       if ("conflict" in result) {
         setState({
           step: "conflict",
@@ -77,6 +81,7 @@ export function useEventLoanIssue(
       setState({ step: "idle" });
       options?.onIssued?.(result.title);
     });
+    return ok ? { success: true as const } : { error: failure ?? "Fehler." };
   }
 
   /** Titel-Scan: Auswahl aus freien Vereins- und freigegebenen privaten Exemplaren. */
