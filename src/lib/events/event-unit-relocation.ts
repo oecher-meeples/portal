@@ -70,7 +70,7 @@ export async function previewDirectEventGamesMove(eventId: string) {
  * Bucht alle Exemplare, die **direkt** in der Event-Einheit liegen, nach
  * „Unsortiert" (#718). Boxen/Regale samt Inhalt bleiben unberührt, Exemplare
  * mit offener `EventLoan` werden übersprungen und gemeldet. Das Aufräumen der
- * Event-Einheit übernimmt der Hook in `closeAndOpen`.
+ * Event-Einheit ist eine bewusste Admin-Aktion (#757).
  */
 export async function moveDirectEventGamesToUnsortiert({
   eventId,

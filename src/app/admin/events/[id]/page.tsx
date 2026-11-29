@@ -1,3 +1,5 @@
+import { eventUnitCleanupBlockedReason } from "@/lib/ludothek/event-unit-cleanup";
+import { listEventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
 import { requireAdminPermission } from "@/lib/auth/session";
@@ -46,7 +48,7 @@ export default async function AdminEventDetailPage({
   await requireAdminPermission("events:manage");
   const { id } = await params;
 
-  const [event, shelves, helperRoles] = await Promise.all([
+  const [event, helperRoles] = await Promise.all([
     prisma.event.findUnique({
       where: { id },
       include: {
@@ -92,15 +94,7 @@ export default async function AdminEventDetailPage({
             },
           },
         },
-        shelfAssignments: {
-          include: { unit: { select: { id: true, label: true } } },
-        },
       },
-    }),
-    prisma.storageUnit.findMany({
-      where: { kind: "SHELF", retiredAt: null },
-      orderBy: { label: "asc" },
-      select: { id: true, label: true },
     }),
     prisma.helperRole.findMany({
       orderBy: { name: "asc" },
@@ -191,18 +185,6 @@ export default async function AdminEventDetailPage({
       ),
     ]),
   );
-
-  const assignedShelfIds = new Set(
-    event.shelfAssignments.map((assignment) => assignment.unit.id),
-  );
-  const assignedShelves = event.shelfAssignments.map((assignment) => ({
-    id: assignment.unit.id,
-    label: assignment.unit.label,
-  }));
-  const availableShelves = shelves.filter(
-    (shelf) => !assignedShelfIds.has(shelf.id),
-  );
-
   const helperOverview = buildHelperOverview(
     event.days.flatMap((day) =>
       day.availabilities.map((availability) => ({
@@ -228,6 +210,19 @@ export default async function AdminEventDetailPage({
     new Map(helperRoles.map((role) => [role.id, role.name])),
   );
 
+  const gamesTree = event.hasClubGames
+    ? await listEventUnitTree(event.id)
+    : null;
+  const gamesCleanupBlockedReason = gamesTree
+    ? eventUnitCleanupBlockedReason(
+        event,
+        [gamesTree.root, ...gamesTree.attached].reduce(
+          (sum, unit) => sum + unit.copyCount,
+          0,
+        ),
+      )
+    : null;
+
   return (
     <EventDetailView
       eventId={event.id}
@@ -237,14 +232,15 @@ export default async function AdminEventDetailPage({
       eventLocation={event.location}
       eventHelperPhase={event.helperPhase}
       eventVisibility={event.visibility}
+      eventHasClubGames={event.hasClubGames}
+      gamesTree={gamesTree}
+      gamesCleanupBlockedReason={gamesCleanupBlockedReason}
       days={days}
       shifts={shifts}
       helperRoles={helperRoles}
       helperOverview={helperOverview}
       pool={pool}
       bookingsByDay={bookingsByDay}
-      assignedShelves={assignedShelves}
-      availableShelves={availableShelves}
     />
   );
 }

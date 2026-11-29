@@ -38,6 +38,7 @@ const EVENT = {
   location: "Vereinsheim",
   helperPhase: "PLANNING" as const,
   visibility: "DRAFT" as const,
+  hasClubGames: false,
 };
 
 describe("Stammdaten: Event-Daten (#680)", () => {

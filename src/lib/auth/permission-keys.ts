@@ -54,7 +54,7 @@ export const PERMISSIONS = [
   {
     key: "events:manage",
     description:
-      "Events, Schichten und Regal-Zuordnungen verwalten, Flohmarkt-Artikel freigeben/Kasse bedienen außerhalb einer Kasse-Schicht",
+      "Events, Schichten und die Event-Einheit verwalten, Flohmarkt-Artikel freigeben/Kasse bedienen außerhalb einer Kasse-Schicht",
   },
   {
     key: "event:games",

@@ -17,10 +17,6 @@ import {
   type ShiftRow,
 } from "@/components/feature/admin-events/shift-table-section";
 import {
-  ShelfAssignmentSection,
-  type ShelfOption,
-} from "@/components/feature/admin-events/shelf-assignment-section";
-import {
   EventDayTimeForm,
   type EditableEventDay,
 } from "@/components/feature/admin-events/event-day-time-form";
@@ -29,6 +25,8 @@ import type { PlanShift, PlanBooking } from "@/lib/events/shift-plan-types";
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
 import { HelperOverviewSection } from "@/components/feature/admin-events/helper-overview-section";
 import type { HelperOverviewGroup } from "@/lib/events/helper-overview";
+import { GamesSection } from "@/components/feature/admin-events/games-section";
+import type { EventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { PageContainer } from "@/components/ui/page-container";
 
 export type { ShiftRow };
@@ -41,14 +39,15 @@ export function EventDetailView({
   eventLocation,
   eventHelperPhase,
   eventVisibility,
+  eventHasClubGames,
+  gamesTree,
+  gamesCleanupBlockedReason,
   days,
   shifts,
   helperRoles,
   helperOverview,
   pool,
   bookingsByDay,
-  assignedShelves,
-  availableShelves,
 }: {
   eventId: string;
   eventTitle: string;
@@ -57,14 +56,15 @@ export function EventDetailView({
   eventLocation: string | null;
   eventHelperPhase: HelperPhase;
   eventVisibility: EventVisibility;
+  eventHasClubGames: boolean;
+  gamesTree: EventUnitTree | null;
+  gamesCleanupBlockedReason: string | null;
   days: EditableEventDay[];
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
   helperOverview: HelperOverviewGroup[];
   pool: Record<string, PoolMeeple[]>;
   bookingsByDay: Record<string, PlanBooking[]>;
-  assignedShelves: ShelfOption[];
-  availableShelves: ShelfOption[];
 }) {
   const planShifts: PlanShift[] = shifts.map((shift) => ({
     id: shift.id,
@@ -89,7 +89,7 @@ export function EventDetailView({
           Werte zeigt. */}
       <Accordion
         multiple
-        defaultValue={["stammdaten", "schichten", "schichtplan"]}
+        defaultValue={["stammdaten", "schichten", "schichtplan", "spiele"]}
         className="flex flex-col gap-3"
       >
         <AccordionItem
@@ -109,6 +109,7 @@ export function EventDetailView({
                 location: eventLocation,
                 helperPhase: eventHelperPhase,
                 visibility: eventVisibility,
+                hasClubGames: eventHasClubGames,
               }}
               days={days}
             />
@@ -178,13 +179,25 @@ export function EventDetailView({
             />
           </AccordionPanel>
         </AccordionItem>
-      </Accordion>
 
-      <ShelfAssignmentSection
-        eventId={eventId}
-        assignedShelves={assignedShelves}
-        availableShelves={availableShelves}
-      />
+        {eventHasClubGames && (
+          <AccordionItem
+            value="spiele"
+            className={cn(cardVariants({ size: "flush" }), "px-4")}
+          >
+            <AccordionTrigger className="font-serif text-lg font-bold hover:no-underline">
+              Spiele
+            </AccordionTrigger>
+            <AccordionPanel>
+              <GamesSection
+                eventId={eventId}
+                tree={gamesTree}
+                cleanupBlockedReason={gamesCleanupBlockedReason}
+              />
+            </AccordionPanel>
+          </AccordionItem>
+        )}
+      </Accordion>
     </PageContainer>
   );
 }
