@@ -143,3 +143,19 @@ export async function loadEventStats(eventId: string) {
     ),
   };
 }
+
+/** Früheste vorhergesagte Rückkehr unter den offen verliehenen Exemplaren (#722) — `null` ohne Vorhersage. */
+export async function findNextReturnAt(
+  eventId: string,
+  gameCopyIds: string[],
+): Promise<Date | null> {
+  const open = await prisma.eventLoan.findMany({
+    where: { eventId, returnedAt: null, gameCopyId: { in: gameCopyIds } },
+    select: { id: true, boardGameId: true, issuedAt: true },
+  });
+  const predictions = await predictOpenLoanReturns(open);
+  const times = [...predictions.values()].flatMap((at) => (at ? [at] : []));
+  return times.length > 0
+    ? new Date(Math.min(...times.map((at) => at.getTime())))
+    : null;
+}
