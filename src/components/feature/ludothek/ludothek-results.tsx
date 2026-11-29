@@ -190,8 +190,10 @@ export const LudothekResults = memo(function LudothekResults({
     }
 
     return (
+      // auto-fill statt auto-fit: ein einzelner Treffer bleibt Spaltenbreite
+      // und wird nicht auf die volle Breite aufgezogen.
       <div
-        className="grid grid-cols-[repeat(auto-fit,minmax(var(--ludothek-card-min-width,220px),1fr))] gap-4"
+        className="grid grid-cols-[repeat(auto-fill,minmax(var(--ludothek-card-min-width,220px),1fr))] gap-4"
         style={
           cardMinWidth
             ? ({

@@ -23,11 +23,13 @@ const TABS = [
   { label: "Ersatzteillager", value: "ersatzteile" },
 ] as const;
 
-// `auto-fit`/`minmax` statt fester `sm:`/`lg:`-Spaltenzahl: die Karten
+// `auto-fill`/`minmax` statt fester `sm:`/`lg:`-Spaltenzahl: die Karten
 // bleiben lesbar breit und die Spaltenzahl wächst von selbst mit, statt auf
 // sehr großen Displays bei 3 Spalten zu verharren (Feedback aus der Praxis).
+// `auto-fill` (nicht `auto-fit`): leere Spuren bleiben bestehen, sodass ein
+// einzelner Treffer nicht auf die volle Breite aufgezogen wird.
 const LISTING_GRID_CLASS =
-  "grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-4";
+  "grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-4";
 
 export function MarktBrowser({
   listings,
