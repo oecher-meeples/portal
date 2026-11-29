@@ -118,16 +118,15 @@ export async function updateEvent(id: string, input: EventInput) {
 export async function deleteEvent(id: string) {
   await requireActionPermission("events:manage");
 
-  const [shiftCount, shelfAssignmentCount, itemCount] = await Promise.all([
+  const [shiftCount, itemCount] = await Promise.all([
     prisma.shift.count({ where: { eventId: id } }),
-    prisma.eventShelfAssignment.count({ where: { eventId: id } }),
     prisma.fleaMarketItem.count({ where: { eventId: id } }),
   ]);
 
-  if (shiftCount > 0 || shelfAssignmentCount > 0 || itemCount > 0) {
+  if (shiftCount > 0 || itemCount > 0) {
     return {
       error:
-        "Dieses Event hat noch Schichten, Regal-Zuordnungen oder Flohmarkt-Artikel — erst diese entfernen.",
+        "Dieses Event hat noch Schichten oder Flohmarkt-Artikel — erst diese entfernen.",
     };
   }
 

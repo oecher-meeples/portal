@@ -17,10 +17,6 @@ import {
   type ShiftRow,
 } from "@/components/feature/admin-events/shift-table-section";
 import {
-  ShelfAssignmentSection,
-  type ShelfOption,
-} from "@/components/feature/admin-events/shelf-assignment-section";
-import {
   EventDayTimeForm,
   type EditableEventDay,
 } from "@/components/feature/admin-events/event-day-time-form";
@@ -47,8 +43,6 @@ export function EventDetailView({
   helperOverview,
   pool,
   bookingsByDay,
-  assignedShelves,
-  availableShelves,
 }: {
   eventId: string;
   eventTitle: string;
@@ -63,8 +57,6 @@ export function EventDetailView({
   helperOverview: HelperOverviewGroup[];
   pool: Record<string, PoolMeeple[]>;
   bookingsByDay: Record<string, PlanBooking[]>;
-  assignedShelves: ShelfOption[];
-  availableShelves: ShelfOption[];
 }) {
   const planShifts: PlanShift[] = shifts.map((shift) => ({
     id: shift.id,
@@ -179,12 +171,6 @@ export function EventDetailView({
           </AccordionPanel>
         </AccordionItem>
       </Accordion>
-
-      <ShelfAssignmentSection
-        eventId={eventId}
-        assignedShelves={assignedShelves}
-        availableShelves={availableShelves}
-      />
     </PageContainer>
   );
 }

@@ -253,32 +253,29 @@ describe("updateEvent", () => {
 describe("deleteEvent", () => {
   it("rejects deleting an event that still has shifts", async () => {
     prismaMock.shift.count.mockResolvedValue(1);
-    prismaMock.eventShelfAssignment.count.mockResolvedValue(0);
     prismaMock.fleaMarketItem.count.mockResolvedValue(0);
 
     const result = await deleteEvent("event-1");
 
     expect(result).toEqual({
       error:
-        "Dieses Event hat noch Schichten, Regal-Zuordnungen oder Flohmarkt-Artikel — erst diese entfernen.",
+        "Dieses Event hat noch Schichten oder Flohmarkt-Artikel — erst diese entfernen.",
     });
     expect(prismaMock.event.delete).not.toHaveBeenCalled();
   });
 
-  it("rejects deleting an event that still has shelf assignments or flea market items", async () => {
+  it("rejects deleting an event that still has flea market items", async () => {
     prismaMock.shift.count.mockResolvedValue(0);
-    prismaMock.eventShelfAssignment.count.mockResolvedValue(1);
-    prismaMock.fleaMarketItem.count.mockResolvedValue(0);
+    prismaMock.fleaMarketItem.count.mockResolvedValue(1);
 
     const result = await deleteEvent("event-1");
 
-    expect(result.error).toMatch(/Schichten, Regal-Zuordnungen/);
+    expect(result.error).toMatch(/Flohmarkt-Artikel/);
     expect(prismaMock.event.delete).not.toHaveBeenCalled();
   });
 
   it("deletes an event without any dependents", async () => {
     prismaMock.shift.count.mockResolvedValue(0);
-    prismaMock.eventShelfAssignment.count.mockResolvedValue(0);
     prismaMock.fleaMarketItem.count.mockResolvedValue(0);
     prismaMock.event.delete.mockResolvedValue({} as never);
 
