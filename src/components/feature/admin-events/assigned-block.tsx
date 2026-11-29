@@ -256,11 +256,16 @@ export function AssignedBlock({
         gridRow: `${displayStart} / ${displayEnd}`,
       }}
     >
-      {confirmed && <Check className="absolute top-0.5 right-0.5 size-3" />}
+      {confirmed && !focused && (
+        <Check className="absolute top-0.5 right-0.5 size-3" />
+      )}
       {outsideAvailability && (
         <CircleAlert
           aria-label={outsideHint}
-          className="absolute top-0.5 right-4 size-3.5 text-red-600"
+          className={cn(
+            "absolute top-0.5 size-3.5 text-red-600",
+            focused ? "right-6" : "right-4",
+          )}
         />
       )}
       {tooLong && (
@@ -291,9 +296,9 @@ export function AssignedBlock({
               pointerEvent.stopPropagation();
               onUnassign(booking);
             }}
-            className="bg-background/80 hover:bg-destructive hover:text-destructive-foreground absolute top-0.5 left-0.5 flex size-3.5 items-center justify-center rounded-full"
+            className="bg-background/80 hover:bg-destructive hover:text-destructive-foreground absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full"
           >
-            <X className="size-2.5" />
+            <X className="size-3.5" />
           </button>
         </>
       )}
