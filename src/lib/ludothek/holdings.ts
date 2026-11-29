@@ -5,7 +5,6 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { recordLoan } from "@/lib/ludothek/loan-counters";
-import { cleanupEventUnitAfterLeave } from "@/lib/ludothek/event-unit-lifecycle";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
 import {
   GameDeinventarisedError,
@@ -117,7 +116,6 @@ export async function closeAndOpen(
       at: now,
     });
   }
-  await cleanupEventUnitAfterLeave(tx, previous.unitId, recordedByMeepleId);
   return created;
 }
 
@@ -444,15 +442,13 @@ export async function moveStorageUnit({
   locationNote?: string | null;
 }) {
   return prisma.$transaction(async (tx) => {
-    const unit = await requireOpenUnit(tx, unitId);
-    const moved = await applyUnitMove(tx, unitId, {
+    await requireOpenUnit(tx, unitId);
+    return applyUnitMove(tx, unitId, {
       recordedByMeepleId,
       keeperMeepleId,
       parentUnitId,
       locationNote,
     });
-    await cleanupEventUnitAfterLeave(tx, unit.parentUnitId, recordedByMeepleId);
-    return moved;
   });
 }
 
