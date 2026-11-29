@@ -82,7 +82,7 @@ export function GameCopyQuickActions({
   return (
     <section
       aria-label="Ausgewähltes Exemplar"
-      className="border-primary/40 bg-primary/5 flex flex-col gap-3 rounded-lg border p-4"
+      className="border-foreground/30 bg-primary/10 flex flex-col gap-3 rounded-lg border p-4"
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">

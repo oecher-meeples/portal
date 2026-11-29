@@ -163,7 +163,7 @@ export function DropColumn({
       aria-label={title}
       className={cn(
         "bg-muted/40 flex min-h-24 flex-col gap-2 rounded-lg p-2 transition-colors",
-        isOver && "bg-primary/10 ring-primary ring-2",
+        isOver && "bg-primary/10 ring-foreground ring-2",
         className,
       )}
     >

@@ -112,7 +112,7 @@ export function MonthCalendar({
                 enabled && "font-semibold",
                 !enabled && "text-muted-foreground",
                 isSelected && "bg-primary text-primary-foreground",
-                isToday && !isSelected && "ring-primary ring-1",
+                isToday && !isSelected && "ring-foreground ring-1",
                 isDimmed && "opacity-35",
               )}
             >

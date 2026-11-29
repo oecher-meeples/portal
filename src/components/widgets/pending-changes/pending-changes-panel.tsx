@@ -145,7 +145,7 @@ export function PendingChangesPanel({
                 #{change.memberNumber}{" "}
                 <Link
                   href={`/profil/${change.memberSlug}`}
-                  className="hover:text-primary underline underline-offset-2"
+                  className="decoration-primary underline decoration-2 underline-offset-4"
                 >
                   {change.memberDisplayName}
                 </Link>

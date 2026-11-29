@@ -217,7 +217,7 @@ export function ShiftTableSection({
                             {fillLevel.hasGap && (
                               <span title="Lücke">
                                 <AlertTriangle
-                                  className="size-4 text-amber-600"
+                                  className="size-4 text-amber-700"
                                   aria-label="Lücke"
                                 />
                               </span>

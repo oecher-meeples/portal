@@ -24,7 +24,7 @@ export function OpenLfgPostsCard({
           <li key={post.id} className="flex flex-col gap-0.5 py-2.5">
             <Link
               href={`/lfg/${post.id}`}
-              className="hover:text-primary font-medium"
+              className="hover:brand-underline font-medium"
             >
               {post.title}
             </Link>

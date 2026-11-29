@@ -10,6 +10,7 @@ import {
   type Tier,
 } from "@/lib/utils/nav-config";
 import { cn } from "@/lib/utils/cn";
+import { NAV_ACTIVE_ITEM } from "./nav-active";
 
 /** Persistiert, ob der Meeple die auf `md`–`lg` sonst nur bei Hover/Fokus
  * ausklappende Sidebar (#336) dauerhaft in voller Breite fixiert hat.
@@ -77,7 +78,7 @@ export function Sidebar({
         onClick={onTogglePinned}
         className={cn(
           "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground mb-2 flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors xl:hidden",
-          pinned && "bg-sidebar-primary/15 text-sidebar-foreground",
+          pinned && `${NAV_ACTIVE_ITEM} text-sidebar-foreground`,
         )}
       >
         <PinIcon className="size-4 shrink-0" />
@@ -137,7 +138,7 @@ export function Sidebar({
                       className={cn(
                         "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
                         active
-                          ? "bg-sidebar-primary/15 text-sidebar-foreground"
+                          ? `${NAV_ACTIVE_ITEM} text-sidebar-foreground`
                           : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
                       )}
                     >

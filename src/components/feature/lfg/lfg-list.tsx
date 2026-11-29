@@ -31,7 +31,7 @@ export function LfgList({ posts }: { posts: LfgPostSummary[] }) {
               <div>
                 <Link
                   href={`/lfg/${post.id}`}
-                  className="hover:text-primary font-serif text-lg font-semibold"
+                  className="hover:brand-underline font-serif text-lg font-semibold"
                 >
                   {post.title}
                 </Link>

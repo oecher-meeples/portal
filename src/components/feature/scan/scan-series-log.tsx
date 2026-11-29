@@ -189,10 +189,7 @@ export function ScanSeriesLog({
           >
             <span>{entry.text}</span>
             {entry.href && (
-              <Link
-                href={entry.href}
-                className="text-primary shrink-0 text-xs hover:underline"
-              >
+              <Link href={entry.href} className="link-brand shrink-0 text-xs">
                 Zum Exemplar →
               </Link>
             )}

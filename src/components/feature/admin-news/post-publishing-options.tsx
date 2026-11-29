@@ -103,7 +103,7 @@ export function PostPublishingOptions({
                 event.target.value as NewsletterCategory,
               )
             }
-            className="border-primary bg-background h-9 w-fit rounded-md border-2 px-3 text-sm"
+            className="border-foreground bg-background h-9 w-fit rounded-md border-2 px-3 text-sm"
           >
             {NEWSLETTER_CATEGORIES.map((category) => (
               <option key={category} value={category}>

@@ -271,7 +271,7 @@ export function AdminMitgliederView({
       )}
 
       {withOpenHoldings.length > 0 && (
-        <Card className={cn(isDecemberOrLater && "border-amber-500/50")}>
+        <Card className={cn(isDecemberOrLater && "border-amber-600")}>
           <CardTitle>Kündigungen mit offenen Beständen</CardTitle>
           <ul className="flex flex-col divide-y text-sm">
             {withOpenHoldings.map((m) => (

@@ -249,7 +249,7 @@ export function AssignedBlock({
         "focus-visible:ring-ring relative m-0.5 cursor-grab rounded px-1.5 py-1 text-xs font-medium outline-none focus-visible:ring-2",
         helperColorClass(booking.helperId),
         !confirmed && "border-foreground/50 border-2 border-dashed",
-        tooLong && "ring-2 ring-amber-500",
+        tooLong && "ring-2 ring-amber-600",
       )}
       style={{
         gridColumn: columnStart + displaySlot,
@@ -264,7 +264,7 @@ export function AssignedBlock({
         />
       )}
       {tooLong && (
-        <TriangleAlert className="absolute right-0.5 bottom-0.5 size-3 text-amber-500" />
+        <TriangleAlert className="absolute right-0.5 bottom-0.5 size-3 text-amber-700" />
       )}
       {booking.displayName}
       {focused && (

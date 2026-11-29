@@ -35,7 +35,7 @@ export async function PostDetailView({ item, canEdit }: PostDetailViewProps) {
               href={item.instagramPostUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 text-xs hover:underline"
+              className="text-muted-foreground hover:brand-underline inline-flex items-center gap-1 text-xs"
             >
               <Share2 className="size-3.5" />
               Auch auf Instagram

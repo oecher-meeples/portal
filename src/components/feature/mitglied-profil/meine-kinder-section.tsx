@@ -38,10 +38,7 @@ export function MeineKinderSection({
               // — kein ContactDialog möglich, aber ein Profil unter
               // `/profil/<slug>` gibt es trotzdem (Member existiert ohne
               // Meeple, siehe ADR 0013).
-              <Link
-                href={`/profil/${child.slug}`}
-                className="text-primary underline underline-offset-2"
-              >
+              <Link href={`/profil/${child.slug}`} className="link-brand">
                 {child.displayName}
               </Link>
             )}

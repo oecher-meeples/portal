@@ -192,7 +192,7 @@ export function InviteForm({
             href={mailtoHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary text-sm hover:underline"
+            className="link-brand text-sm"
           >
             Im Mailprogramm öffnen
           </a>

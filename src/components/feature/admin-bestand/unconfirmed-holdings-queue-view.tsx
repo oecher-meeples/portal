@@ -40,7 +40,7 @@ export function UnconfirmedHoldingsQueueView({
               <span>
                 <Link
                   href={`/ludothek/${row.boardGameSlug}`}
-                  className="hover:text-primary font-medium"
+                  className="hover:brand-underline font-medium"
                 >
                   {row.gameTitle}
                 </Link>{" "}

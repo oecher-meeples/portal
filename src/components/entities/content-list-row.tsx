@@ -71,7 +71,7 @@ export function ContentListRow({
           as="h3"
           className={cn(
             "col-span-2 row-start-2 font-semibold",
-            clickable && "group-hover:text-primary",
+            clickable && "group-hover:brand-underline",
           )}
         >
           {item.title}

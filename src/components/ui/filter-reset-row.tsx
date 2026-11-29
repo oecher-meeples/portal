@@ -13,11 +13,7 @@ export function FilterResetRow({
       <span className="text-muted-foreground">
         Gefiltert auf <strong className="text-foreground">{value}</strong>
       </span>
-      <button
-        type="button"
-        onClick={onReset}
-        className="text-primary shrink-0 hover:underline"
-      >
+      <button type="button" onClick={onReset} className="link-brand shrink-0">
         Alle anzeigen
       </button>
     </div>

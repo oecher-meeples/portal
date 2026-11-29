@@ -1,3 +1,5 @@
+import { EYEBROW_CLASS, ICON_BADGE_CLASS } from "@/components/ui/icon-badge";
+import { cn } from "@/lib/utils/cn";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
 import Image from "next/image";
@@ -20,9 +22,7 @@ export function HomeView({ events, posts, gameCount }: HomeViewProps) {
   return (
     <PageContainer className="gap-10">
       <section className="flex flex-col gap-2">
-        <p className="text-primary text-xs font-semibold tracking-wider uppercase">
-          Willkommen bei den Oecher Meeples
-        </p>
+        <p className={EYEBROW_CLASS}>Willkommen bei den Oecher Meeples</p>
         <PageTitle>Der Brettspielverein für Aachen und Umgebung</PageTitle>
         <p className="text-muted-foreground max-w-2xl">
           Spielen, leihen, treffen. Von Kennerspiel bis Familienabend – bei uns
@@ -66,14 +66,11 @@ export function HomeView({ events, posts, gameCount }: HomeViewProps) {
           <Card className="flex-1">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Calendar className="text-primary size-4" />
+                <Calendar className={cn(ICON_BADGE_CLASS, "size-4")} />
                 Nächste Termine
               </CardTitle>
               <CardAction>
-                <Link
-                  href="/news"
-                  className="text-primary text-sm hover:underline"
-                >
+                <Link href="/news" className="link-brand text-sm">
                   Kalender
                 </Link>
               </CardAction>
@@ -120,7 +117,7 @@ export function HomeView({ events, posts, gameCount }: HomeViewProps) {
       <section className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="font-serif text-xl font-bold">Aus dem Newsroom</h2>
-          <Link href="/news" className="text-primary text-sm hover:underline">
+          <Link href="/news" className="link-brand text-sm">
             Alle Beiträge →
           </Link>
         </div>

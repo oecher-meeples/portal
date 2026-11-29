@@ -54,7 +54,7 @@ export function FileField({
       <div
         className={cn(
           "flex items-center gap-2 rounded-md",
-          isDragOver && "ring-primary ring-2 ring-offset-2",
+          isDragOver && "ring-foreground ring-2 ring-offset-2",
         )}
         onDragOver={(event) => {
           if (disabled) return;

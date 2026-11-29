@@ -136,7 +136,7 @@ export function DashboardView({
               Vereinsspiele/-einheiten — bitte rechtzeitig zurückgeben:{" "}
               <Link
                 href={`/ludothek?bei=${meepleId}&ausgeliehen=1`}
-                className="text-primary font-medium hover:underline"
+                className="link-brand font-medium"
               >
                 zur Ludothek-Rückgabe
               </Link>
@@ -233,10 +233,7 @@ export function DashboardView({
           {/* #209: /dashboard/kalender entfernt (News-Konsolidierung) — /news
            * deckt Öffentlich+Intern bereits über die "Nur interne
            * anzeigen"-Checkbox ab. */}
-          <Link
-            href="/news"
-            className="text-primary w-fit text-sm hover:underline"
-          >
+          <Link href="/news" className="link-brand w-fit text-sm">
             Zum Vereinskalender →
           </Link>
         </Card>
@@ -268,10 +265,7 @@ export function DashboardView({
                   className="flex items-center justify-between gap-3 py-2.5"
                 >
                   <span>{holding.gameTitle} — Rückgabe: jetzt einlagern</span>
-                  <Link
-                    href="/scan"
-                    className="text-primary text-sm hover:underline"
-                  >
+                  <Link href="/scan" className="link-brand text-sm">
                     Zum Scan →
                   </Link>
                 </li>

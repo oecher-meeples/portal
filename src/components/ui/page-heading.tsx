@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { PageTitle } from "@/components/ui/page-title";
+import { EYEBROW_CLASS } from "@/components/ui/icon-badge";
 
 export function PageHeading({
   eyebrow,
@@ -29,9 +30,7 @@ export function PageHeading({
          * verfügbare Breite einnimmt — sonst hat justify-between weiter
          * unten keinen Raum, um `action` an den rechten Rand zu schieben. */}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <p className="text-primary text-xs font-semibold tracking-wider uppercase">
-            {eyebrow}
-          </p>
+          <p className={EYEBROW_CLASS}>{eyebrow}</p>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <PageTitle>{title}</PageTitle>
             {action}

@@ -50,7 +50,7 @@ export function IssueList({ issues }: { issues: ImportIssue[] }) {
   );
 }
 
-const CHECK_CLASS = "accent-primary size-4 shrink-0";
+const CHECK_CLASS = "accent-foreground size-4 shrink-0";
 
 /** E-Mail eines Erwachsenen (#611): Hüter der gemeinsamen Adresse wählen,
  * sonst eigene Adresse oder „Erstmal leer lassen", dazu ggf. die

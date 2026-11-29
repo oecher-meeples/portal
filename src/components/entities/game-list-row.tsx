@@ -89,7 +89,7 @@ export function GameListRow({
         </CardCornerOverlay>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <h3 className="group-hover:text-primary truncate font-serif text-lg leading-snug font-semibold">
+        <h3 className="group-hover:brand-underline truncate font-serif text-lg leading-snug font-semibold">
           {game.title}
           <EditionFlag languages={game.editionLanguages} className="ml-1.5" />
           <CopyCountSuffix copyCount={game.copyCount} />

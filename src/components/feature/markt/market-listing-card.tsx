@@ -43,11 +43,11 @@ export function MarketListingCard({
         <div className="flex items-start justify-between gap-2">
           <Link
             href={`/markt/${listing.id}`}
-            className="hover:text-primary font-serif font-semibold"
+            className="hover:brand-underline font-serif font-semibold"
           >
             {listing.title}
           </Link>
-          <span className="text-primary shrink-0 font-serif font-bold">
+          <span className="text-foreground shrink-0 font-serif font-bold">
             {listing.priceEuros} €
           </span>
         </div>

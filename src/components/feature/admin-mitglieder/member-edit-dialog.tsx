@@ -94,7 +94,7 @@ export function MemberEditDialog({
         <div className="flex flex-col gap-4">
           <Link
             href={`/profil/${member.slug}`}
-            className="text-primary w-fit text-sm underline underline-offset-2"
+            className="link-brand w-fit text-sm"
           >
             Volle Profilseite öffnen
           </Link>
