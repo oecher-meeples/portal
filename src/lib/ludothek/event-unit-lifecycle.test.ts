@@ -9,6 +9,7 @@ const {
   cleanupEventUnitIfEmpty,
   cleanupEventUnitAfterLeave,
   deleteRetiredEventUnitsWithoutHistory,
+  eventUnitHasGames,
 } = await import("./event-unit-lifecycle");
 
 const NOW = new Date("2027-05-10T12:00:00Z");
@@ -103,12 +104,24 @@ describe("ensureEventUnit (#273, #718, #738)", () => {
   });
 });
 
-describe("syncEventUnit (#718)", () => {
+describe("syncEventUnit (#718, #755)", () => {
   const base = {
     ...EVENT,
     startsAt: new Date("2027-05-20T00:00:00Z"),
     endsAt: null as Date | null,
+    hasClubGames: true,
   };
+
+  it("creates nothing without the club games flag", async () => {
+    expect(
+      await syncEventUnit(
+        { ...base, hasClubGames: false, visibility: "PUBLIC" },
+        NOW,
+      ),
+    ).toBeNull();
+    expect(prismaMock.storageUnit.findUnique).not.toHaveBeenCalled();
+    expect(prismaMock.storageUnit.create).not.toHaveBeenCalled();
+  });
 
   it("creates nothing for a draft", async () => {
     expect(
@@ -314,6 +327,42 @@ describe("deleteRetiredEventUnitsWithoutHistory (#718)", () => {
         retiredAt: { not: null },
         holdings: { none: {} },
       },
+    });
+  });
+});
+
+describe("eventUnitHasGames (#755)", () => {
+  it("is false without an event unit", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    expect(await eventUnitHasGames("e", tx)).toEqual({
+      hasGames: false,
+      unitId: null,
+    });
+  });
+
+  it("counts open holdings in the unit and its child units", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: "unit-event",
+    } as never);
+    prismaMock.storageUnit.findMany
+      .mockResolvedValueOnce([{ id: "shelf" }] as never)
+      .mockResolvedValue([]);
+    prismaMock.gameHolding.count.mockResolvedValue(2);
+
+    expect(await eventUnitHasGames("e", tx)).toEqual({
+      hasGames: true,
+      unitId: "unit-event",
+    });
+    expect(prismaMock.gameHolding.count).toHaveBeenCalledWith({
+      where: { unitId: { in: ["unit-event", "shelf"] }, endedAt: null },
+    });
+  });
+
+  it("is false for an empty tree", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({ id: "u" } as never);
+    expect(await eventUnitHasGames("e", tx)).toEqual({
+      hasGames: false,
+      unitId: "u",
     });
   });
 });

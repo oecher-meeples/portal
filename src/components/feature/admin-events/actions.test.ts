@@ -10,8 +10,10 @@ vi.mock("@/lib/auth/action-guards", async () =>
 );
 
 const syncEventUnitMock = vi.fn();
+const eventUnitHasGamesMock = vi.fn();
 vi.mock("@/lib/ludothek/event-unit-lifecycle", () => ({
   syncEventUnit: (...args: unknown[]) => syncEventUnitMock(...args),
+  eventUnitHasGames: (...args: unknown[]) => eventUnitHasGamesMock(...args),
 }));
 
 const requirePermissionMock = vi.fn();
@@ -45,6 +47,90 @@ describe("without the events:manage permission", () => {
     expect(prismaMock.event.create).not.toHaveBeenCalled();
     expect(prismaMock.event.update).not.toHaveBeenCalled();
     expect(prismaMock.event.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("hasClubGames flag (#755)", () => {
+  it("defaults to false on create and passes the flag on update", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.create.mockResolvedValue({ id: "e", slug: "s" } as never);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await createEvent(VALID_INPUT);
+    expect(prismaMock.event.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ hasClubGames: false }),
+    });
+
+    await updateEvent("e", { ...VALID_INPUT, hasClubGames: true });
+    expect(prismaMock.event.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ hasClubGames: true }),
+      }),
+    );
+  });
+
+  it("leaves the flag untouched on update when not given", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await updateEvent("e", VALID_INPUT);
+
+    const { data } = prismaMock.event.update.mock.calls.at(-1)![0] as {
+      data: Record<string, unknown>;
+    };
+    expect(data).not.toHaveProperty("hasClubGames");
+  });
+});
+
+describe("disabling hasClubGames (#755)", () => {
+  it("is rejected while games are in the event unit tree", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: true,
+    } as never);
+    eventUnitHasGamesMock.mockResolvedValue({
+      hasGames: true,
+      unitId: "unit-event",
+    });
+
+    const result = await updateEvent("e", {
+      ...VALID_INPUT,
+      hasClubGames: false,
+    });
+
+    expect(result).toMatchObject({
+      error: expect.stringContaining("umgelagert"),
+      moveGamesHref: "/scan?modus=uebergeben&ziel=unit-event",
+    });
+    expect(prismaMock.event.update).not.toHaveBeenCalled();
+  });
+
+  it("is allowed when the event unit tree is empty", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: true,
+    } as never);
+    eventUnitHasGamesMock.mockResolvedValue({ hasGames: false, unitId: "u" });
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    const result = await updateEvent("e", {
+      ...VALID_INPUT,
+      hasClubGames: false,
+    });
+
+    expect(result).toEqual({ success: true });
+  });
+
+  it("does not check games when the flag was already off", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: false,
+    } as never);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await updateEvent("e", { ...VALID_INPUT, hasClubGames: false });
+
+    expect(eventUnitHasGamesMock).not.toHaveBeenCalled();
   });
 });
 

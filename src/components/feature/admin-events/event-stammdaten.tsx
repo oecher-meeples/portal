@@ -40,7 +40,7 @@ export function EventStammdaten({
         {/* key: nach dem Speichern + Refresh den Formularstand neu aus den
             frisch geladenen Stammdaten aufbauen. */}
         <EventMasterDataForm
-          key={`${event.title}|${event.startsAt}|${event.endsAt}|${event.location}|${event.visibility}|${event.helperPhase}`}
+          key={`${event.title}|${event.startsAt}|${event.endsAt}|${event.location}|${event.visibility}|${event.helperPhase}|${event.hasClubGames}`}
           event={event}
           editing={editing}
           onEditingChange={setEditing}

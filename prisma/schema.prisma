@@ -1464,6 +1464,9 @@ model Event {
   /// öffentlicher Termine-Seite (/news). Default DRAFT — ein Event wird erst
   /// nach bewusster Freigabe sichtbar, siehe lib/events/visibility.ts.
   visibility           EventVisibility @default(DRAFT)
+  /// „Vereinsspiele dabei“ (#755): nur dann bekommt das Event eine Event-Einheit
+  /// (Umlagerung, „im Raum“, Event-Verleih).
+  hasClubGames         Boolean         @default(false)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 

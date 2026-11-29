@@ -6,8 +6,12 @@ import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { uniqueSlug } from "@/lib/utils/slug";
 import { HELPER_PHASE_ORDER } from "@/lib/events/helper-phase";
+import { scannerModeHref } from "@/lib/ludothek/scanner-modes";
 import { enumerateEventDates, endOfUtcDay } from "@/lib/events/event-days";
-import { syncEventUnit } from "@/lib/ludothek/event-unit-lifecycle";
+import {
+  eventUnitHasGames,
+  syncEventUnit,
+} from "@/lib/ludothek/event-unit-lifecycle";
 
 export type EventInput = {
   title: string;
@@ -15,6 +19,8 @@ export type EventInput = {
   endsAt?: Date | null;
   location?: string | null;
   visibility?: EventVisibility;
+  /** „Vereinsspiele dabei“ (#755); `undefined` lässt den Wert beim Ändern unverändert. */
+  hasClubGames?: boolean;
 };
 
 /** Bring `EventDay` in sync with the (possibly changed) `startsAt`/`endsAt` range:
@@ -77,6 +83,7 @@ export async function createEvent(input: EventInput) {
       // setEventHelperPhase die Helfersichtbarkeit.
       helperPhase: "PLANNING",
       visibility: input.visibility ?? "DRAFT",
+      hasClubGames: input.hasClubGames ?? false,
     },
   });
   await syncEventDays(event.id, input);
@@ -94,6 +101,23 @@ export async function updateEvent(id: string, input: EventInput) {
     return { error: validationError };
   }
 
+  if (input.hasClubGames === false) {
+    const current = await prisma.event.findUnique({
+      where: { id },
+      select: { hasClubGames: true },
+    });
+    if (current?.hasClubGames) {
+      const { hasGames, unitId } = await eventUnitHasGames(id);
+      if (hasGames) {
+        return {
+          error:
+            "Vereinsspiele können nicht ausgeschaltet werden, solange noch Spiele in der Event-Einheit liegen. Die Spiele müssen zuerst umgelagert werden.",
+          moveGamesHref: unitId ? scannerModeHref("uebergeben", unitId) : null,
+        };
+      }
+    }
+  }
+
   const title = input.title.trim();
   const slug = await uniqueEventSlug(title, id);
 
@@ -106,6 +130,9 @@ export async function updateEvent(id: string, input: EventInput) {
       endsAt: input.endsAt ? endOfUtcDay(input.endsAt) : null,
       location: input.location || null,
       visibility: input.visibility ?? "DRAFT",
+      ...(input.hasClubGames === undefined
+        ? {}
+        : { hasClubGames: input.hasClubGames }),
     },
   });
   await syncEventDays(id, input);

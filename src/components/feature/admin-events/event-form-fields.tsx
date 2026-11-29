@@ -3,6 +3,8 @@
 import type { EventVisibility, HelperPhase } from "@prisma/client";
 import { Field, TextField } from "@/components/ui/field";
 import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { NativeSelect } from "@/components/ui/native-select";
 import { EVENT_VISIBILITY_LABELS } from "@/lib/events/visibility";
 import {
@@ -18,6 +20,7 @@ export type EditableEvent = {
   location: string | null;
   helperPhase: HelperPhase;
   visibility: EventVisibility;
+  hasClubGames: boolean;
 };
 
 /** Formularstand: Datumsfelder als "YYYY-MM-DD", leer = nicht gesetzt. */
@@ -28,6 +31,7 @@ export type EventFormValues = {
   location: string;
   visibility: EventVisibility;
   helperPhase: HelperPhase;
+  hasClubGames: boolean;
 };
 
 /** `date` inputs need "YYYY-MM-DD", an ISO string is longer. Beginn/Ende sind ein
@@ -44,6 +48,7 @@ export function eventFormValues(event?: EditableEvent): EventFormValues {
     location: event?.location ?? "",
     visibility: event?.visibility ?? "DRAFT",
     helperPhase: event?.helperPhase ?? "PLANNING",
+    hasClubGames: event?.hasClubGames ?? false,
   };
 }
 
@@ -135,6 +140,17 @@ export function EventFormFields({
               ))}
             </NativeSelect>
           </Field>
+          <div className="flex items-center gap-2">
+            <Switch
+              id={`${idPrefix}-club-games`}
+              checked={values.hasClubGames}
+              disabled={disabled}
+              onCheckedChange={(checked) => onChange({ hasClubGames: checked })}
+            />
+            <Label htmlFor={`${idPrefix}-club-games`}>
+              Vereinsspiele dabei
+            </Label>
+          </div>
         </>
       )}
     </>
