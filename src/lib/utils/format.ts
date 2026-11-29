@@ -144,8 +144,8 @@ export const EXPLAINER_EXPERIENCE_LEVEL_LABELS: Record<
   ExplainerExperienceLevel,
   string
 > = {
-  WITH_MANUAL: "Sehr sicher",
-  WITHOUT_MANUAL: "Ohne Anleitung",
+  WITH_MANUAL: "Mit Anleitung",
+  WITHOUT_MANUAL: "Sehr sicher",
   BY_HEART: "Im Schlaf",
 };
 
