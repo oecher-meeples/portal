@@ -15,6 +15,8 @@ import { prisma } from "@/lib/utils/prisma";
  * private und Vereinsspiele sind beide dasselbe `BoardGame`-Titelobjekt. */
 export type OwnPrivateCollectionEntry = {
   id: string;
+  /** Nummer des privaten Exemplars (`pinv-<Nr>`, #718). */
+  privateInventoryNumber: number;
   rating: number | null;
   forTrade: boolean;
   wantToPlay: boolean;
@@ -47,6 +49,7 @@ export async function getOwnPrivateCollection(
     orderBy: { boardGame: { title: "asc" } },
     select: {
       id: true,
+      privateInventoryNumber: true,
       rating: true,
       forTrade: true,
       boardGame: {

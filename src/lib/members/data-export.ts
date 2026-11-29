@@ -11,6 +11,7 @@ export const MEEPLE_RELATED_MODELS = [
   "Member",
   "BankDataAccessLog",
   "DeletionRequest",
+  "EventLoan",
   "ExplainerAttendance",
   "ExplainerGame",
   "FleaMarketItem",
@@ -125,6 +126,7 @@ export async function collectMeeplePersonalData(
     lfgPosts,
     marketListings,
     newsletterSubscription,
+    eventLoans,
     privateEventLoans,
     privateCollectionImportJobs,
     privateGameCollection,
@@ -203,6 +205,17 @@ export async function collectMeeplePersonalData(
     prisma.lfgPost.findMany({ where: { createdByMeepleId: meepleId } }),
     prisma.marketListing.findMany({ where: { sellerMeepleId: meepleId } }),
     prisma.newsletterSubscriber.findUnique({ where: { meepleId } }),
+    // #721: vom Meeple herausgegebene/zurückgenommene Event-Schnellleihen.
+    prisma.eventLoan.findMany({
+      where: {
+        OR: [{ issuedByMeepleId: meepleId }, { returnedByMeepleId: meepleId }],
+      },
+      orderBy: { issuedAt: "desc" },
+      include: {
+        event: { select: { title: true, startsAt: true } },
+        boardGame: { select: { title: true } },
+      },
+    }),
     // #122: eigene Freigaben als Eigentümer:in — bewusst nicht die Fälle, in
     // denen dieses Meeple als Ausleihe-Meeple ausgegeben hat (das ist eine
     // Vereinstätigkeit, kein personenbezogenes Datum über den Eigentümer).
@@ -269,6 +282,7 @@ export async function collectMeeplePersonalData(
       HelperAvailability: helperAvailabilities,
       Invite: invites,
       LfgAttachment: lfgAttachments,
+      EventLoan: eventLoans,
       LfgParticipant: lfgParticipations,
       LfgPost: lfgPosts,
       MarketListing: marketListings,

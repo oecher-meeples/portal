@@ -127,9 +127,9 @@ async function runWantToPlayImport(
  * `PrivateGameCollectionEntry`, nie `GameCopy`. Jeder Titel wird per BGG-ID
  * gegen den Katalog abgeglichen (`resolvePrivateTitle()`); ein neuer Titel
  * bekommt volle BGG-Metadaten, die gewählte Version samt Verlagen landet
- * ebenfalls im Katalog. Bestehende Einträge werden vor dem Import gelöscht
- * statt gemergt — Titel, die nicht mehr `owned=true` sind, sollen
- * verschwinden.
+ * ebenfalls im Katalog. Bestehende Einträge werden per `boardGameId`
+ * abgeglichen (Id und `privateInventoryNumber` bleiben erhalten, #718) —
+ * Titel, die nicht mehr `owned=true` sind, werden gelöscht.
  */
 async function runOwnedImport(
   meepleId: string,
@@ -143,21 +143,37 @@ async function runOwnedImport(
   }
 
   const syncedAt = new Date();
-  await prisma.privateGameCollectionEntry.deleteMany({ where: { meepleId } });
+  const resolved: {
+    boardGameId: string;
+    versionId: string | null;
+    rating: number | null;
+    forTrade: boolean;
+  }[] = [];
   for (const entry of entries) {
     const title = await resolvePrivateTitle(entry);
     const versionId = await resolvePrivateVersionId(title.id, entry);
-    await prisma.privateGameCollectionEntry.create({
-      data: {
-        meepleId,
-        boardGameId: title.id,
-        versionId,
-        syncedAt,
-        rating: entry.rating,
-        forTrade: entry.forTrade,
-      },
+    resolved.push({
+      boardGameId: title.id,
+      versionId,
+      rating: entry.rating,
+      forTrade: entry.forTrade,
     });
   }
+  await prisma.$transaction(async (tx) => {
+    for (const { boardGameId, ...fields } of resolved) {
+      await tx.privateGameCollectionEntry.upsert({
+        where: { meepleId_boardGameId: { meepleId, boardGameId } },
+        update: { ...fields, syncedAt },
+        create: { meepleId, boardGameId, ...fields, syncedAt },
+      });
+    }
+    await tx.privateGameCollectionEntry.deleteMany({
+      where: {
+        meepleId,
+        boardGameId: { notIn: resolved.map((r) => r.boardGameId) },
+      },
+    });
+  });
   await prisma.meeple.update({
     where: { id: meepleId },
     data: { privateCollectionSyncedAt: syncedAt },

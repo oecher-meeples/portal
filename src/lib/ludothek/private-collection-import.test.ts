@@ -88,6 +88,51 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+describe("runBggCollectionImport sync (#718)", () => {
+  it("upserts per boardGameId so id and inventory number survive a re-import", async () => {
+    fetchBggCollectionMock.mockResolvedValue([
+      { bggId: 13, title: "Catan", rating: 7.5, forTrade: true },
+    ]);
+    prismaMock.boardGame.findUnique.mockResolvedValue({
+      id: "game-1",
+      description: "Siedeln",
+      minPlayers: 3,
+      maxPlayers: 4,
+    } as never);
+
+    await runBggCollectionImport(MEEPLE);
+
+    expect(prismaMock.privateGameCollectionEntry.upsert).toHaveBeenCalledWith({
+      where: {
+        meepleId_boardGameId: { meepleId: "meeple-1", boardGameId: "game-1" },
+      },
+      update: {
+        versionId: null,
+        rating: 7.5,
+        forTrade: true,
+        syncedAt: expect.any(Date),
+      },
+      create: expect.objectContaining({
+        meepleId: "meeple-1",
+        boardGameId: "game-1",
+      }),
+    });
+    expect(prismaMock.privateGameCollectionEntry.create).not.toHaveBeenCalled();
+  });
+
+  it("deletes entries that are missing from the import", async () => {
+    fetchBggCollectionMock.mockResolvedValue([]);
+
+    await runBggCollectionImport(MEEPLE);
+
+    expect(
+      prismaMock.privateGameCollectionEntry.deleteMany,
+    ).toHaveBeenCalledWith({
+      where: { meepleId: "meeple-1", boardGameId: { notIn: [] } },
+    });
+  });
+});
+
 describe("runBggCollectionImport (#255, #632)", () => {
   it("surfaces a friendly error when the collection is unavailable", async () => {
     fetchBggCollectionMock.mockRejectedValue(
@@ -123,17 +168,21 @@ describe("runBggCollectionImport (#255, #632)", () => {
     expect(findOrCreateBoardGameTitleMock).not.toHaveBeenCalled();
     expect(
       prismaMock.privateGameCollectionEntry.deleteMany,
-    ).toHaveBeenCalledWith({ where: { meepleId: "meeple-1" } });
-    expect(prismaMock.privateGameCollectionEntry.create).toHaveBeenCalledWith({
-      data: {
-        meepleId: "meeple-1",
-        boardGameId: "game-1",
-        versionId: null,
-        syncedAt: expect.any(Date),
-        rating: 8,
-        forTrade: true,
-      },
+    ).toHaveBeenCalledWith({
+      where: { meepleId: "meeple-1", boardGameId: { notIn: ["game-1"] } },
     });
+    expect(prismaMock.privateGameCollectionEntry.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: {
+          meepleId: "meeple-1",
+          boardGameId: "game-1",
+          versionId: null,
+          syncedAt: expect.any(Date),
+          rating: 8,
+          forTrade: true,
+        },
+      }),
+    );
     expect(result).toEqual({ success: true, imported: 1 });
   });
 
@@ -164,16 +213,18 @@ describe("runBggCollectionImport (#255, #632)", () => {
         mechanics: ["Engine Building"],
       }),
     );
-    expect(prismaMock.privateGameCollectionEntry.create).toHaveBeenCalledWith({
-      data: {
-        meepleId: "meeple-1",
-        boardGameId: "game-2",
-        versionId: null,
-        syncedAt: expect.any(Date),
-        rating: null,
-        forTrade: false,
-      },
-    });
+    expect(prismaMock.privateGameCollectionEntry.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: {
+          meepleId: "meeple-1",
+          boardGameId: "game-2",
+          versionId: null,
+          syncedAt: expect.any(Date),
+          rating: null,
+          forTrade: false,
+        },
+      }),
+    );
     expect(result).toEqual({ success: true, imported: 1 });
   });
 
@@ -255,16 +306,18 @@ describe("runBggCollectionImport (#255, #632)", () => {
     const result = await runBggCollectionImport(MEEPLE);
 
     expect(prismaMock.boardGame.update).not.toHaveBeenCalled();
-    expect(prismaMock.privateGameCollectionEntry.create).toHaveBeenCalledWith({
-      data: {
-        meepleId: "meeple-1",
-        boardGameId: "game-3",
-        versionId: null,
-        syncedAt: expect.any(Date),
-        rating: null,
-        forTrade: false,
-      },
-    });
+    expect(prismaMock.privateGameCollectionEntry.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: {
+          meepleId: "meeple-1",
+          boardGameId: "game-3",
+          versionId: null,
+          syncedAt: expect.any(Date),
+          rating: null,
+          forTrade: false,
+        },
+      }),
+    );
     expect(result).toEqual({ success: true, imported: 1 });
   });
 
@@ -299,9 +352,12 @@ describe("runBggCollectionImport (#255, #632)", () => {
       "game-1",
       { fromBgg: version },
     );
-    expect(prismaMock.privateGameCollectionEntry.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ versionId: "version-1" }),
-    });
+    expect(prismaMock.privateGameCollectionEntry.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ versionId: "version-1" }),
+        update: expect.objectContaining({ versionId: "version-1" }),
+      }),
+    );
   });
 
   it("does not create a GameCopy for imported titles", async () => {
