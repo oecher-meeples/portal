@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { createEventShelf } from "@/components/feature/admin-events/games-actions";
 import { GamesCleanupDialog } from "@/components/feature/admin-events/games-cleanup-dialog";
@@ -80,7 +80,7 @@ export function GamesSection({
   tree: EventUnitTree | null;
   /** Warum Aufräumen noch nicht geht (#757), `null` = möglich. */
   cleanupBlockedReason?: string | null;
-  /** Weitere Schaltflächen, z. B. „Print shelf QR“ (#758). */
+  /** Weitere Schaltflächen neben den festen Aktionen. */
   actions?: ReactNode;
 }) {
   if (!tree) {
@@ -136,6 +136,12 @@ export function GamesSection({
       )}
       <div className="flex flex-wrap items-center gap-2">
         <CreateShelfDialog eventId={eventId} />
+        <Link
+          href={`/admin/events/${eventId}/regal-qr`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          Print shelf QR
+        </Link>
         {actions}
         <GamesCleanupDialog
           eventId={eventId}
