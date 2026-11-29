@@ -344,7 +344,7 @@ Spiele, deren Standort noch nie erfasst wurde, liegen in der Einheit „Unsortie
 
 ## 5. Events und Flohmarkt
 
-`Event` ist eigenständig und losgelöst vom öffentlichen/internen ICS-Kalender-Feed (siehe ADR 0004) — der Feed bleibt Ankündigung, das Event die Betriebsgrundlage für Schichten, Erklärbären und Flohmarkt-Artikel. „Beim Event" ist kein eigener Aufenthalts-Zieltyp, sondern die Event-Einheit (`StorageUnit.eventId`): Spiele in ihrem Baum gelten im Gäste-Bereich als „im Raum" (Standort-Kette über `StorageUnit`-Vorfahren, siehe ADR 0005).
+`Event` ist eigenständig und losgelöst vom öffentlichen/internen ICS-Kalender-Feed (siehe ADR 0004) — der Feed bleibt Ankündigung, das Event die Betriebsgrundlage für Schichten, Erklärbären und Flohmarkt-Artikel. „Beim Event" ist kein eigener Aufenthalts-Zieltyp, sondern die Event-Einheit (`StorageUnit.eventId`): sie existiert nur bei gesetztem `Event.hasClubGames` („Vereinsspiele dabei“, #755; Ausschalten ist blockiert, solange Exemplare im Baum liegen). Spiele in ihrem Baum gelten im Gäste-Bereich als „im Raum" (Standort-Kette über `StorageUnit`-Vorfahren, siehe ADR 0005).
 
 Wer die Flohmarkt-Kasse bedienen oder Artikel freigeben darf, ergibt sich zur Laufzeit aus der Permission `events:manage` oder einer aktiven `ShiftBooking` für eine `KASSE`-Schicht des jeweiligen Events — nicht aus einer eigenen dauerhaften Permission (siehe ADR 0006, `src/lib/events/shift-rights.ts`).
 
@@ -359,6 +359,7 @@ erDiagram
         String location
         HelperPhase helperPhase
         String visibility "PUBLIC, INTERNAL, DRAFT"
+        Boolean hasClubGames "Vereinsspiele dabei"
     }
 
     HelperRole {

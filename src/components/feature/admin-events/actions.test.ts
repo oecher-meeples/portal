@@ -10,8 +10,10 @@ vi.mock("@/lib/auth/action-guards", async () =>
 );
 
 const syncEventUnitMock = vi.fn();
+const eventUnitHasGamesMock = vi.fn();
 vi.mock("@/lib/ludothek/event-unit-lifecycle", () => ({
   syncEventUnit: (...args: unknown[]) => syncEventUnitMock(...args),
+  eventUnitHasGames: (...args: unknown[]) => eventUnitHasGamesMock(...args),
 }));
 
 const requirePermissionMock = vi.fn();
@@ -77,6 +79,58 @@ describe("hasClubGames flag (#755)", () => {
       data: Record<string, unknown>;
     };
     expect(data).not.toHaveProperty("hasClubGames");
+  });
+});
+
+describe("disabling hasClubGames (#755)", () => {
+  it("is rejected while games are in the event unit tree", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: true,
+    } as never);
+    eventUnitHasGamesMock.mockResolvedValue({
+      hasGames: true,
+      unitId: "unit-event",
+    });
+
+    const result = await updateEvent("e", {
+      ...VALID_INPUT,
+      hasClubGames: false,
+    });
+
+    expect(result).toMatchObject({
+      error: expect.stringContaining("umgelagert"),
+      moveGamesHref: "/scan?modus=uebergeben&ziel=unit-event",
+    });
+    expect(prismaMock.event.update).not.toHaveBeenCalled();
+  });
+
+  it("is allowed when the event unit tree is empty", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: true,
+    } as never);
+    eventUnitHasGamesMock.mockResolvedValue({ hasGames: false, unitId: "u" });
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    const result = await updateEvent("e", {
+      ...VALID_INPUT,
+      hasClubGames: false,
+    });
+
+    expect(result).toEqual({ success: true });
+  });
+
+  it("does not check games when the flag was already off", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: false,
+    } as never);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await updateEvent("e", { ...VALID_INPUT, hasClubGames: false });
+
+    expect(eventUnitHasGamesMock).not.toHaveBeenCalled();
   });
 });
 

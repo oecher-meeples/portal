@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { useAction } from "@/components/ui/use-action";
 import {
@@ -28,6 +29,7 @@ export function EventMasterDataForm({
   onEditingChange: (editing: boolean) => void;
 }) {
   const [values, setValues] = useState(eventFormValues(event));
+  const [moveGamesHref, setMoveGamesHref] = useState<string | null>(null);
   const { run, pending, error } = useAction({
     refresh: true,
     onSuccess: () => onEditingChange(false),
@@ -39,6 +41,7 @@ export function EventMasterDataForm({
   }
 
   function save() {
+    setMoveGamesHref(null);
     run(async () => {
       const result = await updateEvent(event.id, {
         title: values.title,
@@ -48,7 +51,11 @@ export function EventMasterDataForm({
         visibility: values.visibility,
         hasClubGames: values.hasClubGames,
       });
-      if ("error" in result) return result;
+      if ("error" in result) {
+        if ("moveGamesHref" in result)
+          setMoveGamesHref(result.moveGamesHref ?? null);
+        return result;
+      }
       if (values.helperPhase !== event.helperPhase) {
         return setEventHelperPhase(event.id, values.helperPhase);
       }
@@ -88,6 +95,11 @@ export function EventMasterDataForm({
         </div>
       )}
       {error && <p className="text-destructive text-sm">{error}</p>}
+      {error && moveGamesHref && (
+        <Link href={moveGamesHref} className="link-brand text-sm">
+          Spiele umlagern (Scanner „Übergeben“)
+        </Link>
+      )}
     </div>
   );
 }

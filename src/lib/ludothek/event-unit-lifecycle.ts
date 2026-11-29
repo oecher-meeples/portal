@@ -97,6 +97,26 @@ export async function collectUnitTree(tx: DbClient, rootId: string) {
   return ids;
 }
 
+/**
+ * Liegt noch ein Exemplar in der Event-Einheit des Events oder einer darunter
+ * hängenden Einheit (#755)? `unitId` ist die Event-Einheit für den Umlagerungs-Link.
+ */
+export async function eventUnitHasGames(
+  eventId: string,
+  tx: DbClient = prisma,
+): Promise<{ hasGames: boolean; unitId: string | null }> {
+  const unit = await tx.storageUnit.findUnique({
+    where: { eventId },
+    select: { id: true },
+  });
+  if (!unit) return { hasGames: false, unitId: null };
+  const treeIds = await collectUnitTree(tx, unit.id);
+  const count = await tx.gameHolding.count({
+    where: { unitId: { in: treeIds }, endedAt: null },
+  });
+  return { hasGames: count > 0, unitId: unit.id };
+}
+
 /** Die EVENT-Wurzel auf dem Weg von `unitId` nach oben (inklusive), sonst `null`. */
 export async function findEventUnitRoot(
   tx: DbClient,

@@ -6,8 +6,12 @@ import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { uniqueSlug } from "@/lib/utils/slug";
 import { HELPER_PHASE_ORDER } from "@/lib/events/helper-phase";
+import { scannerModeHref } from "@/lib/ludothek/scanner-modes";
 import { enumerateEventDates, endOfUtcDay } from "@/lib/events/event-days";
-import { syncEventUnit } from "@/lib/ludothek/event-unit-lifecycle";
+import {
+  eventUnitHasGames,
+  syncEventUnit,
+} from "@/lib/ludothek/event-unit-lifecycle";
 
 export type EventInput = {
   title: string;
@@ -95,6 +99,23 @@ export async function updateEvent(id: string, input: EventInput) {
   const validationError = validateEventInput(input);
   if (validationError) {
     return { error: validationError };
+  }
+
+  if (input.hasClubGames === false) {
+    const current = await prisma.event.findUnique({
+      where: { id },
+      select: { hasClubGames: true },
+    });
+    if (current?.hasClubGames) {
+      const { hasGames, unitId } = await eventUnitHasGames(id);
+      if (hasGames) {
+        return {
+          error:
+            "Vereinsspiele können nicht ausgeschaltet werden, solange noch Spiele in der Event-Einheit liegen. Die Spiele müssen zuerst umgelagert werden.",
+          moveGamesHref: unitId ? scannerModeHref("uebergeben", unitId) : null,
+        };
+      }
+    }
   }
 
   const title = input.title.trim();
