@@ -7,6 +7,7 @@ const {
   findUpcomingEvents,
   findUpcomingEventsVisibleToMembers,
   findUpcomingBringAndBuyEvents,
+  findCurrentOrLastEvent,
   findOpenHelperRequestEvent,
   hasOpenHelperRequest,
   isBringAndBuyMarketOpen,
@@ -375,5 +376,45 @@ describe("resolveSelectedEventId", () => {
     const events = [{ id: "event-soon" }];
 
     expect(resolveSelectedEventId(events, "")).toBe("event-soon");
+  });
+});
+
+describe("findCurrentOrLastEvent (#720)", () => {
+  const event = (id: string) => ({
+    id,
+    title: id,
+    startsAt: new Date(),
+    endsAt: null,
+  });
+
+  it("returns the running event without a second lookup", async () => {
+    const current = event("e1");
+    prismaMock.event.findFirst.mockResolvedValueOnce(current as never);
+
+    expect(await findCurrentOrLastEvent()).toBe(current);
+    expect(prismaMock.event.findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it("falls back to the most recently ended non-draft event", async () => {
+    const last = event("e0");
+    prismaMock.event.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(last as never);
+
+    expect(await findCurrentOrLastEvent()).toBe(last);
+    expect(prismaMock.event.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          endsAt: { lt: expect.any(Date) },
+          visibility: { not: "DRAFT" },
+        },
+        orderBy: { endsAt: "desc" },
+      }),
+    );
+  });
+
+  it("returns null when there never was an event", async () => {
+    prismaMock.event.findFirst.mockResolvedValue(null);
+    expect(await findCurrentOrLastEvent()).toBeNull();
   });
 });

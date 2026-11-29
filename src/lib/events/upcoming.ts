@@ -120,6 +120,27 @@ export async function findCurrentEvent() {
   });
 }
 
+/**
+ * Event-Bezug des Event-Betriebs (#720): das laufende Event, sonst das zuletzt
+ * beendete (Entwürfe ausgenommen) — `null`, wenn es noch keines gab.
+ */
+export async function findCurrentOrLastEvent() {
+  const current = await prisma.event.findFirst({
+    where: {
+      startsAt: { lte: new Date() },
+      OR: [{ endsAt: null }, { endsAt: { gte: new Date() } }],
+    },
+    orderBy: { startsAt: "asc" },
+    select: { id: true, title: true, startsAt: true, endsAt: true },
+  });
+  if (current) return current;
+  return prisma.event.findFirst({
+    where: { endsAt: { lt: new Date() }, visibility: { not: "DRAFT" } },
+    orderBy: { endsAt: "desc" },
+    select: { id: true, title: true, startsAt: true, endsAt: true },
+  });
+}
+
 /** Noch kommende Events für den Kalender auf /news (#678): alle außer
  * Entwurf — ob ein Meeple oder Gast sie sieht, entscheidet `isEventVisible()`
  * in `lib/content/calendar.ts`. */
