@@ -15,6 +15,8 @@ import { SingleSlider } from "@/components/ui/range-slider";
 import { useLocalStorageState } from "@/components/ui/use-local-storage-state";
 import { useIsMobile } from "@/components/ui/use-media-query";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
+import { LudothekSortControl } from "@/components/feature/ludothek/ludothek-sort";
+import { nextSort } from "@/lib/ludothek/browser-sort";
 import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-board-game-dialog";
 import { buildHref } from "@/lib/utils/query-string";
 import { classifyScannedSearch } from "@/lib/short-id/short-id";
@@ -306,7 +308,7 @@ export function LudothekBrowser({
         {showEventFilters && <EventFilterPills href={href} filters={filters} />}
       </Card>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {canManageGames ? (
           <CreateBoardGameDialog
             defaultBggQuery={search}
@@ -315,7 +317,19 @@ export function LudothekBrowser({
         ) : (
           <div />
         )}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-1 items-center justify-end gap-3">
+          <LudothekSortControl
+            sort={filters.sort}
+            onSelect={(key) => {
+              const next = nextSort(filters.sort, key);
+              router.replace(
+                href({
+                  sort: next.key,
+                  dir: next.dir === "asc" ? "asc" : undefined,
+                }),
+              );
+            }}
+          />
           {/* #446: nur Grid-Ansicht, nur Desktop — auf Mobile/Tablet
               ausgeblendet, List/Compact bleiben unbeeinflusst. */}
           {view === "grid" && (

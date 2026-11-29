@@ -9,6 +9,8 @@ import {
   type LudothekGame,
   type PublicLudothekGame,
 } from "@/lib/ludothek/browser";
+import { sortLudothekGames } from "@/lib/ludothek/browser-sort";
+import { loadLudothekSortData } from "@/lib/ludothek/browser-sort-data";
 import { buildLudothekGames } from "@/lib/ludothek/query";
 import { buildPrivateLudothekGames } from "@/lib/ludothek/private-collection";
 import { paginateByTitle } from "@/lib/ludothek/title-grouping";
@@ -121,7 +123,18 @@ export async function loadFilteredLudothekGames({
     unitGameCopyIds: unitFilter?.gameCopyIds,
   });
 
-  return { allGames, filtered, unitFilter, eventFilterActive };
+  // #711: sortiert wird nach dem Filtern, vor der Titel-Pagination.
+  const sorted = filters.sort
+    ? sortLudothekGames(
+        filtered,
+        filters.sort,
+        await loadLudothekSortData(filters.sort.key, [
+          ...new Set(filtered.map((game) => game.boardGameId)),
+        ]),
+      )
+    : filtered;
+
+  return { allGames, filtered: sorted, unitFilter, eventFilterActive };
 }
 
 /** Eine Seite Titel in der Form, die der Client sehen darf: Gäste ohne
