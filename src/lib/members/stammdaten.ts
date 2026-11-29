@@ -4,6 +4,7 @@ import {
   listOpenPendingChangesForMember,
   type StammdatenDiff,
 } from "@/lib/members/pending-changes";
+import { memberDisplayName } from "@/lib/members/member-display-name";
 import {
   STAMMDATEN_FIELD_LABELS,
   type StammdatenField,
@@ -45,4 +46,34 @@ export function formatStammdatenDiffSummary(
       })
       .join(", ") || "—"
   );
+}
+
+/** Mapping eines offenen `MEMBER_STAMMDATEN`-Antrags auf einen
+ * `PendingChangesPanel`-Eintrag (#590). `confirmed: true`, weil
+ * Stammdaten-Änderungen keine Mitglieder-Bestätigung per Mail brauchen
+ * (analog zum IBAN-Fall in admin/bank/page.tsx). */
+export function toStammdatenPanelRow(
+  change: {
+    id: string;
+    fieldsJson: string | null;
+    requestedAt: Date;
+    member: Parameters<typeof memberDisplayName>[0] & {
+      slug: string;
+      memberNumber: number;
+    };
+  },
+  tshirtSizeLabelById: Record<string, string> = {},
+) {
+  return {
+    id: change.id,
+    memberDisplayName: memberDisplayName(change.member),
+    memberNumber: change.member.memberNumber,
+    memberSlug: change.member.slug,
+    displayValue: formatStammdatenDiffSummary(
+      change.fieldsJson,
+      tshirtSizeLabelById,
+    ),
+    requestedAt: change.requestedAt.toISOString(),
+    confirmed: true,
+  };
 }
