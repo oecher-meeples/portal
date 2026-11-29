@@ -196,6 +196,12 @@ widgets/
 │   └── holding-target-picker.tsx  Gemeinsamer Ziel-Picker (Person/Einheit: Suche + Scan) für Panel und Mini-Dialoge (#573); im Panel löst die Wahl sofort aus
 ├── bringbuy/
 │   └── register-external-seller-dialog.tsx  Self-Service-Anmeldung externer Bring & Buy-Verkäufer:innen (#266) — vom Gäste-Bereich (`feature/guest-area`) genutzt, darf aber nicht aus `feature/bringbuy` importieren (Layer-Regel), deshalb hier
+├── event-loan/
+│   ├── use-event-loan-issue.ts            Herausgeben-Ablauf (Direktausgabe, Konflikt, Titel-Auswahl) — von `feature/event-betrieb` und der Ludothek-Detailseite genutzt (#721, #725)
+│   ├── use-event-loan-return.ts           Zurücknehmen (direkt oder per Auswahl der offenen Leihen eines Titels)
+│   ├── event-loan-conflict-dialog.tsx     Konflikt: Alte Ausleihe abschließen/löschen, privates Spiel ausgeben, abbrechen
+│   ├── event-loan-candidate-picker.tsx    Exemplar-Auswahl (Verein #Nr / Eigentümer · pinv-Nr)
+│   └── event-loan-issue-dialogs.tsx       Dialog + Picker zu einem `useEventLoanIssue`
 ├── private-collection/
 │   ├── private-collection-card.tsx    Profil-Karte „Meine privaten Spiele“: BGG-Import, Sichtbarkeit für andere Meeple
 │   └── private-collection-dialog.tsx  Liste der Privatspiele: Suche, Sortierung, Status-Filter, Version, Event-Freigabe (#122)
@@ -227,7 +233,7 @@ Alle `board-game/*-dialog.tsx` werden von mindestens zwei Features eingebunden (
 
 ## `src/components/feature/` — je ein Anwendungsfall
 
-38 flache Fachdomänen-Ordner (`admin-bestand`, `admin-events`, `lfg`, `scan`, `profil`, `bringbuy`, …). `admin-mitglieder-import` (#611) ist bewusst ein eigener Slice neben `admin-mitglieder`: eigene Route (`/admin/mitglieder/import`), eigene Actions, kein Import aus `admin-mitglieder`. Typisches Innenleben:
+39 flache Fachdomänen-Ordner (`admin-bestand`, `admin-events`, `event-betrieb`, `lfg`, `scan`, `profil`, `bringbuy`, …). `event-betrieb` (#718, `/event-ausleihe`): Tabs Verleih/Info/Auswertung plus „Spiele bewegen"; `admin-bestand` hat die Event-Ausgabe/-Rückgabe-Views nicht mehr — Spiele zum Event und zurück bewegt der Scanner-Modus „Übergeben". `admin-mitglieder-import` (#611) ist bewusst ein eigener Slice neben `admin-mitglieder`: eigene Route (`/admin/mitglieder/import`), eigene Actions, kein Import aus `admin-mitglieder`. Typisches Innenleben:
 
 - `<domäne>-view.tsx` — Smart Component, verdrahtet ui/entities/widgets mit State & Actions
 - `actions.ts` — Server Actions dieses Anwendungsfalls
