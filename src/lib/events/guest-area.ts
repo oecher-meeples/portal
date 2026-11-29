@@ -54,8 +54,7 @@ export function findAssignedAncestor(
 /**
  * Die Event-`StorageUnit` für `eventId` (#273, #718) — über `eventId`
  * gefunden, `null`, solange das Event (noch) keine Einheit hat: Entwurf,
- * beendet und aufgeräumt. Ersetzt `EventShelfAssignment` als Grundlage der
- * "im Raum"-Frage für dieses gesamte Modul.
+ * beendet und aufgeräumt. Grundlage der "im Raum"-Frage für dieses gesamte Modul.
  */
 export async function resolveEventUnitId(
   eventId: string,
@@ -236,7 +235,7 @@ export type GuestCopyAvailability =
   | {
       kind: "event";
       total: number;
-      /** Present at the event ("im Raum", via Regal-Zuordnung). */
+      /** Present at the event ("im Raum", in the event unit tree). */
       inRoom: number;
       /** Of those, without an open event loan (#722). */
       available: number;

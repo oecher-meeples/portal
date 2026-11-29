@@ -206,10 +206,6 @@ Ein Spieletag oder eine Großveranstaltung mit Datum und Ort, von einem Admin an
 **Helfersichtbarkeit** (`helperPhase`, #676, pro Event, kumulativ): **Planungsphase** (Default) → **Helfer gesucht** (Verfügbarkeit melden, Helferplan-Nav, Dashboard-Hinweis — auch bei einem Entwurf-Event, damit ein Admin schon vor der Freigabe rekrutieren kann) → **Bestätigung angefragt** (Zuweisungen sichtbar, Bestätigen/Ablehnen). Zurückschalten blendet nur aus, `confirmedAt` bleibt. Ändern sich Beginn oder Ende einer Buchung, wird `confirmedAt` zurückgesetzt (#683); eine Buchung außerhalb der gemeldeten Verfügbarkeit bleibt bestehen und wird im Schichtplan rot markiert (#684, nicht blockierend). Die Schalter "Schichten anfragen" und die Stammdaten-Combobox schreiben dasselbe Feld über `setEventHelperPhase`.
 _Avoid_: Termin (das ist die Kalender-Ankündigung), Veranstaltung als Kalendereintrag
 
-**Regal-Zuordnung**:
-Die Angabe, welche Regale bei einem Event aufgebaut sind. Rein informativ — sie verändert keinen Aufenthalt, sondern grenzt nur ein, welche Spiele der Gäste-Bereich als „im Raum" anzeigt.
-_Avoid_: Event-Standort, Event als Aufbewahrungseinheit
-
 **Event-Betrieb** (`/event-ausleihe`, #718):
 Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich auf das per Dropdown (`?event=`, die letzten 10 Events ohne Entwurf) gewählte Event; Standard ist das laufende, sonst das nächste, sonst das zuletzt beendete Event im **Betriebsfenster**. Verleih und Ausgeben/Zurücknehmen privater Spiele gehen nur, wenn das gewählte Event läuft; „Spiele bewegen“ gilt für die Einheit des gewählten Events. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
 _Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (die frühere Seite `/ausleihe` mit Schichtbindung an die Rolle „Leihe“, entfernt in #745)

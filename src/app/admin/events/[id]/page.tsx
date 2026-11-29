@@ -46,7 +46,7 @@ export default async function AdminEventDetailPage({
   await requireAdminPermission("events:manage");
   const { id } = await params;
 
-  const [event, shelves, helperRoles] = await Promise.all([
+  const [event, helperRoles] = await Promise.all([
     prisma.event.findUnique({
       where: { id },
       include: {
@@ -92,15 +92,7 @@ export default async function AdminEventDetailPage({
             },
           },
         },
-        shelfAssignments: {
-          include: { unit: { select: { id: true, label: true } } },
-        },
       },
-    }),
-    prisma.storageUnit.findMany({
-      where: { kind: "SHELF", retiredAt: null },
-      orderBy: { label: "asc" },
-      select: { id: true, label: true },
     }),
     prisma.helperRole.findMany({
       orderBy: { name: "asc" },
@@ -191,18 +183,6 @@ export default async function AdminEventDetailPage({
       ),
     ]),
   );
-
-  const assignedShelfIds = new Set(
-    event.shelfAssignments.map((assignment) => assignment.unit.id),
-  );
-  const assignedShelves = event.shelfAssignments.map((assignment) => ({
-    id: assignment.unit.id,
-    label: assignment.unit.label,
-  }));
-  const availableShelves = shelves.filter(
-    (shelf) => !assignedShelfIds.has(shelf.id),
-  );
-
   const helperOverview = buildHelperOverview(
     event.days.flatMap((day) =>
       day.availabilities.map((availability) => ({
@@ -243,8 +223,6 @@ export default async function AdminEventDetailPage({
       helperOverview={helperOverview}
       pool={pool}
       bookingsByDay={bookingsByDay}
-      assignedShelves={assignedShelves}
-      availableShelves={availableShelves}
     />
   );
 }

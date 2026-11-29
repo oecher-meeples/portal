@@ -1377,7 +1377,6 @@ model StorageUnit {
   keeper                Meeple?                @relation("StorageUnitKeeper", fields: [keeperMeepleId], references: [id], onDelete: SetNull)
   moves                 StorageUnitMove[]
   holdings              GameHolding[]
-  eventShelfAssignments EventShelfAssignment[]
 
   @@index([parentUnitId])
   @@index([keeperMeepleId])
@@ -1470,7 +1469,6 @@ model Event {
 
   days                      EventDay[]
   shifts                    Shift[]
-  shelfAssignments          EventShelfAssignment[]
   explainerAttendances      ExplainerAttendance[]
   fleaMarketItems           FleaMarketItem[]
   fleaMarketExternalSellers FleaMarketExternalSeller[]
@@ -1500,19 +1498,6 @@ model EventDay {
 
   @@unique([eventId, date])
   @@map("event_days")
-}
-
-/// Which shelves are set up at an event. Purely informational — it never changes a
-/// GameHolding, it only narrows what the guest area shows as "im Raum" (see CONTEXT.md).
-model EventShelfAssignment {
-  eventId String
-  unitId  String
-
-  event Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  unit  StorageUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, unitId])
-  @@map("event_shelf_assignments")
 }
 
 /// A time slot with a fixed type and capacity within an event, self-service bookable
