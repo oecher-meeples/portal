@@ -70,3 +70,22 @@ describe("PendingChangesPanel — Singular/Plural-Titel (#416)", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("PendingChangesPanel — Stammdaten-Antrag (#590)", () => {
+  it("shows the diff summary and links to the member profile", () => {
+    render(
+      <PendingChangesPanel
+        titleSingular="Offene Stammdaten-Änderung"
+        titlePlural="Offene Stammdaten-Änderungen"
+        changes={[{ ...change("pc-1"), displayValue: "Ort: Köln" }]}
+      />,
+    );
+
+    expect(screen.getByText("Offene Stammdaten-Änderung")).toBeInTheDocument();
+    expect(screen.getByText(/Ort: Köln/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Erika Muster/ })).toHaveAttribute(
+      "href",
+      "/profil/erika-muster",
+    );
+  });
+});
