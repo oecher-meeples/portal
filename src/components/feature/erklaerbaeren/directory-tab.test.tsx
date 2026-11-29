@@ -34,6 +34,7 @@ function entry(
   title: string,
   explainerNames: string[],
   secondaryTitle: string | null = null,
+  presentCount: number | null = null,
 ) {
   return {
     boardGameId: id,
@@ -42,6 +43,7 @@ function entry(
     slug: id,
     secondaryTitle,
     wanted: false,
+    presentCount: presentCount as number | null,
     explainers: explainerNames.map((displayName, i) => ({
       meepleId: `m-${id}-${i}`,
       displayName,
@@ -74,6 +76,35 @@ describe("DirectoryTab (#664)", () => {
     expect(
       screen.getByRole("button", { name: "1 Erklärbären für Azul ansehen" }),
     ).toHaveTextContent("1");
+  });
+
+  it("shows x/y and the shift filter pill only while an event runs (#736)", () => {
+    render(
+      <DirectoryTab
+        filter="all"
+        query=""
+        eventRunning
+        onlyPresent
+        entries={[entry("g1", "Arche Nova", ["Anna", "Ben"], null, 1)]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", {
+        name: "1 von 2 Erklärbären anwesend für Arche Nova ansehen",
+      }),
+    ).toHaveTextContent("1/2");
+    expect(
+      screen.getByRole("link", { name: "Nur Schicht anzeigen" }),
+    ).toHaveAttribute("href", "/erklaerbaeren?tab=verzeichnis&filter=alle");
+  });
+
+  it("hides the shift filter without a running event (#736)", () => {
+    render(<DirectoryTab filter="all" query="" entries={[]} />);
+
+    expect(
+      screen.queryByRole("link", { name: "Nur Schicht anzeigen" }),
+    ).not.toBeInTheDocument();
   });
 
   it("opens a dialog with all explainers when the badge is clicked", async () => {

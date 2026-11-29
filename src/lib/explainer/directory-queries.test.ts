@@ -5,7 +5,16 @@ vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
 const { getExplainerDirectory } =
   await import("@/lib/explainer/directory-queries");
-const { parseDirectoryFilter } = await import("@/lib/explainer/game-list");
+const { parseDirectoryFilter, parseOnlyPresent } =
+  await import("@/lib/explainer/game-list");
+
+describe("parseOnlyPresent (#736)", () => {
+  it("is true only for 1", () => {
+    expect(parseOnlyPresent("1")).toBe(true);
+    expect(parseOnlyPresent(undefined)).toBe(false);
+    expect(parseOnlyPresent("0")).toBe(false);
+  });
+});
 
 describe("parseDirectoryFilter", () => {
   it("defaults to all", () => {
@@ -93,7 +102,71 @@ describe("getExplainerDirectory", () => {
           profilePictureVisibility: "MEMBERS",
         },
       ],
+      presentCount: null,
     });
     expect(result[1].explainers).toEqual([]);
+  });
+
+  describe("mit laufendem Event (#736)", () => {
+    const game = (id: string, meepleIds: string[]) => ({
+      id,
+      title: id,
+      imageUrl: null,
+      slug: id,
+      secondaryTitle: null,
+      explainerWanted: false,
+      explainerGames: meepleIds.map((m) => ({
+        level: "BY_HEART",
+        meeple: {
+          id: m,
+          displayName: m,
+          profilePictureUrl: null,
+          profilePictureVisibility: "MEMBERS",
+        },
+      })),
+    });
+
+    function arrange() {
+      prismaMock.explainerAttendance.findMany.mockResolvedValue([
+        { meepleId: "a" },
+        { meepleId: "b" },
+      ] as never);
+      prismaMock.boardGame.findMany.mockResolvedValue([
+        game("g1", ["a", "b", "c", "d"]),
+        game("g2", ["c"]),
+      ] as never);
+    }
+
+    it("counts present explainers per game (2 von 4)", async () => {
+      arrange();
+      const result = await getExplainerDirectory({
+        filter: "all",
+        eventId: "e1",
+      });
+      expect(result.map((e) => [e.presentCount, e.explainers.length])).toEqual([
+        [2, 4],
+        [0, 1],
+      ]);
+    });
+
+    it("onlyPresent keeps games with an attending explainer", async () => {
+      arrange();
+      const result = await getExplainerDirectory({
+        filter: "all",
+        eventId: "e1",
+        onlyPresent: true,
+      });
+      expect(result.map((e) => e.boardGameId)).toEqual(["g1"]);
+    });
+
+    it("ignores onlyPresent without a running event", async () => {
+      arrange();
+      const result = await getExplainerDirectory({
+        filter: "all",
+        onlyPresent: true,
+      });
+      expect(result).toHaveLength(2);
+      expect(result[0].presentCount).toBeNull();
+    });
   });
 });

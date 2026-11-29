@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/utils/prisma";
+import { getAttendingExplainerMeepleIds } from "@/lib/explainer/queries";
 import type {
   ExplainerDirectoryEntry,
   ExplainerDirectoryFilter,
@@ -7,17 +8,26 @@ import type {
 /**
  * Erklärbär-Verzeichnis (Tab 2, #664/#662): `all` = Spiele mit mind. einem
  * Erklärer, `wanted` = Spiele mit Flag „Erklärer gesucht“, auch ohne
- * Erklärer. Alphabetisch, optional per Titel gefiltert. Nur für
+ * Erklärer. Alphabetisch, optional per Titel gefiltert. Mit `eventId`
+ * (laufendes Event) trägt jeder Eintrag `presentCount` = anwesende Erklärbären
+ * (#736); `onlyPresent` behält nur Spiele mit mindestens einem. Nur für
  * `events:manage` aufrufen — die Berechtigung prüft der Aufrufer.
  */
 export async function getExplainerDirectory({
   filter,
   query,
+  eventId = null,
+  onlyPresent = false,
 }: {
   filter: ExplainerDirectoryFilter;
   query?: string;
+  eventId?: string | null;
+  onlyPresent?: boolean;
 }): Promise<ExplainerDirectoryEntry[]> {
   const term = query?.trim();
+  const attending = eventId
+    ? await getAttendingExplainerMeepleIds(eventId)
+    : null;
   const games = await prisma.boardGame.findMany({
     where: {
       ...(filter === "wanted"
@@ -50,7 +60,7 @@ export async function getExplainerDirectory({
     },
   });
 
-  return games.map((game) => ({
+  const entries = games.map((game) => ({
     boardGameId: game.id,
     boardGameTitle: game.title,
     imageUrl: game.imageUrl,
@@ -64,5 +74,12 @@ export async function getExplainerDirectory({
       profilePictureUrl: entry.meeple.profilePictureUrl,
       profilePictureVisibility: entry.meeple.profilePictureVisibility,
     })),
+    presentCount: attending
+      ? game.explainerGames.filter((entry) => attending.has(entry.meeple.id))
+          .length
+      : null,
   }));
+  return attending && onlyPresent
+    ? entries.filter((entry) => (entry.presentCount ?? 0) > 0)
+    : entries;
 }
