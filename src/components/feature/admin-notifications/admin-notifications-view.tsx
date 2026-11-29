@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { PageHeading } from "@/components/ui/page-heading";
 import { PageContainer } from "@/components/ui/page-container";
@@ -55,10 +56,13 @@ export function AdminNotificationsView({
   manual,
   automated,
   permissions,
+  children,
 }: {
   manual: ManualNotificationRow[];
   automated: AutomatedNotificationRow[];
   permissions: { key: string; description: string }[];
+  /** Weitere Sektionen unterhalb (z. B. das Cron-Protokoll, #714). */
+  children?: ReactNode;
 }) {
   return (
     <PageContainer className="gap-6">
@@ -221,6 +225,7 @@ export function AdminNotificationsView({
           </div>
         )}
       </div>
+      {children}
     </PageContainer>
   );
 }

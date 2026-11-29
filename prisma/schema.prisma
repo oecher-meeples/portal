@@ -1916,6 +1916,20 @@ model AutomatedNotificationDisable {
   @@map("automated_notification_disables")
 }
 
+/// Protokoll eines Cron-Laufs (#714): `summary` nimmt die Job-Zusammenfassung
+/// unverändert auf, `error` den Fehlertext bei einem fehlgeschlagenen Lauf.
+/// Pro `jobName` bleiben nur die letzten Läufe (siehe `cron-run-log.ts`).
+model CronRunLog {
+  id      String   @id @default(cuid())
+  jobName String
+  runAt   DateTime @default(now())
+  summary Json?
+  error   String?
+
+  @@index([jobName, runAt])
+  @@map("cron_run_logs")
+}
+
 /// Ein Seitenaufruf fürs selbstgehostete In-App-Tracking (Ersatz für Vercel
 /// Web Analytics, Docker-Migration Phase 5). Bewusst **ohne** IP-Adresse,
 /// rohen User-Agent, Cookie oder sonstige Besucher-Kennung — es gibt keine

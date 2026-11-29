@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { processPrivateCollectionImportQueue } from "@/lib/ludothek/private-collection-import-queue";
+import { withCronRunLog } from "@/lib/utils/cron-run-log";
 import { requireCronAuth } from "@/lib/utils/cron-auth";
 
 /** Fallback-Worker für die Import-Queue (#632): normalerweise startet
@@ -8,5 +9,10 @@ import { requireCronAuth } from "@/lib/utils/cron-auth";
 export async function GET(request: Request) {
   const denied = requireCronAuth(request);
   if (denied) return denied;
-  return NextResponse.json(await processPrivateCollectionImportQueue());
+  return NextResponse.json(
+    await withCronRunLog(
+      "private-collection-import",
+      processPrivateCollectionImportQueue,
+    ),
+  );
 }
