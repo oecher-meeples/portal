@@ -10,7 +10,12 @@ vi.mock("@/lib/auth/action-guards", async () =>
   ),
 );
 
-const { createEventShelf } = await import("./games-actions");
+const cleanupEventUnitMock = vi.fn();
+vi.mock("@/lib/ludothek/event-unit-cleanup", () => ({
+  cleanupEventUnit: (...args: unknown[]) => cleanupEventUnitMock(...args),
+}));
+
+const { createEventShelf, cleanupEventGames } = await import("./games-actions");
 
 beforeEach(() => {
   requirePermissionMock.mockResolvedValue({ id: "admin" });
@@ -67,5 +72,36 @@ describe("createEventShelf (#756)", () => {
     expect(await createEventShelf("e", "  ")).toEqual({
       error: "Bitte ein Label angeben.",
     });
+  });
+});
+
+describe("cleanupEventGames (#757)", () => {
+  it("requires events:manage and cleans up as the acting meeple", async () => {
+    requirePermissionMock.mockResolvedValue({ id: "admin" });
+    cleanupEventUnitMock.mockResolvedValue({
+      success: true,
+      eventUnit: "retired",
+    });
+
+    const result = await cleanupEventGames("e", { shelf: "delete" });
+
+    expect(requirePermissionMock).toHaveBeenCalledWith("events:manage");
+    expect(cleanupEventUnitMock).toHaveBeenCalledWith("e", {
+      actorMeepleId: "admin",
+      decisions: { shelf: "delete" },
+    });
+    expect(result).toEqual({ success: true });
+  });
+
+  it("passes the domain error through", async () => {
+    requirePermissionMock.mockResolvedValue({ id: "admin" });
+    cleanupEventUnitMock.mockResolvedValue({ error: "Noch Spiele." });
+    expect(await cleanupEventGames("e", {})).toEqual({ error: "Noch Spiele." });
+  });
+
+  it("is forbidden without the permission", async () => {
+    requirePermissionMock.mockRejectedValue(new Error("403"));
+    await expect(cleanupEventGames("e", {})).rejects.toThrow("403");
+    expect(cleanupEventUnitMock).not.toHaveBeenCalled();
   });
 });

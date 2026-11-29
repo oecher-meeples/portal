@@ -16,6 +16,8 @@ export type EventUnitTreeNode = {
 };
 
 export type EventUnitTree = {
+  /** Die Event-Einheit wurde bereits aufgeräumt (stillgelegt, #757). */
+  retired: boolean;
   root: EventUnitTreeNode;
   /** Alle angehängten, nicht stillgelegten Einheiten, Elter vor Kind. */
   attached: EventUnitTreeNode[];
@@ -33,6 +35,7 @@ export async function listEventUnitTree(
     kind: true,
     parentUnitId: true,
     createdForEventId: true,
+    retiredAt: true,
   } as const;
   const rootUnit = await tx.storageUnit.findUnique({
     where: { eventId },
@@ -69,13 +72,18 @@ export async function listEventUnitTree(
 
   const nodes = orderDepthFirst(units).map(
     ({ createdForEventId, ...unit }): EventUnitTreeNode => ({
-      ...unit,
+      id: unit.id,
+      code: unit.code,
+      label: unit.label,
+      kind: unit.kind,
+      parentUnitId: unit.parentUnitId,
+      depth: unit.depth,
       createdForEvent: createdForEventId === eventId,
       copyCount: countByUnit.get(unit.id) ?? 0,
     }),
   );
   const [root, ...attached] = nodes;
-  return { root, attached };
+  return { retired: Boolean(rootUnit.retiredAt), root, attached };
 }
 
 function orderDepthFirst<T extends { id: string; parentUnitId: string | null }>(

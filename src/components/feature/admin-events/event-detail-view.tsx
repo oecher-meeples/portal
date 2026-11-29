@@ -41,6 +41,7 @@ export function EventDetailView({
   eventVisibility,
   eventHasClubGames,
   gamesTree,
+  gamesCleanupBlockedReason,
   days,
   shifts,
   helperRoles,
@@ -57,6 +58,7 @@ export function EventDetailView({
   eventVisibility: EventVisibility;
   eventHasClubGames: boolean;
   gamesTree: EventUnitTree | null;
+  gamesCleanupBlockedReason: string | null;
   days: EditableEventDay[];
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
@@ -187,7 +189,11 @@ export function EventDetailView({
               Spiele
             </AccordionTrigger>
             <AccordionPanel>
-              <GamesSection eventId={eventId} tree={gamesTree} />
+              <GamesSection
+                eventId={eventId}
+                tree={gamesTree}
+                cleanupBlockedReason={gamesCleanupBlockedReason}
+              />
             </AccordionPanel>
           </AccordionItem>
         )}

@@ -44,6 +44,7 @@ describe("listEventUnitTree (#756)", () => {
 
     const tree = await listEventUnitTree("e");
 
+    expect(tree!.retired).toBe(false);
     expect(tree!.root).toMatchObject({ id: "root", depth: 0, copyCount: 0 });
     expect(tree!.attached.map((u) => u.id)).toEqual(["a", "a1", "b"]);
     expect(tree!.attached[0]).toMatchObject({
