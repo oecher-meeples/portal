@@ -5,6 +5,9 @@ import { PageHeading } from "@/components/ui/page-heading";
 import { EventBetriebView } from "@/components/feature/event-betrieb/event-betrieb-view";
 import { EventLoanTab } from "@/components/feature/event-betrieb/event-loan-tab";
 import { EventMovementPanel } from "@/components/feature/event-betrieb/event-movement-panel";
+import { EventInfoTab } from "@/components/feature/event-betrieb/event-info-tab";
+import { EventStatsTab } from "@/components/feature/event-betrieb/event-stats-tab";
+import { loadEventInfo, loadEventStats } from "@/lib/events/event-loan-queries";
 import { loadEventMovement } from "@/lib/events/event-movement-target";
 import { listEventLoanTitleOptions } from "@/lib/events/event-loans-lookup";
 import {
@@ -58,8 +61,14 @@ export default async function EventBetriebPage({
               }
             />
           </div>
+        ) : !event ? (
+          <p className="text-muted-foreground text-sm">
+            Noch kein Event vorhanden.
+          </p>
+        ) : tab === "info" ? (
+          <EventInfoTab {...await loadEventInfo(event.id)} now={new Date()} />
         ) : (
-          <p className="text-muted-foreground text-sm">Tab „{tab}“ folgt.</p>
+          <EventStatsTab {...await loadEventStats(event.id)} />
         )}
       </EventBetriebView>
     </PageContainer>

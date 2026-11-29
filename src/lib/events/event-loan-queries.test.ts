@@ -5,7 +5,9 @@ vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
 const {
   loadReturnDurationsByTitle,
+  loadEventInfo,
   loadEventLoansForEvent,
+  loadEventStats,
   predictOpenLoanReturns,
 } = await import("./event-loan-queries");
 
@@ -95,5 +97,55 @@ describe("loadEventLoansForEvent (#723)", () => {
       null,
     ]);
     expect(rows[0]).toMatchObject({ title: "Catan", issuedByName: "Lea" });
+  });
+});
+
+describe("loadEventInfo / loadEventStats (#723, #724)", () => {
+  const row = (
+    id: string,
+    game: string,
+    issued: number,
+    returned: number | null,
+  ) => ({
+    id,
+    boardGameId: game,
+    issuedAt: after(issued),
+    returnedAt: returned === null ? null : after(returned),
+    boardGame: { title: game.toUpperCase(), imageUrl: null },
+    gameCopy: null,
+    privateEntry: null,
+    issuedBy: { displayName: "Lea" },
+    returnedBy: null,
+  });
+
+  it("splits open loans from the scan log and marks corrections", async () => {
+    prismaMock.eventLoan.findMany.mockResolvedValue([
+      row("l1", "a", 0, null),
+      row("l2", "b", 5, 6),
+    ] as never);
+
+    const info = await loadEventInfo("event-1");
+
+    expect(info.openLoans.map((l) => l.id)).toEqual(["l1"]);
+    expect(info.openLoans[0].predictedReturnAt).toBeNull();
+    expect(info.scanLog.map((e) => [e.id, e.correction])).toEqual([
+      ["l2-in", true],
+      ["l2-out", true],
+      ["l1-out", false],
+    ]);
+    expect(info.scanLog[0].title).toBe("B");
+  });
+
+  it("summarises without corrections and lists distinct titles", async () => {
+    prismaMock.eventLoan.findMany.mockResolvedValue([
+      row("l1", "b", 0, 30),
+      row("l2", "a", 0, 1),
+      row("l3", "b", 40, null),
+    ] as never);
+
+    const stats = await loadEventStats("event-1");
+
+    expect(stats.summary).toEqual({ total: 2, open: 1, distinctTitles: 1 });
+    expect(stats.titles).toEqual([{ id: "b", title: "B", imageUrl: null }]);
   });
 });

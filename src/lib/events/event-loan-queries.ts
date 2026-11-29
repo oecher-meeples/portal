@@ -2,8 +2,11 @@ import { prisma } from "@/lib/utils/prisma";
 import { formatPrivateInventoryNumber } from "@/lib/ludothek/private-inventory-number";
 import {
   averageReturnDurationMs,
+  buildScanLog,
+  isCorrectionLoan,
   loanDurationMs,
   predictReturnAt,
+  summarizeEventLoans,
 } from "@/lib/events/event-loan-stats";
 
 /** Abgeschlossene Dauern je Titel über alle Events (#723) — Grundlage der Vorhersage. */
@@ -86,4 +89,57 @@ export async function predictOpenLoanReturns(
       ),
     ]),
   );
+}
+
+/** Daten des Info-Tabs (#723): offene Leihen mit Vorhersage + Scan-Log mit Titeln. */
+export async function loadEventInfo(eventId: string) {
+  const loans = await loadEventLoansForEvent(eventId);
+  const open = loans.filter((loan) => loan.returnedAt === null);
+  const predictions = await predictOpenLoanReturns(open);
+  const byId = new Map(loans.map((loan) => [loan.id, loan]));
+
+  return {
+    openLoans: open
+      .map((loan) => ({
+        id: loan.id,
+        title: loan.title,
+        imageUrl: loan.imageUrl,
+        copyLabel: loan.copyLabel,
+        issuedAt: loan.issuedAt,
+        predictedReturnAt: predictions.get(loan.id) ?? null,
+      }))
+      .sort((a, b) => a.issuedAt.getTime() - b.issuedAt.getTime()),
+    scanLog: buildScanLog(loans).map((entry) => ({
+      id: `${entry.loanId}-${entry.direction}`,
+      title: byId.get(entry.loanId)?.title ?? "",
+      at: entry.at,
+      direction: entry.direction,
+      meepleName: entry.meepleName,
+      correction: entry.correction,
+    })),
+  };
+}
+
+/** Kennzahlen des Auswertung-Tabs (#724) samt Titelliste für „Unterschiedliche Spiele". */
+export async function loadEventStats(eventId: string) {
+  const loans = await loadEventLoansForEvent(eventId);
+  const summary = summarizeEventLoans(loans);
+  const titles = new Map<
+    string,
+    { id: string; title: string; imageUrl: string | null }
+  >();
+  for (const loan of loans) {
+    if (isCorrectionLoan(loan)) continue;
+    titles.set(loan.boardGameId, {
+      id: loan.boardGameId,
+      title: loan.title,
+      imageUrl: loan.imageUrl,
+    });
+  }
+  return {
+    summary,
+    titles: [...titles.values()].sort((a, b) =>
+      a.title.localeCompare(b.title, "de"),
+    ),
+  };
 }
