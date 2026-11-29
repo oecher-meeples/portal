@@ -484,6 +484,8 @@ model Member {
   /// = noch nie erzeugt oder widerrufen, kein Vorab-Backfill für Altbestand.
   calendarTokenHash       String?   @unique
   calendarTokenCreatedAt  DateTime?
+  /// Anzahl Ausleihen dieses Vereinsmitglieds (#602), siehe `BoardGame.loanCount`.
+  loanCount               Int       @default(0)
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
@@ -997,6 +999,12 @@ model BoardGame {
   /// „Erklärer gesucht" (#660): globales Flag, vom Vorstand (`events:manage`)
   /// gesetzt, ohne Event-Bezug. Steuert den Filter „Gesucht" der Erklärbären-Seite.
   explainerWanted    Boolean             @default(false)
+  /// Ausleih-Zähler (#602): hochgezählt in `recordLoan()`, überlebt die
+  /// Retention der Roh-`GameHolding`-Zeilen. Zählregel = `isLoanHolding`.
+  loanCount          Int                 @default(0)
+  lastLoanedAt       DateTime?
+  /// Ausleihen je Wochentag (Index 0 = Sonntag … 6 = Samstag, Europe/Berlin).
+  loansByWeekday     Int[]               @default([0, 0, 0, 0, 0, 0, 0])
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 

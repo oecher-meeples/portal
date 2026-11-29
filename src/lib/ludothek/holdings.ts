@@ -4,6 +4,7 @@ import {
   type GameHolding,
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
+import { recordLoan } from "@/lib/ludothek/loan-counters";
 import {
   GameDeinventarisedError,
   GameNotFoundError,
@@ -96,7 +97,7 @@ export async function closeAndOpen(
     data: { endedAt: now },
   });
 
-  return tx.gameHolding.create({
+  const created = await tx.gameHolding.create({
     data: {
       gameCopyId,
       ...target,
@@ -107,6 +108,14 @@ export async function closeAndOpen(
       note: note ?? null,
     },
   });
+  if (created.vereinsmitgliedId && isLoanHolding(created)) {
+    await recordLoan(tx, {
+      gameCopyId,
+      vereinsmitgliedId: created.vereinsmitgliedId,
+      at: now,
+    });
+  }
+  return created;
 }
 
 /**
