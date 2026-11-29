@@ -9,6 +9,10 @@ import {
 } from "@prisma/client";
 import { firstString } from "@/lib/utils/search-params";
 import { languageDependenceLevel } from "@/lib/ludothek/language-dependence";
+import {
+  parseLudothekSort,
+  type LudothekSort,
+} from "@/lib/ludothek/browser-sort";
 
 /** A title referenced from a copy (e.g. base game/expansion) — titles have no
  * route of their own, only their copies do (see ADR 0008). Guest-safe: no
@@ -207,6 +211,9 @@ export type LudothekFilters = {
   languageDependenceMax?: number;
   /** Defaults to "grid" when unset — only `parseLudothekSearchParams` sets it explicitly. */
   view?: LudothekViewMode;
+  /** Sortierung (#711) — `undefined` = Standardreihenfolge. Wirkt nach den
+   * Filtern, ändert nie die Ergebnismenge. */
+  sort?: LudothekSort;
   /** Internal-only filters — harmless to pass for the public view, they just never match. */
   zustand?: GameZustand;
   onlyLoanedOut?: boolean;
@@ -313,6 +320,10 @@ export function parseLudothekSearchParams(
     view: VIEW_MODE_VALUES.has(view as LudothekViewMode)
       ? (view as LudothekViewMode)
       : "grid",
+    sort: parseLudothekSort(
+      firstString(searchParams.sort),
+      firstString(searchParams.dir),
+    ),
     players: parseNumberParam(firstString(searchParams.spieler)),
     durationFrom: parseNumberParam(firstString(searchParams.dauerVon)),
     durationTo: parseNumberParam(firstString(searchParams.dauerBis)),
