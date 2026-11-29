@@ -211,7 +211,7 @@ Die Angabe, welche Regale bei einem Event aufgebaut sind. Rein informativ — si
 _Avoid_: Event-Standort, Event als Aufbewahrungseinheit
 
 **Event-Betrieb** (`/event-ausleihe`, #718):
-Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich immer auf das laufende, sonst das nächste, sonst das zuletzt beendete Event — nur innerhalb des **Betriebsfensters**. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
+Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich auf das per Dropdown (`?event=`, die letzten 10 Events ohne Entwurf) gewählte Event; Standard ist das laufende, sonst das nächste, sonst das zuletzt beendete Event im **Betriebsfenster**. Verleih und Ausgeben/Zurücknehmen privater Spiele gehen nur, wenn das gewählte Event läuft; „Spiele bewegen“ gilt für die Einheit des gewählten Events. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
 _Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (das ist der vereinsinterne Verleih mit Schicht)
 
 **Event-Recht über Helferrolle** (#739, ADR-0018):

@@ -16,7 +16,14 @@ import type { OfferedPrivateLoan } from "@/lib/ludothek/private-event-loans";
  * server-gerendert; die `ActionButton`s aktualisieren sie über
  * `router.refresh()` (Default von `useAction()`).
  */
-export function PrivateLoansPanel({ loans }: { loans: OfferedPrivateLoan[] }) {
+export function PrivateLoansPanel({
+  loans,
+  running,
+}: {
+  loans: OfferedPrivateLoan[];
+  /** Ausgeben/Zurücknehmen nur, wenn das gewählte Event läuft (#741). */
+  running: boolean;
+}) {
   if (loans.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
@@ -28,6 +35,11 @@ export function PrivateLoansPanel({ loans }: { loans: OfferedPrivateLoan[] }) {
   return (
     <Card>
       <CardTitle>Private Exemplare für dieses Event</CardTitle>
+      {!running && (
+        <p className="text-muted-foreground text-sm">
+          Verleih nur während des Events.
+        </p>
+      )}
       <ul className="flex flex-col gap-2">
         {loans.map((loan) => (
           <li
@@ -51,7 +63,7 @@ export function PrivateLoansPanel({ loans }: { loans: OfferedPrivateLoan[] }) {
                 />
               </span>
             </span>
-            {loan.status === "OFFERED" && (
+            {running && loan.status === "OFFERED" && (
               <ActionButton
                 size="sm"
                 action={issuePrivateLoanAction.bind(null, loan.id)}
@@ -59,7 +71,7 @@ export function PrivateLoansPanel({ loans }: { loans: OfferedPrivateLoan[] }) {
                 Ausgeben
               </ActionButton>
             )}
-            {loan.status === "LOANED" && (
+            {running && loan.status === "LOANED" && (
               <ActionButton
                 size="sm"
                 variant="outline"
