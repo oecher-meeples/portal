@@ -8,6 +8,7 @@ import { LayoutGrid, List, Rows3, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LudothekResults } from "@/components/feature/ludothek/ludothek-results";
+import { EventFilterPills } from "@/components/feature/ludothek/event-filter-pills";
 import { LudothekFilterPanel } from "@/components/feature/ludothek/ludothek-filter-panel";
 import { useDebouncedValue } from "@/components/ui/use-debounced-value";
 import { SingleSlider } from "@/components/ui/range-slider";
@@ -161,7 +162,7 @@ export function LudothekBrowser({
   maxDurationBound = 120,
   meepleOptions,
   showExplainerFilter = true,
-  showPresentFilter = false,
+  showEventFilters = false,
   traitTexts,
   createInventoryNumber,
 }: {
@@ -186,10 +187,9 @@ export function LudothekBrowser({
   /** "Erklärbär vorhanden"-Filter (#256) — für Meeples immer sichtbar
    * (Default), für Gäste nur, solange ein Event läuft. */
   showExplainerFilter?: boolean;
-  /** "Nur anwesende Spiele"-Filter (#273) — nur sichtbar, solange ein Event
-   * läuft, für Meeples wie Gäste gleichermaßen. Default aus, da meistens
-   * kein Event läuft. */
-  showPresentFilter?: boolean;
+  /** Event-Filter-Pills (#727) — nur, solange ein Event läuft und seine
+   * Einheit Exemplare enthält; für Meeples wie Gäste gleichermaßen. */
+  showEventFilters?: boolean;
   /** Admin-editierbare Anzeige-Texte je Trait (#487-Konzept). */
   traitTexts?: Partial<Record<BoardGameTrait, BoardGameTraitTextData>>;
   /** Inventarnummer eines gescannten, unbekannten Exemplar-Etiketts
@@ -302,8 +302,8 @@ export function LudothekBrowser({
           rawSearchParams={rawSearchParams}
           meepleOptions={meepleOptions}
           showExplainerFilter={showExplainerFilter}
-          showPresentFilter={showPresentFilter}
         />
+        {showEventFilters && <EventFilterPills href={href} filters={filters} />}
       </Card>
 
       <div className="flex items-center justify-between gap-2">

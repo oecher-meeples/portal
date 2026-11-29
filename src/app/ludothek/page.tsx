@@ -42,11 +42,12 @@ export default async function LudothekPage({
   const createInventoryNumber =
     createShortId?.kind === "inv" ? createShortId.id : undefined;
   const showExplainerFilter = internal || currentEvent !== null;
-  const showPresentFilter = currentEvent !== null;
 
-  const [currentMeeple, { allGames, filtered, unitFilter }] = await Promise.all(
-    [internal ? getCurrentMeeple() : null, loadFilteredLudothekGames(context)],
-  );
+  const [currentMeeple, { allGames, filtered, unitFilter, eventFilterActive }] =
+    await Promise.all([
+      internal ? getCurrentMeeple() : null,
+      loadFilteredLudothekGames(context),
+    ]);
   const firstPage = toLudothekGamesPage(filtered, { ...context, offset: 0 });
 
   // "Meine Ausleihen"-Filter (#290): kein eigener Bestätigen-Weg hier, nur
@@ -137,7 +138,7 @@ export default async function LudothekPage({
         maxDurationBound={maxDurationBound}
         meepleOptions={meepleOptions}
         showExplainerFilter={showExplainerFilter}
-        showPresentFilter={showPresentFilter}
+        showEventFilters={eventFilterActive}
         traitTexts={traitTexts}
         createInventoryNumber={createInventoryNumber}
       />

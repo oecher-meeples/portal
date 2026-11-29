@@ -13,7 +13,6 @@ const {
   isGameInEventRoom,
   getAttendingExplainers,
   getFreeGamesInRoom,
-  getPresentGameCopyIds,
 } = await import("./guest-area");
 
 describe("unitOrAncestorAssigned", () => {
