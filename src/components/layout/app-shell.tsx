@@ -8,6 +8,7 @@ import { getUserPermissionKeys } from "@/lib/auth/permissions";
 import { ensureMeeple, getMeepleMembership } from "@/lib/members/meeples";
 import { hasOpenHelperRequest } from "@/lib/events/upcoming";
 import { hasActiveAusleiheShift } from "@/lib/events/shift-rights";
+import { listEventRoleGrantedKeys } from "@/lib/events/event-rights";
 import { listActiveNotificationsForViewer } from "@/lib/notifications/queries";
 
 export async function AppShell({ children }: { children: ReactNode }) {
@@ -26,6 +27,11 @@ export async function AppShell({ children }: { children: ReactNode }) {
     hasActiveAusleiheShift(user?.id ?? null),
     user ? ensureMeeple(user) : Promise.resolve(null),
   ]);
+  // #739: `event:*` über eine Helferrolle zeigt nur den Nav-Eintrag — die
+  // Benachrichtigungs-Zielgruppen bleiben bei den dauerhaften Rechten.
+  const navPermissions = meeple
+    ? [...permissions, ...(await listEventRoleGrantedKeys(meeple.id))]
+    : permissions;
   // #339: Banner + Glocke teilen sich dieselbe Liste — ein Server-Lookup
   // statt je einer eigenen Query. Braucht `permissions` (Zielgruppen-Filter),
   // kann daher erst nach dem zweiten Promise.all starten.
@@ -50,7 +56,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
       <SidebarShell
         tier={tier}
         realTier={realTier}
-        permissions={permissions}
+        permissions={navPermissions}
         flags={flags}
         notifications={notifications}
       >
@@ -62,7 +68,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
       <MobileNav
         tier={tier}
         realTier={realTier}
-        permissions={permissions}
+        permissions={navPermissions}
         flags={flags}
         user={user && meeple ? { name: user.name, meepleId: meeple.id } : null}
       />

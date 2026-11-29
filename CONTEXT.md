@@ -214,6 +214,9 @@ _Avoid_: Event-Standort, Event als Aufbewahrungseinheit
 Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich immer auf das laufende, sonst das nächste, sonst das zuletzt beendete Event — nur innerhalb des **Betriebsfensters**. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
 _Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (das ist der vereinsinterne Verleih mit Schicht)
 
+**Event-Recht über Helferrolle** (#739, ADR-0018):
+Hat eine Helferrolle einen `event:*`-Schlüssel als gewährte Permission, gilt er für die **ganze Eventdauer** des Events, in dem das Meeple gebucht ist — nicht nur im Schichtblock. Kasse/Flohmarkt bleibt blockgebunden.
+
 **Betriebsfenster** (#737):
 30 Tage vor Beginn bis 14 Tage nach Ende des Events (ohne Ende: nach Beginn). Nur darin bezieht sich der Event-Betrieb auf ein Event (Packen, Umlagern, Aufräumen, Auswertung, Bring&Buy-Ankündigung). Verleih, Gast-Aktionen und Anwesenheit bleiben streng an das **laufende** Event gebunden.
 

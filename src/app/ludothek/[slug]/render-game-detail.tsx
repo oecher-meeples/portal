@@ -9,6 +9,7 @@ import type { GameTitleAction } from "@/components/feature/ludothek/game-title-a
 import { getSessionTier, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
+import { hasEventPermission } from "@/lib/events/event-permission";
 import { getCurrentMeeple } from "@/lib/members/meeples";
 import { listDistinctMechanics, toPublicGame } from "@/lib/ludothek/browser";
 import { buildLudothekGames } from "@/lib/ludothek/query";
@@ -153,7 +154,12 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
       copies,
       selectedCopyId: selected?.id,
       canEventGames:
-        !!user && (await hasPermissionInCurrentView(user.id, "event:games")),
+        !!user &&
+        !!currentMeeple &&
+        (await hasEventPermission(
+          { userId: user.id, meepleId: currentMeeple.id },
+          "event:games",
+        )),
     }),
   );
   // Wert/„Erhalten am" nur für `games:manage` (#615) — gar nicht erst laden,

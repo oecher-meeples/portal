@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
-import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
+import { requireMember } from "@/lib/auth/session";
+import { hasEventPermission } from "@/lib/events/event-permission";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeading } from "@/components/ui/page-heading";
 import { EventBetriebView } from "@/components/feature/event-betrieb/event-betrieb-view";
@@ -29,10 +30,11 @@ export default async function EventBetriebPage({
   searchParams: SearchParams;
 }) {
   const params = await searchParams;
-  const { user } = await requireMember();
+  const { user, meeple } = await requireMember();
+  const who = { userId: user.id, meepleId: meeple.id };
   const [canGames, canStats] = await Promise.all([
-    hasPermissionInCurrentView(user.id, "event:games"),
-    hasPermissionInCurrentView(user.id, "event:stats"),
+    hasEventPermission(who, "event:games"),
+    hasEventPermission(who, "event:stats"),
   ]);
   const tabs = visibleEventBetriebTabs({ canGames, canStats });
   const tab = resolveEventBetriebTab(params.tab, tabs);

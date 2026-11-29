@@ -32,6 +32,11 @@ import {
 
 const EVENT_GAMES = "event:games";
 
+/** `event:games` dauerhaft oder über eine Helferrolle für die Eventdauer (#739). */
+function requireEventGames(eventId?: string) {
+  return requireActionPermission(EVENT_GAMES, { eventRole: { eventId } });
+}
+
 function revalidateEventLoanViews() {
   revalidatePath("/event-ausleihe");
   revalidatePath("/ludothek", "layout");
@@ -61,7 +66,7 @@ export async function issueEventLoanAction(
   target: EventLoanTarget,
   onConflict?: EventLoanConflictResolution,
 ): Promise<EventLoanActionResult> {
-  const actor = await requireActionPermission(EVENT_GAMES);
+  const actor = await requireEventGames(eventId);
   try {
     const loan = await issueEventLoan({
       eventId,
@@ -94,7 +99,7 @@ export async function returnEventLoanAction(
   eventId: string,
   target: EventLoanTarget,
 ): Promise<EventLoanActionResult> {
-  const actor = await requireActionPermission(EVENT_GAMES);
+  const actor = await requireEventGames(eventId);
   try {
     const loan = await returnEventLoan({
       eventId,
@@ -109,7 +114,7 @@ export async function returnEventLoanAction(
 }
 
 export async function resolveEventLoanCodeAction(raw: string) {
-  await requireActionPermission(EVENT_GAMES);
+  await requireEventGames();
   return toResult(() => resolveEventLoanCode(raw));
 }
 
@@ -118,7 +123,7 @@ export async function findIssueCandidatesAction(
   boardGameId: string,
   privateOnly = false,
 ) {
-  await requireActionPermission(EVENT_GAMES);
+  await requireEventGames(eventId);
   return toResult(() =>
     findIssueCandidates(eventId, boardGameId, { privateOnly }),
   );
@@ -128,18 +133,18 @@ export async function findOpenLoansForTitleAction(
   eventId: string,
   boardGameId: string,
 ) {
-  await requireActionPermission(EVENT_GAMES);
+  await requireEventGames(eventId);
   return toResult(() => findOpenLoansForTitle(eventId, boardGameId));
 }
 
 /** Vorschau für den Bestätigungsdialog „Alle Event-Spiele nach Unsortiert" (#718). */
 export async function previewMoveDirectEventGames(eventId: string) {
-  await requireActionPermission(EVENT_GAMES);
+  await requireEventGames(eventId);
   return toResult(() => previewDirectEventGamesMove(eventId));
 }
 
 export async function moveDirectEventGamesToUnsortiertAction(eventId: string) {
-  const actor = await requireActionPermission(EVENT_GAMES);
+  const actor = await requireEventGames(eventId);
   return toResult(
     () =>
       moveDirectEventGamesToUnsortiert({
@@ -152,7 +157,7 @@ export async function moveDirectEventGamesToUnsortiertAction(eventId: string) {
 
 /** Freigegebenes privates Exemplar an einen Gast ausgeben (#122) — event-weit statt schichtgebunden. */
 export async function issuePrivateLoanAction(loanId: string) {
-  const actor = await requireActionPermission(EVENT_GAMES);
+  const actor = await requireEventGames();
   return toResult(async () => {
     const outcome = await issuePrivateLoan(loanId, actor.meeple.id);
     if ("error" in outcome) throw new UserFacingError(outcome.error);
@@ -160,7 +165,7 @@ export async function issuePrivateLoanAction(loanId: string) {
 }
 
 export async function returnPrivateLoanAction(loanId: string) {
-  await requireActionPermission(EVENT_GAMES);
+  await requireEventGames();
   return toResult(async () => {
     const outcome = await returnPrivateLoan(loanId);
     if ("error" in outcome) throw new UserFacingError(outcome.error);
