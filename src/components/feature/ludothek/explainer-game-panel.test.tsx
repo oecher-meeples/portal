@@ -33,7 +33,7 @@ function activeButtons() {
   return screen
     .getAllByRole("button")
     .filter((button) =>
-      ["Mit Anleitung", "Ohne Anleitung", "Im Schlaf"].includes(
+      ["Sehr sicher", "Ohne Anleitung", "Im Schlaf"].includes(
         button.textContent ?? "",
       ),
     )
@@ -67,7 +67,7 @@ describe("ExplainerGamePanel", () => {
 
     expect(screen.getByText("Du kannst das erklären")).toBeInTheDocument();
     expect(activeButtons()).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Mit Anleitung" })).toHaveClass(
+    expect(screen.getByRole("button", { name: "Sehr sicher" })).toHaveClass(
       "bg-primary",
     );
   });
@@ -85,7 +85,7 @@ describe("ExplainerGamePanel", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Mit Anleitung" }));
+    await user.click(screen.getByRole("button", { name: "Sehr sicher" }));
 
     expect(removeExplainerGameMock).toHaveBeenCalledWith("game-1");
     expect(activeButtons()).toHaveLength(0);
