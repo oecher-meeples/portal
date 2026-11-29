@@ -5,24 +5,28 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { MeepleAvatar } from "@/components/entities/meeple-avatar";
 import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
 import {
-  ausleiheIssuePrivateLoan,
-  ausleiheReturnPrivateLoan,
-} from "@/components/feature/event-ausleihe/ausleihe-actions";
+  issuePrivateLoanAction,
+  returnPrivateLoanAction,
+} from "@/lib/events/event-loan-actions";
 import type { OfferedPrivateLoan } from "@/lib/ludothek/private-event-loans";
 
 /**
- * Private Exemplare (#122), die Meeple für dieses Event zur Ausleihe
- * freigegeben haben — separat von `AusleiheView`s Scanner-Flow, da private
- * Exemplare keinen EAN/Einheiten-Code haben und daher nicht gescannt werden
- * können. Bekommt die Liste server-gerendert (`ausleihe/page.tsx`); die
- * `ActionButton`s aktualisieren sie über `router.refresh()` (Default von
- * `useAction()`), kein eigenes Client-Fetching nötig.
+ * Private Exemplare (#122), die Meeple für das Event zur Ausleihe freigegeben
+ * haben — Tab „Private Spiele“ des Event-Betriebs. Die Liste kommt
+ * server-gerendert; die `ActionButton`s aktualisieren sie über
+ * `router.refresh()` (Default von `useAction()`).
  */
 export function PrivateLoansPanel({ loans }: { loans: OfferedPrivateLoan[] }) {
-  if (loans.length === 0) return null;
+  if (loans.length === 0) {
+    return (
+      <p className="text-muted-foreground text-sm">
+        Für dieses Event wurden keine privaten Spiele freigegeben.
+      </p>
+    );
+  }
 
   return (
-    <Card className="lg:col-span-2">
+    <Card>
       <CardTitle>Private Exemplare für dieses Event</CardTitle>
       <ul className="flex flex-col gap-2">
         {loans.map((loan) => (
@@ -50,7 +54,7 @@ export function PrivateLoansPanel({ loans }: { loans: OfferedPrivateLoan[] }) {
             {loan.status === "OFFERED" && (
               <ActionButton
                 size="sm"
-                action={ausleiheIssuePrivateLoan.bind(null, loan.id)}
+                action={issuePrivateLoanAction.bind(null, loan.id)}
               >
                 Ausgeben
               </ActionButton>
@@ -59,7 +63,7 @@ export function PrivateLoansPanel({ loans }: { loans: OfferedPrivateLoan[] }) {
               <ActionButton
                 size="sm"
                 variant="outline"
-                action={ausleiheReturnPrivateLoan.bind(null, loan.id)}
+                action={returnPrivateLoanAction.bind(null, loan.id)}
               >
                 Zurückgeben
               </ActionButton>

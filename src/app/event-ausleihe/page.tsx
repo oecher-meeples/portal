@@ -5,10 +5,12 @@ import { PageHeading } from "@/components/ui/page-heading";
 import { EventBetriebView } from "@/components/feature/event-betrieb/event-betrieb-view";
 import { EventLoanTab } from "@/components/feature/event-betrieb/event-loan-tab";
 import { EventMovementPanel } from "@/components/feature/event-betrieb/event-movement-panel";
+import { PrivateLoansPanel } from "@/components/feature/event-betrieb/private-loans-panel";
 import { EventInfoTab } from "@/components/feature/event-betrieb/event-info-tab";
 import { EventStatsTab } from "@/components/feature/event-betrieb/event-stats-tab";
 import { loadEventInfo, loadEventStats } from "@/lib/events/event-loan-queries";
 import { loadEventMovement } from "@/lib/events/event-movement-target";
+import { listOfferedPrivateLoansForEvent } from "@/lib/ludothek/private-event-loans";
 import { listEventLoanTitleOptions } from "@/lib/events/event-loans-lookup";
 import {
   findCurrentOrLastEvent,
@@ -61,6 +63,10 @@ export default async function EventBetriebPage({
               }
             />
           </div>
+        ) : tab === "privat" ? (
+          <PrivateLoansPanel
+            loans={event ? await listOfferedPrivateLoansForEvent(event.id) : []}
+          />
         ) : !event ? (
           <p className="text-muted-foreground text-sm">
             Noch kein Event vorhanden.

@@ -39,6 +39,13 @@ vi.mock("@/lib/events/event-unit-relocation", () => ({
   previewDirectEventGamesMove: (...args: unknown[]) => previewMock(...args),
 }));
 
+const issuePrivateMock = vi.fn();
+const returnPrivateMock = vi.fn();
+vi.mock("@/lib/ludothek/private-event-loans", () => ({
+  issuePrivateLoan: (...args: unknown[]) => issuePrivateMock(...args),
+  returnPrivateLoan: (...args: unknown[]) => returnPrivateMock(...args),
+}));
+
 const actions = await import("./event-loan-actions");
 const { EventLoanConflictError } = await import("@/lib/events/event-loans");
 
@@ -136,5 +143,30 @@ describe("event unit relocation actions (#718)", () => {
       success: true,
       value: { movableCount: 2, skippedOnLoan: [] },
     });
+  });
+});
+
+describe("private loan actions (#122)", () => {
+  it("issue requires event:games and books on the acting meeple", async () => {
+    issuePrivateMock.mockResolvedValue({ success: true });
+    const result = await actions.issuePrivateLoanAction("loan-1");
+    expect(requireActionPermissionMock).toHaveBeenCalledWith("event:games");
+    expect(issuePrivateMock).toHaveBeenCalledWith("loan-1", "meeple-1");
+    expect(result).toEqual({ success: true });
+  });
+
+  it("surfaces a domain error", async () => {
+    issuePrivateMock.mockResolvedValue({ error: "nicht angeboten" });
+    expect(await actions.issuePrivateLoanAction("loan-1")).toEqual({
+      error: "nicht angeboten",
+    });
+  });
+
+  it("return requires event:games", async () => {
+    returnPrivateMock.mockResolvedValue({ success: true });
+    expect(await actions.returnPrivateLoanAction("loan-1")).toEqual({
+      success: true,
+    });
+    expect(requireActionPermissionMock).toHaveBeenCalledWith("event:games");
   });
 });

@@ -233,7 +233,7 @@ Alle `board-game/*-dialog.tsx` werden von mindestens zwei Features eingebunden (
 
 ## `src/components/feature/` — je ein Anwendungsfall
 
-39 flache Fachdomänen-Ordner (`admin-bestand`, `admin-events`, `event-betrieb`, `lfg`, `scan`, `profil`, `bringbuy`, …). `event-betrieb` (#718, `/event-ausleihe`): Tabs Verleih/Info/Auswertung plus „Spiele bewegen"; `admin-bestand` hat die Event-Ausgabe/-Rückgabe-Views nicht mehr — Spiele zum Event und zurück bewegt der Scanner-Modus „Übergeben". `admin-mitglieder-import` (#611) ist bewusst ein eigener Slice neben `admin-mitglieder`: eigene Route (`/admin/mitglieder/import`), eigene Actions, kein Import aus `admin-mitglieder`. Typisches Innenleben:
+39 flache Fachdomänen-Ordner (`admin-bestand`, `admin-events`, `event-betrieb`, `lfg`, `scan`, `profil`, `bringbuy`, …). `event-betrieb` (#718, `/event-ausleihe`): Tabs Verleih/Private Spiele/Info/Auswertung plus „Spiele bewegen" (Private Spiele = freigegebene Exemplare ausgeben/zurücknehmen, ehemals Teil von `/ausleihe`); `admin-bestand` hat die Event-Ausgabe/-Rückgabe-Views nicht mehr — Spiele zum Event und zurück bewegt der Scanner-Modus „Übergeben". `admin-mitglieder-import` (#611) ist bewusst ein eigener Slice neben `admin-mitglieder`: eigene Route (`/admin/mitglieder/import`), eigene Actions, kein Import aus `admin-mitglieder`. Typisches Innenleben:
 
 - `<domäne>-view.tsx` — Smart Component, verdrahtet ui/entities/widgets mit State & Actions
 - `actions.ts` — Server Actions dieses Anwendungsfalls

@@ -9,7 +9,7 @@ describe("visibleEventBetriebTabs (#720)", () => {
   it("shows Verleih and Info with only event:games", () => {
     expect(
       visibleEventBetriebTabs({ canGames: true, canStats: false }),
-    ).toEqual(["verleih", "info"]);
+    ).toEqual(["verleih", "privat", "info"]);
   });
 
   it("shows Info and Auswertung with only event:stats", () => {
@@ -20,7 +20,7 @@ describe("visibleEventBetriebTabs (#720)", () => {
 
   it("shows all three tabs with both permissions", () => {
     expect(visibleEventBetriebTabs({ canGames: true, canStats: true })).toEqual(
-      ["verleih", "info", "auswertung"],
+      ["verleih", "privat", "info", "auswertung"],
     );
   });
 

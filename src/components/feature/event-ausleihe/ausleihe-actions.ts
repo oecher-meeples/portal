@@ -15,12 +15,6 @@ import {
   HoldingConflictError,
   type ResolvedScan,
 } from "@/lib/ludothek/holdings";
-import {
-  listOfferedPrivateLoansForEvent,
-  issuePrivateLoan,
-  returnPrivateLoan,
-  type OfferedPrivateLoan,
-} from "@/lib/ludothek/private-event-loans";
 
 /** Muss zum in prisma/migrations/…_add_helper_role gepflegten Rollennamen passen. */
 const AUSLEIHE_ROLE_NAME = "Leihe";
@@ -31,14 +25,6 @@ const AUSLEIHE_ROLE_NAME = "Leihe";
  * geschützte Seite erfolgt (analog requireCashierRights, ADR-0006).
  */
 async function requireAusleiheMeeple() {
-  const { meeple } = await requireAusleiheShift();
-  return meeple;
-}
-
-/** Wie `requireAusleiheMeeple()`, liefert zusätzlich die Event-ID der
- * aktiven Schicht — für die private Ausleihe (#122), die anders als die
- * Vereinsbestand-Aktionen event-, nicht exemplar-gebunden ist. */
-async function requireAusleiheShift() {
   const meeple = await requireMeeple();
   const activeShift = await findActiveShiftEvent(meeple.id, AUSLEIHE_ROLE_NAME);
   if (!activeShift) {
@@ -46,7 +32,7 @@ async function requireAusleiheShift() {
       "Keine aktive Ausleihe-Schicht — diese Seite ist nur während einer besetzten Ausleihe-Schicht nutzbar.",
     );
   }
-  return { meeple, eventId: activeShift.eventId };
+  return meeple;
 }
 
 function revalidateAusleihe() {
@@ -169,31 +155,5 @@ export async function ausleiheReturnToUnit(gameCopyId: string, unitId: string) {
       toUnitId: unitId,
       recordedByMeepleId: meeple.id,
     });
-  }, revalidateAusleihe);
-}
-
-/** Private Exemplare (#122), die für die laufende Ausleihe-Schicht zur
- * Ausgabe angeboten wurden — separat von der Scanner-Liste, da private
- * Exemplare keinen EAN/Einheiten-Code haben. */
-export async function ausleiheListOfferedPrivateLoans(): Promise<
-  OfferedPrivateLoan[]
-> {
-  const { eventId } = await requireAusleiheShift();
-  return listOfferedPrivateLoansForEvent(eventId);
-}
-
-export async function ausleiheIssuePrivateLoan(loanId: string) {
-  return toResult(async () => {
-    const { meeple } = await requireAusleiheShift();
-    const outcome = await issuePrivateLoan(loanId, meeple.id);
-    if ("error" in outcome) throw new HoldingConflictError(outcome.error);
-  }, revalidateAusleihe);
-}
-
-export async function ausleiheReturnPrivateLoan(loanId: string) {
-  return toResult(async () => {
-    await requireAusleiheShift();
-    const outcome = await returnPrivateLoan(loanId);
-    if ("error" in outcome) throw new HoldingConflictError(outcome.error);
   }, revalidateAusleihe);
 }
