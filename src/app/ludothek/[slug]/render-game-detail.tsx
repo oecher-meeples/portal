@@ -20,6 +20,8 @@ import { getOpenLfgPostsForBoardGame } from "@/lib/content/lfg";
 import { findSharedCollectionMeeples } from "@/lib/ludothek/shared-collection-meeples";
 import { WantToPlayButton } from "@/components/feature/ludothek/want-to-play-button";
 import { findCurrentEvent } from "@/lib/events/upcoming";
+import { loadEventLoanButtonState } from "@/lib/events/event-loan-detail";
+import { eventLoanTitleAction } from "@/components/feature/ludothek/event-loan-title-actions";
 import { getGuestCopyAvailability } from "@/lib/events/guest-area";
 import { loadBoardGameTraitTextsByTrait } from "@/lib/ludothek/board-game-trait-texts";
 import { GameDetailView } from "@/components/feature/ludothek/game-detail-view";
@@ -146,6 +148,14 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     ]),
   );
   const currentMeeple = await getCurrentMeeple();
+  const eventLoanAction = eventLoanTitleAction(
+    await loadEventLoanButtonState({
+      copies,
+      selectedCopyId: selected?.id,
+      canEventGames:
+        !!user && (await hasPermissionInCurrentView(user.id, "event:games")),
+    }),
+  );
   // Wert/„Erhalten am" nur für `games:manage` (#615) — gar nicht erst laden,
   // damit sie nie in den Client-Props anderer Sessions landen.
   const acquisitionByCopyId = canManageGames
@@ -339,6 +349,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
       forTrade={forTrade}
       createLfgAction={createLfgAction}
       marketListingAction={marketListingAction}
+      eventLoanAction={eventLoanAction ?? undefined}
       traitTexts={traitTexts}
       selectedCopyId={selected?.id}
       selectedCopy={

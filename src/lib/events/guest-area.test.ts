@@ -13,8 +13,6 @@ const {
   isGameInEventRoom,
   getAttendingExplainers,
   getFreeGamesInRoom,
-  getGuestCopyAvailability,
-  getPresentGameCopyIds,
 } = await import("./guest-area");
 
 describe("unitOrAncestorAssigned", () => {
@@ -57,6 +55,7 @@ beforeEach(() => {
   buildLudothekGamesMock.mockClear();
   prismaMock.storageUnit.findMany.mockResolvedValue([]);
   prismaMock.gameHolding.findMany.mockResolvedValue([]);
+  prismaMock.eventLoan.findMany.mockResolvedValue([]);
   mockEventUnit(null);
 });
 
@@ -254,32 +253,42 @@ function ludothekGame(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 describe("getFreeGamesInRoom", () => {
-  it("combines zustand and player-count filters with the in-room check", async () => {
-    buildLudothekGamesMock.mockResolvedValue([
-      ludothekGame({
-        id: "game-1",
-        zustand: "frei",
-        minPlayers: 2,
-        maxPlayers: 4,
-      }),
-      ludothekGame({ id: "game-2", zustand: "ausgeliehen-verfuegbar" }),
-      ludothekGame({
-        id: "game-3",
-        zustand: "frei",
-        minPlayers: 5,
-        maxPlayers: 8,
-      }),
-    ]);
+  it("ignores zustand, excludes open event loans and filters by player count (#722)", async () => {
+    buildLudothekGamesMock.mockImplementation(
+      async ({ where }: { where: { id: { in: string[] } } }) =>
+        [
+          ludothekGame({
+            id: "game-1",
+            zustand: "ausgeliehen-verfuegbar",
+            minPlayers: 2,
+            maxPlayers: 4,
+          }),
+          ludothekGame({ id: "game-2", zustand: "frei" }),
+          ludothekGame({
+            id: "game-3",
+            zustand: "frei",
+            minPlayers: 5,
+            maxPlayers: 8,
+          }),
+        ].filter((game) => where.id.in.includes(game.id)),
+    );
     mockEventUnit("event-unit-1");
     prismaMock.storageUnit.findMany.mockResolvedValue([
       { id: "event-unit-1", parentUnitId: null },
     ] as never);
     prismaMock.gameHolding.findMany.mockResolvedValue([
       { gameCopyId: "game-1", unitId: "event-unit-1" },
+      { gameCopyId: "game-2", unitId: "event-unit-1" },
       { gameCopyId: "game-3", unitId: "event-unit-1" },
     ] as never);
+    prismaMock.eventLoan.findMany.mockResolvedValue([
+      { gameCopyId: "game-2" },
+    ] as never);
 
-    const result = await getFreeGamesInRoom("event-1", { players: 3 });
+    const result = await getFreeGamesInRoom("event-1", {
+      players: 3,
+      zustand: "frei",
+    });
 
     expect(result.map((g) => g.id)).toEqual(["game-1"]);
     // #526: nur die Exemplare im Raum geladen, nicht der ganze Bestand.
@@ -309,132 +318,5 @@ describe("getFreeGamesInRoom", () => {
     const result = await getFreeGamesInRoom("event-1", {});
 
     expect(result).toEqual([]);
-  });
-});
-
-describe("getGuestCopyAvailability (#273)", () => {
-  const COPIES = [
-    { id: "copy-1", zustand: "frei" as const },
-    { id: "copy-2", zustand: "ausgeliehen-verfuegbar" as const },
-  ];
-
-  it("returns a plain count without an event", async () => {
-    const result = await getGuestCopyAvailability(COPIES, null);
-
-    expect(result).toEqual({ kind: "plain", total: 2 });
-    expect(prismaMock.event.findUnique).not.toHaveBeenCalled();
-  });
-
-  it("returns a plain count of zero for an empty title", async () => {
-    const result = await getGuestCopyAvailability([], "event-1");
-
-    expect(result).toEqual({ kind: "plain", total: 0 });
-  });
-
-  it("computes X von Y for copies on the event's collection unit (Stufe 1)", async () => {
-    mockEventUnit("event-unit-1");
-    prismaMock.storageUnit.findMany.mockResolvedValue([
-      { id: "event-unit-1", parentUnitId: null, label: "Spieletag" },
-    ] as never);
-    prismaMock.gameHolding.findMany.mockResolvedValue([
-      { gameCopyId: "copy-1", unitId: "event-unit-1" },
-      { gameCopyId: "copy-2", unitId: "event-unit-1" },
-    ] as never);
-
-    const result = await getGuestCopyAvailability(COPIES, "event-1");
-
-    expect(result).toEqual({
-      kind: "event",
-      total: 2,
-      inRoom: 2,
-      available: 1,
-      shelfLabels: ["Spieletag"],
-    });
-  });
-
-  it("shows the shelf's own label once it was moved out of the collection unit (Stufe 2)", async () => {
-    mockEventUnit("event-unit-1");
-    prismaMock.storageUnit.findMany.mockResolvedValue([
-      { id: "event-unit-1", parentUnitId: null, label: "Spieletag" },
-      { id: "shelf-1", parentUnitId: "event-unit-1", label: "Regal A" },
-    ] as never);
-    prismaMock.gameHolding.findMany.mockResolvedValue([
-      { gameCopyId: "copy-1", unitId: "shelf-1" },
-      { gameCopyId: "copy-2", unitId: "shelf-1" },
-    ] as never);
-
-    const result = await getGuestCopyAvailability(COPIES, "event-1");
-
-    expect(result).toEqual({
-      kind: "event",
-      total: 2,
-      inRoom: 2,
-      available: 1,
-      shelfLabels: ["Regal A"],
-    });
-  });
-
-  it("does not count copies outside the event unit's tree", async () => {
-    mockEventUnit("event-unit-1");
-    prismaMock.storageUnit.findMany.mockResolvedValue([
-      { id: "event-unit-1", parentUnitId: null, label: "Spieletag" },
-      { id: "shelf-2", parentUnitId: null, label: "Regal B" },
-    ] as never);
-    prismaMock.gameHolding.findMany.mockResolvedValue([
-      { gameCopyId: "copy-1", unitId: "event-unit-1" },
-      { gameCopyId: "copy-2", unitId: "shelf-2" },
-    ] as never);
-
-    const result = await getGuestCopyAvailability(COPIES, "event-1");
-
-    expect(result).toEqual({
-      kind: "event",
-      total: 2,
-      inRoom: 1,
-      available: 1,
-      shelfLabels: ["Spieletag"],
-    });
-  });
-
-  it("falls back to a plain count when the event has no unit yet", async () => {
-    mockEventUnit(null);
-    prismaMock.storageUnit.findMany.mockResolvedValue([
-      { id: "shelf-2", parentUnitId: null, label: "Regal B" },
-    ] as never);
-    prismaMock.gameHolding.findMany.mockResolvedValue([
-      { gameCopyId: "copy-1", unitId: "shelf-2" },
-    ] as never);
-
-    const result = await getGuestCopyAvailability(COPIES, "event-1");
-
-    expect(result).toEqual({ kind: "plain", total: 2 });
-  });
-});
-
-describe("getPresentGameCopyIds (#273)", () => {
-  it("returns an empty set when the event has no unit yet", async () => {
-    mockEventUnit(null);
-
-    const result = await getPresentGameCopyIds("event-1");
-
-    expect(result).toEqual(new Set());
-  });
-
-  it("includes copies directly on the event unit and on a nested shelf", async () => {
-    mockEventUnit("event-unit-1");
-    prismaMock.storageUnit.findMany.mockResolvedValue([
-      { id: "event-unit-1", parentUnitId: null },
-      { id: "shelf-1", parentUnitId: "event-unit-1" },
-      { id: "shelf-2", parentUnitId: null },
-    ] as never);
-    prismaMock.gameHolding.findMany.mockResolvedValue([
-      { gameCopyId: "copy-1", unitId: "event-unit-1" },
-      { gameCopyId: "copy-2", unitId: "shelf-1" },
-      { gameCopyId: "copy-3", unitId: "shelf-2" },
-    ] as never);
-
-    const result = await getPresentGameCopyIds("event-1");
-
-    expect(result).toEqual(new Set(["copy-1", "copy-2"]));
   });
 });

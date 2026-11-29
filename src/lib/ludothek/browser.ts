@@ -1,3 +1,4 @@
+import { resolveEventFilterView } from "@/lib/ludothek/event-filter";
 import { normaliseEan } from "@/lib/inventory/ean";
 import type { GameZustand } from "@/lib/ludothek/holdings";
 import {
@@ -221,12 +222,14 @@ export type LudothekFilters = {
    * "heute anwesend" (siehe `attendingExplainerBoardGameIds` in
    * `filterLudothekGames`). */
   hasExplainer?: boolean;
-  /** Default off. Nur sinnvoll während eines laufenden Events — "nur
-   * anwesende Spiele" (#273), siehe `presentGameCopyIds` in
-   * `filterLudothekGames`. Kein Zeit-Gate an `event.endsAt`: ein Exemplar,
-   * das nach Event-Ende noch auf der Event-Unit liegt, gilt bewusst
-   * weiterhin als anwesend. */
-  onlyPresentAtEvent?: boolean;
+  /** Event-Filter (#273, #727) — greifen nur, solange ein Event läuft und
+   * dessen Einheit Exemplare enthält. Die Defaults (Event-Spiele an,
+   * Verfügbare an, Ausgeliehene aus) stehen in `resolveEventFilterView`; in
+   * der URL steht nur die Abweichung (`alleSpiele`, `ohneVerfuegbare`,
+   * `mitAusgeliehenen`). */
+  showAllGames?: boolean;
+  hideAvailable?: boolean;
+  showLoaned?: boolean;
   /** Short-ID einer Kiste/eines Regals (`box-0001`, #550) — Ziel des
    * QR-Routers für ein Einheiten-Etikett, auch für Gäste. Nur Exemplare in
    * dieser Einheit oder einer darin stehenden, siehe `unitGameCopyIds`. */
@@ -337,7 +340,9 @@ export function parseLudothekSearchParams(
     ratingTo: parseNumberParam(firstString(searchParams.bewertungBis)),
     languageDependenceMax: parseNumberParam(firstString(searchParams.sprache)),
     hasExplainer: firstString(searchParams.erklaerbaer) === "1",
-    onlyPresentAtEvent: firstString(searchParams.anwesend) === "1",
+    showAllGames: firstString(searchParams.alleSpiele) === "1",
+    hideAvailable: firstString(searchParams.ohneVerfuegbare) === "1",
+    showLoaned: firstString(searchParams.mitAusgeliehenen) === "1",
     unit: firstString(searchParams.einheit) || undefined,
   };
 
@@ -395,17 +400,20 @@ export function filterLudothekGames(
   filters: LudothekFilters,
   {
     attendingExplainerBoardGameIds,
-    presentGameCopyIds,
+    eventFilter,
     unitGameCopyIds,
   }: {
     /** Gast-während-Event-Kontext (#256): wenn gesetzt, ersetzt diese Menge
      * die einfache `explainerCount > 0`-Prüfung durch "hat ein gerade
      * anwesender Erklärbär". Weglassen für den Meeple-Kontext. */
     attendingExplainerBoardGameIds?: Set<string>;
-    /** GameCopy-Ids, deren Ahnenkette gerade die Event-Unit erreicht (#273) —
-     * nötig für `filters.onlyPresentAtEvent`. Weglassen/leer lassen, solange
-     * kein Event läuft. */
-    presentGameCopyIds?: Set<string>;
+    /** Kontext der Event-Filter (#273, #727): GameCopy-Ids im Raum und mit
+     * offener Event-Leihe. Weglassen, solange die Filter nicht gelten (kein
+     * Event oder leere Event-Einheit) — dann bleibt die Liste ungefiltert. */
+    eventFilter?: {
+      presentGameCopyIds: Set<string>;
+      openLoanCopyIds: Set<string>;
+    };
     /** GameCopy-Ids im Teilbaum der Einheit aus `filters.unit` (#550) —
      * fehlt sie (unbekannte Einheit), bleibt die Liste leer. */
     unitGameCopyIds?: Set<string>;
@@ -504,8 +512,13 @@ export function filterLudothekGames(
         : game.explainerCount > 0;
       if (!hasAttendingExplainer) return false;
     }
-    if (filters.onlyPresentAtEvent) {
-      if (!presentGameCopyIds?.has(game.id)) return false;
+    if (eventFilter) {
+      const view = resolveEventFilterView(filters);
+      if (view.eventGames && !eventFilter.presentGameCopyIds.has(game.id)) {
+        return false;
+      }
+      const loaned = eventFilter.openLoanCopyIds.has(game.id);
+      if (loaned ? !view.loaned : !view.available) return false;
     }
     if (filters.unit && !unitGameCopyIds?.has(game.id)) return false;
     return true;

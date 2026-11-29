@@ -395,6 +395,7 @@ describe("GameDetailView — guest availability (#121)", () => {
           total: 2,
           inRoom: 2,
           available: 1,
+          nextReturnAt: null,
           shelfLabels: ["Regal A"],
         }}
       />,

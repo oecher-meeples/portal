@@ -29,14 +29,22 @@ export function useEventLoanReturn(
     setError(null);
   };
 
-  function giveBack(target: EventLoanTarget) {
-    return run(async () => {
+  async function giveBack(target: EventLoanTarget) {
+    let failure: string | undefined;
+    const ok = await run(async () => {
       const result = await returnEventLoanAction(eventId, target);
-      if ("error" in result) return { error: result.error };
-      if (!("title" in result)) return { error: NOT_ON_LOAN };
+      if ("error" in result) {
+        failure = result.error;
+        return { error: result.error };
+      }
+      if (!("title" in result)) {
+        failure = NOT_ON_LOAN;
+        return { error: NOT_ON_LOAN };
+      }
       setOpenLoans(null);
       options?.onReturned?.(result.title);
     });
+    return ok ? { success: true as const } : { error: failure ?? "Fehler." };
   }
 
   function startTitle(boardGameId: string) {

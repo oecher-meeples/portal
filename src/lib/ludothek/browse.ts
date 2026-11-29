@@ -1,5 +1,6 @@
 import { getSessionTier, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/server";
+import { getOpenEventLoanCopyIds } from "@/lib/events/event-loan-open";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   filterLudothekGames,
@@ -88,6 +89,7 @@ export async function loadFilteredLudothekGames({
     privateGames,
     attendingExplainerBoardGameIds,
     presentGameCopyIds,
+    openLoanCopyIds,
     unitFilter,
   ] = await Promise.all([
     buildLudothekGames(),
@@ -100,21 +102,26 @@ export async function loadFilteredLudothekGames({
         ? getAttendingExplainerBoardGameIds(currentEvent.id)
         : new Set<string>()
       : undefined,
-    filters.onlyPresentAtEvent && currentEvent
-      ? getPresentGameCopyIds(currentEvent.id)
-      : undefined,
+    currentEvent ? getPresentGameCopyIds(currentEvent.id) : undefined,
+    currentEvent ? getOpenEventLoanCopyIds(currentEvent.id) : undefined,
     // Gescanntes Einheiten-Etikett (#550) — auch für Gäste.
     filters.unit ? resolveUnitFilter(filters.unit) : null,
   ]);
   const allGames = [...clubGames, ...privateGames];
 
+  // #727: die Event-Filter gelten nur mit laufendem Event, dessen Einheit
+  // mindestens ein Exemplar enthält.
+  const eventFilterActive = (presentGameCopyIds?.size ?? 0) > 0;
   const filtered = filterLudothekGames(allGames, filters, {
     attendingExplainerBoardGameIds,
-    presentGameCopyIds,
+    eventFilter:
+      eventFilterActive && presentGameCopyIds && openLoanCopyIds
+        ? { presentGameCopyIds, openLoanCopyIds }
+        : undefined,
     unitGameCopyIds: unitFilter?.gameCopyIds,
   });
 
-  return { allGames, filtered, unitFilter };
+  return { allGames, filtered, unitFilter, eventFilterActive };
 }
 
 /** Eine Seite Titel in der Form, die der Client sehen darf: Gäste ohne

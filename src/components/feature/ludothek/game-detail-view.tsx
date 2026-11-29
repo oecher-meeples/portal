@@ -51,6 +51,7 @@ import type { OpenLfgPostForBoardGame } from "@/lib/content/lfg";
 import type { SharedCollectionMeeple } from "@/lib/ludothek/shared-collection-meeples";
 import { SharedCollectionMeeplesCard } from "@/components/feature/ludothek/shared-collection-meeples-card";
 import type { GuestCopyAvailability } from "@/lib/events/guest-area";
+import { GuestAvailabilityLine } from "@/components/feature/ludothek/guest-availability-line";
 import { buildYoutubeRulesSearchUrl } from "@/lib/utils/youtube";
 
 export function GameDetailView({
@@ -70,6 +71,7 @@ export function GameDetailView({
   forTrade,
   createLfgAction,
   marketListingAction,
+  eventLoanAction,
   traitTexts,
   selectedCopy,
   selectedCopyId,
@@ -119,6 +121,8 @@ export function GameDetailView({
    * `createLfgAction`, hält diesen Titel von `components/feature/markt`
    * isoliert (#278). */
   marketListingAction?: GameTitleAction;
+  /** „Herausgeben"/„Zurücknehmen" des Event-Betriebs (#725) — nur mit `event:games`, laufendem Event und Exemplar im Raum. */
+  eventLoanAction?: GameTitleAction;
   /** Admin-editierbare Anzeige-Texte je gesetztem Trait (#487-Konzept) — für
    * alle (auch Gäste) geladen, analog `game.traits` selbst. */
   traitTexts?: Partial<Record<BoardGameTrait, BoardGameTraitTextData>>;
@@ -149,6 +153,7 @@ export function GameDetailView({
     },
     createLfgAction,
     marketListingAction,
+    eventLoanAction,
     bggUrl && {
       key: "bgg",
       label: "Auf BoardGameGeek ansehen",
@@ -249,17 +254,7 @@ export function GameDetailView({
           </Card>
         )}
 
-        {availability && (
-          <p className="text-muted-foreground text-sm">
-            {availability.kind === "event"
-              ? `${availability.available} von ${availability.inRoom} verfügbar${
-                  availability.shelfLabels.length > 0
-                    ? ` (${availability.shelfLabels.join(", ")})`
-                    : ""
-                }`
-              : `${availability.total} ${availability.total === 1 ? "Exemplar" : "Exemplare"}`}
-          </p>
-        )}
+        {availability && <GuestAvailabilityLine availability={availability} />}
 
         {game.kind === "BOARDGAME_EXPANSION" && expansionAssignment && (
           <AssignExpansionDialog
