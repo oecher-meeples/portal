@@ -16,8 +16,43 @@ vi.mock("@/lib/auth/action-guards", async () =>
   (await import("@/lib/__mocks__/action-guards")).currentUserGuards(),
 );
 
-const { disconnectInstagram, updateDefaultInviteDays } =
+const setShiftSizeMinutesMock = vi.fn();
+vi.mock("@/lib/events/shift-size", () => ({
+  setShiftSizeMinutes: (...args: unknown[]) => setShiftSizeMinutesMock(...args),
+}));
+
+const { disconnectInstagram, updateDefaultInviteDays, updateShiftSizeMinutes } =
   await import("./actions");
+
+describe("updateShiftSizeMinutes (#768)", () => {
+  it("rejects without events:manage", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys([]);
+
+    expect(await updateShiftSizeMinutes(120)).toEqual({
+      error: "Keine Berechtigung.",
+    });
+    expect(setShiftSizeMinutesMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a size that is not offered", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys("all");
+
+    expect(await updateShiftSizeMinutes(45)).toEqual({
+      error: "Ungültige Schichtgröße.",
+    });
+    expect(setShiftSizeMinutesMock).not.toHaveBeenCalled();
+  });
+
+  it("saves an offered size", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys("all");
+
+    expect(await updateShiftSizeMinutes(180)).toEqual({ success: true });
+    expect(setShiftSizeMinutesMock).toHaveBeenCalledWith(180);
+  });
+});
 
 describe("disconnectInstagram", () => {
   it("rejects when the user lacks the instagram:connect permission", async () => {
