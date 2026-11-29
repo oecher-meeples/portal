@@ -212,7 +212,7 @@ _Avoid_: Event-Standort, Event als Aufbewahrungseinheit
 
 **Event-Betrieb** (`/event-ausleihe`, #718):
 Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich auf das per Dropdown (`?event=`, die letzten 10 Events ohne Entwurf) gewählte Event; Standard ist das laufende, sonst das nächste, sonst das zuletzt beendete Event im **Betriebsfenster**. Verleih und Ausgeben/Zurücknehmen privater Spiele gehen nur, wenn das gewählte Event läuft; „Spiele bewegen“ gilt für die Einheit des gewählten Events. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
-_Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (das ist der vereinsinterne Verleih mit Schicht)
+_Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (die frühere Seite `/ausleihe` mit Schichtbindung an die Rolle „Leihe“, entfernt in #745)
 
 **Event-Recht über Helferrolle** (#739, ADR-0018):
 Hat eine Helferrolle einen `event:*`-Schlüssel als gewährte Permission, gilt er für die **ganze Eventdauer** des Events, in dem das Meeple gebucht ist — nicht nur im Schichtblock. Kasse/Flohmarkt bleibt blockgebunden.
@@ -289,7 +289,7 @@ Ein Titel, den ein Mitglied privat besitzt und nicht im Vereinsbestand geführt 
 _Avoid_: Exemplar für Privatbesitz (Privatbesitz hat kein `GameCopy`), manueller Eintrag ohne BGG-Sync (bewusst nicht vorgesehen)
 
 **Private Event-Ausleihe** (`PrivateEventLoan`, #122):
-Ein Mitglied gibt einen Titel aus der eigenen `PrivateGameCollectionEntry` explizit für ein bestimmtes Event zur Ausleihe frei — die Event-Anmeldung (z. B. als Erklärbär) allein reicht dafür nicht. Bewusst kein `GameCopy`-Klon: kein Standort, keine `GameHolding`-Kette, keine Zustandsverwaltung — nur drei Zustände (angeboten/ausgeliehen/zurückgegeben). Ausgabe/Rückgabe läuft über dieselbe Ausleihe-Schicht-Berechtigung wie beim Vereinsbestand (`/ausleihe`, siehe #121). Haftungsfragen bei Verlust/Schaden sind bewusst nicht Teil dieses Modells, siehe #277.
+Ein Mitglied gibt einen Titel aus der eigenen `PrivateGameCollectionEntry` explizit für ein bestimmtes Event zur Ausleihe frei — die Event-Anmeldung (z. B. als Erklärbär) allein reicht dafür nicht. Bewusst kein `GameCopy`-Klon: kein Standort, keine `GameHolding`-Kette, keine Zustandsverwaltung — nur drei Zustände (angeboten/ausgeliehen/zurückgegeben). Ausgabe/Rückgabe läuft im Event-Betrieb (Tab „Private Spiele“, `event:games` dauerhaft oder über eine Helferrolle, #745) — die frühere schichtgebundene Seite `/ausleihe` (#121) gibt es nicht mehr. Haftungsfragen bei Verlust/Schaden sind bewusst nicht Teil dieses Modells, siehe #277.
 _Avoid_: `GameHolding` (das ist Vereinsbestand-Nachverfolgung mit Standort), `PrivateGameCollectionEntry` (das ist der Besitz-Eintrag selbst, nicht die Event-Freigabe)
 
 ### Newsletter

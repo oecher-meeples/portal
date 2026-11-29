@@ -3,7 +3,6 @@ import { getVisibleNavGroups } from "./nav-config";
 
 const NO_FLAGS = {
   openHelperRequest: false,
-  activeAusleiheShift: false,
   activeMembership: true,
 };
 
@@ -16,22 +15,13 @@ describe("Nav-Sichtbarkeit 'Support & Spenden' (#420)", () => {
   });
 });
 
-describe("Nav-Sichtbarkeit 'Ausleihe & Rückgabe' (#433)", () => {
-  it("hides the entry without an active Leihe-Schicht", () => {
-    const groups = getVisibleNavGroups("mitglied", new Set(), false, NO_FLAGS);
+describe("Nav: /ausleihe entfernt (#745)", () => {
+  it("has no entry for the old Ausleihe & Rückgabe page", () => {
+    const groups = getVisibleNavGroups("admin", new Set(), false, NO_FLAGS);
 
-    const labels = groups.flatMap((group) => group.items.map((i) => i.label));
-    expect(labels).not.toContain("Ausleihe & Rückgabe");
-  });
-
-  it("shows the entry with an active Leihe-Schicht", () => {
-    const groups = getVisibleNavGroups("mitglied", new Set(), false, {
-      ...NO_FLAGS,
-      activeAusleiheShift: true,
-    });
-
-    const labels = groups.flatMap((group) => group.items.map((i) => i.label));
-    expect(labels).toContain("Ausleihe & Rückgabe");
+    const items = groups.flatMap((group) => group.items);
+    expect(items.map((i) => i.label)).not.toContain("Ausleihe & Rückgabe");
+    expect(items.map((i) => i.href)).not.toContain("/ausleihe");
   });
 });
 

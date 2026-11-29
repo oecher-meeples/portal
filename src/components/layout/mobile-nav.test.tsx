@@ -21,7 +21,6 @@ vi.mock("@/components/feature/admin-preview-tier/actions", () => ({
 
 const FLAGS = {
   openHelperRequest: false,
-  activeAusleiheShift: false,
   activeMembership: false,
 } as const;
 
