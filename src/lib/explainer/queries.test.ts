@@ -20,19 +20,34 @@ describe("getExplainersForGame", () => {
     prismaMock.explainerGame.findMany.mockResolvedValue([
       {
         level: "BY_HEART",
-        meeple: { id: "meeple-1", displayName: "Lea Beispiel" },
+        meeple: {
+          id: "meeple-1",
+          displayName: "Lea Beispiel",
+          languages: [{ language: { name: "Deutsch" } }],
+        },
       },
     ] as never);
 
     expect(await getExplainersForGame("game-1")).toEqual([
-      { meepleId: "meeple-1", displayName: "Lea Beispiel", level: "BY_HEART" },
+      {
+        meepleId: "meeple-1",
+        displayName: "Lea Beispiel",
+        level: "BY_HEART",
+        languages: ["Deutsch"],
+      },
     ]);
   });
 
   it("preserves the order the query returns, sorted by name", async () => {
     prismaMock.explainerGame.findMany.mockResolvedValue([
-      { level: "WITHOUT_MANUAL", meeple: { id: "m-1", displayName: "Anna" } },
-      { level: "WITH_MANUAL", meeple: { id: "m-2", displayName: "Ben" } },
+      {
+        level: "WITHOUT_MANUAL",
+        meeple: { id: "m-1", displayName: "Anna", languages: [] },
+      },
+      {
+        level: "WITH_MANUAL",
+        meeple: { id: "m-2", displayName: "Ben", languages: [] },
+      },
     ] as never);
 
     const result = await getExplainersForGame("game-1");

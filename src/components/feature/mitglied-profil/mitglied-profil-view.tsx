@@ -30,6 +30,10 @@ import { NewsletterPreferencePanel } from "@/components/widgets/profil-panels/ne
 import { DataExportPanel } from "@/components/widgets/profil-panels/data-export-panel";
 import { DeletionRequestPanel } from "@/components/widgets/profil-panels/deletion-request-panel";
 import { ResignMembershipPanel } from "@/components/widgets/profil-panels/resign-membership-panel";
+import {
+  getMeepleLanguageNames,
+  listLanguageNames,
+} from "@/lib/members/languages";
 import { listTshirtSizes } from "@/lib/members/tshirt-sizes";
 import { listChildrenOf, listGuardiansOf } from "@/lib/members/guardians";
 import { MeineKinderSection } from "@/components/feature/mitglied-profil/meine-kinder-section";
@@ -90,6 +94,12 @@ export async function MitgliedProfilView({
   const ownStammdatenChange = canRequestChange
     ? (openStammdatenChanges[0] ?? null)
     : null;
+  const [meepleLanguages, languageOptions] = member.meeple
+    ? await Promise.all([
+        getMeepleLanguageNames(member.meeple.id),
+        listLanguageNames(),
+      ])
+    : [[], []];
   const tshirtSizes = await listTshirtSizes();
   const tshirtSizeLabelById = Object.fromEntries(
     tshirtSizes.map((size) => [size.id, size.label]),
@@ -341,6 +351,8 @@ export async function MitgliedProfilView({
                   Object.entries(member.meeple),
                 ) as typeof member.meeple
               }
+              languages={meepleLanguages}
+              languageOptions={languageOptions}
               canEdit={isSelf || viewer.canManageMembers}
               showAddress={
                 member.meeple.shareAddress || isSelf || viewer.canManageMembers

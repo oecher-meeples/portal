@@ -50,6 +50,7 @@ function entry(
       level: "WITH_MANUAL" as const,
       profilePictureUrl: null,
       profilePictureVisibility: "INTERN" as const,
+      languages: [] as string[],
     })),
   };
 }

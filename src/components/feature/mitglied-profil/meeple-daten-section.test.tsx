@@ -50,6 +50,8 @@ describe("MeepleDatenSection (#382)", () => {
     render(
       <MeepleDatenSection
         meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
         canEdit={false}
         showAddress={false}
       />,
@@ -62,7 +64,15 @@ describe("MeepleDatenSection (#382)", () => {
   });
 
   it("shows the address to the meeple themselves", () => {
-    render(<MeepleDatenSection meeple={MEEPLE} canEdit showAddress />);
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit
+        showAddress
+      />,
+    );
 
     expect(screen.getByText("Musterstraße 1")).toBeInTheDocument();
   });
@@ -70,7 +80,15 @@ describe("MeepleDatenSection (#382)", () => {
   it("saves directly on edit, no pending change", async () => {
     updateMeepleDatenMock.mockResolvedValue({ success: true });
 
-    render(<MeepleDatenSection meeple={MEEPLE} canEdit showAddress />);
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit
+        showAddress
+      />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /bearbeiten/i }));
     fireEvent.change(screen.getByLabelText("BoardGameGeek-Username"), {
@@ -81,14 +99,36 @@ describe("MeepleDatenSection (#382)", () => {
     await screen.findByRole("button", { name: /bearbeiten/i });
     expect(updateMeepleDatenMock).toHaveBeenCalledWith(
       "meeple-1",
-      expect.objectContaining({ bggUsername: "neu" }),
+      expect.objectContaining({ bggUsername: "neu", languages: ["Deutsch"] }),
     );
+  });
+
+  it("shows the spoken languages (#717)", () => {
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch", "Englisch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit={false}
+        showAddress={false}
+      />,
+    );
+
+    expect(screen.getByText("Deutsch, Englisch")).toBeInTheDocument();
   });
 
   it("saves the visibility dropdown immediately (Live-Review F2)", async () => {
     updateMeepleDatenVisibilityMock.mockResolvedValue({ success: true });
 
-    render(<MeepleDatenSection meeple={MEEPLE} canEdit showAddress />);
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit
+        showAddress
+      />,
+    );
 
     fireEvent.change(
       screen.getByLabelText("Sichtbarkeit der freiwilligen Angaben"),

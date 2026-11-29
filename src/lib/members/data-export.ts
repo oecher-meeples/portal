@@ -19,6 +19,7 @@ export const MEEPLE_RELATED_MODELS = [
   "GameHolding",
   "GameWantToPlay",
   "HelperAvailability",
+  "MeepleLanguage",
   "Invite",
   "LfgAttachment",
   "LfgParticipant",
@@ -135,6 +136,7 @@ export async function collectMeeplePersonalData(
     keptStorageUnits,
     storageUnitMoves,
     userRoles,
+    meepleLanguages,
   ] = await Promise.all([
     prisma.bankDataAccessLog.findMany({
       where: {
@@ -262,6 +264,10 @@ export async function collectMeeplePersonalData(
           include: { role: { select: { name: true, description: true } } },
         })
       : [],
+    prisma.meepleLanguage.findMany({
+      where: { meepleId },
+      select: { language: { select: { name: true } } },
+    }),
   ]);
 
   return {
@@ -285,6 +291,7 @@ export async function collectMeeplePersonalData(
       EventLoan: eventLoans,
       LfgParticipant: lfgParticipations,
       LfgPost: lfgPosts,
+      MeepleLanguage: meepleLanguages,
       MarketListing: marketListings,
       NewsletterSubscriber: newsletterSubscription,
       PrivateCollectionImportJob: privateCollectionImportJobs,

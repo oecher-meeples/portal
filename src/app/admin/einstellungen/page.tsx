@@ -6,6 +6,7 @@ import { SettingsCard } from "@/components/feature/admin-settings/settings-card"
 import { InviteSettingsDialog } from "@/components/feature/admin-settings/invite-settings-dialog";
 import { TshirtSizeDialog } from "@/components/feature/admin-settings/tshirt-size-dialog";
 import { InstagramSettingsDialog } from "@/components/feature/admin-settings/instagram-settings-dialog";
+import { LanguageDialog } from "@/components/feature/admin-settings/language-dialog";
 import { ShiftSizeDialog } from "@/components/feature/admin-settings/shift-size-dialog";
 import { getShiftSizeMinutes } from "@/lib/events/shift-size";
 import { getDefaultInviteDays } from "@/lib/members/invite-settings";
@@ -19,12 +20,14 @@ export default async function AdminSettingsPage() {
     defaultInviteDays,
     tshirtSizeCount,
     shiftSizeMinutes,
+    languageCount,
   ] = await Promise.all([
     prisma.instagramConnection.findFirst(),
     prisma.storageUnit.count(),
     getDefaultInviteDays(),
     prisma.tshirtSize.count(),
     getShiftSizeMinutes(),
+    prisma.language.count(),
   ]);
 
   const modules = [
@@ -68,6 +71,7 @@ export default async function AdminSettingsPage() {
         <InviteSettingsDialog defaultDays={defaultInviteDays} />
         <TshirtSizeDialog count={tshirtSizeCount} />
         <ShiftSizeDialog minutes={shiftSizeMinutes} />
+        <LanguageDialog count={languageCount} />
       </div>
     </div>
   );

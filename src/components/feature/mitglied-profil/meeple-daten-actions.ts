@@ -5,6 +5,7 @@ import { requireActionPermission } from "@/lib/auth/action-guards";
 import { requireMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { revalidateMemberProfile } from "@/lib/members/revalidate-profile";
+import { setMeepleLanguages } from "@/lib/members/languages";
 import { optionalHandle, optionalText } from "@/lib/utils/optional-text";
 
 export type MeepleDatenInput = {
@@ -16,6 +17,8 @@ export type MeepleDatenInput = {
   address?: string | null;
   shareAddress?: boolean;
   doorbellNote?: string | null;
+  /** Gesprochene Sprachen (#717); fehlt = unverändert. */
+  languages?: string[];
 };
 
 /** Serverseitige Prüfung: der Meeple selbst oder `members:manage` (#382) —
@@ -34,6 +37,11 @@ export async function updateMeepleDaten(
   input: MeepleDatenInput,
 ) {
   await assertMayEdit(meepleId);
+
+  if (input.languages) {
+    const languageResult = await setMeepleLanguages(meepleId, input.languages);
+    if ("error" in languageResult) return languageResult;
+  }
 
   await prisma.meeple.update({
     where: { id: meepleId },
