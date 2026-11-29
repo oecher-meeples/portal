@@ -17,9 +17,9 @@ const ev = (id: string, startsAt: Date, endsAt: Date | null) => ({
 describe("pickMovementEvent (#718)", () => {
   const running = ev("running", day("2027-05-10"), day("2027-05-11"));
   const next = ev("next", day("2027-06-01"), day("2027-06-02"));
-  const later = ev("later", day("2027-07-01"), day("2027-07-02"));
-  const lastEnded = ev("last", day("2027-04-01"), day("2027-04-02"));
-  const olderEnded = ev("older", day("2027-03-01"), day("2027-03-02"));
+  const later = ev("later", day("2027-06-05"), day("2027-06-06"));
+  const lastEnded = ev("last", day("2027-04-30"), day("2027-05-01"));
+  const olderEnded = ev("older", day("2027-04-20"), day("2027-04-21"));
 
   it("prefers the running event", () => {
     expect(pickMovementEvent([next, running, lastEnded], NOW)?.id).toBe(
@@ -33,6 +33,12 @@ describe("pickMovementEvent (#718)", () => {
 
   it("then the most recently ended event", () => {
     expect(pickMovementEvent([olderEnded, lastEnded], NOW)?.id).toBe("last");
+  });
+
+  it("ignores events outside the operation window", () => {
+    const tooFar = ev("far", day("2027-07-01"), day("2027-07-02"));
+    const tooOld = ev("old", day("2027-03-01"), day("2027-03-02"));
+    expect(pickMovementEvent([tooFar, tooOld], NOW)).toBeNull();
   });
 
   it("returns null without candidates", () => {
@@ -50,7 +56,7 @@ describe("findMovementEventUnit (#718)", () => {
         event: {
           id: "e1",
           title: "Spieletag",
-          startsAt: new Date("2000-01-01"),
+          startsAt: new Date(),
           endsAt: null,
         },
       },
@@ -87,7 +93,7 @@ describe("loadEventMovement (#718)", () => {
         event: {
           id: "e1",
           title: "Spieletag",
-          startsAt: new Date("2000-01-01"),
+          startsAt: new Date(),
           endsAt: null,
         },
       },

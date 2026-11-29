@@ -1,32 +1,14 @@
 import { prisma } from "@/lib/utils/prisma";
-import { isEventRunningAt } from "@/lib/events/upcoming";
+import { pickOperationEvent } from "@/lib/events/upcoming";
 import { previewDirectEventGamesMove } from "@/lib/events/event-unit-relocation";
 import { ensureUnsortiertUnit } from "@/lib/ludothek/holdings";
 
-type Window = { startsAt: Date; endsAt: Date | null };
-
 /**
  * Welches Event bekommt die Umlager-Aktionen des Event-Betriebs (#718)? Das
- * laufende, sonst das nächste anstehende, sonst das zuletzt beendete — nur
- * unter Events, die eine Einheit haben (Packen davor, Aufräumen danach).
+ * laufende, sonst das nächste, sonst das zuletzt beendete — nur im
+ * Betriebsfenster (#737) und nur unter Events, die eine Einheit haben.
  */
-export function pickMovementEvent<T extends Window>(
-  events: T[],
-  now: Date = new Date(),
-): T | null {
-  const running = events.find((event) => isEventRunningAt(event, now));
-  if (running) return running;
-
-  const upcoming = events
-    .filter((event) => event.startsAt > now)
-    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
-  if (upcoming[0]) return upcoming[0];
-
-  const ended = events
-    .filter((event) => event.endsAt && event.endsAt < now)
-    .sort((a, b) => (b.endsAt?.getTime() ?? 0) - (a.endsAt?.getTime() ?? 0));
-  return ended[0] ?? null;
-}
+export const pickMovementEvent = pickOperationEvent;
 
 export async function findMovementEventUnit() {
   const units = await prisma.storageUnit.findMany({

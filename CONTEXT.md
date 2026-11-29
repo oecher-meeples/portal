@@ -211,8 +211,11 @@ Die Angabe, welche Regale bei einem Event aufgebaut sind. Rein informativ — si
 _Avoid_: Event-Standort, Event als Aufbewahrungseinheit
 
 **Event-Betrieb** (`/event-ausleihe`, #718):
-Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich immer auf das laufende, sonst das zuletzt beendete Event. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
+Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich immer auf das laufende, sonst das nächste, sonst das zuletzt beendete Event — nur innerhalb des **Betriebsfensters**. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
 _Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (das ist der vereinsinterne Verleih mit Schicht)
+
+**Betriebsfenster** (#737):
+30 Tage vor Beginn bis 14 Tage nach Ende des Events (ohne Ende: nach Beginn). Nur darin bezieht sich der Event-Betrieb auf ein Event (Packen, Umlagern, Aufräumen, Auswertung, Bring&Buy-Ankündigung). Verleih, Gast-Aktionen und Anwesenheit bleiben streng an das **laufende** Event gebunden.
 
 **EventLoan**:
 Eine personenfreie Schnellleihe an einen Event-Gast: Exemplar (Verein oder privat), Event, Zeitpunkt raus/rein und wer es gebucht hat — **kein** Gast, keine Person. Bewusst getrennt von `GameHolding` (Standort-/Besitzhistorie): die Leihe ändert weder Einheit noch Zustand des Exemplars. „Offen" heißt `returnedAt` leer; je Exemplar gibt es höchstens eine offene Zeile. Ein offenes Exemplar gilt für Gäste und im Ludothek-Filter als nicht verfügbar, bleibt aber „im Raum".

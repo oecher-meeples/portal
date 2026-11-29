@@ -119,7 +119,11 @@ describe("ensureEventUnit (#273, #718)", () => {
 });
 
 describe("syncEventUnit (#718)", () => {
-  const base = { ...EVENT, endsAt: null as Date | null };
+  const base = {
+    ...EVENT,
+    startsAt: new Date("2027-05-20T00:00:00Z"),
+    endsAt: null as Date | null,
+  };
 
   it("creates nothing for a draft", async () => {
     expect(
@@ -128,10 +132,26 @@ describe("syncEventUnit (#718)", () => {
     expect(prismaMock.storageUnit.create).not.toHaveBeenCalled();
   });
 
-  it("creates nothing for an already finished event", async () => {
-    const endsAt = new Date("2027-05-09T00:00:00Z");
-    await syncEventUnit({ ...base, endsAt, visibility: "PUBLIC" }, NOW);
+  it("creates nothing once the follow-up window has passed", async () => {
+    const startsAt = new Date("2027-04-20T00:00:00Z");
+    const endsAt = new Date("2027-04-21T00:00:00Z");
+    await syncEventUnit(
+      { ...base, startsAt, endsAt, visibility: "PUBLIC" },
+      NOW,
+    );
     expect(prismaMock.storageUnit.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("still creates the unit during the follow-up window", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    prismaMock.storageUnit.create.mockResolvedValue({ id: "u" } as never);
+    const startsAt = new Date("2027-05-08T00:00:00Z");
+    const endsAt = new Date("2027-05-09T00:00:00Z");
+    await syncEventUnit(
+      { ...base, startsAt, endsAt, visibility: "PUBLIC" },
+      NOW,
+    );
+    expect(prismaMock.storageUnit.create).toHaveBeenCalled();
   });
 
   it("ensures the unit once the event leaves draft", async () => {

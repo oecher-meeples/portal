@@ -120,25 +120,71 @@ export async function findCurrentEvent() {
   });
 }
 
+/** Vorlauf des Betriebsfensters: Packen, Planen, Bring&Buy-Ankündigung (#737, #211). */
+export const EVENT_PREP_DAYS = 30;
+/** Nachlauf des Betriebsfensters: Rückgabe, Aufräumen, Auswertung (#737). */
+export const EVENT_FOLLOWUP_DAYS = 14;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Betriebsfenster eines Events: 30 Tage vor Beginn bis 14 Tage nach Ende (ohne Ende: nach Beginn). */
+export function eventOperationWindow(event: {
+  startsAt: Date;
+  endsAt: Date | null;
+}): { from: Date; until: Date } {
+  return {
+    from: new Date(event.startsAt.getTime() - EVENT_PREP_DAYS * DAY_MS),
+    until: new Date(
+      (event.endsAt ?? event.startsAt).getTime() + EVENT_FOLLOWUP_DAYS * DAY_MS,
+    ),
+  };
+}
+
+/** Liegt `now` im Betriebsfenster? Weiter als `isEventRunningAt` (nur für Anzeige/Umlagern, nicht für Verleih). */
+export function isEventInOperationWindow(
+  event: { startsAt: Date; endsAt: Date | null },
+  now: Date = new Date(),
+): boolean {
+  const { from, until } = eventOperationWindow(event);
+  return from <= now && now <= until;
+}
+
 /**
- * Event-Bezug des Event-Betriebs (#720): das laufende Event, sonst das zuletzt
- * beendete (Entwürfe ausgenommen) — `null`, wenn es noch keines gab.
+ * Das Event, auf das sich der Event-Betrieb bezieht (#720, #737): unter den
+ * Events im Betriebsfenster das laufende, sonst das nächste anstehende, sonst
+ * das zuletzt beendete. `null`, wenn keines im Fenster liegt.
  */
-export async function findCurrentOrLastEvent() {
-  const current = await prisma.event.findFirst({
+export function pickOperationEvent<
+  T extends { startsAt: Date; endsAt: Date | null },
+>(events: T[], now: Date = new Date()): T | null {
+  const inWindow = events.filter((event) =>
+    isEventInOperationWindow(event, now),
+  );
+  const running = inWindow.find((event) => isEventRunningAt(event, now));
+  if (running) return running;
+
+  const upcoming = inWindow
+    .filter((event) => event.startsAt > now)
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  if (upcoming[0]) return upcoming[0];
+
+  const ended = inWindow
+    .filter((event) => event.endsAt && event.endsAt < now)
+    .sort((a, b) => (b.endsAt?.getTime() ?? 0) - (a.endsAt?.getTime() ?? 0));
+  return ended[0] ?? null;
+}
+
+/** Event-Bezug des Event-Betriebs (#720, #737) — siehe `pickOperationEvent`. */
+export async function findCurrentOrLastEvent(now: Date = new Date()) {
+  const events = await prisma.event.findMany({
     where: {
-      startsAt: { lte: new Date() },
-      OR: [{ endsAt: null }, { endsAt: { gte: new Date() } }],
+      visibility: { not: "DRAFT" },
+      startsAt: { lte: new Date(now.getTime() + EVENT_PREP_DAYS * DAY_MS) },
     },
     orderBy: { startsAt: "asc" },
     select: { id: true, title: true, startsAt: true, endsAt: true },
   });
-  if (current) return current;
-  return prisma.event.findFirst({
-    where: { endsAt: { lt: new Date() }, visibility: { not: "DRAFT" } },
-    orderBy: { endsAt: "desc" },
-    select: { id: true, title: true, startsAt: true, endsAt: true },
-  });
+  return pickOperationEvent(events, now);
 }
 
 /** Noch kommende Events für den Kalender auf /news (#678): alle außer
@@ -163,19 +209,16 @@ export function findCalendarUpcomingEvents(limit?: number) {
   });
 }
 
-/** Bring&Buy is announced this far ahead of an event (#211). */
-export const BRING_AND_BUY_WINDOW_DAYS = 30;
-
 function bringAndBuyWindowEnd(now: Date): Date {
   const windowEnd = new Date(now);
-  windowEnd.setDate(windowEnd.getDate() + BRING_AND_BUY_WINDOW_DAYS);
+  windowEnd.setDate(windowEnd.getDate() + EVENT_PREP_DAYS);
   return windowEnd;
 }
 
 /**
  * True once a single event's Bring&Buy market should be visible to guests
  * (#211): the event has the flag, hasn't ended yet, and starts within the
- * next `BRING_AND_BUY_WINDOW_DAYS` days. Kept as a pure function so callers
+ * next `EVENT_PREP_DAYS` days. Kept as a pure function so callers
  * that already loaded one event (e.g. the guest route) don't need a query.
  */
 export function isBringAndBuyMarketOpen(

@@ -2,6 +2,7 @@ import { StorageUnitKind } from "@prisma/client";
 import { prisma, type DbClient } from "@/lib/utils/prisma";
 import { MAX_UNIT_CHAIN_DEPTH } from "@/lib/ludothek/unit-chain";
 import { EVENT_UNIT_CODE_PREFIX } from "@/lib/inventory/codes";
+import { eventOperationWindow } from "@/lib/events/upcoming";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
 
 type EventUnitSource = { id: string; slug: string; title: string };
@@ -49,16 +50,25 @@ export async function ensureEventUnit(
 
 /**
  * Legt die Event-Einheit an, sobald ein Event den Entwurf verlässt und noch
- * nicht beendet ist (#718); synchronisiert sonst nur das Label. Entwürfe und
- * beendete Events bekommen keine neue Einheit.
+ * aus dem Betriebsfenster gefallen ist (#718, #737); synchronisiert sonst nur
+ * das Label. Entwürfe und Events nach dem Nachlauf bekommen keine neue Einheit.
  */
 export async function syncEventUnit(
-  event: EventUnitSource & { visibility: string; endsAt: Date | null },
+  event: EventUnitSource & {
+    visibility: string;
+    startsAt: Date;
+    endsAt: Date | null;
+  },
   now: Date = new Date(),
   tx: DbClient = prisma,
 ) {
   if (event.visibility === "DRAFT") return null;
-  if (event.endsAt && event.endsAt < now) return null;
+  if (
+    eventOperationWindow({ startsAt: event.startsAt, endsAt: event.endsAt })
+      .until < now
+  ) {
+    return null;
+  }
   return ensureEventUnit(event, tx);
 }
 
