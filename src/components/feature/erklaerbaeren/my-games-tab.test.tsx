@@ -107,23 +107,20 @@ describe("MyGamesTab (#663)", () => {
     render(<MyGamesTab games={GAMES} filter="known" />);
 
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Mit Anleitung" })[1],
+      screen.getAllByRole("button", { name: "Sehr sicher" })[1],
     );
 
     expect(addExplainerGame).toHaveBeenCalledWith("g-2", "WITH_MANUAL");
   });
 
-  it("removes only my level via the trash button; disabled without a level", async () => {
+  it("removes only my level via the X button; disabled without a level", async () => {
     render(<MyGamesTab games={GAMES} filter="relevant" />);
 
-    expect(
-      screen.getByRole("button", {
-        name: "Wingspan: mein Niveau entfernen",
-      }),
-    ).toBeDisabled();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Ahnen: mein Niveau entfernen" }),
-    );
+    const [wingspanX, ahnenX] = screen.getAllByRole("button", {
+      name: "Als Erklärer abmelden",
+    });
+    expect(wingspanX).toBeDisabled();
+    await userEvent.click(ahnenX);
 
     expect(removeExplainerGame).toHaveBeenCalledWith("g-2");
   });

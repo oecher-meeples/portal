@@ -14,10 +14,17 @@ export function PillToggle<T extends string>({
   value,
   onChange,
   compact = false,
+  disabled,
+  ariaLabel,
 }: {
   options: PillOption<T>[];
-  value: T;
+  /** `null`: keine Option aktiv. */
+  value: T | null;
+  /** Wird auch für die bereits aktive Option aufgerufen (Aufrufer kann
+   * z. B. erneutes Klicken als Abwählen deuten). */
   onChange: (value: T) => void;
+  disabled?: boolean;
+  ariaLabel?: string;
   /** Text/Padding schrumpfen stufenlos per `clamp()` (fester Min/Max-Rahmen)
    * statt fixer Größe — für Stellen mit potenziell knappem Platz (z. B.
    * `PreviewTierSwitcher` im Header). Icon-Größe bleibt davon unberührt. */
@@ -25,6 +32,8 @@ export function PillToggle<T extends string>({
 }) {
   return (
     <div
+      role={ariaLabel ? "group" : undefined}
+      aria-label={ariaLabel}
       className={cn(
         // Radius 1.25 rem statt `rounded-full`: einzeilig identisch (halbe
         // Höhe), bricht die Pill-Reihe um (z. B. 5 Scanner-Modi auf < sm),
@@ -38,6 +47,7 @@ export function PillToggle<T extends string>({
         <button
           key={option.value}
           type="button"
+          disabled={disabled}
           onClick={() => onChange(option.value)}
           className={cn(
             "flex items-center gap-1.5 rounded-full font-medium transition-colors",
