@@ -8,14 +8,14 @@ import {
 /** The fixed unit for games whose physical location has never been recorded. */
 export const UNSORTIERT_CODE = "OM-BOX-0000";
 
-/** Etikett-Präfix der Event-Einheit (#718): `OM-EVENT-<slug>`. */
+/** Etikett-Präfix der Event-Einheit (#718, #738): `OM-EVENT-<titel>-<datum>`. */
 export const EVENT_UNIT_CODE_PREFIX = "OM-EVENT-";
 
 const PREFIXES: Record<StorageUnitKind, string> = {
   BOX: "OM-BOX-",
   SHELF: "OM-SHELF-",
   /** Nie von `nextUnitCode()` genutzt — Event-Codes sind deterministisch aus
-   * dem Event-Slug abgeleitet (`OM-EVENT-{slug}`, siehe `ensureEventUnit()`),
+   * Titel und erstem Eventtag abgeleitet (`OM-EVENT-<titel>-<datum>`, siehe `ensureEventUnit()`),
    * nicht fortlaufend. Der Eintrag existiert nur, weil `PREFIXES` als
    * `Record<StorageUnitKind, string>` für jeden Kind einen Wert verlangt. */
   EVENT: EVENT_UNIT_CODE_PREFIX,

@@ -1,16 +1,21 @@
 import { StorageUnitKind } from "@prisma/client";
 import { prisma, type DbClient } from "@/lib/utils/prisma";
 import { MAX_UNIT_CHAIN_DEPTH } from "@/lib/ludothek/unit-chain";
-import { EVENT_UNIT_CODE_PREFIX } from "@/lib/inventory/codes";
+import { eventUnitCode } from "@/lib/ludothek/event-unit-code";
 import { eventOperationWindow } from "@/lib/events/upcoming";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
 
-type EventUnitSource = { id: string; slug: string; title: string };
+type EventUnitSource = {
+  id: string;
+  title: string;
+  startsAt: Date;
+};
 
 /**
  * Die Event-Einheit eines Events (#273, #718) — gefunden über `eventId`, nicht
- * über den Code, damit eine Slug-Änderung sie nicht verwaist. Der Code
- * (`OM-EVENT-<slug>`) ist nur das Etikett und entsteht beim Anlegen. Eine
+ * über den Code, damit eine Titel-/Datumsänderung sie nicht verwaist. Der Code
+ * (`OM-EVENT-<titel>-<YYYY-MM-DD>`, #738) ist nur das Etikett, entsteht beim
+ * Anlegen und bleibt danach unverändert. Eine
  * stillgelegte Einheit wird zurückgeholt, das Label folgt dem Event-Titel.
  */
 export async function ensureEventUnit(
@@ -28,7 +33,7 @@ export async function ensureEventUnit(
     });
   }
 
-  const baseCode = `${EVENT_UNIT_CODE_PREFIX}${event.slug}`;
+  const baseCode = eventUnitCode(event);
   const sameCode = await tx.storageUnit.findUnique({
     where: { code: baseCode },
   });
