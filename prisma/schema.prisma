@@ -1353,33 +1353,38 @@ model GameCollection {
 /// A QR-labelled physical container: a box that travels as a whole, or a club-owned shelf.
 /// Units can nest (box in shelf) and end up with a keeper (see CONTEXT.md).
 model StorageUnit {
-  id             String          @id @default(cuid())
-  code           String          @unique
-  kind           StorageUnitKind
-  label          String
-  parentUnitId   String?
-  keeperMeepleId String?
+  id                String          @id @default(cuid())
+  code              String          @unique
+  kind              StorageUnitKind
+  label             String
+  parentUnitId      String?
+  keeperMeepleId    String?
   /// Free text, only meaningful where no parent unit exists. Independent of the keeper.
-  locationNote   String?
+  locationNote      String?
   /// Feste Regal-Kategorie (#276), manuell vom Admin vergeben — `null`, bis
   /// jemand sie setzt. Kein Bezug zu `kind`; auch eine `BOX` kann eine
   /// Kategorie tragen.
-  category       ShelfCategory?
-  retiredAt      DateTime?
+  category          ShelfCategory?
+  retiredAt         DateTime?
   /// Gesetzt bei der automatisch verwalteten Event-Einheit (#718).
-  eventId        String?         @unique
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  eventId           String?         @unique
+  /// Für dieses Event angelegtes Event-Regal (#756); `null` bei Dauer-Einheiten,
+  /// die nur per Umlagerung am Event hängen.
+  createdForEventId String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
-  event                 Event?                 @relation(fields: [eventId], references: [id], onDelete: SetNull)
-  parentUnit            StorageUnit?           @relation("StorageUnitTree", fields: [parentUnitId], references: [id], onDelete: SetNull)
-  childUnits            StorageUnit[]          @relation("StorageUnitTree")
-  keeper                Meeple?                @relation("StorageUnitKeeper", fields: [keeperMeepleId], references: [id], onDelete: SetNull)
-  moves                 StorageUnitMove[]
-  holdings              GameHolding[]
+  event           Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdForEvent Event?            @relation("EventCreatedUnits", fields: [createdForEventId], references: [id], onDelete: SetNull)
+  parentUnit      StorageUnit?      @relation("StorageUnitTree", fields: [parentUnitId], references: [id], onDelete: SetNull)
+  childUnits      StorageUnit[]     @relation("StorageUnitTree")
+  keeper          Meeple?           @relation("StorageUnitKeeper", fields: [keeperMeepleId], references: [id], onDelete: SetNull)
+  moves           StorageUnitMove[]
+  holdings        GameHolding[]
 
   @@index([parentUnitId])
   @@index([keeperMeepleId])
+  @@index([createdForEventId])
   @@map("storage_units")
 }
 
@@ -1470,6 +1475,7 @@ model Event {
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
+  createdUnits              StorageUnit[]              @relation("EventCreatedUnits")
   days                      EventDay[]
   shifts                    Shift[]
   explainerAttendances      ExplainerAttendance[]
