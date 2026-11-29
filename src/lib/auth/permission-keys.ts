@@ -57,9 +57,13 @@ export const PERMISSIONS = [
       "Events, Schichten und Regal-Zuordnungen verwalten, Flohmarkt-Artikel freigeben/Kasse bedienen außerhalb einer Kasse-Schicht",
   },
   {
-    key: "events:bestand",
+    key: "event:games",
     description:
-      "Event-Ausgabe und Event-Rückgabe scannen (Regal-Zuordnung beim Verladen) — bewusst eigenständig statt games:manage (#436), engerer Scope als events:manage",
+      "Event-Betrieb: Spiele an Gäste herausgeben und zurücknehmen (#719)",
+  },
+  {
+    key: "event:stats",
+    description: "Event-Betrieb: Info und Auswertung einsehen (#719)",
   },
   {
     key: "downloads:manage",

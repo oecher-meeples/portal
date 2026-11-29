@@ -139,7 +139,7 @@ export const ADMIN_PERMISSIONS = [
   "invites:manage",
   "bank:read",
   "events:manage",
-  "events:bestand",
+  "event:games",
   "instagram:connect",
   "notifications:manage",
 ] as const;
@@ -297,14 +297,14 @@ export const NAV_GROUPS: NavGroup[] = [
         href: "/admin/bestand/event-ausgabe",
         icon: Boxes,
         section: "Administration",
-        permission: "events:bestand",
+        permission: "event:games",
       },
       {
         label: "Event-Rückgabe",
         href: "/admin/bestand/event-rueckgabe",
         icon: Boxes,
         section: "Administration",
-        permission: "events:bestand",
+        permission: "event:games",
       },
       {
         label: "Mitglieder & Einladungen",
