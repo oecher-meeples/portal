@@ -202,3 +202,28 @@ export async function findOpenLoansForTitle(
         : null,
   }));
 }
+
+/** Titel, die gerade herausgegeben werden können — Optionen der Titelsuche (#721). */
+export async function listEventLoanTitleOptions(eventId: string) {
+  const [present, offers] = await Promise.all([
+    getPresentGameCopyIds(eventId),
+    prisma.privateEventLoan.findMany({
+      where: { eventId, status: "OFFERED" },
+      select: { boardGameId: true },
+    }),
+  ]);
+  const copies = await prisma.gameCopy.findMany({
+    where: { id: { in: [...present] }, status: "ACTIVE" },
+    select: { boardGameId: true },
+  });
+  const ids = new Set([
+    ...copies.map((c) => c.boardGameId),
+    ...offers.map((o) => o.boardGameId),
+  ]);
+  const games = await prisma.boardGame.findMany({
+    where: { id: { in: [...ids] } },
+    select: { id: true, title: true },
+    orderBy: { title: "asc" },
+  });
+  return games.map((game) => ({ id: game.id, label: game.title }));
+}

@@ -3,7 +3,14 @@ import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeading } from "@/components/ui/page-heading";
 import { EventBetriebView } from "@/components/feature/event-betrieb/event-betrieb-view";
-import { findCurrentOrLastEvent } from "@/lib/events/upcoming";
+import { EventLoanTab } from "@/components/feature/event-betrieb/event-loan-tab";
+import { EventMovementPanel } from "@/components/feature/event-betrieb/event-movement-panel";
+import { loadEventMovement } from "@/lib/events/event-movement-target";
+import { listEventLoanTitleOptions } from "@/lib/events/event-loans-lookup";
+import {
+  findCurrentOrLastEvent,
+  isEventRunningAt,
+} from "@/lib/events/upcoming";
 import {
   resolveEventBetriebTab,
   visibleEventBetriebTabs,
@@ -27,6 +34,7 @@ export default async function EventBetriebPage({
   if (!tab) redirect("/403");
 
   const event = await findCurrentOrLastEvent();
+  const runningEventId = event && isEventRunningAt(event) ? event.id : null;
 
   return (
     <PageContainer>
@@ -38,7 +46,21 @@ export default async function EventBetriebPage({
         }
       />
       <EventBetriebView tab={tab} tabs={tabs}>
-        <p className="text-muted-foreground text-sm">Tab „{tab}“ folgt.</p>
+        {tab === "verleih" ? (
+          <div className="flex flex-col gap-4">
+            <EventMovementPanel movement={await loadEventMovement()} />
+            <EventLoanTab
+              eventId={runningEventId}
+              titleOptions={
+                runningEventId
+                  ? await listEventLoanTitleOptions(runningEventId)
+                  : []
+              }
+            />
+          </div>
+        ) : (
+          <p className="text-muted-foreground text-sm">Tab „{tab}“ folgt.</p>
+        )}
       </EventBetriebView>
     </PageContainer>
   );

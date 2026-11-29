@@ -22,6 +22,8 @@ export function candidateLabel(candidate: IssueCandidate): string {
 export function EventLoanCandidatePicker({
   candidates,
   privateOnly,
+  title,
+  description = "Ein Klick gibt das Exemplar sofort aus.",
   pending,
   error,
   onPick,
@@ -29,6 +31,9 @@ export function EventLoanCandidatePicker({
 }: {
   candidates: IssueCandidate[] | null;
   privateOnly: boolean;
+  /** Überschreibt die Standardüberschrift (z. B. bei der Rücknahme). */
+  title?: string;
+  description?: string;
   pending: boolean;
   error: string | null;
   onPick: (candidate: IssueCandidate) => void;
@@ -44,11 +49,10 @@ export function EventLoanCandidatePicker({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {privateOnly ? "Privates Exemplar wählen" : "Exemplar wählen"}
+            {title ??
+              (privateOnly ? "Privates Exemplar wählen" : "Exemplar wählen")}
           </DialogTitle>
-          <DialogDescription>
-            Ein Klick gibt das Exemplar sofort aus.
-          </DialogDescription>
+          <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <ul className="flex flex-col gap-2">
           {candidates?.map((candidate) => (

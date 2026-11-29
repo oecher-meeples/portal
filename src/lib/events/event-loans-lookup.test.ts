@@ -8,8 +8,12 @@ vi.mock("@/lib/events/guest-area", () => ({
     getPresentGameCopyIdsMock(...args),
 }));
 
-const { resolveEventLoanCode, findIssueCandidates, findOpenLoansForTitle } =
-  await import("./event-loans-lookup");
+const {
+  resolveEventLoanCode,
+  findIssueCandidates,
+  findOpenLoansForTitle,
+  listEventLoanTitleOptions,
+} = await import("./event-loans-lookup");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -176,5 +180,31 @@ describe("findOpenLoansForTitle (#721)", () => {
         },
       },
     ]);
+  });
+});
+
+describe("listEventLoanTitleOptions (#721)", () => {
+  it("offers titles of copies in the room and of offered private copies", async () => {
+    getPresentGameCopyIdsMock.mockResolvedValue(new Set(["c1"]));
+    prismaMock.privateEventLoan.findMany.mockResolvedValue([
+      { boardGameId: "bg-2" },
+    ] as never);
+    prismaMock.gameCopy.findMany.mockResolvedValue([
+      { boardGameId: "bg-1" },
+    ] as never);
+    prismaMock.boardGame.findMany.mockResolvedValue([
+      { id: "bg-1", title: "Azul" },
+      { id: "bg-2", title: "Catan" },
+    ] as never);
+
+    expect(await listEventLoanTitleOptions("event-1")).toEqual([
+      { id: "bg-1", label: "Azul" },
+      { id: "bg-2", label: "Catan" },
+    ]);
+    expect(prismaMock.boardGame.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["bg-1", "bg-2"] } },
+      }),
+    );
   });
 });
