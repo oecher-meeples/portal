@@ -21,7 +21,7 @@ Damit die Nummer stabil bleibt, gleicht der BGG-Besitz-Import per `upsert` über
 
 ## Event-Einheit über `eventId`
 
-Die Event-Einheit gehört per `StorageUnit.eventId` (unique, `SetNull`) zum Event, nicht per Code `OM-EVENT-<titel>-<YYYY-MM-DD>` (#738): Ein Slug oder Titel kann sich ändern und verwaiste die Einheit bei einer Umbenennung. Der Code entsteht nur beim Anlegen und bleibt nur Etikett.
+Die Event-Einheit gehört per `StorageUnit.eventId` (unique, `SetNull`) zum Event, nicht per Code `OM-BOX-nnnn` (#738, Label `<Titel> · <Datum>`): Ein Slug oder Titel kann sich ändern und verwaiste die Einheit bei einer Umbenennung. Der Code entsteht nur beim Anlegen und bleibt nur Etikett.
 
 - **Anlegen** automatisch beim Verlassen des Entwurfs (`syncEventUnit`), nicht mehr durch eine Admin-Seite „Event-Ausgabe".
 - **Aufräumen** (`cleanupEventUnitIfEmpty`) nach jeder Bewegung aus dem Baum hinaus, aber erst ab Eventbeginn und nur, wenn im ganzen Baum kein offener Aufenthalt mehr liegt: hängende Unter-Einheiten werden abgehängt, die Einheit wird hart gelöscht — oder **stillgelegt**, wenn Aufenthalte auf sie zeigen (`GameHolding.unit` ist `Restrict`; Löschen würde die Standort-Historie verfälschen). Der Jahreswechsel-Cron löscht stillgelegte Event-Einheiten, sobald die Retention ihre Aufenthalte entfernt hat.
