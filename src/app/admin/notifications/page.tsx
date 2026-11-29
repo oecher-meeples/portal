@@ -13,11 +13,15 @@ import {
 export default async function AdminNotificationsPage() {
   await requireAdminPermission("notifications:manage");
 
-  const [manualRows, permissions, disabledRows, cronRuns] = await Promise.all([
+  const [manualRows, roles, disabledRows, cronRuns] = await Promise.all([
     prisma.systemNotification.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.permission.findMany({
-      orderBy: { key: "asc" },
-      select: { key: true, description: true },
+    prisma.role.findMany({
+      orderBy: { sortOrder: "asc" },
+      select: {
+        id: true,
+        name: true,
+        permissions: { select: { permission: { select: { key: true } } } },
+      },
     }),
     prisma.automatedNotificationDisable.findMany({ select: { name: true } }),
     loadRecentCronRuns(),
@@ -28,7 +32,9 @@ export default async function AdminNotificationsPage() {
     id: row.id,
     name: row.name,
     type: DB_TO_TYPE[row.type],
-    audiencePermissionKey: row.audiencePermissionKey,
+    audienceRoles: roles
+      .filter((role) => row.audienceRoleIds.includes(role.id))
+      .map((role) => role.name),
     closeable: DB_TO_CLOSEABLE[row.closeable],
     message: row.message,
     isActive: row.isActive,
@@ -38,18 +44,23 @@ export default async function AdminNotificationsPage() {
     (definition) => ({
       name: definition.name,
       type: definition.type,
-      audiencePermissionKey: definition.audiencePermissionKey ?? null,
+      audienceRoles: definition.audiencePermissionKey
+        ? roles
+            .filter((role) =>
+              role.permissions.some(
+                (entry) =>
+                  entry.permission.key === definition.audiencePermissionKey,
+              ),
+            )
+            .map((role) => role.name)
+        : [],
       closeable: definition.closeable,
       isDisabled: disabledNames.has(definition.name),
     }),
   );
 
   return (
-    <AdminNotificationsView
-      manual={manual}
-      automated={automated}
-      permissions={permissions}
-    >
+    <AdminNotificationsView manual={manual} automated={automated} roles={roles}>
       <CronRunLogSection groups={cronRuns} />
     </AdminNotificationsView>
   );

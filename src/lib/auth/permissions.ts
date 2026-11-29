@@ -41,6 +41,20 @@ export const getUserPermissionKeys = cache(async function getUserPermissionKeys(
   return rows.map((row) => row.permission.key);
 });
 
+/**
+ * IDs aller aktuell aktiven Rollen eines Users — Grundlage der Zielgruppe
+ * manueller Benachrichtigungen (#777).
+ */
+export const getUserRoleIds = cache(async function getUserRoleIds(
+  neonAuthUserId: string,
+): Promise<string[]> {
+  const rows = await prisma.userRole.findMany({
+    where: { neonAuthUserId, ...activeAssignmentWhere(new Date()) },
+    select: { roleId: true },
+  });
+  return rows.map((row) => row.roleId);
+});
+
 export async function hasPermission(
   neonAuthUserId: string,
   permissionKey: PermissionKey,

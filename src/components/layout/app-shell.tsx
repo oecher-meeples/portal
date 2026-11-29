@@ -4,7 +4,7 @@ import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { getRealSessionTier, resolveViewTier } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/server";
-import { getUserPermissionKeys } from "@/lib/auth/permissions";
+import { getUserPermissionKeys, getUserRoleIds } from "@/lib/auth/permissions";
 import { ensureMeeple, getMeepleMembership } from "@/lib/members/meeples";
 import { hasOpenHelperRequest } from "@/lib/events/upcoming";
 import { listEventRoleGrantedKeys } from "@/lib/events/event-rights";
@@ -21,8 +21,9 @@ export async function AppShell({ children }: { children: ReactNode }) {
   // erst nach dem obigen Promise.all starten, läuft dafür parallel zu
   // permissions. #465: meepleId fürs Header-Longpress-QR-Popup, ebenfalls
   // erst ab hier möglich (braucht `user`).
-  const [permissions, meeple] = await Promise.all([
+  const [permissions, roleIds, meeple] = await Promise.all([
     user ? getUserPermissionKeys(user.id) : Promise.resolve([]),
+    user ? getUserRoleIds(user.id) : Promise.resolve([]),
     user ? ensureMeeple(user) : Promise.resolve(null),
   ]);
   // #739: `event:*` über eine Helferrolle zeigt nur den Nav-Eintrag — die
@@ -35,7 +36,7 @@ export async function AppShell({ children }: { children: ReactNode }) {
   // kann daher erst nach dem zweiten Promise.all starten.
   // #537: Ausgetretene sehen den Scanner nicht (Vier-Augen-Prinzip).
   const [notifications, membership] = await Promise.all([
-    listActiveNotificationsForViewer(permissions, meeple?.id ?? null),
+    listActiveNotificationsForViewer(permissions, meeple?.id ?? null, roleIds),
     meeple ? getMeepleMembership(meeple) : Promise.resolve(null),
   ]);
   const flags = {

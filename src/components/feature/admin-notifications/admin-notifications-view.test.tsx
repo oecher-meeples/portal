@@ -17,12 +17,10 @@ afterEach(cleanup);
 
 describe("AdminNotificationsView (#339)", () => {
   it("shows an empty-state hint when no manual notifications exist", () => {
-    render(
-      <AdminNotificationsView manual={[]} automated={[]} permissions={[]} />,
-    );
+    render(<AdminNotificationsView manual={[]} automated={[]} roles={[]} />);
 
     expect(
-      screen.getByText("Noch keine manuellen Notifications angelegt."),
+      screen.getByText("Noch keine manuellen Benachrichtigungen angelegt."),
     ).toBeInTheDocument();
   });
 
@@ -34,14 +32,14 @@ describe("AdminNotificationsView (#339)", () => {
             id: "notif-1",
             name: "Wartung",
             type: "warning",
-            audiencePermissionKey: null,
+            audienceRoles: [],
             closeable: "yes",
             message: "Geplante Wartung.",
             isActive: true,
           },
         ]}
         automated={[]}
-        permissions={[]}
+        roles={[]}
       />,
     );
 
@@ -54,12 +52,10 @@ describe("AdminNotificationsView (#339)", () => {
   });
 
   it("shows a hint instead of a table when no automated notifications are registered", () => {
-    render(
-      <AdminNotificationsView manual={[]} automated={[]} permissions={[]} />,
-    );
+    render(<AdminNotificationsView manual={[]} automated={[]} roles={[]} />);
 
     expect(
-      screen.getByText(/Aktuell keine automatisierten Notifications/),
+      screen.getByText(/Aktuell keine automatisierten Benachrichtigungen/),
     ).toBeInTheDocument();
   });
 
@@ -71,12 +67,12 @@ describe("AdminNotificationsView (#339)", () => {
           {
             name: "db-fill-level",
             type: "danger",
-            audiencePermissionKey: "admin:access",
+            audienceRoles: ["Admin"],
             closeable: "no",
             isDisabled: false,
           },
         ]}
-        permissions={[]}
+        roles={[]}
       />,
     );
 

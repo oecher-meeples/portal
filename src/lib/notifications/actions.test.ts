@@ -41,7 +41,7 @@ function denyPermission() {
 const MANUAL_INPUT = {
   name: "Wartung",
   type: "info" as const,
-  audiencePermissionKey: null,
+  audienceRoleIds: [],
   closeable: "yes" as const,
   message: "Geplante Wartung.",
 };
@@ -65,7 +65,7 @@ describe("createManualNotification (#339)", () => {
       data: {
         name: "Wartung",
         type: "INFO",
-        audiencePermissionKey: null,
+        audienceRoleIds: [],
         closeable: "YES",
         message: "Geplante Wartung.",
       },
