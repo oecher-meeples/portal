@@ -7,6 +7,7 @@ import { prisma } from "@/lib/utils/prisma";
 import { uniqueSlug } from "@/lib/utils/slug";
 import { HELPER_PHASE_ORDER } from "@/lib/events/helper-phase";
 import { enumerateEventDates, endOfUtcDay } from "@/lib/events/event-days";
+import { syncEventUnit } from "@/lib/ludothek/event-unit-lifecycle";
 
 export type EventInput = {
   title: string;
@@ -79,6 +80,7 @@ export async function createEvent(input: EventInput) {
     },
   });
   await syncEventDays(event.id, input);
+  await syncEventUnit(event);
 
   revalidatePath("/admin/events");
   return { success: true as const, id: event.id, slug: event.slug };
@@ -95,7 +97,7 @@ export async function updateEvent(id: string, input: EventInput) {
   const title = input.title.trim();
   const slug = await uniqueEventSlug(title, id);
 
-  await prisma.event.update({
+  const updated = await prisma.event.update({
     where: { id },
     data: {
       slug,
@@ -107,6 +109,7 @@ export async function updateEvent(id: string, input: EventInput) {
     },
   });
   await syncEventDays(id, input);
+  await syncEventUnit(updated);
 
   revalidatePath("/admin/events");
   return { success: true as const };

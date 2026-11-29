@@ -5,6 +5,8 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { recordLoan } from "@/lib/ludothek/loan-counters";
+import { cleanupEventUnitAfterLeave } from "@/lib/ludothek/event-unit-lifecycle";
+import { applyUnitMove } from "@/lib/ludothek/unit-move";
 import {
   GameDeinventarisedError,
   GameNotFoundError,
@@ -115,6 +117,7 @@ export async function closeAndOpen(
       at: now,
     });
   }
+  await cleanupEventUnitAfterLeave(tx, previous.unitId, recordedByMeepleId);
   return created;
 }
 
@@ -442,37 +445,20 @@ export async function moveStorageUnit({
 }) {
   return prisma.$transaction(async (tx) => {
     const unit = await requireOpenUnit(tx, unitId);
-    const now = new Date();
-
-    await tx.storageUnitMove.updateMany({
-      where: { unitId, endedAt: null },
-      data: { endedAt: now },
+    const moved = await applyUnitMove(tx, unitId, {
+      recordedByMeepleId,
+      keeperMeepleId,
+      parentUnitId,
+      locationNote,
     });
-
-    await tx.storageUnitMove.create({
-      data: {
-        unitId,
-        keeperMeepleId: keeperMeepleId ?? null,
-        parentUnitId: parentUnitId ?? null,
-        locationNote: locationNote ?? null,
-        startedAt: now,
-        recordedByMeepleId,
-      },
-    });
-
-    return tx.storageUnit.update({
-      where: { id: unit.id },
-      data: {
-        keeperMeepleId: keeperMeepleId ?? null,
-        parentUnitId: parentUnitId ?? null,
-        locationNote: locationNote ?? null,
-      },
-    });
+    await cleanupEventUnitAfterLeave(tx, unit.parentUnitId, recordedByMeepleId);
+    return moved;
   });
 }
 
+export { ensureEventUnit } from "@/lib/ludothek/event-unit-lifecycle";
+
 export {
-  ensureEventUnit,
   ensureUnsortiertUnit,
   formatLocationChain,
   getGameZustand,

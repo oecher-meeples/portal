@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/utils/prisma";
+import { deleteRetiredEventUnitsWithoutHistory } from "@/lib/ludothek/event-unit-lifecycle";
 
 const RETENTION_YEARS = 1;
 
@@ -10,12 +11,13 @@ const RETENTION_YEARS = 1;
  */
 export async function deleteOldClosedHoldings(
   now: Date = new Date(),
-): Promise<{ deleted: number }> {
+): Promise<{ deleted: number; eventUnitsDeleted: number }> {
   const cutoff = new Date(now);
   cutoff.setUTCFullYear(cutoff.getUTCFullYear() - RETENTION_YEARS);
 
   const result = await prisma.gameHolding.deleteMany({
     where: { endedAt: { not: null, lt: cutoff } },
   });
-  return { deleted: result.count };
+  const units = await deleteRetiredEventUnitsWithoutHistory();
+  return { deleted: result.count, eventUnitsDeleted: units.deleted };
 }
