@@ -2,6 +2,7 @@ import {
   EVENT_KEY_PREFIX,
   isEventPermissionKey,
 } from "@/lib/events/event-permission-scope";
+import { hasPermission } from "@/lib/auth/permissions";
 import { prisma } from "@/lib/utils/prisma";
 import { PERMISSIONS, type PermissionKey } from "@/lib/auth/permission-keys";
 
@@ -65,4 +66,28 @@ export async function listEventRoleGrantedKeys(
     if (known) keys.add(known.key);
   }
   return [...keys];
+}
+
+/**
+ * Wie `hasEventPermission`, aber ohne Session-Ansicht — für Hintergrundprüfungen
+ * (z. B. Erinnerungen), die nur die Meeple-Id kennen: dauerhafte Permission
+ * über den verknüpften Account **oder** Helfer-Gewährung für dieses Event.
+ */
+export async function hasEventPermissionForMeeple(
+  meepleId: string,
+  permissionKey: PermissionKey,
+  eventId?: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  const meeple = await prisma.meeple.findUnique({
+    where: { id: meepleId },
+    select: { neonAuthUserId: true },
+  });
+  if (
+    meeple?.neonAuthUserId &&
+    (await hasPermission(meeple.neonAuthUserId, permissionKey))
+  ) {
+    return true;
+  }
+  return hasEventRoleGrantedPermission(meepleId, permissionKey, eventId, now);
 }
