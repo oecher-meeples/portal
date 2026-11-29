@@ -134,4 +134,11 @@ export type ExplainerDirectoryEntry = {
   secondaryTitle: string | null;
   wanted: boolean;
   explainers: ExplainerEntry[];
+  /** Anwesende Erklärbären beim laufenden Event (#736); `null` ohne laufendes Event. */
+  presentCount: number | null;
 };
+
+/** `?nurSchicht=1` — Verzeichnis auf Spiele mit anwesendem Erklärbär einschränken (#736). */
+export function parseOnlyPresent(value: string | undefined): boolean {
+  return value === "1";
+}

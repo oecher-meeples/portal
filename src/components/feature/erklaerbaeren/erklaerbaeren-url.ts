@@ -12,15 +12,18 @@ export function erklaerbaerenHref({
   tab = "meine",
   filter,
   q,
+  nurSchicht,
 }: {
   tab?: ErklaerbaerenTab;
   filter?: string;
   q?: string;
+  nurSchicht?: boolean;
 }): string {
   const params = new URLSearchParams();
   if (tab !== "meine") params.set("tab", tab);
   if (filter) params.set("filter", filter);
   if (q) params.set("q", q);
+  if (nurSchicht) params.set("nurSchicht", "1");
   const query = params.toString();
   return query ? `/erklaerbaeren?${query}` : "/erklaerbaeren";
 }
