@@ -95,10 +95,10 @@ describe("MyGamesTab (#663)", () => {
     expect(
       screen.getByText("Noch kein Niveau eingetragen"),
     ).toBeInTheDocument();
-    const [ohneAnleitung] = screen.getAllByRole("button", {
-      name: "Ohne Anleitung",
+    const [sehrSicher] = screen.getAllByRole("button", {
+      name: "Sehr sicher",
     });
-    await userEvent.click(ohneAnleitung);
+    await userEvent.click(sehrSicher);
 
     expect(addExplainerGame).toHaveBeenCalledWith("g-1", "WITHOUT_MANUAL");
   });
@@ -107,7 +107,7 @@ describe("MyGamesTab (#663)", () => {
     render(<MyGamesTab games={GAMES} filter="known" />);
 
     await userEvent.click(
-      screen.getAllByRole("button", { name: "Sehr sicher" })[1],
+      screen.getAllByRole("button", { name: "Mit Anleitung" })[1],
     );
 
     expect(addExplainerGame).toHaveBeenCalledWith("g-2", "WITH_MANUAL");

@@ -68,7 +68,7 @@ export async function removeAllExplainerGames() {
   return { success: true as const };
 }
 
-/** Spiel per Suche hinzufügen (#663): neues Niveau „Sehr sicher“, ein
+/** Spiel per Suche hinzufügen (#663): neues Niveau „Mit Anleitung“, ein
  * bereits eingetragenes Niveau bleibt unverändert. */
 export async function addExplainerGameFromSearch(boardGameId: string) {
   const meeple = await requireMeeple();
