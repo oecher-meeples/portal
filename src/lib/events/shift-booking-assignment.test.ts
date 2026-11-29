@@ -3,6 +3,8 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 import { formatTimePlain } from "@/lib/utils/format";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
+const validateWholeShiftBlock = vi.fn();
+vi.mock("@/lib/events/shift-booking-grid", () => ({ validateWholeShiftBlock }));
 
 const { assignShiftBooking, unassignShiftBooking } =
   await import("./shift-booking-assignment");
@@ -29,6 +31,7 @@ function availability(overrides: Partial<Record<string, unknown>> = {}) {
 }
 
 beforeEach(() => {
+  validateWholeShiftBlock.mockResolvedValue(null);
   prismaMock.shift.findUnique.mockResolvedValue(SHIFT as never);
   prismaMock.helperAvailability.findFirst.mockResolvedValue(
     availability() as never,
@@ -344,6 +347,42 @@ describe("confirmedAt reset on re-timing (#683)", () => {
       slotIndex: 2,
     });
     expect(call.data).not.toHaveProperty("confirmedAt");
+  });
+});
+
+describe("whole-shift validation (#768)", () => {
+  it("rejects a new booking that is not made of whole shifts", async () => {
+    validateWholeShiftBlock.mockResolvedValue("Teilschicht");
+
+    const result = await assignShiftBooking({
+      shiftId: "shift-1",
+      helperId: "meeple-1",
+      startsAt: START,
+      endsAt: END,
+    });
+
+    expect(result).toEqual({ error: "Teilschicht" });
+    expect(prismaMock.shiftBooking.create).not.toHaveBeenCalled();
+  });
+
+  it("skips the check for a pure column change with unchanged times", async () => {
+    validateWholeShiftBlock.mockResolvedValue("Teilschicht");
+    prismaMock.shiftBooking.findUnique.mockResolvedValue({
+      startsAt: START,
+      endsAt: END,
+    } as never);
+
+    const result = await assignShiftBooking({
+      shiftId: "shift-1",
+      helperId: "meeple-1",
+      startsAt: START,
+      endsAt: END,
+      bookingId: "booking-1",
+      slotIndex: 1,
+    });
+
+    expect(result).toEqual({ success: true });
+    expect(validateWholeShiftBlock).not.toHaveBeenCalled();
   });
 });
 

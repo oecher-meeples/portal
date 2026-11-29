@@ -913,6 +913,17 @@ model InviteSettings {
   @@map("invite_settings")
 }
 
+/// Singleton row for global site settings — always exactly one row, fixed id
+/// (Muster `InviteSettings`).
+model SiteSettings {
+  id               String   @id @default("singleton")
+  /// Schichtgröße des Schichtplans in Minuten (#768).
+  shiftSizeMinutes Int      @default(120)
+  updatedAt        DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
 /// A member-initiated change to sensitive `Member` data that needs a second
 /// pair of eyes before it takes effect (#330). Distinct from the login email
 /// (`Meeple`/Neon Auth), which changes directly via a confirmation link, no

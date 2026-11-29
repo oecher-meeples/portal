@@ -151,6 +151,8 @@ export const EINSTELLUNGEN_PERMISSIONS: PermissionKey[] = [
   // #388: T-Shirt-Größen-Verwaltung braucht Seitenzugriff für den Vorstand,
   // auch ohne eine der drei anderen Berechtigungen.
   "members:manage",
+  // #768: Schichtgröße.
+  "events:manage",
 ];
 
 /** Icon je NAV_GROUPS-Gruppe für die mobile Bottom-Bar (#437), geschlüsselt

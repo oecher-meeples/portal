@@ -3,6 +3,7 @@ import { isWithinAvailability } from "@/lib/events/booking-availability";
 import { formatTimePlain } from "@/lib/utils/format";
 import { effectiveShiftCapacity } from "@/lib/events/shift-capacity";
 import { helperRefData } from "@/lib/events/helper-identity";
+import { validateWholeShiftBlock } from "@/lib/events/shift-booking-grid";
 
 export type ShiftBookingAssignmentResult =
   { error: string } | { success: true };
@@ -83,6 +84,25 @@ export async function assignShiftBooking({
   // Verfügbarkeit, blockieren aber nichts und werden nicht blockiert:
   // andere Rollen haben immer Vorrang.
   const isFiller = effectiveShiftCapacity(shift) === 0;
+
+  // #768: ganze Schichten, keine Teilschichten — Füller (ganze Verfügbarkeit)
+  // und unverändert gebliebene Zeiten (reiner Spaltenwechsel, Altbestand)
+  // sind ausgenommen.
+  const existing = bookingId
+    ? await prisma.shiftBooking.findUnique({
+        where: { id: bookingId },
+        select: { startsAt: true, endsAt: true },
+      })
+    : null;
+  const timesChanged =
+    existing !== null &&
+    existing !== undefined &&
+    (existing.startsAt.getTime() !== startsAt.getTime() ||
+      existing.endsAt.getTime() !== endsAt.getTime());
+  if (!isFiller && (!existing || timesChanged)) {
+    const gridError = await validateWholeShiftBlock(shift, startsAt, endsAt);
+    if (gridError) return { error: gridError };
+  }
   if (isFiller) {
     const alreadyAssigned = await prisma.shiftBooking.findFirst({
       where: {
@@ -116,15 +136,6 @@ export async function assignShiftBooking({
     // Re-times an existing block. Ändert sich der Zeitraum (#683), gilt eine
     // erteilte Bestätigung nicht mehr — die Person hat einer anderen Zeit
     // zugestimmt. Ein reiner Spaltenwechsel (`slotIndex`) lässt sie bestehen.
-    const existing = await prisma.shiftBooking.findUnique({
-      where: { id: bookingId },
-      select: { startsAt: true, endsAt: true },
-    });
-    const timesChanged =
-      existing !== null &&
-      existing !== undefined &&
-      (existing.startsAt.getTime() !== startsAt.getTime() ||
-        existing.endsAt.getTime() !== endsAt.getTime());
     await prisma.shiftBooking.update({
       where: { id: bookingId },
       data: {

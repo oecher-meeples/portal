@@ -4,8 +4,6 @@ import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useDroppable } from "@dnd-kit/core";
 import {
-  computeVisibleRange,
-  buildTimeSlots,
   buildRoleColumns,
   totalColumnCount,
   isSlotStaffable,
@@ -14,6 +12,10 @@ import {
   shiftGridRows,
   type RoleColumnGroup,
 } from "@/lib/events/shift-plan";
+import {
+  boundaryIndex,
+  buildDayShiftBoundaries,
+} from "@/lib/events/shift-slots";
 import { computeShiftFillStatus } from "@/lib/events/shift-capacity";
 import { formatTimePlain } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -23,9 +25,10 @@ import type {
   PlanShift,
   PlanBooking,
 } from "@/lib/events/shift-plan-types";
-import { AssignedBlock } from "@/components/feature/admin-events/assigned-block";
-
-const STEP_MINUTES = 30;
+import {
+  AssignedBlock,
+  SHIFT_ROW_HEIGHT_PX,
+} from "@/components/feature/admin-events/assigned-block";
 
 export type RoleDropData = {
   type: "role-column";
@@ -71,6 +74,7 @@ export function ShiftPlanGrid({
   onMove,
   onSelectRange,
   activeAvailability,
+  shiftSizeMinutes,
 }: {
   day: PlanDay;
   shifts: PlanShift[];
@@ -102,6 +106,8 @@ export function ShiftPlanGrid({
     startsAt: string;
     endsAt: string;
   } | null;
+  /** Schichtgröße aus den Einstellungen (#768) — bestimmt die Zeilen. */
+  shiftSizeMinutes: number;
 }) {
   const [drag, setDrag] = useState<{
     anchor: number;
@@ -117,14 +123,17 @@ export function ShiftPlanGrid({
     window.addEventListener("mouseup", handleUp);
     return () => window.removeEventListener("mouseup", handleUp);
   }, [isDragging]);
-  const range = computeVisibleRange(
+  // #768: Zeilen sind ganze Schichten, nicht 30-Minuten-Schritte.
+  const boundaries = buildDayShiftBoundaries(
     { date: new Date(day.date) },
     shifts.map((shift) => ({
+      capacity: shift.capacity,
       targetStartsAt: new Date(shift.targetStartsAt),
       targetEndsAt: new Date(shift.targetEndsAt),
     })),
+    shiftSizeMinutes,
   );
-  const timeSlots = buildTimeSlots(range, STEP_MINUTES);
+  const timeSlots = boundaries.slice(0, -1);
   const columns = buildRoleColumns(shifts);
   const columnCount = totalColumnCount(columns);
 
@@ -149,10 +158,7 @@ export function ShiftPlanGrid({
     );
   }
 
-  const rowForTime = (iso: string) => {
-    const offsetMs = new Date(iso).getTime() - range.start.getTime();
-    return Math.round(offsetMs / (STEP_MINUTES * 60 * 1000));
-  };
+  const rowForTime = (iso: string) => boundaryIndex(boundaries, new Date(iso));
 
   return (
     <div className="max-h-[80vh] overflow-auto rounded-lg border">
@@ -160,7 +166,7 @@ export function ShiftPlanGrid({
         className="grid"
         style={{
           gridTemplateColumns: `5rem repeat(${columnCount}, minmax(4rem, 1fr))`,
-          gridTemplateRows: `auto repeat(${timeSlots.length}, 2rem)`,
+          gridTemplateRows: `auto repeat(${timeSlots.length}, ${SHIFT_ROW_HEIGHT_PX}px)`,
         }}
       >
         <div
@@ -213,10 +219,18 @@ export function ShiftPlanGrid({
                 }}
               >
                 {formatTimePlain(slot.toISOString())}
+                <br />
+                <span className="opacity-60">
+                  {formatTimePlain(boundaries[rowIndex + 1].toISOString())}
+                </span>
               </div>
               {columns.flatMap((group) => {
+                // Mitte der Schicht statt ihres Beginns: ein Zielfenster, das
+                // nur eine halbe Schicht abdeckt, färbt sie sonst nicht ein.
                 const staffable = isSlotStaffable(
-                  slot,
+                  new Date(
+                    (slot.getTime() + boundaries[rowIndex + 1].getTime()) / 2,
+                  ),
                   targetRangesByRole.get(group.roleId) ?? [],
                 );
                 return Array.from({ length: group.capacity }, (_, index) => (
@@ -245,8 +259,7 @@ export function ShiftPlanGrid({
               targetStartsAt: new Date(shift.targetStartsAt),
               targetEndsAt: new Date(shift.targetEndsAt),
             },
-            range.start,
-            STEP_MINUTES,
+            boundaries,
           );
 
           // Hervorhebungsbereich beim Drüberziehen: gemeldete Verfügbarkeit
@@ -272,8 +285,7 @@ export function ShiftPlanGrid({
             if (overlap) {
               highlightRows = shiftGridRows(
                 { targetStartsAt: overlap.start, targetEndsAt: overlap.end },
-                range.start,
-                STEP_MINUTES,
+                boundaries,
               );
             }
           }
@@ -314,8 +326,8 @@ export function ShiftPlanGrid({
               columnCount={group.capacity}
               rowStart={rowStart}
               rowEnd={rowEnd}
-              maxRow={timeSlots.length + 2}
-              rangeStart={range.start}
+              maxRow={boundaries.length + 1}
+              boundaries={boundaries}
               onUnassign={onUnassign}
               onResize={onResize}
               onMove={onMove}
@@ -327,10 +339,9 @@ export function ShiftPlanGrid({
           !isDragging &&
           (() => {
             const { startsAt, endsAt } = resolveSelectedTimeRange(
-              timeSlots,
+              boundaries,
               drag.anchor,
               drag.current,
-              STEP_MINUTES,
             );
             return (
               <div
