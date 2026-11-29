@@ -1,3 +1,4 @@
+import { listEventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
 import { requireAdminPermission } from "@/lib/auth/session";
@@ -218,6 +219,7 @@ export default async function AdminEventDetailPage({
       eventHelperPhase={event.helperPhase}
       eventVisibility={event.visibility}
       eventHasClubGames={event.hasClubGames}
+      gamesTree={event.hasClubGames ? await listEventUnitTree(event.id) : null}
       days={days}
       shifts={shifts}
       helperRoles={helperRoles}

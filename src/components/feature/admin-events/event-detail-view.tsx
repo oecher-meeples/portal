@@ -25,6 +25,8 @@ import type { PlanShift, PlanBooking } from "@/lib/events/shift-plan-types";
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
 import { HelperOverviewSection } from "@/components/feature/admin-events/helper-overview-section";
 import type { HelperOverviewGroup } from "@/lib/events/helper-overview";
+import { GamesSection } from "@/components/feature/admin-events/games-section";
+import type { EventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { PageContainer } from "@/components/ui/page-container";
 
 export type { ShiftRow };
@@ -38,6 +40,7 @@ export function EventDetailView({
   eventHelperPhase,
   eventVisibility,
   eventHasClubGames,
+  gamesTree,
   days,
   shifts,
   helperRoles,
@@ -53,6 +56,7 @@ export function EventDetailView({
   eventHelperPhase: HelperPhase;
   eventVisibility: EventVisibility;
   eventHasClubGames: boolean;
+  gamesTree: EventUnitTree | null;
   days: EditableEventDay[];
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
@@ -83,7 +87,7 @@ export function EventDetailView({
           Werte zeigt. */}
       <Accordion
         multiple
-        defaultValue={["stammdaten", "schichten", "schichtplan"]}
+        defaultValue={["stammdaten", "schichten", "schichtplan", "spiele"]}
         className="flex flex-col gap-3"
       >
         <AccordionItem
@@ -173,6 +177,20 @@ export function EventDetailView({
             />
           </AccordionPanel>
         </AccordionItem>
+
+        {eventHasClubGames && (
+          <AccordionItem
+            value="spiele"
+            className={cn(cardVariants({ size: "flush" }), "px-4")}
+          >
+            <AccordionTrigger className="font-serif text-lg font-bold hover:no-underline">
+              Spiele
+            </AccordionTrigger>
+            <AccordionPanel>
+              <GamesSection eventId={eventId} tree={gamesTree} />
+            </AccordionPanel>
+          </AccordionItem>
+        )}
       </Accordion>
     </PageContainer>
   );

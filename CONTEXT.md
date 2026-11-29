@@ -238,6 +238,9 @@ Fortlaufende, vereinsweit eindeutige Nummer eines privaten Exemplars (`PrivateGa
 **Event-Einheit**:
 Die `StorageUnit` (Art EVENT), unter der die Spiele eines Events „im Raum" liegen. Gehört per `eventId` zum Event (nicht per Code); Code ist ein fortlaufender Box-Code `OM-BOX-nnnn` (gemeinsamer Zähler mit Boxen, per Scan wie jede Box auflösbar), Label `<Titel> · <Datum>`. Entsteht nur bei gesetztem Flag **Vereinsspiele dabei** (`Event.hasClubGames`, Default aus; Ausschalten ist blockiert, solange Exemplare im Baum liegen — erst umlagern), sobald das Event den Entwurf verlässt und noch nicht beendet ist, und wird nach Eventbeginn aufgeräumt, sobald im ganzen Baum kein Spiel mehr liegt (gelöscht, bei vorhandener Historie stillgelegt). Spiele und Boxen kommen per Scanner-Modus „Übergeben" hin und zurück.
 
+**Event-Regal**:
+Ein Regal (`SHELF`), das ein Admin in der Card „Spiele“ der Event-Detailseite für genau dieses Event anlegt: hängt unter der Event-Einheit und trägt `StorageUnit.createdForEventId`. Dauer-Einheiten, die per Umlagerung am Event hängen, tragen die Markierung nicht (Aufräumen unterscheidet beide, #757). Die Card „Spiele“ gibt es nur bei gesetztem Flag „Vereinsspiele dabei“.
+
 **Erklärbär**:
 Ein Meeple mit einem dauerhaften Profil aus Spielen (Bezug auf echte `BoardGame`-Einträge) und je Spiel einer Erfahrungsstufe. Getrennt davon meldet er sich pro Event einfach als anwesend an; erst die Kombination aus Profil und Event-Anwesenheit ergibt „heute hier erklärbar".
 _Avoid_: Schicht, Spielelehrer, Erklärbär als reine Event-Anmeldung ohne Profil
