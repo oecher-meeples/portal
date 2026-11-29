@@ -95,6 +95,18 @@ describe("GamesSection (#756)", () => {
     expect(createEventShelf).toHaveBeenCalledWith("e", "Regal A");
   });
 
+  it("links to the print page for the shelf QR codes (#758)", () => {
+    render(
+      <GamesSection
+        eventId="e1"
+        tree={{ retired: false, root, attached: [] }}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Print shelf QR" }),
+    ).toHaveAttribute("href", "/admin/events/e1/regal-qr");
+  });
+
   it("disables cleanup with the reason while blocked", () => {
     render(
       <GamesSection
