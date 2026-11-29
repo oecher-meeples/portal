@@ -210,6 +210,23 @@ _Avoid_: Termin (das ist die Kalender-Ankündigung), Veranstaltung als Kalendere
 Die Angabe, welche Regale bei einem Event aufgebaut sind. Rein informativ — sie verändert keinen Aufenthalt, sondern grenzt nur ein, welche Spiele der Gäste-Bereich als „im Raum" anzeigt.
 _Avoid_: Event-Standort, Event als Aufbewahrungseinheit
 
+**Event-Betrieb** (`/event-ausleihe`, #718):
+Die Mitgliederseite für den laufenden Spieletag mit drei Tabs: **Verleih** (`event:games`: Spiele an Gäste herausgeben und zurücknehmen, dazu „Spiele bewegen"), **Info** (`event:games` oder `event:stats`: wer hat gerade was, Scan-Log) und **Auswertung** (`event:stats`: Kennzahlen). Bezieht sich immer auf das laufende, sonst das zuletzt beendete Event. Herausgeben und Zurücknehmen gehen nur bei laufendem Event.
+_Avoid_: Event-Ausgabe/-Rückgabe (alte Admin-Seiten, entfernt), Ausleihe & Rückgabe (das ist der vereinsinterne Verleih mit Schicht)
+
+**EventLoan**:
+Eine personenfreie Schnellleihe an einen Event-Gast: Exemplar (Verein oder privat), Event, Zeitpunkt raus/rein und wer es gebucht hat — **kein** Gast, keine Person. Bewusst getrennt von `GameHolding` (Standort-/Besitzhistorie): die Leihe ändert weder Einheit noch Zustand des Exemplars. „Offen" heißt `returnedAt` leer; je Exemplar gibt es höchstens eine offene Zeile. Ein offenes Exemplar gilt für Gäste und im Ludothek-Filter als nicht verfügbar, bleibt aber „im Raum".
+_Avoid_: Gastausleihe, Holding für Gäste
+
+**Korrekturbuchung (3-Minuten-Regel)**:
+Eine `EventLoan` mit Dauer unter 3 Minuten ist eine Korrekturbuchung (Fehlscan): sie zählt nicht in Gesamtzahl, „Unterschiedliche Spiele" und Vorhersage, bleibt aber im Scan-Log (als „Korrektur" markiert). Genau 3 Minuten sind ein Erfassungsfehler (z. B. vergessene Rücknahme, Konflikt „Alte Ausleihe abschließen"): zählt, fließt aber nicht in die **Vorhersage** ein. Die Vorhersage ist der Mittelwert der Dauern desselben Titels über alle Events, erst ab zwei Vorgängern.
+
+**Private Inventarnummer** (`pinv-<Nr>`):
+Fortlaufende, vereinsweit eindeutige Nummer eines privaten Exemplars (`PrivateGameCollectionEntry.privateInventoryNumber`). Wird beim ersten Import vergeben, bleibt beim BGG-Re-Import über den Titel (`boardGameId`/BGG-ID) erhalten und verschwindet, wenn der Titel aus der privaten Sammlung verschwindet; eine freie Nummer wird nie wiederverwendet. Eingabe und Scan akzeptieren `pinv-12`, `pinv12` und Groß-/Kleinschreibung; gespeichert wird nie die Zeichenkette, sondern die Entry-Id (Fremdschlüssel).
+
+**Event-Einheit**:
+Die `StorageUnit` (Art EVENT), unter der die Spiele eines Events „im Raum" liegen. Gehört per `eventId` zum Event (nicht per Code), entsteht automatisch, sobald das Event den Entwurf verlässt und noch nicht beendet ist, und wird nach Eventbeginn aufgeräumt, sobald im ganzen Baum kein Spiel mehr liegt (gelöscht, bei vorhandener Historie stillgelegt). Spiele und Boxen kommen per Scanner-Modus „Übergeben" hin und zurück.
+
 **Erklärbär**:
 Ein Meeple mit einem dauerhaften Profil aus Spielen (Bezug auf echte `BoardGame`-Einträge) und je Spiel einer Erfahrungsstufe. Getrennt davon meldet er sich pro Event einfach als anwesend an; erst die Kombination aus Profil und Event-Anwesenheit ergibt „heute hier erklärbar".
 _Avoid_: Schicht, Spielelehrer, Erklärbär als reine Event-Anmeldung ohne Profil
