@@ -9,6 +9,7 @@ import {
   type ProfilePictureVisibility,
 } from "@prisma/client";
 import { firstString } from "@/lib/utils/search-params";
+import { matchesValueRange } from "@/lib/ludothek/range-match";
 import { languageDependenceLevel } from "@/lib/ludothek/language-dependence";
 import {
   DEFAULT_LUDOTHEK_SORT,
@@ -195,7 +196,9 @@ export type LudothekFilters = {
    * (#214-Folge). */
   durationFrom?: number;
   durationTo?: number;
-  maxWeight?: number;
+  /** BGG-Gewicht („Komplexität“) von/bis (1–5, inklusive), beide unabhängig setzbar (#805). */
+  weightFrom?: number;
+  weightTo?: number;
   mechanics?: string[];
   /** BGGs Categories (#404) — Filter analog `mechanics`, ODER-verknüpft. */
   categories?: string[];
@@ -311,7 +314,6 @@ export function parseLudothekSearchParams(
   searchParams: Record<string, string | string[] | undefined>,
   { internal }: { internal: boolean },
 ): LudothekFilters {
-  const maxWeightRaw = firstString(searchParams.gewicht);
   const mechanikRaw = searchParams.mechanik;
   const kategorieRaw = searchParams.kategorie;
   const view = firstString(searchParams.ansicht);
@@ -332,10 +334,8 @@ export function parseLudothekSearchParams(
     players: parseNumberParam(firstString(searchParams.spieler)),
     durationFrom: parseNumberParam(firstString(searchParams.dauerVon)),
     durationTo: parseNumberParam(firstString(searchParams.dauerBis)),
-    maxWeight:
-      maxWeightRaw && !Number.isNaN(Number(maxWeightRaw))
-        ? Number(maxWeightRaw)
-        : undefined,
+    weightFrom: parseNumberParam(firstString(searchParams.komplexitaetVon)),
+    weightTo: parseNumberParam(firstString(searchParams.komplexitaetBis)),
     mechanics: mechanikRaw
       ? Array.isArray(mechanikRaw)
         ? mechanikRaw
@@ -451,9 +451,6 @@ export function filterLudothekGames(
     if (!matchesDurationRange(game, filters.durationFrom, filters.durationTo)) {
       return false;
     }
-    if (filters.maxWeight !== undefined) {
-      if (game.weight === null || game.weight > filters.maxWeight) return false;
-    }
     if (filters.mechanics && filters.mechanics.length > 0) {
       const hasAny = filters.mechanics.some((m) => game.mechanics.includes(m));
       if (!hasAny) return false;
@@ -470,33 +467,21 @@ export function filterLudothekGames(
     ) {
       return false;
     }
-    if (filters.yearFrom !== undefined || filters.yearTo !== undefined) {
-      // Kein erfasstes Jahr kann keinen gesetzten Bereich erfüllen — anders
-      // als bei `maxWeight` gibt es hier keinen sinnvollen Default (#205).
-      if (game.yearPublished === null) return false;
-      if (
-        filters.yearFrom !== undefined &&
-        game.yearPublished < filters.yearFrom
+    // Ohne erfassten Wert kann kein gesetzter Bereich erfüllt werden (#205, #214-Folge, #805).
+    if (
+      !matchesValueRange(game.yearPublished, filters.yearFrom, filters.yearTo)
+    )
+      return false;
+    if (
+      !matchesValueRange(
+        game.averageRating,
+        filters.ratingFrom,
+        filters.ratingTo,
       )
-        return false;
-      if (filters.yearTo !== undefined && game.yearPublished > filters.yearTo)
-        return false;
-    }
-    if (filters.ratingFrom !== undefined || filters.ratingTo !== undefined) {
-      // Wie beim Erstveröffentlichungsjahr: ohne Bewertung kann kein
-      // gesetzter Bereich erfüllt werden (#214-Folge).
-      if (game.averageRating === null) return false;
-      if (
-        filters.ratingFrom !== undefined &&
-        game.averageRating < filters.ratingFrom
-      )
-        return false;
-      if (
-        filters.ratingTo !== undefined &&
-        game.averageRating > filters.ratingTo
-      )
-        return false;
-    }
+    )
+      return false;
+    if (!matchesValueRange(game.weight, filters.weightFrom, filters.weightTo))
+      return false;
     if (filters.languageDependenceMax !== undefined) {
       // Kein erfasstes Level kann keinen gesetzten Schwellwert erfüllen,
       // analog zu Erstveröffentlichung und Bewertung (#188).

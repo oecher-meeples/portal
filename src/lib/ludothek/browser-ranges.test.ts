@@ -245,6 +245,43 @@ describe("filterLudothekGames — Bewertung von/bis (#214-Folge)", () => {
   });
 });
 
+describe("filterLudothekGames — Komplexität von/bis (#805)", () => {
+  const light = game({ title: "Leicht", weight: 1.5 });
+  const mid = game({ title: "Mittel", weight: 2.5 });
+  const heavy = game({ title: "Schwer", weight: 4.2 });
+  const unknown = game({ title: "Unbekannt", weight: null });
+  const games = [light, mid, heavy, unknown];
+
+  it("keeps titles inside the range, inclusive", () => {
+    expect(
+      filterLudothekGames(games, { weightFrom: 1.5, weightTo: 2.5 }).map(
+        (g) => g.title,
+      ),
+    ).toEqual(["Leicht", "Mittel"]);
+  });
+
+  it("supports a single bound and drops titles without weight once active", () => {
+    expect(
+      filterLudothekGames(games, { weightFrom: 2.5 }).map((g) => g.title),
+    ).toEqual(["Mittel", "Schwer"]);
+    expect(
+      filterLudothekGames(games, { weightTo: 2 }).map((g) => g.title),
+    ).toEqual(["Leicht"]);
+  });
+
+  it("does not filter without a bound (titles without weight stay)", () => {
+    expect(filterLudothekGames(games, {})).toHaveLength(4);
+  });
+
+  it("is read from komplexitaetVon/Bis", () => {
+    const result = parseLudothekSearchParams(
+      { komplexitaetVon: "1.5", komplexitaetBis: "2.5" },
+      { internal: false },
+    );
+    expect([result.weightFrom, result.weightTo]).toEqual([1.5, 2.5]);
+  });
+});
+
 describe("parseLudothekSearchParams — Bereichs-Filter (#205, #214-Folge)", () => {
   it("parses spieler and dauerVon/dauerBis as numbers", () => {
     const result = parseLudothekSearchParams(
