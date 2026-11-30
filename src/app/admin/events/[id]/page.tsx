@@ -107,7 +107,7 @@ export default async function AdminEventDetailPage({
     }),
     prisma.helperRole.findMany({
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, hasShifts: true },
     }),
   ]);
 
