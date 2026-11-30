@@ -221,6 +221,25 @@ export default async function AdminEventDetailPage({
     new Map(helperRoles.map((role) => [role.id, role.name])),
   );
 
+  // Ziele für „Gast mit Meeple verknüpfen“ (#821): nur Meeples mit Login.
+  const linkableMeeples = helperOverview.some((group) => group.isGuest)
+    ? (
+        await prisma.meeple.findMany({
+          where: { neonAuthUserId: { not: null }, anonymizedAt: null },
+          orderBy: { displayName: "asc" },
+          select: {
+            id: true,
+            displayName: true,
+            member: { select: { firstName: true, lastName: true } },
+          },
+        })
+      ).map(({ member, ...meeple }) => ({
+        ...meeple,
+        firstName: member?.firstName ?? null,
+        lastName: member?.lastName ?? null,
+      }))
+    : [];
+
   const gamesTree = event.hasClubGames
     ? await listEventUnitTree(event.id)
     : null;
@@ -250,6 +269,7 @@ export default async function AdminEventDetailPage({
       shifts={shifts}
       helperRoles={helperRoles}
       helperOverview={helperOverview}
+      linkableMeeples={linkableMeeples}
       pool={pool}
       bookingsByDay={bookingsByDay}
       shiftSizeMinutes={await getShiftSizeMinutes()}
