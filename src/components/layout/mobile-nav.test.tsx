@@ -71,3 +71,42 @@ describe("MobileNav — Konto-Einträge im ersten Sheet (#582)", () => {
     expect(localStorage.length).toBe(0);
   });
 });
+
+describe("MobileNav — Admin-Gruppen im Sheet (#803)", () => {
+  function openAdmin(permissions: string[]) {
+    render(
+      <MobileNav
+        tier="admin"
+        realTier="admin"
+        permissions={permissions}
+        flags={FLAGS}
+        user={{ name: "Ada", meepleId: "m1" }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Administration/ }));
+  }
+
+  it("zeigt den Gruppennamen als Link zur Eltern-Seite neben den Kindern", () => {
+    openAdmin(["admin:access"]);
+
+    expect(screen.getByRole("link", { name: "Ludothek" })).toHaveAttribute(
+      "href",
+      "/admin/bereich/ludothek",
+    );
+    expect(
+      screen.getByRole("link", { name: "Bestand & Inventur" }),
+    ).toHaveAttribute("href", "/admin/bestand");
+    expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
+      "href",
+      "/admin/einstellungen",
+    );
+  });
+
+  it("zeigt dem Spielewart nur die Gruppe Ludothek", () => {
+    openAdmin(["games:manage"]);
+
+    expect(screen.getByRole("link", { name: "Ludothek" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Verein" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Events" })).toBeNull();
+  });
+});
