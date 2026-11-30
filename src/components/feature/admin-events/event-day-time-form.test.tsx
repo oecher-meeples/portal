@@ -13,9 +13,9 @@ vi.mock("@/components/feature/admin-events/event-day-actions", () => ({
 
 afterEach(cleanup);
 
-// #459: neue Tage kommen ohne Zeiten — 12:00 statt leerer Felder vorbelegt.
+// #459: neue Tage kommen ohne Zeiten — 10:00–22:00 (#811) statt leerer Felder vorbelegt.
 describe("EventDayTimeForm — Öffnungszeiten-Vorbelegung (#459)", () => {
-  it("defaults both fields to 12:00 for a day without saved times", () => {
+  it("defaults the fields to 10:00–22:00 for a day without saved times", () => {
     render(
       <EventDayTimeForm
         day={{
@@ -28,8 +28,8 @@ describe("EventDayTimeForm — Öffnungszeiten-Vorbelegung (#459)", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Beginn")).toHaveValue("12:00");
-    expect(screen.getByLabelText("Ende")).toHaveValue("12:00");
+    expect(screen.getByLabelText("Beginn")).toHaveValue("10:00");
+    expect(screen.getByLabelText("Ende")).toHaveValue("22:00");
   });
 
   it("keeps already-saved times unchanged", () => {
@@ -87,10 +87,10 @@ describe("EventDayTimeForm — Regler (#691)", () => {
     render(<EventDayTimeForm day={day} editing />);
 
     expect(screen.getByRole("slider", { name: "Beginn-Regler" })).toHaveValue(
-      "720",
+      "600",
     );
     expect(screen.getByRole("slider", { name: "Ende-Regler" })).toHaveValue(
-      "720",
+      "1320",
     );
   });
 
@@ -102,7 +102,7 @@ describe("EventDayTimeForm — Regler (#691)", () => {
     const end = screen.getByRole("slider", { name: "Ende-Regler" });
     fireEvent.keyDown(end, { key: "ArrowRight" });
 
-    expect(screen.getByLabelText("Ende")).toHaveValue("12:15");
+    expect(screen.getByLabelText("Ende")).toHaveValue("22:15");
     expect(updateEventDayTimes).toHaveBeenCalledTimes(1);
   });
 });
