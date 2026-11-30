@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
 import { auth } from "@/lib/auth/server";
 import { safeInternalPath } from "@/lib/auth/safe-next-path";
+import { relativeRedirect } from "@/lib/utils/relative-redirect";
 
 /**
  * Route Handler statt Server Component (#231, #242) — nur hier dürfen wir
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
     returnHeaders: true,
   });
   const next = safeInternalPath(request.nextUrl.searchParams.get("next"));
-  const response = NextResponse.redirect(new URL(next, request.url));
+  const response = relativeRedirect(next);
   for (const cookie of authHeaders.getSetCookie()) {
     response.headers.append("set-cookie", cookie);
   }
