@@ -49,13 +49,13 @@ describe("buildExportDays", () => {
     expect(result.map((d) => d.dayId)).toEqual(["d1"]);
   });
 
-  it("uses the range without ±1h padding", () => {
+  it("uses one row per 2h shift without ±1h padding (#768)", () => {
     const [result] = buildExportDays(
       [day("d1", 4)],
       [kitchen("d1", 10, 12)],
       [],
     );
-    expect(result.timeSlots).toHaveLength(4);
+    expect(result.timeSlots).toHaveLength(1);
     expect(result.timeSlots[0]).toEqual(at(4, 10));
   });
 
@@ -66,7 +66,7 @@ describe("buildExportDays", () => {
       [booking("anna", 10, 12), booking("anna", 12, 14)],
     );
     expect(result.blocks).toEqual([
-      { column: 0, startRow: 0, rowSpan: 8, label: "anna" },
+      { column: 0, startRow: 0, rowSpan: 2, label: "anna" },
     ]);
   });
 
@@ -89,8 +89,8 @@ describe("buildExportDays", () => {
       [kitchen("d1", 10, 14), kitchen("d1", 12, 14)],
       [],
     );
-    // 2 Stellen, die zweite nur 12–14 → Spalte 1 grau in den ersten 4 Zeilen
-    expect(result.greyCells).toEqual([{ column: 1, startRow: 0, rowSpan: 4 }]);
+    // 2 Stellen, die zweite nur 12–14 → Spalte 1 grau in der ersten Schicht
+    expect(result.greyCells).toEqual([{ column: 1, startRow: 0, rowSpan: 1 }]);
   });
 
   it("lists the assigned helpers of capacity 0 roles without a grid column", () => {

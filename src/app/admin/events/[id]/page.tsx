@@ -1,5 +1,6 @@
 import { eventUnitCleanupBlockedReason } from "@/lib/ludothek/event-unit-cleanup";
 import { listEventUnitTree } from "@/lib/ludothek/event-unit-tree";
+import { getShiftSizeMinutes } from "@/lib/events/shift-size";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
 import { requireAdminPermission } from "@/lib/auth/session";
@@ -241,6 +242,7 @@ export default async function AdminEventDetailPage({
       helperOverview={helperOverview}
       pool={pool}
       bookingsByDay={bookingsByDay}
+      shiftSizeMinutes={await getShiftSizeMinutes()}
     />
   );
 }

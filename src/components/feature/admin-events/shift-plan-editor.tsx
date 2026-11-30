@@ -29,11 +29,11 @@ import {
   assignHelperToShift,
   unassignHelperFromShift,
 } from "@/components/feature/admin-events/shift-plan-actions";
+import { buildRoleColumns, intersectTimeRanges } from "@/lib/events/shift-plan";
 import {
-  buildRoleColumns,
-  intersectTimeRanges,
-  findFirstFreeSubRange,
-} from "@/lib/events/shift-plan";
+  buildDayShiftBoundaries,
+  findFirstFreeShift,
+} from "@/lib/events/shift-slots";
 import {
   ShiftDialog,
   type HelperRoleOption,
@@ -74,6 +74,7 @@ export function ShiftPlanEditor({
   helperRoles,
   pool,
   bookings,
+  shiftSizeMinutes,
 }: {
   eventId: string;
   days: PlanDay[];
@@ -81,6 +82,8 @@ export function ShiftPlanEditor({
   helperRoles: HelperRoleOption[];
   pool: Record<string, PoolMeeple[]>;
   bookings: Record<string, PlanBooking[]>;
+  /** Schichtgröße aus den Einstellungen (#768). */
+  shiftSizeMinutes: number;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -167,16 +170,25 @@ export function ShiftPlanEditor({
       return;
     }
 
-    // Default block: die früheste noch freie Lücke im verfügbaren Zeitraum
-    // — nicht immer "nach dem letzten Block", denn eine zweite Zuweisung
-    // derselben Person kann genauso gut *vor* einer bestehenden fehlen
-    // (z. B. "Tobias am Anfang und am Ende"). Ohne (passende) Vorbelegung
-    // bleibt es beim vollen verfügbaren Zeitraum, die Resize-Griffe (#160)
-    // engen ihn danach weiter ein.
+    // #768: Ein Drop vergibt genau eine Schicht in der eingestellten Größe —
+    // die früheste, die komplett in der Verfügbarkeit liegt und noch frei
+    // ist. Spätere Vergrößerung auf Vielfache geht über die Resize-Griffe.
+    const boundaries = buildDayShiftBoundaries(
+      { date: new Date(days.find((d) => d.id === dropData.dayId)?.date ?? "") },
+      shifts
+        .filter((candidate) => candidate.dayId === dropData.dayId)
+        .map((candidate) => ({
+          capacity: candidate.capacity,
+          targetStartsAt: new Date(candidate.targetStartsAt),
+          targetEndsAt: new Date(candidate.targetEndsAt),
+        })),
+      shiftSizeMinutes,
+    );
     const existingForShift = (bookings[dropData.dayId] ?? []).filter(
       (booking) => booking.shiftId === dropData.shiftId,
     );
-    const freeRange = findFirstFreeSubRange(
+    const freeRange = findFirstFreeShift(
+      boundaries,
       availableRange,
       existingForShift.map((booking) => ({
         start: new Date(booking.startsAt),
@@ -185,7 +197,7 @@ export function ShiftPlanEditor({
     );
     if (!freeRange) {
       setError(
-        "Für diese Schicht ist im verfügbaren Zeitraum kein freier Abschnitt mehr übrig.",
+        "Keine freie, vollständig verfügbare Schicht mehr in diesem Zeitraum.",
       );
       return;
     }
@@ -361,6 +373,7 @@ export function ShiftPlanEditor({
               <ShiftPlanGrid
                 day={day}
                 shifts={gridShifts}
+                shiftSizeMinutes={shiftSizeMinutes}
                 bookings={dayBookings.filter((b) => !b.isFiller)}
                 onUnassign={handleUnassign}
                 onResize={handleResize}

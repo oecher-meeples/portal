@@ -48,6 +48,7 @@ export function EventDetailView({
   helperOverview,
   pool,
   bookingsByDay,
+  shiftSizeMinutes,
 }: {
   eventId: string;
   eventTitle: string;
@@ -65,6 +66,7 @@ export function EventDetailView({
   helperOverview: HelperOverviewGroup[];
   pool: Record<string, PoolMeeple[]>;
   bookingsByDay: Record<string, PlanBooking[]>;
+  shiftSizeMinutes: number;
 }) {
   const planShifts: PlanShift[] = shifts.map((shift) => ({
     id: shift.id,
@@ -176,6 +178,7 @@ export function EventDetailView({
               helperRoles={helperRoles}
               pool={pool}
               bookings={bookingsByDay}
+              shiftSizeMinutes={shiftSizeMinutes}
             />
           </AccordionPanel>
         </AccordionItem>

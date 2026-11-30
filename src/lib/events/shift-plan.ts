@@ -1,3 +1,5 @@
+import { boundaryIndex } from "@/lib/events/shift-slots";
+
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
 /**
@@ -49,49 +51,6 @@ export function intersectTimeRanges(
   const start = a.start > b.start ? a.start : b.start;
   const end = a.end < b.end ? a.end : b.end;
   return start < end ? { start, end } : null;
-}
-
-/**
- * The chronologically first still-free sub-range within `available` that
- * none of `bookedRanges` covers — the default time a fresh drop on an
- * already partially-staffed Shift gets. Picks the earliest gap rather than
- * always attaching after the last booking, so a second block for the same
- * person can land *before* an existing one just as well as after it (e.g.
- * "Tobias am Anfang und am Ende" — dropping him again finds the gap before
- * his existing 16:00–17:30 block first). Returns null once every instant
- * of `available` is covered.
- */
-export function findFirstFreeSubRange(
-  available: { start: Date; end: Date },
-  bookedRanges: { start: Date; end: Date }[],
-): { start: Date; end: Date } | null {
-  const sorted = [...bookedRanges].sort(
-    (a, b) => a.start.getTime() - b.start.getTime(),
-  );
-
-  let cursor = available.start;
-  for (const range of sorted) {
-    if (range.start > cursor) {
-      return { start: cursor, end: range.start };
-    }
-    if (range.end > cursor) {
-      cursor = range.end;
-    }
-  }
-  return cursor < available.end ? { start: cursor, end: available.end } : null;
-}
-
-/** Time-of-day row labels for the grid, every `stepMinutes` from `range.start` to `range.end`. */
-export function buildTimeSlots(
-  range: { start: Date; end: Date },
-  stepMinutes = 30,
-): Date[] {
-  const stepMs = stepMinutes * 60 * 1000;
-  const slots: Date[] = [];
-  for (let t = range.start.getTime(); t <= range.end.getTime(); t += stepMs) {
-    slots.push(new Date(t));
-  }
-  return slots;
 }
 
 export type RoleColumnGroup = {
@@ -167,36 +126,31 @@ export function isSlotStaffable(
  */
 export function shiftGridRows(
   shift: { targetStartsAt: Date; targetEndsAt: Date },
-  rangeStart: Date,
-  stepMinutes = 30,
+  boundaries: Date[],
 ): { rowStart: number; rowEnd: number } {
-  const stepMs = stepMinutes * 60 * 1000;
-  const rowForTime = (time: Date) =>
-    Math.round((time.getTime() - rangeStart.getTime()) / stepMs) + 2;
-  const rowStart = Math.max(2, rowForTime(shift.targetStartsAt));
-  const rowEnd = Math.max(rowStart + 1, rowForTime(shift.targetEndsAt));
+  // Zielfenster dehnen sich auf ganze Schichten aus (#768), nie schrumpfen.
+  const rowStart = boundaryIndex(boundaries, shift.targetStartsAt, "floor") + 2;
+  const rowEnd = Math.max(
+    rowStart + 1,
+    boundaryIndex(boundaries, shift.targetEndsAt, "ceil") + 2,
+  );
   return { rowStart, rowEnd };
 }
 
 /**
  * Turns a drag-selected pair of slot indices (Schnellanlage: Zellen in der
  * Uhrzeiten-Spalte selektieren) into the actual start/end instants for a new
- * Shift — the selection always spans full step-sized blocks, so the end
+ * Shift — the selection always spans full shifts, so the end
  * slot's own block is included, not just its label time.
  */
 export function resolveSelectedTimeRange(
-  timeSlots: Date[],
+  boundaries: Date[],
   anchorIndex: number,
   currentIndex: number,
-  stepMinutes: number,
 ): { startsAt: Date; endsAt: Date } {
   const startIndex = Math.min(anchorIndex, currentIndex);
   const endIndex = Math.max(anchorIndex, currentIndex);
-  const startsAt = timeSlots[startIndex];
-  const endsAt = new Date(
-    timeSlots[endIndex].getTime() + stepMinutes * 60 * 1000,
-  );
-  return { startsAt, endsAt };
+  return { startsAt: boundaries[startIndex], endsAt: boundaries[endIndex + 1] };
 }
 
 /**

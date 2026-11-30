@@ -1,13 +1,12 @@
 import {
   buildRoleColumns,
-  buildTimeSlots,
-  computeVisibleRange,
   type RoleColumnGroup,
 } from "@/lib/events/shift-plan";
-
-/** Rasterschritt des Exports — wie der Editor (30 min). */
-export const EXPORT_STEP_MINUTES = 30;
-const STEP_MS = EXPORT_STEP_MINUTES * 60 * 1000;
+import {
+  boundaryIndex,
+  buildDayShiftBoundaries,
+  DEFAULT_SHIFT_SIZE_MINUTES,
+} from "@/lib/events/shift-slots";
 
 export type ExportShift = {
   dayId: string;
@@ -49,7 +48,7 @@ export type ExportDay = {
   dayId: string;
   date: Date;
   rangeStart: Date;
-  /** Zeilenanfänge (je `EXPORT_STEP_MINUTES`); Zeilenzahl = `timeSlots.length`. */
+  /** Zeilenanfänge (je Schicht, #768); Zeilenzahl = `timeSlots.length`. */
   timeSlots: Date[];
   columns: RoleColumnGroup[];
   columnCount: number;
@@ -58,8 +57,8 @@ export type ExportDay = {
   lists: ExportList[];
 };
 
-function rowOf(time: Date, rangeStart: Date): number {
-  return Math.round((time.getTime() - rangeStart.getTime()) / STEP_MS);
+function rowOf(time: Date, boundaries: Date[]): number {
+  return boundaryIndex(boundaries, time);
 }
 
 /** Verschmilzt direkt aufeinanderfolgende Blöcke derselben Person je Spalte. */
@@ -96,7 +95,7 @@ function mergeAdjacent(
 function buildGreyCells(
   group: RoleColumnGroup,
   roleShifts: ExportShift[],
-  rangeStart: Date,
+  boundaries: Date[],
   rowCount: number,
 ): ExportGreyCell[] {
   const cells: ExportGreyCell[] = [];
@@ -113,12 +112,15 @@ function buildGreyCells(
       }
     };
     for (let row = 0; row < rowCount; row++) {
-      const rowTime = rangeStart.getTime() + row * STEP_MS;
+      // Mitte der Schicht-Zeile: ein Zielfenster, das nur einen Teil der
+      // Zeile abdeckt, zählt sie mit (#768).
+      const rowMid =
+        (boundaries[row].getTime() + boundaries[row + 1].getTime()) / 2;
       const active = roleShifts
         .filter(
           (shift) =>
-            shift.targetStartsAt.getTime() <= rowTime &&
-            shift.targetEndsAt.getTime() >= rowTime + STEP_MS,
+            shift.targetStartsAt.getTime() <= rowMid &&
+            shift.targetEndsAt.getTime() > rowMid,
         )
         .reduce((sum, shift) => sum + shift.capacity, 0);
       if (active <= slot) {
@@ -137,7 +139,7 @@ function buildGreyCells(
 function placeBookings(
   group: RoleColumnGroup,
   bookings: ExportBooking[],
-  rangeStart: Date,
+  boundaries: Date[],
 ): (ExportBlock & { helperId: string })[] {
   const columnEnds: number[] = Array.from({ length: group.capacity }, () => -1);
   const placed: (ExportBlock & { helperId: string })[] = [];
@@ -145,8 +147,8 @@ function placeBookings(
     (a, b) => a.startsAt.getTime() - b.startsAt.getTime(),
   );
   for (const booking of sorted) {
-    const startRow = Math.max(0, rowOf(booking.startsAt, rangeStart));
-    const endRow = Math.max(startRow + 1, rowOf(booking.endsAt, rangeStart));
+    const startRow = Math.max(0, rowOf(booking.startsAt, boundaries));
+    const endRow = Math.max(startRow + 1, rowOf(booking.endsAt, boundaries));
     let slot =
       booking.slotIndex !== null &&
       booking.slotIndex >= 0 &&
@@ -178,6 +180,7 @@ export function buildExportDays(
   days: { id: string; date: Date }[],
   shifts: ExportShift[],
   bookings: ExportBooking[],
+  shiftSizeMinutes = DEFAULT_SHIFT_SIZE_MINUTES,
 ): ExportDay[] {
   const result: ExportDay[] = [];
   for (const day of days) {
@@ -199,11 +202,12 @@ export function buildExportDays(
     });
 
     const columns = buildRoleColumns(gridShifts);
-    const rangeSource = gridShifts.length > 0 ? gridShifts : dayShifts;
-    const range = computeVisibleRange(day, rangeSource, { pad: false });
-    const slots = buildTimeSlots(range, EXPORT_STEP_MINUTES);
-    // buildTimeSlots enthält das Ende selbst — Zeilen sind die Intervalle.
-    const timeSlots = slots.slice(0, -1);
+    const boundaries = buildDayShiftBoundaries(
+      day,
+      dayShifts,
+      shiftSizeMinutes,
+    );
+    const timeSlots = boundaries.slice(0, -1);
     const rowCount = timeSlots.length;
 
     const blocks: ExportBlock[] = [];
@@ -213,13 +217,13 @@ export function buildExportDays(
         (b) => b.dayId === day.id && b.roleId === group.roleId,
       );
       blocks.push(
-        ...mergeAdjacent(placeBookings(group, roleBookings, range.start)),
+        ...mergeAdjacent(placeBookings(group, roleBookings, boundaries)),
       );
       greyCells.push(
         ...buildGreyCells(
           group,
           gridShifts.filter((s) => s.roleId === group.roleId),
-          range.start,
+          boundaries,
           rowCount,
         ),
       );
@@ -228,7 +232,7 @@ export function buildExportDays(
     result.push({
       dayId: day.id,
       date: day.date,
-      rangeStart: range.start,
+      rangeStart: boundaries[0],
       timeSlots,
       columns,
       columnCount: columns.reduce((sum, group) => sum + group.capacity, 0),

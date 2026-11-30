@@ -8,6 +8,8 @@ import {
 import { prisma } from "@/lib/utils/prisma";
 import { MAX_INVITE_DAYS, MIN_INVITE_DAYS } from "@/lib/members/invites";
 import { setDefaultInviteDays } from "@/lib/members/invite-settings";
+import { setShiftSizeMinutes } from "@/lib/events/shift-size";
+import { isValidShiftSize } from "@/lib/events/shift-slots";
 
 export async function disconnectInstagram() {
   const denied = await actionPermissionDenied("instagram:connect");
@@ -28,5 +30,20 @@ export async function updateDefaultInviteDays(days: number) {
 
   await setDefaultInviteDays(days);
   revalidatePath("/admin/einstellungen/einladungen");
+  return { success: true as const };
+}
+
+export async function updateShiftSizeMinutes(minutes: number) {
+  const denied = await actionPermissionDenied("events:manage");
+  if (denied) return denied;
+
+  if (!isValidShiftSize(minutes)) {
+    return { error: "Ungültige Schichtgröße." };
+  }
+
+  await setShiftSizeMinutes(minutes);
+  // Raster von Schichtplan-Editor und -Export hängt daran (#768).
+  revalidatePath("/admin/events", "layout");
+  revalidatePath("/admin/einstellungen");
   return { success: true as const };
 }

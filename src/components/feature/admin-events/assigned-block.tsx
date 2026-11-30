@@ -12,8 +12,9 @@ import { helperColorClass } from "@/lib/events/helper-colors";
 import { cn } from "@/lib/utils/cn";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
 
-const ROW_HEIGHT_PX = 32; // matches the grid's `2rem` row track (shift-plan-grid.tsx)
-const STEP_MINUTES = 30;
+/** Höhe einer Schicht-Zeile im Schichtplan-Grid (#768) — Grid und Drag-
+ * Rechnung teilen sich diesen Wert. */
+export const SHIFT_ROW_HEIGHT_PX = 56;
 
 type ResizeEdge = "top" | "bottom" | "move";
 
@@ -38,7 +39,7 @@ export function AssignedBlock({
   rowStart,
   rowEnd,
   maxRow,
-  rangeStart,
+  boundaries,
   onUnassign,
   onResize,
   onMove,
@@ -52,9 +53,11 @@ export function AssignedBlock({
   columnCount: number;
   rowStart: number;
   rowEnd: number;
-  /** One past the last valid row line (`timeSlots.length + 2`). */
+  /** One past the last valid row line (`boundaries.length + 1`). */
   maxRow: number;
-  rangeStart: Date;
+  /** Schichtgrenzen des Tages (#768) — Zeilenlinie `n` liegt auf
+   * `boundaries[n - 2]`; Resize/Verschieben rasten darauf ein. */
+  boundaries: Date[];
   onUnassign: (booking: PlanBooking) => void;
   onResize: (booking: PlanBooking, startsAt: Date, endsAt: Date) => void;
   onMove: (
@@ -89,7 +92,7 @@ export function AssignedBlock({
       const current = dragRef.current;
       if (!current) return;
       const deltaRows = Math.round(
-        (pointerEvent.clientY - current.startY) / ROW_HEIGHT_PX,
+        (pointerEvent.clientY - current.startY) / SHIFT_ROW_HEIGHT_PX,
       );
       if (current.edge === "top") {
         const next = Math.min(
@@ -140,25 +143,21 @@ export function AssignedBlock({
         ) {
           return;
         }
-        const startsAt = new Date(
-          rangeStart.getTime() +
-            (current.liveStart - 2) * STEP_MINUTES * 60_000,
+        onMove(
+          booking,
+          boundaries[current.liveStart - 2],
+          boundaries[current.liveEnd - 2],
+          current.liveSlot,
         );
-        const endsAt = new Date(
-          rangeStart.getTime() + (current.liveEnd - 2) * STEP_MINUTES * 60_000,
-        );
-        onMove(booking, startsAt, endsAt, current.liveSlot);
         return;
       }
 
       if (current.liveStart === rowStart && current.liveEnd === rowEnd) return;
-      const startsAt = new Date(
-        rangeStart.getTime() + (current.liveStart - 2) * STEP_MINUTES * 60_000,
+      onResize(
+        booking,
+        boundaries[current.liveStart - 2],
+        boundaries[current.liveEnd - 2],
       );
-      const endsAt = new Date(
-        rangeStart.getTime() + (current.liveEnd - 2) * STEP_MINUTES * 60_000,
-      );
-      onResize(booking, startsAt, endsAt);
     }
 
     window.addEventListener("pointermove", handleMove);
@@ -167,7 +166,7 @@ export function AssignedBlock({
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowStart/rowEnd/maxRow/rangeStart/slot/columnCount are stable per render pass
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowStart/rowEnd/maxRow/boundaries/slot/columnCount are stable per render pass
   }, [drag !== null]);
 
   const displayStart = drag?.liveStart ?? rowStart;
