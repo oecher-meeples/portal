@@ -1,6 +1,7 @@
 /** Sortierung der Ludothek-Übersicht (#711) — reine Logik, kein Prisma. */
 
 export const LUDOTHEK_SORT_KEYS = [
+  "title",
   "new",
   "popular",
   "hot",
@@ -16,32 +17,23 @@ export const LUDOTHEK_SORT_OPTIONS: Record<
   LudothekSortKey,
   { label: string; hint: string }
 > = {
-  new: {
-    label: "Neu",
-    hint: "Zuletzt angeschaffte Spiele zuerst (neuestes Exemplar je Titel).",
-  },
-  popular: {
-    label: "Beliebt",
-    hint: "Spiele, die am häufigsten ausgeliehen wurden, zuerst.",
-  },
-  hot: {
-    label: "Hot",
-    hint: "Spiele, die zuletzt ausgeliehen wurden, zuerst.",
-  },
-  rating: {
-    label: "BGG Wertung",
-    hint: "Beste Community-Bewertung auf BoardGameGeek zuerst.",
-  },
-  weight: {
-    label: "Komplexität",
-    hint: "Komplexeste Spiele (BGG-Gewicht) zuerst.",
-  },
+  title: { label: "A–Z", hint: "Alphabetisch nach Titel" },
+  new: { label: "Neu", hint: "Neueste Anschaffungen zuerst" },
+  popular: { label: "Beliebt", hint: "Am häufigsten ausgeliehen zuerst" },
+  hot: { label: "Hot", hint: "Zuletzt ausgeliehen zuerst" },
+  rating: { label: "BGG Wertung", hint: "Beste BGG-Bewertung zuerst" },
+  weight: { label: "Komplexität", hint: "Komplexeste Spiele zuerst" },
 };
 
-/** Start-Richtung beim ersten Klick auf eine Sortierung. */
-export const DEFAULT_SORT_DIRECTION: SortDirection = "desc";
+/** Ohne `?sort=` und ohne gemerkte Sortierung (#809). */
+export const DEFAULT_LUDOTHEK_SORT: LudothekSort = { key: "new", dir: "desc" };
 
-/** Klick-Verhalten: inaktiv → aktiv (absteigend); aktiv → Richtung wechseln. */
+/** Start-Richtung je Sortierung: A–Z aufsteigend, alle anderen absteigend (#808). */
+export function defaultSortDirection(key: LudothekSortKey): SortDirection {
+  return key === "title" ? "asc" : "desc";
+}
+
+/** Klick-Verhalten: inaktiv → aktiv (Start-Richtung); aktiv → Richtung wechseln. */
 export function nextSort(
   current: LudothekSort | undefined,
   key: LudothekSortKey,
@@ -49,10 +41,35 @@ export function nextSort(
   if (current?.key === key) {
     return { key, dir: current.dir === "desc" ? "asc" : "desc" };
   }
-  return { key, dir: DEFAULT_SORT_DIRECTION };
+  return { key, dir: defaultSortDirection(key) };
 }
 
-/** Ungültige Werte → keine Sortierung; fehlende Richtung → Start-Richtung. */
+/** URL-Parameter einer Sortierung — `dir` nur, wenn es von der Start-Richtung abweicht. */
+export function sortUrlPatch(sort: LudothekSort): {
+  sort: LudothekSortKey;
+  dir: SortDirection | undefined;
+} {
+  return {
+    sort: sort.key,
+    dir: sort.dir === defaultSortDirection(sort.key) ? undefined : sort.dir,
+  };
+}
+
+/** Gemerkte Sortierung (#809): `key:dir`, ungültige Werte → `undefined`. */
+export function serializeSort(sort: LudothekSort): string {
+  return `${sort.key}:${sort.dir}`;
+}
+
+export function parseStoredSort(
+  raw: string | null | undefined,
+): LudothekSort | undefined {
+  const [key, dir] = (raw ?? "").split(":");
+  if (dir !== "asc" && dir !== "desc") return undefined;
+  const parsed = parseLudothekSort(key, dir);
+  return parsed?.dir === dir ? parsed : undefined;
+}
+
+/** Ungültige Werte → keine Sortierung; fehlende Richtung → Start-Richtung des Schlüssels. */
 export function parseLudothekSort(
   key: string | undefined,
   dir: string | undefined,
@@ -60,7 +77,9 @@ export function parseLudothekSort(
   if (!LUDOTHEK_SORT_KEYS.includes(key as LudothekSortKey)) return undefined;
   return {
     key: key as LudothekSortKey,
-    dir: dir === "asc" ? "asc" : DEFAULT_SORT_DIRECTION,
+    dir: (dir === "asc" || dir === "desc"
+      ? dir
+      : defaultSortDirection(key as LudothekSortKey)) as SortDirection,
   };
 }
 
@@ -111,12 +130,19 @@ function compareNullable(
   return a - b;
 }
 
+const collator = new Intl.Collator("de", {
+  sensitivity: "base",
+  numeric: true,
+});
+
 function titleKeys(
   game: SortableGame,
   key: LudothekSortKey,
   data: LudothekSortData | undefined,
 ): (number | null)[] {
   switch (key) {
+    case "title":
+      return [];
     case "rating":
       return [game.averageRating];
     case "weight":
@@ -155,6 +181,9 @@ export function sortLudothekGames<G extends SortableGame>(
 
   const sign = dir === "asc" ? 1 : -1;
   const ordered = [...groups.values()].sort((groupA, groupB) => {
+    if (key === "title") {
+      return sign * collator.compare(groupA[0].title, groupB[0].title);
+    }
     const a = titleKeys(
       groupA[0],
       key,
@@ -171,7 +200,7 @@ export function sortLudothekGames<G extends SortableGame>(
       if (b[i] === null) return -1;
       if (a[i] !== b[i]) return sign * (a[i]! - b[i]!);
     }
-    return groupA[0].title.localeCompare(groupB[0].title);
+    return collator.compare(groupA[0].title, groupB[0].title);
   });
 
   return ordered.flat();

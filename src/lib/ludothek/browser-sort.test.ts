@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_LUDOTHEK_SORT,
   nextSort,
+  parseStoredSort,
+  serializeSort,
+  sortUrlPatch,
   parseLudothekSort,
   pickNewestCopy,
   sortLudothekGames,
@@ -220,6 +224,62 @@ describe("nextSort / parsing", () => {
     ).toEqual({ key: "weight", dir: "asc" });
     expect(
       parseLudothekSearchParams({ sort: "x" }, { internal: false }).sort,
-    ).toBeUndefined();
+    ).toEqual(DEFAULT_LUDOTHEK_SORT);
+  });
+
+  it("defaults to Neu/desc without sort params (#809)", () => {
+    expect(parseLudothekSearchParams({}, { internal: false }).sort).toEqual({
+      key: "new",
+      dir: "desc",
+    });
+  });
+});
+
+describe("A–Z (#808)", () => {
+  it("starts ascending, others descending", () => {
+    expect(nextSort(undefined, "title")).toEqual({ key: "title", dir: "asc" });
+    expect(nextSort({ key: "title", dir: "asc" }, "title").dir).toBe("desc");
+    expect(parseLudothekSort("title", undefined)).toEqual({
+      key: "title",
+      dir: "asc",
+    });
+    expect(sortUrlPatch({ key: "title", dir: "asc" })).toEqual({
+      sort: "title",
+      dir: undefined,
+    });
+    expect(sortUrlPatch({ key: "title", dir: "desc" }).dir).toBe("desc");
+    expect(sortUrlPatch({ key: "hot", dir: "asc" }).dir).toBe("asc");
+  });
+
+  it("sorts German titles alphabetically with umlauts, titles stay grouped", () => {
+    const games = [
+      game("1", "b1", "Zug um Zug"),
+      game("2", "b2", "Ärger"),
+      game("3", "b3", "Azul"),
+      game("4", "b1", "Zug um Zug"),
+    ];
+    const asc = sortLudothekGames(
+      games,
+      { key: "title", dir: "asc" },
+      new Map(),
+    );
+    expect(asc.map((g) => g.id)).toEqual(["2", "3", "1", "4"]);
+    const desc = sortLudothekGames(
+      games,
+      { key: "title", dir: "desc" },
+      new Map(),
+    );
+    expect(desc[0]!.title).toBe("Zug um Zug");
+  });
+});
+
+describe("stored sort (#809)", () => {
+  it("round-trips and rejects invalid values", () => {
+    const sort = { key: "popular", dir: "asc" } as const;
+    expect(parseStoredSort(serializeSort(sort))).toEqual(sort);
+    expect(parseStoredSort("bogus:asc")).toBeUndefined();
+    expect(parseStoredSort("hot")).toBeUndefined();
+    expect(parseStoredSort("hot:sideways")).toBeUndefined();
+    expect(parseStoredSort(null)).toBeUndefined();
   });
 });

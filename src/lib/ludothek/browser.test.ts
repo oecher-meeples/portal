@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { BoardGameKind, LanguageDependence } from "@prisma/client";
 import {
   filterLudothekGames,
-  listDistinctCategories,
   parseLudothekSearchParams,
   toPublicGame,
   type LudothekGame,
 } from "./browser";
+import { listDistinctCategories } from "./browser-options";
 
 function game(overrides: Partial<LudothekGame> = {}): LudothekGame {
   return {
@@ -256,6 +256,7 @@ describe("parseLudothekSearchParams", () => {
       hideAvailable: false,
       showLoaned: false,
       view: "grid",
+      sort: { key: "new", dir: "desc" },
     });
   });
 

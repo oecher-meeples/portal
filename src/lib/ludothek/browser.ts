@@ -11,6 +11,7 @@ import {
 import { firstString } from "@/lib/utils/search-params";
 import { languageDependenceLevel } from "@/lib/ludothek/language-dependence";
 import {
+  DEFAULT_LUDOTHEK_SORT,
   parseLudothekSort,
   type LudothekSort,
 } from "@/lib/ludothek/browser-sort";
@@ -323,10 +324,11 @@ export function parseLudothekSearchParams(
     view: VIEW_MODE_VALUES.has(view as LudothekViewMode)
       ? (view as LudothekViewMode)
       : "grid",
-    sort: parseLudothekSort(
-      firstString(searchParams.sort),
-      firstString(searchParams.dir),
-    ),
+    sort:
+      parseLudothekSort(
+        firstString(searchParams.sort),
+        firstString(searchParams.dir),
+      ) ?? DEFAULT_LUDOTHEK_SORT,
     players: parseNumberParam(firstString(searchParams.spieler)),
     durationFrom: parseNumberParam(firstString(searchParams.dauerVon)),
     durationTo: parseNumberParam(firstString(searchParams.dauerBis)),
@@ -534,28 +536,4 @@ export function filterLudothekGames(
     if (filters.unit && !unitGameCopyIds?.has(game.id)) return false;
     return true;
   });
-}
-
-/** Every distinct mechanic across the Bestand, sorted — Autocomplete-Vorschläge
- * for the Mechanik-Filter and the Mechaniken-Multiselect on the title-edit
- * dialog (#124). */
-export function listDistinctMechanics(games: { mechanics: string[] }[]) {
-  return [...new Set(games.flatMap((game) => game.mechanics))].sort();
-}
-
-/** Every distinct category across the Bestand, sorted — Autocomplete-
- * Vorschläge for the Kategorie-Filter (#404), analog `listDistinctMechanics`. */
-export function listDistinctCategories(games: { categories: string[] }[]) {
-  return [...new Set(games.flatMap((game) => game.categories))].sort();
-}
-
-/** Obergrenze für den Dauer-Slider (Minuten) — höchste im Bestand erfasste
- * Spieldauer, aufgerundet auf 30-Minuten-Schritte, mindestens aber der
- * Standard-Fallback (#214-Folge). */
-export function findMaxDurationBound(games: Timed[], fallback = 120): number {
-  const highest = Math.max(
-    fallback,
-    ...games.map((game) => game.playTimeMinutes ?? 0),
-  );
-  return Math.ceil(highest / 30) * 30;
 }

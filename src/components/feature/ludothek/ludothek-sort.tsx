@@ -1,6 +1,18 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ArrowUpDown, Check } from "lucide-react";
+import { useEffect, type ComponentType } from "react";
+import {
+  ArrowDown,
+  ArrowDownAZ,
+  ArrowUp,
+  ArrowUpDown,
+  Brain,
+  Check,
+  Flame,
+  Hexagon,
+  Sparkles,
+  TrendingUp,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -11,8 +23,11 @@ import {
 import { Tooltip } from "@/components/ui/tooltip";
 import { useMediaQuery } from "@/components/ui/use-media-query";
 import {
+  DEFAULT_LUDOTHEK_SORT,
   LUDOTHEK_SORT_KEYS,
   LUDOTHEK_SORT_OPTIONS,
+  parseStoredSort,
+  serializeSort,
   type LudothekSort,
   type LudothekSortKey,
 } from "@/lib/ludothek/browser-sort";
@@ -21,6 +36,62 @@ import { cn } from "@/lib/utils/cn";
 /** Unterhalb von `lg` passen fünf Buttons nicht mehr neben „Spiel anlegen",
  * Kartengrößen-Regler und Ansichts-Umschalter. */
 const COLLAPSE_QUERY = "(max-width: 1023px)";
+
+/** Darstellung je Sortierung (#807) — Icon steht hinter dem Titel. */
+const SORT_ICONS: Record<
+  LudothekSortKey,
+  ComponentType<{ className?: string }>
+> = {
+  title: ArrowDownAZ,
+  new: Sparkles,
+  popular: TrendingUp,
+  hot: Flame,
+  rating: Hexagon,
+  weight: Brain,
+};
+
+/** #809: zuletzt gewählte Sortierung je Gerät (Schlüssel + Richtung). */
+const SORT_STORAGE_KEY = "ludothek-sort";
+
+export function rememberSort(sort: LudothekSort) {
+  try {
+    localStorage.setItem(SORT_STORAGE_KEY, serializeSort(sort));
+  } catch {
+    // Speicher gesperrt (privates Fenster) — dann gilt nur die URL.
+  }
+}
+
+/** Stellt die gemerkte Sortierung her, wenn die URL keine vorgibt (URL hat Vorrang). */
+export function useRestoreStoredSort(
+  urlHasSort: boolean,
+  restore: (sort: LudothekSort) => void,
+) {
+  useEffect(() => {
+    if (urlHasSort) return;
+    try {
+      const stored = parseStoredSort(localStorage.getItem(SORT_STORAGE_KEY));
+      if (
+        stored &&
+        serializeSort(stored) !== serializeSort(DEFAULT_LUDOTHEK_SORT)
+      )
+        restore(stored);
+    } catch {
+      // siehe `rememberSort`
+    }
+    // Nur einmal beim Öffnen — spätere URL-Wechsel sind bewusste Nutzeraktionen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+}
+
+function SortLabel({ sortKey }: { sortKey: LudothekSortKey }) {
+  const Icon = SORT_ICONS[sortKey];
+  return (
+    <>
+      {LUDOTHEK_SORT_OPTIONS[sortKey].label}
+      <Icon className="size-3.5" aria-hidden />
+    </>
+  );
+}
 
 function DirectionArrow({ dir }: { dir: LudothekSort["dir"] }) {
   const Icon = dir === "desc" ? ArrowDown : ArrowUp;
@@ -63,7 +134,7 @@ export function LudothekSortControl({
               ) : (
                 <span className="size-4" />
               )}
-              {LUDOTHEK_SORT_OPTIONS[key].label}
+              <SortLabel sortKey={key} />
               {sort?.key === key && <DirectionArrow dir={sort.dir} />}
             </DropdownMenuItem>
           ))}
@@ -93,7 +164,7 @@ export function LudothekSortControl({
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {LUDOTHEK_SORT_OPTIONS[key].label}
+              <SortLabel sortKey={key} />
               {active && <DirectionArrow dir={sort.dir} />}
             </button>
           </Tooltip>
