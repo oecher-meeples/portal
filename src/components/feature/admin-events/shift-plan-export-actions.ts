@@ -81,17 +81,6 @@ async function loadMeepleIcon(): Promise<Uint8Array | undefined> {
   }
 }
 
-/** Skyline (aus dem Vereinslogo, ohne Schriftzug) für den bunten Export. */
-async function loadSkyline(): Promise<Uint8Array | undefined> {
-  try {
-    return await readFile(
-      path.join(process.cwd(), "public/icons/skyline-meeples.png"),
-    );
-  } catch {
-    return undefined;
-  }
-}
-
 /** Schichtplan des ganzen Events als PDF (#697) — Base64, damit es als
  * Server-Action-Ergebnis serialisierbar bleibt. Tage ohne Schichten entfallen. */
 export async function exportShiftPlanPdf(
@@ -175,7 +164,6 @@ export async function exportShiftPlanPdf(
     meepleIconPng: await loadMeepleIcon(),
     ...(colorful && {
       colorful: {
-        skylinePng: await loadSkyline(),
         pictures: await loadRoundAvatars(
           event.shifts
             .flatMap((shift) => shift.bookings)

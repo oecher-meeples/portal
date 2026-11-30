@@ -4,6 +4,8 @@ import {
   COLORFUL_THEME,
   PLAIN_THEME,
   drawHatch,
+  drawLetterheadBars,
+  drawRoundedRect,
   fitFontSize,
   sanitize,
   wrapText,
@@ -14,7 +16,6 @@ import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 
 const PAGE_WIDTH = 841.89; // A4 quer
 const PAGE_HEIGHT = 595.28;
-const MARGIN = 28;
 const TIME_COLUMN_WIDTH = 66;
 const TITLE_HEIGHT = 20;
 const HEADER_HEIGHT = 16;
@@ -25,7 +26,6 @@ const LIST_LABEL_GAP = 8;
 const ICON_SIZE = 8;
 /** Höhe einer regulären Schicht (z. B. 2 h): wächst bis hierhin, wenn Platz ist. */
 const MAX_UNIT_HEIGHT = 44;
-const SKYLINE_WIDTH = 340;
 const MIN_UNIT_HEIGHT = 4;
 const GREY = rgb(0.85, 0.85, 0.85);
 const BORDER = rgb(0.2, 0.2, 0.2);
@@ -119,6 +119,12 @@ type RenderContext = {
   pictures: Map<string, PDFImage>;
 };
 
+/** Linker Rand und Inhaltsbreite des gewählten Themes. */
+function contentBox(theme: PdfTheme) {
+  const { left, right } = theme.edges;
+  return { left, width: PAGE_WIDTH - left - right };
+}
+
 function drawDay(
   page: PDFPage,
   day: ExportDay,
@@ -128,19 +134,27 @@ function drawDay(
   { fonts, icon, theme, pictures }: RenderContext,
 ) {
   const { font, bold } = fonts;
-  const contentWidth = PAGE_WIDTH - 2 * MARGIN;
+  const { left, width: contentWidth } = contentBox(theme);
   const title = sanitize(formatWeekdayDate(day.date));
   if (theme.titleFill) {
-    page.drawRectangle({
-      x: MARGIN,
-      y: top - 16,
-      width: bold.widthOfTextAtSize(title, 12) + 10,
-      height: 17,
-      color: theme.titleFill,
-    });
+    drawRoundedRect(
+      page,
+      {
+        x: left,
+        y: top - 17,
+        width: bold.widthOfTextAtSize(title, 12) + 14,
+        height: 18,
+      },
+      {
+        radius: 6,
+        color: theme.titleFill,
+        borderColor: BORDER,
+        borderWidth: 0.9,
+      },
+    );
   }
   page.drawText(title, {
-    x: MARGIN + (theme.titleFill ? 5 : 0),
+    x: left + (theme.titleFill ? 7 : 0),
     y: top - 13,
     size: 12,
     font: bold,
@@ -149,7 +163,7 @@ function drawDay(
 
   if (day.columns.length > 0) {
     const columnWidth = (contentWidth - TIME_COLUMN_WIDTH) / day.columnCount;
-    const x0 = MARGIN + TIME_COLUMN_WIDTH;
+    const x0 = left + TIME_COLUMN_WIDTH;
     const gridTop = y - HEADER_HEIGHT;
     // offsets[r] = Abstand der Oberkante von Zeile r zur Gitter-Oberkante.
     const offsets = [0];
@@ -193,7 +207,7 @@ function drawDay(
       const size = Math.max(3.5, Math.min(7, height - 1.5));
       if (theme.timeFill && row % 2 === 0) {
         page.drawRectangle({
-          x: MARGIN,
+          x: left,
           y: rowBottom(row),
           width: TIME_COLUMN_WIDTH,
           height,
@@ -201,7 +215,7 @@ function drawDay(
         });
       }
       page.drawText(label, {
-        x: MARGIN + 2,
+        x: left + 2,
         y: rowBottom(row) + height / 2 - size * 0.35,
         size,
         font,
@@ -302,7 +316,7 @@ function drawDay(
   for (const entry of layout.entries) {
     const baseline = y - LIST_LINE_HEIGHT + 2;
     // Rolle (fett, ohne Schichtplanung) mit Personenzahl und Meeple-Symbol.
-    let x = MARGIN;
+    let x = left;
     const draw = (text: string, textFont: PDFFont) => {
       page.drawText(text, {
         x,
@@ -314,7 +328,7 @@ function drawDay(
     };
     if (theme.headerFill) {
       page.drawRectangle({
-        x: MARGIN - 2,
+        x: left - 2,
         y: baseline - 2,
         width: layout.labelWidth + 4,
         height: LIST_FONT_SIZE + 3,
@@ -338,7 +352,7 @@ function drawDay(
     // Namen rechts neben der Rolle, Umbrüche bleiben in dieser Spalte.
     entry.lines.forEach((line, index) => {
       page.drawText(line, {
-        x: MARGIN + layout.labelWidth + LIST_LABEL_GAP,
+        x: left + layout.labelWidth + LIST_LABEL_GAP,
         y: baseline - index * LIST_LINE_HEIGHT,
         size: LIST_FONT_SIZE,
         font,
@@ -359,9 +373,8 @@ export async function renderShiftPlanPdf(
   days: ExportDay[],
   options: {
     meepleIconPng?: Uint8Array;
-    /** Bunter Export (#825): Akzentfarben, Skyline unten links, Profilbilder. */
+    /** Bunter Export (#825): Akzentfarben, Briefbogen-Balken, Profilbilder. */
     colorful?: {
-      skylinePng?: Uint8Array;
       /** Runde Profilbilder als PNG je Meeple-ID. */
       pictures?: Map<string, Uint8Array>;
     };
@@ -373,8 +386,9 @@ export async function renderShiftPlanPdf(
   const icon = options.meepleIconPng
     ? await pdf.embedPng(options.meepleIconPng)
     : null;
-  const contentWidth = PAGE_WIDTH - 2 * MARGIN;
-  const available = PAGE_HEIGHT - 2 * MARGIN;
+  const theme = options.colorful ? COLORFUL_THEME : PLAIN_THEME;
+  const { left, width: contentWidth } = contentBox(theme);
+  const available = PAGE_HEIGHT - theme.edges.top - theme.edges.bottom;
 
   const layouts = days.map((day) =>
     dayLayout(day, { font, bold }, contentWidth, icon !== null),
@@ -402,21 +416,11 @@ export async function renderShiftPlanPdf(
   const context: RenderContext = {
     fonts: { font, bold },
     icon,
-    theme: options.colorful ? COLORFUL_THEME : PLAIN_THEME,
+    theme,
     pictures,
   };
-  if (options.colorful?.skylinePng) {
-    // Hinter den Inhalt, unten links und im Satzspiegel (Druckränder).
-    const skyline = await pdf.embedPng(options.colorful.skylinePng);
-    page.drawImage(skyline, {
-      x: MARGIN,
-      y: MARGIN,
-      width: SKYLINE_WIDTH,
-      height: (SKYLINE_WIDTH * skyline.height) / skyline.width,
-      opacity: 0.22,
-    });
-  }
-  let top = PAGE_HEIGHT - MARGIN;
+  if (theme.letterheadBars) drawLetterheadBars(page, PAGE_WIDTH, PAGE_HEIGHT);
+  let top = PAGE_HEIGHT - theme.edges.top;
   days.forEach((day, index) => {
     drawDay(page, day, layouts[index], unit, top, context);
     const height =

@@ -46,12 +46,11 @@ describe("renderShiftPlanPdf", () => {
     expect(pdf.getPageCount()).toBe(1);
   });
 
-  it("renders the colorful variant with skyline and pictures on one page (#825)", async () => {
-    const skyline = await readFile("public/icons/skyline-meeples.png");
+  it("renders the colorful variant with letterhead bars and pictures on one page (#825)", async () => {
     const photo = await readFile("public/icons/meeple-black-150x150.png");
     const plain = await renderShiftPlanPdf(days(1));
     const bytes = await renderShiftPlanPdf(days(1), {
-      colorful: { skylinePng: skyline, pictures: new Map([["m1", photo]]) },
+      colorful: { pictures: new Map([["m1", photo]]) },
     });
     expect((await load(bytes)).getPageCount()).toBe(1);
     expect(bytes.length).toBeGreaterThan(plain.length);
