@@ -50,6 +50,28 @@ describe("commitGuestImport", () => {
     );
   });
 
+  it("clears the event's bookings and availabilities first on request (#813)", async () => {
+    prismaMock.guest.findUnique.mockResolvedValue({ id: "g1" } as never);
+
+    await commitGuestImport("e1", [row()], { clearExisting: true });
+
+    expect(prismaMock.shiftBooking.deleteMany).toHaveBeenCalledWith({
+      where: { shift: { eventId: "e1" } },
+    });
+    expect(prismaMock.helperAvailability.deleteMany).toHaveBeenCalledWith({
+      where: { day: { eventId: "e1" } },
+    });
+  });
+
+  it("keeps existing data without clearExisting (#813)", async () => {
+    prismaMock.guest.findUnique.mockResolvedValue({ id: "g1" } as never);
+
+    await commitGuestImport("e1", [row()]);
+
+    expect(prismaMock.shiftBooking.deleteMany).not.toHaveBeenCalled();
+    expect(prismaMock.helperAvailability.deleteMany).not.toHaveBeenCalled();
+  });
+
   it("reuses an existing guest and replaces roles on re-import", async () => {
     prismaMock.guest.findUnique.mockResolvedValue({ id: "g1" } as never);
 

@@ -20,11 +20,14 @@ export type GuestImportResult = {
  * Schreibt die im Browser geparsten Gast-Zeilen (#698): Gast per `nameKey`
  * wiederverwenden bzw. anlegen, pro (Gast, Tag) die Verfügbarkeit samt Rollen
  * ersetzen. Prüft serverseitig, dass Tage zum Event und Rollen existieren —
- * dem Client wird nichts geglaubt. Does not check permissions.
+ * dem Client wird nichts geglaubt. Mit `clearExisting` (#813) werden vorher in
+ * derselben Transaktion alle Verfügbarkeiten und Schichtbuchungen des Events
+ * gelöscht. Does not check permissions.
  */
 export async function commitGuestImport(
   eventId: string,
   rows: GuestImportRow[],
+  { clearExisting = false }: { clearExisting?: boolean } = {},
 ): Promise<GuestImportResult> {
   const [days, roles] = await Promise.all([
     prisma.eventDay.findMany({ where: { eventId }, select: { id: true } }),
@@ -47,6 +50,12 @@ export async function commitGuestImport(
   }
 
   return prisma.$transaction(async (tx) => {
+    if (clearExisting) {
+      await tx.shiftBooking.deleteMany({ where: { shift: { eventId } } });
+      await tx.helperAvailability.deleteMany({
+        where: { day: { eventId } },
+      });
+    }
     // Neue Rollen einmalig anlegen (gleichnamige vorhandene werden genutzt).
     let rolesCreated = 0;
     for (const row of rows) {
