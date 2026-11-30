@@ -12,6 +12,8 @@ export type ExplainerEntry = {
    * Admin-Verzeichnis) sind member-only, Viewer daher immer "meeple". */
   profilePictureUrl: string | null;
   profilePictureVisibility: ProfilePictureVisibility;
+  /** Gesprochene Sprachen (#717), alphabetisch. */
+  languages: string[];
 };
 
 /** Erklärbären for one Spiel, sorted by name — used on the Ludothek detail page. */
@@ -28,6 +30,10 @@ export async function getExplainersForGame(
           displayName: true,
           profilePictureUrl: true,
           profilePictureVisibility: true,
+          languages: {
+            orderBy: { language: { name: "asc" } },
+            select: { language: { select: { name: true } } },
+          },
         },
       },
     },
@@ -39,6 +45,7 @@ export async function getExplainersForGame(
     level: entry.level,
     profilePictureUrl: entry.meeple.profilePictureUrl,
     profilePictureVisibility: entry.meeple.profilePictureVisibility,
+    languages: entry.meeple.languages.map((entry) => entry.language.name),
   }));
 }
 

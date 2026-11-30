@@ -37,6 +37,14 @@ export function ExplainerBadgeList({
           <Badge variant="secondary">
             {EXPLAINER_EXPERIENCE_LEVEL_LABELS[explainer.level]}
           </Badge>
+          {explainer.languages.length > 0 && (
+            <span
+              className="text-muted-foreground text-xs"
+              title="Gesprochene Sprachen"
+            >
+              {explainer.languages.join(", ")}
+            </span>
+          )}
         </span>
       ))}
     </div>

@@ -145,6 +145,7 @@ describe("ExplainerGamePanel", () => {
             level: "BY_HEART",
             profilePictureUrl: null,
             profilePictureVisibility: "INTERN",
+            languages: [],
           },
         ]}
         myLevel={null}

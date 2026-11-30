@@ -53,6 +53,10 @@ export async function getExplainerDirectory({
               displayName: true,
               profilePictureUrl: true,
               profilePictureVisibility: true,
+              languages: {
+                orderBy: { language: { name: "asc" } },
+                select: { language: { select: { name: true } } },
+              },
             },
           },
         },
@@ -73,6 +77,7 @@ export async function getExplainerDirectory({
       level: entry.level,
       profilePictureUrl: entry.meeple.profilePictureUrl,
       profilePictureVisibility: entry.meeple.profilePictureVisibility,
+      languages: entry.meeple.languages.map((entry) => entry.language.name),
     })),
     presentCount: attending
       ? game.explainerGames.filter((entry) => attending.has(entry.meeple.id))

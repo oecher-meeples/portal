@@ -415,6 +415,7 @@ model Meeple {
   shiftBookings               ShiftBooking[]               @relation("ShiftBookingMeeple")
   helperAvailabilities        HelperAvailability[]         @relation("HelperAvailabilityMeeple")
   explainerGames              ExplainerGame[]              @relation("ExplainerGameMeeple")
+  languages                   MeepleLanguage[]
   explainerAttendances        ExplainerAttendance[]        @relation("ExplainerAttendanceMeeple")
   fleaMarketItems             FleaMarketItem[]             @relation("FleaMarketItemSeller")
   sparePartListingsKept       SparePartListing[]           @relation("SparePartListingKeeper")
@@ -911,6 +912,27 @@ model InviteSettings {
   updatedAt   DateTime @updatedAt
 
   @@map("invite_settings")
+}
+
+/// Sprache, die Meeple sprechen können (#717). Auswahlliste für alle; neue
+/// Einträge entstehen per Freitext im Profil, der Vorstand pflegt sie in den
+/// Einstellungen (anlegen, umbenennen, löschen — Löschen cascadiert).
+model Language {
+  id      String           @id @default(cuid())
+  name    String           @unique
+  meeples MeepleLanguage[]
+
+  @@map("languages")
+}
+
+model MeepleLanguage {
+  meepleId   String
+  languageId String
+  meeple     Meeple   @relation(fields: [meepleId], references: [id], onDelete: Cascade)
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@id([meepleId, languageId])
+  @@map("meeple_languages")
 }
 
 /// Singleton row for global site settings — always exactly one row, fixed id

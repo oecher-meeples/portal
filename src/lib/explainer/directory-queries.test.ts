@@ -69,6 +69,7 @@ describe("getExplainerDirectory", () => {
               displayName: "Lea",
               profilePictureUrl: null,
               profilePictureVisibility: "MEMBERS",
+              languages: [{ language: { name: "Deutsch" } }],
             },
           },
         ],
@@ -100,6 +101,7 @@ describe("getExplainerDirectory", () => {
           level: "BY_HEART",
           profilePictureUrl: null,
           profilePictureVisibility: "MEMBERS",
+          languages: ["Deutsch"],
         },
       ],
       presentCount: null,
@@ -122,6 +124,7 @@ describe("getExplainerDirectory", () => {
           displayName: m,
           profilePictureUrl: null,
           profilePictureVisibility: "MEMBERS",
+          languages: [],
         },
       })),
     });
