@@ -25,7 +25,7 @@ import {
   updateMeepleDaten,
   updateMeepleDatenVisibility,
 } from "@/components/feature/mitglied-profil/meeple-daten-actions";
-import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/members/resolve-display-name";
+import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/members/display-name-rules";
 import { MAX_LANGUAGE_NAME_LENGTH } from "@/lib/members/language-name";
 import { ProfilePictureUpload } from "@/components/feature/mitglied-profil/profile-picture-upload";
 

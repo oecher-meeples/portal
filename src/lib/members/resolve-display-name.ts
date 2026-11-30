@@ -1,26 +1,8 @@
 import { prisma } from "@/lib/utils/prisma";
-
-export const MAX_DISPLAY_NAME_LENGTH = 60;
-
-/**
- * Standard-Spitzname, wenn das Feld geleert wird (#617): „Vorname N." bei
- * beiden Namensteilen, sonst der vorhandene Teil, sonst die Mitgliedsnummer.
- * Einmalig berechnet, kein Mitziehen bei späteren Namensänderungen.
- */
-export function defaultDisplayName({
-  firstName,
-  lastName,
-  memberNumber,
-}: {
-  firstName?: string | null;
-  lastName?: string | null;
-  memberNumber: number;
-}): string {
-  const first = firstName?.trim() ?? "";
-  const last = lastName?.trim() ?? "";
-  if (first && last) return `${first} ${last.charAt(0).toUpperCase()}.`;
-  return first || last || String(memberNumber);
-}
+import {
+  MAX_DISPLAY_NAME_LENGTH,
+  defaultDisplayName,
+} from "@/lib/members/display-name-rules";
 
 /**
  * Wert für `Meeple.displayName` aus der Eingabe: ein gesetzter Name bleibt

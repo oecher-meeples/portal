@@ -3,8 +3,9 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { defaultDisplayName, resolveDisplayName, MAX_DISPLAY_NAME_LENGTH } =
-  await import("./resolve-display-name");
+const { resolveDisplayName } = await import("./resolve-display-name");
+const { defaultDisplayName, MAX_DISPLAY_NAME_LENGTH } =
+  await import("./display-name-rules");
 
 describe("defaultDisplayName (#617)", () => {
   it("Vorname + Anfangsbuchstabe des Nachnamens", () => {
