@@ -28,6 +28,18 @@ async function createReader() {
 // (oder derselbe nach Ablauf) löst wieder aus.
 const REDETECT_COOLDOWN_MS = 1500;
 
+/**
+ * Kamera-Track beenden, ohne dass ein Fehler des Browsers (Chrome/Android:
+ * „setPhotoOptions failed", wenn der Track schon endet) die UI mitreißt (#572).
+ */
+function stopControls(controls: IScannerControls | null) {
+  try {
+    controls?.stop();
+  } catch {
+    // Kamera ist ohnehin bereits beendet.
+  }
+}
+
 export type ScannerStatus =
   "idle" | "starting" | "scanning" | "no-camera-access" | "no-code-detected";
 
@@ -44,11 +56,15 @@ export function useCodeScanner({
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
   const lastDetectionRef = useRef<{ text: string; at: number } | null>(null);
+  // Zählt Start/Stop-Wechsel hoch (#572): ein `stop()` während des laufenden
+  // `start()` macht dessen Ergebnis ungültig, statt es später zu überschreiben.
+  const runRef = useRef(0);
   const [status, setStatus] = useState<ScannerStatus>("idle");
   const [justDetected, setJustDetected] = useState(false);
 
   function stop() {
-    controlsRef.current?.stop();
+    runRef.current += 1;
+    stopControls(controlsRef.current);
     controlsRef.current = null;
     setStatus("idle");
   }
@@ -56,11 +72,12 @@ export function useCodeScanner({
   async function start() {
     if (!videoRef.current) return;
 
+    const run = ++runRef.current;
     setStatus("starting");
 
     try {
       const reader = await createReader();
-      if (!videoRef.current) return;
+      if (!videoRef.current || run !== runRef.current) return;
       const controls = await reader.decodeFromVideoDevice(
         undefined,
         videoRef.current,
@@ -90,10 +107,14 @@ export function useCodeScanner({
           }
         },
       );
+      if (run !== runRef.current) {
+        stopControls(controls);
+        return;
+      }
       controlsRef.current = controls;
       setStatus("scanning");
     } catch {
-      setStatus("no-camera-access");
+      if (run === runRef.current) setStatus("no-camera-access");
     }
   }
 
