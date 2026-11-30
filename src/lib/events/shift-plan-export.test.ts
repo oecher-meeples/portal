@@ -119,4 +119,38 @@ describe("buildExportDays", () => {
       { roleName: "Erklärer", names: ["Max (Gast)", "Zoe"], count: 2 },
     ]);
   });
+
+  it("provides slot ends and the regular shift length for row heights", () => {
+    const [result] = buildExportDays(
+      [day("d1", 4)],
+      [kitchen("d1", 10, 12)],
+      [],
+    );
+    expect(result.timeSlotEnds).toEqual([at(4, 12)]);
+    expect(result.regularMinutes).toBe(120);
+  });
+
+  it("reports plannable but unbooked cells as empty, merged per column", () => {
+    const [result] = buildExportDays(
+      [day("d1", 4)],
+      [kitchen("d1", 10, 16, 2)],
+      [booking("a", 10, 12)],
+    );
+    // Spalte 0: Block in Zeile 0, danach leer; Spalte 1: komplett leer.
+    expect(result.emptyCells).toEqual([
+      { column: 0, startRow: 1, rowSpan: 2 },
+      { column: 1, startRow: 0, rowSpan: 3 },
+    ]);
+  });
+
+  it("does not count grey places as empty", () => {
+    const [result] = buildExportDays(
+      [day("d1", 4)],
+      [kitchen("d1", 10, 14), kitchen("d1", 12, 14)],
+      [],
+    );
+    expect(result.emptyCells).not.toContainEqual(
+      expect.objectContaining({ column: 1, startRow: 0 }),
+    );
+  });
 });

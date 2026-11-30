@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { buildExportDays } from "./shift-plan-export";
@@ -40,8 +41,16 @@ describe("renderShiftPlanPdf", () => {
     expect(width).toBeGreaterThan(height);
   });
 
-  it("breaks between days when they do not fit", async () => {
+  it("keeps the whole plan on a single page, however many days", async () => {
     const pdf = await load(await renderShiftPlanPdf(days(12)));
-    expect(pdf.getPageCount()).toBeGreaterThan(1);
+    expect(pdf.getPageCount()).toBe(1);
+  });
+
+  it("embeds the meeple icon when given", async () => {
+    const icon = await readFile("public/icons/meeple-black-150x150.png");
+    const bytes = await renderShiftPlanPdf(days(1), { meepleIconPng: icon });
+    expect(bytes.length).toBeGreaterThan(
+      (await renderShiftPlanPdf(days(1))).length,
+    );
   });
 });

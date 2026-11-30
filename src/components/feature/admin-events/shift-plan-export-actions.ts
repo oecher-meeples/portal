@@ -1,5 +1,7 @@
 "use server";
 
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { escapeCsvField } from "@/lib/utils/csv";
@@ -63,6 +65,18 @@ export async function exportShiftPlanDayCsv(dayId: string) {
     csv: [SHIFT_PLAN_CSV_COLUMNS.join(";"), ...rows].join("\r\n"),
     rowCount: rows.length,
   };
+}
+
+/** Schwarzes Meeple-Symbol für die Personenzahl im PDF — fehlt die Datei,
+ * fällt der Export auf „P.“ zurück. */
+async function loadMeepleIcon(): Promise<Uint8Array | undefined> {
+  try {
+    return await readFile(
+      path.join(process.cwd(), "public/icons/meeple-black-150x150.png"),
+    );
+  } catch {
+    return undefined;
+  }
 }
 
 /** Schichtplan des ganzen Events als PDF (#697) — Base64, damit es als
@@ -135,7 +149,9 @@ export async function exportShiftPlanPdf(eventId: string) {
     return { error: "Es sind noch keine Schichten angelegt." };
   }
 
-  const bytes = await renderShiftPlanPdf(exportDays);
+  const bytes = await renderShiftPlanPdf(exportDays, {
+    meepleIconPng: await loadMeepleIcon(),
+  });
   return {
     success: true as const,
     filename: `schichtplan-${slugify(event.title)}.pdf`,
