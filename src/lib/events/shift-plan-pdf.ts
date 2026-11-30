@@ -1,5 +1,14 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PDFFont, PDFImage, PDFPage } from "pdf-lib";
+import {
+  COLORFUL_THEME,
+  PLAIN_THEME,
+  drawHatch,
+  fitFontSize,
+  sanitize,
+  wrapText,
+  type PdfTheme,
+} from "@/lib/events/shift-plan-pdf-helpers";
 import type { ExportDay } from "@/lib/events/shift-plan-export";
 import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 
@@ -16,70 +25,11 @@ const LIST_LABEL_GAP = 8;
 const ICON_SIZE = 8;
 /** Höhe einer regulären Schicht (z. B. 2 h): wächst bis hierhin, wenn Platz ist. */
 const MAX_UNIT_HEIGHT = 44;
+const SKYLINE_WIDTH = 340;
 const MIN_UNIT_HEIGHT = 4;
 const GREY = rgb(0.85, 0.85, 0.85);
 const BORDER = rgb(0.2, 0.2, 0.2);
 const LIGHT_BORDER = rgb(0.75, 0.75, 0.75);
-const HATCH = rgb(0.72, 0.72, 0.72);
-const HATCH_SPACING = 5;
-
-/** Standard-Helvetica kann nur WinAnsi (hier: Latin-1) — alles andere wird "?". */
-function sanitize(text: string): string {
-  return text.replace(/[^ -~ -ÿ]/g, "?");
-}
-
-function wrapText(
-  text: string,
-  font: PDFFont,
-  size: number,
-  maxWidth: number,
-): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-/** Größte Schrift (<= `max`), mit der `text` in die Box passt, nie unter `min`. */
-function fitFontSize(
-  text: string,
-  font: PDFFont,
-  maxWidth: number,
-  maxHeight: number,
-  max = 9,
-  min = 4.5,
-): number {
-  const byHeight = Math.min(max, maxHeight * 0.75);
-  const byWidth = (maxWidth / font.widthOfTextAtSize(text, 1)) * 0.95;
-  return Math.max(min, Math.min(byHeight, byWidth));
-}
-
-/** Schraffur wie beim fehlenden Titelbild: 45°-Linien, an der Box beschnitten. */
-function drawHatch(
-  page: PDFPage,
-  box: { x: number; y: number; width: number; height: number },
-) {
-  const { x, y, width, height } = box;
-  for (let k = -height; k < width; k += HATCH_SPACING) {
-    const startX = Math.max(0, k);
-    const endX = Math.min(width, k + height);
-    page.drawLine({
-      start: { x: x + startX, y: y + (startX - k) },
-      end: { x: x + endX, y: y + (endX - k) },
-      thickness: 0.4,
-      color: HATCH,
-    });
-  }
-}
 
 type ListEntry = { label: string; count: number; lines: string[] };
 
@@ -160,19 +110,37 @@ function dayLayout(
   };
 }
 
+/** Alles, was beim Zeichnen eines Tages gebraucht wird. */
+type RenderContext = {
+  fonts: { font: PDFFont; bold: PDFFont };
+  icon: PDFImage | null;
+  theme: PdfTheme;
+  /** Runde Profilbilder je Meeple-ID (nur im bunten Export). */
+  pictures: Map<string, PDFImage>;
+};
+
 function drawDay(
   page: PDFPage,
   day: ExportDay,
   layout: Layout,
   unit: number,
   top: number,
-  fonts: { font: PDFFont; bold: PDFFont },
-  icon: PDFImage | null,
+  { fonts, icon, theme, pictures }: RenderContext,
 ) {
   const { font, bold } = fonts;
   const contentWidth = PAGE_WIDTH - 2 * MARGIN;
-  page.drawText(sanitize(formatWeekdayDate(day.date)), {
-    x: MARGIN,
+  const title = sanitize(formatWeekdayDate(day.date));
+  if (theme.titleFill) {
+    page.drawRectangle({
+      x: MARGIN,
+      y: top - 16,
+      width: bold.widthOfTextAtSize(title, 12) + 10,
+      height: 17,
+      color: theme.titleFill,
+    });
+  }
+  page.drawText(title, {
+    x: MARGIN + (theme.titleFill ? 5 : 0),
     y: top - 13,
     size: 12,
     font: bold,
@@ -205,6 +173,7 @@ function drawDay(
         y: gridTop,
         width,
         height: HEADER_HEIGHT,
+        ...(theme.headerFill ? { color: theme.headerFill } : {}),
         borderColor: BORDER,
         borderWidth: 0.7,
       });
@@ -222,6 +191,15 @@ function drawDay(
       const height = offsets[row + 1] - offsets[row];
       const label = `${formatTimePlain(slot)} – ${formatTimePlain(day.timeSlotEnds[row])}`;
       const size = Math.max(3.5, Math.min(7, height - 1.5));
+      if (theme.timeFill && row % 2 === 0) {
+        page.drawRectangle({
+          x: MARGIN,
+          y: rowBottom(row),
+          width: TIME_COLUMN_WIDTH,
+          height,
+          color: theme.timeFill,
+        });
+      }
       page.drawText(label, {
         x: MARGIN + 2,
         y: rowBottom(row) + height / 2 - size * 0.35,
@@ -237,7 +215,11 @@ function drawDay(
     });
 
     for (const cell of day.emptyCells) {
-      drawHatch(page, cellBox(cell.column, cell.startRow, cell.rowSpan));
+      drawHatch(
+        page,
+        cellBox(cell.column, cell.startRow, cell.rowSpan),
+        theme.hatch,
+      );
     }
     for (const cell of day.greyCells) {
       page.drawRectangle({
@@ -277,14 +259,37 @@ function drawDay(
       const box = cellBox(block.column, block.startRow, block.rowSpan);
       page.drawRectangle({
         ...box,
-        color: rgb(1, 1, 1),
+        color: theme.blockFill,
         borderColor: BORDER,
         borderWidth: 0.9,
       });
+      if (theme.blockAccent) {
+        page.drawRectangle({
+          x: box.x,
+          y: box.y,
+          width: 3,
+          height: box.height,
+          color: theme.blockAccent,
+        });
+      }
+      // Profilbild links (nur Meeples mit Bild), Name im restlichen Platz.
+      const picture = pictures.get(block.helperId);
+      const photo = picture ? Math.min(box.height - 6, box.width * 0.4, 30) : 0;
+      const hasPhoto = picture !== undefined && photo >= 10;
+      if (hasPhoto && picture) {
+        page.drawImage(picture, {
+          x: box.x + 6,
+          y: box.y + (box.height - photo) / 2,
+          width: photo,
+          height: photo,
+        });
+      }
+      const textX = box.x + (hasPhoto ? photo + 9 : 0);
+      const textWidth = box.width - (hasPhoto ? photo + 9 : 0);
       const label = sanitize(block.label);
-      const size = fitFontSize(label, font, box.width - 4, box.height);
+      const size = fitFontSize(label, font, textWidth - 4, box.height);
       page.drawText(label, {
-        x: box.x + (box.width - font.widthOfTextAtSize(label, size)) / 2,
+        x: textX + (textWidth - font.widthOfTextAtSize(label, size)) / 2,
         y: box.y + (box.height - size) / 2 + size * 0.2,
         size,
         font,
@@ -307,6 +312,15 @@ function drawDay(
       });
       x += textFont.widthOfTextAtSize(text, LIST_FONT_SIZE);
     };
+    if (theme.headerFill) {
+      page.drawRectangle({
+        x: MARGIN - 2,
+        y: baseline - 2,
+        width: layout.labelWidth + 4,
+        height: LIST_FONT_SIZE + 3,
+        color: theme.headerFill,
+      });
+    }
     draw(entry.label, bold);
     if (icon) {
       draw(` (${entry.count} `, font);
@@ -343,7 +357,15 @@ function drawDay(
  */
 export async function renderShiftPlanPdf(
   days: ExportDay[],
-  options: { meepleIconPng?: Uint8Array } = {},
+  options: {
+    meepleIconPng?: Uint8Array;
+    /** Bunter Export (#825): Akzentfarben, Skyline unten links, Profilbilder. */
+    colorful?: {
+      skylinePng?: Uint8Array;
+      /** Runde Profilbilder als PNG je Meeple-ID. */
+      pictures?: Map<string, Uint8Array>;
+    };
+  } = {},
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
@@ -373,9 +395,30 @@ export async function renderShiftPlanPdf(
         );
 
   const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+  const pictures = new Map<string, PDFImage>();
+  for (const [helperId, png] of options.colorful?.pictures ?? []) {
+    pictures.set(helperId, await pdf.embedPng(png));
+  }
+  const context: RenderContext = {
+    fonts: { font, bold },
+    icon,
+    theme: options.colorful ? COLORFUL_THEME : PLAIN_THEME,
+    pictures,
+  };
+  if (options.colorful?.skylinePng) {
+    // Hinter den Inhalt, unten links und im Satzspiegel (Druckränder).
+    const skyline = await pdf.embedPng(options.colorful.skylinePng);
+    page.drawImage(skyline, {
+      x: MARGIN,
+      y: MARGIN,
+      width: SKYLINE_WIDTH,
+      height: (SKYLINE_WIDTH * skyline.height) / skyline.width,
+      opacity: 0.22,
+    });
+  }
   let top = PAGE_HEIGHT - MARGIN;
   days.forEach((day, index) => {
-    drawDay(page, day, layouts[index], unit, top, { font, bold }, icon);
+    drawDay(page, day, layouts[index], unit, top, context);
     const height =
       layouts[index].fixed +
       unit * layouts[index].weights.reduce((a, b) => a + b, 0);

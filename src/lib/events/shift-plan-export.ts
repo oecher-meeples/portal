@@ -30,6 +30,8 @@ export type ExportBooking = {
 };
 
 export type ExportBlock = {
+  /** Meeple-/Gast-ID der Person — Schlüssel für Profilbilder im bunten Export. */
+  helperId: string;
   column: number;
   startRow: number;
   rowSpan: number;
@@ -89,11 +91,12 @@ function mergeAdjacent(
       merged.push({ ...block });
     }
   }
-  return merged.map(({ column, startRow, rowSpan, label }) => ({
+  return merged.map(({ column, startRow, rowSpan, label, helperId }) => ({
     column,
     startRow,
     rowSpan,
     label,
+    helperId,
   }));
 }
 

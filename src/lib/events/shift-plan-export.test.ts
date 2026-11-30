@@ -66,7 +66,7 @@ describe("buildExportDays", () => {
       [booking("anna", 10, 12), booking("anna", 12, 14)],
     );
     expect(result.blocks).toEqual([
-      { column: 0, startRow: 0, rowSpan: 2, label: "anna" },
+      { column: 0, startRow: 0, rowSpan: 2, label: "anna", helperId: "anna" },
     ]);
   });
 
