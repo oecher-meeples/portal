@@ -104,7 +104,9 @@ export function ScanView({
 
       <div
         className={
-          showCamera ? "grid items-start gap-6 lg:grid-cols-[2fr_1fr]" : "grid gap-4"
+          showCamera
+            ? "grid items-start gap-6 lg:grid-cols-[2fr_1fr]"
+            : "grid gap-4"
         }
       >
         {showCamera ? (
