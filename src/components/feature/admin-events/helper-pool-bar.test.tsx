@@ -1,0 +1,50 @@
+import "@testing-library/jest-dom/vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { DndContext } from "@dnd-kit/core";
+import { HelperPoolBar, type PoolMeeple } from "./helper-pool-bar";
+
+afterEach(cleanup);
+
+const entry = (helperId: string, name: string): PoolMeeple => ({
+  helperId,
+  isGuest: true,
+  displayName: name,
+  roleId: "r1",
+  availabilityStartsAt: "2026-12-05T09:00:00.000Z",
+  availabilityEndsAt: "2026-12-05T20:00:00.000Z",
+});
+
+describe("HelperPoolBar (#832)", () => {
+  function setup(capacity: number) {
+    return render(
+      <DndContext>
+        <HelperPoolBar
+          dayId="d1"
+          columns={[
+            { roleId: "r1", roleName: "Küche", capacity, startColumn: 0 },
+          ]}
+          pool={[entry("h1", "Anna"), entry("h2", "Ben")]}
+          activeHelperId={null}
+          helperLoad={{
+            minutesByHelper: { h1: 0, h2: 300 },
+            averageMinutes: 150,
+          }}
+        />
+      </DndContext>,
+    );
+  }
+
+  it("lays the helpers out in as many columns as the role has places", () => {
+    const { container } = setup(3);
+    const area = container.querySelector(".border-l") as HTMLElement;
+    expect(area.style.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
+  });
+
+  it("shows a utilization dot behind every helper", () => {
+    setup(2);
+    expect(
+      screen.getAllByRole("img", { name: "Auslastung über alle Tage" }),
+    ).toHaveLength(2);
+  });
+});

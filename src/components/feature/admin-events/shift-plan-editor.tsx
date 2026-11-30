@@ -28,6 +28,7 @@ import {
   unassignHelperFromShift,
 } from "@/components/feature/admin-events/shift-plan-actions";
 import { buildRoleColumns } from "@/lib/events/shift-plan";
+import type { HelperLoad } from "@/lib/events/helper-overview";
 import { planSlotDrop } from "@/lib/events/shift-drop";
 import {
   ShiftDialog,
@@ -70,6 +71,7 @@ export function ShiftPlanEditor({
   pool,
   bookings,
   shiftSizeMinutes,
+  helperLoad,
 }: {
   eventId: string;
   days: PlanDay[];
@@ -79,6 +81,8 @@ export function ShiftPlanEditor({
   bookings: Record<string, PlanBooking[]>;
   /** Schichtgröße aus den Einstellungen (#768). */
   shiftSizeMinutes: number;
+  /** Gebuchte Minuten je Helfer — Auslastungs-Punkte (#832). */
+  helperLoad: HelperLoad;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -384,6 +388,7 @@ export function ShiftPlanEditor({
                 columns={columns}
                 pool={pool[day.id] ?? []}
                 activeHelperId={activeDrag?.helperId ?? null}
+                helperLoad={helperLoad}
               />
               <ShiftPlanGrid
                 day={day}
@@ -398,6 +403,7 @@ export function ShiftPlanEditor({
                 }
                 activeDrag={activeDrag}
                 pool={pool[day.id] ?? []}
+                helperLoad={helperLoad}
                 onBookHelper={(shift, slot, entry) =>
                   bookInSlot(shift, entry.helperId, entry.isGuest, slot)
                 }

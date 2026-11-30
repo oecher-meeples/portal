@@ -3,6 +3,8 @@
 import { Info } from "lucide-react";
 import { useDraggable } from "@dnd-kit/core";
 import type { RoleColumnGroup } from "@/lib/events/shift-plan";
+import { UtilizationDot } from "@/components/entities/utilization-dot";
+import type { HelperLoad } from "@/lib/events/helper-overview";
 import { helperColorClass } from "@/lib/events/helper-colors";
 import { formatTimePlain } from "@/lib/utils/format";
 
@@ -59,20 +61,22 @@ export function poolEntryTitle(entry: PoolMeeple): string {
  * (`alreadyPlanned`, #161), solange die Person an diesem Tag mindestens
  * eine Zuweisung hat.
  */
-/** Alle Pool-Felder gleich groß und ohne Fill (#818): feste Breite/Höhe, lange
- * Namen werden abgeschnitten (Tooltip zeigt den vollen). */
-const POOL_CHIP_SIZE = "h-7 w-36 shrink-0 grow-0";
+/** Alle Pool-Felder gleich groß und ohne Fill (#818): so breit wie eine
+ * Schicht-Spalte, drei Textzeilen hoch (#832) — Platz für Zeilenumbrüche. */
+const POOL_CHIP_SIZE = "h-14 w-full min-w-0";
 
 export function HelperPoolBar({
   dayId,
   columns,
   pool,
   activeHelperId,
+  helperLoad,
 }: {
   dayId: string;
   columns: RoleColumnGroup[];
   pool: PoolMeeple[];
   activeHelperId: string | null;
+  helperLoad: HelperLoad;
 }) {
   if (columns.length === 0) return null;
 
@@ -91,11 +95,18 @@ export function HelperPoolBar({
         return (
           <div
             key={group.roleId}
-            className="flex flex-wrap content-start gap-1 border-l p-1.5"
-            style={{ gridColumn: `span ${group.capacity}` }}
+            className="grid content-start gap-1 border-l p-1"
+            style={{
+              gridColumn: `span ${group.capacity}`,
+              // So viele Spalten wie die Rolle Stellen hat (#832).
+              gridTemplateColumns: `repeat(${group.capacity}, minmax(0, 1fr))`,
+            }}
           >
             {forRole.length === 0 ? (
-              <span className="text-muted-foreground text-xs">
+              <span
+                className="text-muted-foreground text-xs"
+                style={{ gridColumn: "1 / -1" }}
+              >
                 Niemand verfügbar
               </span>
             ) : (
@@ -104,6 +115,7 @@ export function HelperPoolBar({
                   key={`${entry.helperId}-${entry.roleId}`}
                   dayId={dayId}
                   entry={entry}
+                  helperLoad={helperLoad}
                   isSameHelperDragging={
                     activeHelperId !== null && activeHelperId === entry.helperId
                   }
@@ -120,10 +132,12 @@ export function HelperPoolBar({
 function PoolEntry({
   dayId,
   entry,
+  helperLoad,
   isSameHelperDragging,
 }: {
   dayId: string;
   entry: PoolMeeple;
+  helperLoad: HelperLoad;
   /** True for every occurrence of the currently-dragged meeple, including
    * the one being dragged — the dragged node itself is hidden (DragOverlay
    * shows it instead), the others get the red "already elsewhere" marker. */
@@ -153,17 +167,24 @@ function PoolEntry({
       {...listeners}
       {...attributes}
       title={poolEntryTitle(entry)}
-      className={`${POOL_CHIP_SIZE} truncate rounded px-2 text-left text-xs font-medium ${helperColorClass(entry.helperId)} ${
+      className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-2 text-left text-xs font-medium ${helperColorClass(entry.helperId)} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
       } ${entry.alreadyPlanned ? "ring-2 ring-amber-600 ring-offset-1" : ""}`}
     >
-      {entry.displayName}
-      {entry.comment && (
-        <Info
-          className="ml-1 inline size-3 text-sky-600 dark:text-sky-400"
-          aria-label="Kommentar vorhanden"
-        />
-      )}
+      <span className="line-clamp-3 min-w-0 flex-1 break-words">
+        {entry.displayName}
+        {entry.comment && (
+          <Info
+            className="ml-1 inline size-3 text-sky-600 dark:text-sky-400"
+            aria-label="Kommentar vorhanden"
+          />
+        )}
+      </span>
+      <UtilizationDot
+        minutes={helperLoad.minutesByHelper[entry.helperId] ?? 0}
+        averageMinutes={helperLoad.averageMinutes}
+        label="Auslastung über alle Tage"
+      />
     </button>
   );
 }

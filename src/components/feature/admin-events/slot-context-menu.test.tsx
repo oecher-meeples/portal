@@ -33,6 +33,7 @@ function setup(opts = options) {
       y={10}
       slotLabel="10:00 – 12:00"
       options={opts}
+      helperLoad={{ minutesByHelper: { h1: 0, h2: 240 }, averageMinutes: 120 }}
       onBook={onBook}
       onClose={onClose}
     />,
@@ -43,15 +44,22 @@ function setup(opts = options) {
 describe("SlotContextMenu (#826, #828)", () => {
   it("lists the bookable helpers, with a small picture when available", () => {
     setup();
-    expect(screen.getByRole("menuitem", { name: "Anna" })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Ben" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Anna/ })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /^Ben/ })).toBeInTheDocument();
     expect(document.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("shows a utilization dot behind every name (#832)", () => {
+    setup();
+    expect(
+      screen.getAllByRole("img", { name: "Auslastung über alle Tage" }),
+    ).toHaveLength(2);
   });
 
   it("books directly on click, without a confirmation", () => {
     const { onBook, onClose } = setup();
 
-    fireEvent.click(screen.getByRole("menuitem", { name: "Ben" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /^Ben/ }));
 
     expect(onBook).toHaveBeenCalledWith(options[1]);
     expect(onClose).toHaveBeenCalled();
@@ -59,7 +67,7 @@ describe("SlotContextMenu (#826, #828)", () => {
 
   it("opens the picture preview on long press instead of booking", () => {
     const { onBook } = setup();
-    const anna = screen.getByRole("menuitem", { name: "Anna" });
+    const anna = screen.getByRole("menuitem", { name: /^Anna/ });
 
     fireEvent.pointerDown(anna);
     act(() => {
@@ -74,7 +82,7 @@ describe("SlotContextMenu (#826, #828)", () => {
 
   it("does not open a preview for a short press or without a picture", () => {
     const { onBook } = setup();
-    const anna = screen.getByRole("menuitem", { name: "Anna" });
+    const anna = screen.getByRole("menuitem", { name: /^Anna/ });
     fireEvent.pointerDown(anna);
     act(() => {
       vi.advanceTimersByTime(100);
@@ -84,7 +92,7 @@ describe("SlotContextMenu (#826, #828)", () => {
     expect(screen.queryByAltText("Anna")).toBeNull();
     expect(onBook).toHaveBeenCalledWith(options[0]);
 
-    const ben = screen.getByRole("menuitem", { name: "Ben" });
+    const ben = screen.getByRole("menuitem", { name: /^Ben/ });
     fireEvent.pointerDown(ben);
     act(() => {
       vi.advanceTimersByTime(600);

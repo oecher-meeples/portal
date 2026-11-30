@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { EnlargedProfilePicture } from "@/components/entities/meeple-avatar";
+import { UtilizationDot } from "@/components/entities/utilization-dot";
+import type { HelperLoad } from "@/lib/events/helper-overview";
 import { helperColorClass } from "@/lib/events/helper-colors";
 
 export type SlotMenuOption = {
@@ -25,6 +27,7 @@ export function SlotContextMenu({
   y,
   slotLabel,
   options,
+  helperLoad,
   onBook,
   onClose,
 }: {
@@ -33,6 +36,8 @@ export function SlotContextMenu({
   /** „10:00 – 12:00“ */
   slotLabel: string;
   options: SlotMenuOption[];
+  /** Auslastung je Helfer — Punkt hinter dem Namen (#832). */
+  helperLoad: HelperLoad;
   onBook: (option: SlotMenuOption) => void;
   onClose: () => void;
 }) {
@@ -123,6 +128,11 @@ export function SlotContextMenu({
               />
             )}
             {option.displayName}
+            <UtilizationDot
+              minutes={helperLoad.minutesByHelper[option.helperId] ?? 0}
+              averageMinutes={helperLoad.averageMinutes}
+              label="Auslastung über alle Tage"
+            />
           </button>
         ))}
       </div>

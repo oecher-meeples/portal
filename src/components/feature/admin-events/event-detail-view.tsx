@@ -25,7 +25,10 @@ import type { PlanShift, PlanBooking } from "@/lib/events/shift-plan-types";
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
 import { HelperOverviewSection } from "@/components/feature/admin-events/helper-overview-section";
 import type { LinkableMeeple } from "@/lib/events/guest-link-match";
-import type { HelperOverviewGroup } from "@/lib/events/helper-overview";
+import type {
+  HelperLoad,
+  HelperOverviewGroup,
+} from "@/lib/events/helper-overview";
 import { GamesSection } from "@/components/feature/admin-events/games-section";
 import type { EventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { EventTestSwitch } from "@/components/feature/admin-events/event-test-switch";
@@ -48,6 +51,7 @@ export function EventDetailView({
   shifts,
   helperRoles,
   helperOverview,
+  helperLoad,
   linkableMeeples,
   pool,
   bookingsByDay,
@@ -68,6 +72,7 @@ export function EventDetailView({
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
   helperOverview: HelperOverviewGroup[];
+  helperLoad: HelperLoad;
   linkableMeeples: LinkableMeeple[];
   pool: Record<string, PoolMeeple[]>;
   bookingsByDay: Record<string, PlanBooking[]>;
@@ -196,6 +201,7 @@ export function EventDetailView({
               pool={pool}
               bookings={bookingsByDay}
               shiftSizeMinutes={shiftSizeMinutes}
+              helperLoad={helperLoad}
             />
           </AccordionPanel>
         </AccordionItem>

@@ -23,6 +23,7 @@ import { computeShiftFillStatus } from "@/lib/events/shift-capacity";
 import { formatTimePlain } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
+import type { HelperLoad } from "@/lib/events/helper-overview";
 import {
   SlotDropZone,
   type ActiveHelperDrag,
@@ -78,6 +79,7 @@ export function ShiftPlanGrid({
   activeDrag,
   shiftSizeMinutes,
   pool,
+  helperLoad,
   onBookHelper,
 }: {
   day: PlanDay;
@@ -108,6 +110,8 @@ export function ShiftPlanGrid({
   shiftSizeMinutes: number;
   /** Verfügbare Helfer dieses Tages — Kandidaten im Rechtsklick-Menü (#826). */
   pool: PoolMeeple[];
+  /** Auslastung je Helfer für die Punkte im Menü (#832). */
+  helperLoad: HelperLoad;
   /** Bucht einen Helfer aus dem Rechtsklick-Menü in den Slot ein. */
   onBookHelper: (
     shift: PlanShift,
@@ -405,6 +409,7 @@ export function ShiftPlanGrid({
             bookings,
             pool,
           })}
+          helperLoad={helperLoad}
           onBook={(option) => {
             const entry = pool.find(
               (candidate) =>

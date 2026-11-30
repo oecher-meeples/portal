@@ -14,7 +14,10 @@ import type { EditableEventDay } from "@/components/feature/admin-events/event-d
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
 import { effectiveShiftCapacity } from "@/lib/events/shift-capacity";
-import { buildHelperOverview } from "@/lib/events/helper-overview";
+import {
+  buildHelperLoad,
+  buildHelperOverview,
+} from "@/lib/events/helper-overview";
 import {
   helperDisplayName,
   helperKey,
@@ -286,6 +289,7 @@ export default async function AdminEventDetailPage({
       shifts={shifts}
       helperRoles={helperRoles}
       helperOverview={helperOverview}
+      helperLoad={buildHelperLoad(helperOverview)}
       linkableMeeples={linkableMeeples}
       pool={pool}
       bookingsByDay={bookingsByDay}
