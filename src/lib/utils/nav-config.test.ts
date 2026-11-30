@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { getVisibleNavGroups } from "./nav-config";
+import {
+  adminSubgroupPermissions,
+  getAdminSubgroupItems,
+  getVisibleNavGroups,
+} from "./nav-config";
+import { buildNavEntries } from "./nav-groups";
 
 const NO_FLAGS = {
   openHelperRequest: false,
@@ -38,6 +43,67 @@ describe("Nav-Sichtbarkeit Scanner (#537)", () => {
 
   it("hides the scanner from an ausgetreten member (Vier-Augen-Prinzip)", () => {
     expect(hrefsFor(false)).not.toContain("/scan");
+  });
+});
+
+describe("Nav: Themengruppen in Administration (#802)", () => {
+  const adminItems = (permissions: string[]) =>
+    getVisibleNavGroups("admin", new Set(permissions), false, NO_FLAGS).find(
+      (group) => group.title === "Administration",
+    )?.items ?? [];
+  const entriesFor = (permissions: string[]) =>
+    buildNavEntries(adminItems(permissions)).map((entry) =>
+      entry.kind === "item"
+        ? entry.item.label
+        : `${entry.subgroup.label}: ${entry.items.map((i) => i.label).join(", ")}`,
+    );
+
+  it("ordnet Dashboard, vier Gruppen und Einstellungen (zuletzt)", () => {
+    expect(entriesFor(["admin:access"])).toEqual([
+      "Admin-Dashboard",
+      "Inhalte: News & Blog, Benachrichtigungen",
+      "Verein: Mitglieder & Einladungen, Beitragseinzug",
+      "Ludothek: Bestand & Inventur, Ausleihen",
+      "Events: Events & Schichten, Bring & Buy Kasse",
+      "Einstellungen",
+    ]);
+  });
+
+  it("zeigt dem Spielewart nur die Gruppe Ludothek (plus Einstellungen, die games:manage freischaltet)", () => {
+    expect(entriesFor(["games:manage"])).toEqual([
+      "Admin-Dashboard",
+      "Ludothek: Bestand & Inventur, Ausleihen",
+      "Einstellungen",
+    ]);
+  });
+
+  it("lässt Gruppen ohne sichtbare Kinder komplett weg (Kassenwart)", () => {
+    expect(entriesFor(["bank:read"])).toEqual([
+      "Admin-Dashboard",
+      "Verein: Beitragseinzug",
+    ]);
+  });
+
+  it("führt Seitenaufrufe nicht mehr als Menüeintrag", () => {
+    expect(adminItems(["admin:access"]).map((i) => i.href)).not.toContain(
+      "/admin/analytics",
+    );
+  });
+
+  it("leitet Eltern-Seiten-Berechtigungen aus den Kindern ab", () => {
+    expect(adminSubgroupPermissions("ludothek")).toEqual(["games:manage"]);
+    expect(adminSubgroupPermissions("inhalte")).toEqual(
+      expect.arrayContaining([
+        "posts:public",
+        "posts:internal",
+        "notifications:manage",
+      ]),
+    );
+  });
+
+  it("liefert je Gruppe nur die erlaubten Kacheln", () => {
+    const items = getAdminSubgroupItems("verein", new Set(["bank:read"]));
+    expect(items.map((i) => i.label)).toEqual(["Beitragseinzug"]);
   });
 });
 

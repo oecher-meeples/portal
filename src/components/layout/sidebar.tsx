@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Pin, PinOff } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import {
   getVisibleNavGroups,
   type NavFlag,
   type Tier,
 } from "@/lib/utils/nav-config";
+import { buildNavEntries, findActiveNavHref } from "@/lib/utils/nav-groups";
 import { cn } from "@/lib/utils/cn";
 import { NAV_ACTIVE_ITEM } from "./nav-active";
 
@@ -47,6 +49,7 @@ export function Sidebar({
     previewingLowerTier,
     flags,
   );
+  const activeHref = findActiveNavHref(pathname, groups);
   const [collapsedGroups, setCollapsedGroups] = useState<
     Record<string, boolean>
   >({});
@@ -62,6 +65,13 @@ export function Sidebar({
     "hidden xl:inline",
     "md:group-hover:inline md:group-focus-within:inline",
     pinned && "md:inline",
+  );
+  // Kinder einer Themengruppe (#802) nur eingerückt, wenn die Sidebar
+  // ausgeklappt ist — eingeklappt zeigt sie nur Icons in einer Spalte.
+  const expandedIndent = cn(
+    "xl:ml-4",
+    "md:group-hover:ml-4 md:group-focus-within:ml-4",
+    pinned && "md:ml-4",
   );
   const PinIcon = pinned ? PinOff : Pin;
 
@@ -125,32 +135,91 @@ export function Sidebar({
                 </button>
               )}
               {!isCollapsed &&
-                group.items.map((item) => {
-                  const active =
-                    item.href === "/"
-                      ? pathname === "/"
-                      : pathname.startsWith(item.href);
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={cn(
-                        "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-                        active
-                          ? `${NAV_ACTIVE_ITEM} text-sidebar-foreground`
-                          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                      )}
-                    >
-                      <Icon className="size-4 shrink-0" />
-                      <span className={expandedInline}>{item.label}</span>
-                    </Link>
-                  );
-                })}
+                buildNavEntries(group.items).map(
+                  (entry, entryIndex, entries) => {
+                    if (entry.kind === "item") {
+                      return (
+                        <Fragment key={entry.item.href}>
+                          {entries[entryIndex - 1]?.kind === "subgroup" && (
+                            <hr className="border-sidebar-border my-1" />
+                          )}
+                          <SidebarLink
+                            {...entry.item}
+                            active={entry.item.href === activeHref}
+                            labelClass={expandedInline}
+                          />
+                        </Fragment>
+                      );
+                    }
+                    const { subgroup } = entry;
+                    const childActive = entry.items.some(
+                      (item) => item.href === activeHref,
+                    );
+                    return (
+                      <div
+                        key={subgroup.id}
+                        className="border-sidebar-border mt-1 flex flex-col gap-1 border-t pt-2"
+                      >
+                        <SidebarLink
+                          label={subgroup.label}
+                          href={subgroup.href}
+                          icon={subgroup.icon}
+                          active={subgroup.href === activeHref}
+                          labelClass={expandedInline}
+                          className={cn(
+                            "font-semibold",
+                            childActive && "text-sidebar-foreground",
+                          )}
+                        />
+                        {entry.items.map((item) => (
+                          <SidebarLink
+                            key={item.href}
+                            {...item}
+                            active={item.href === activeHref}
+                            labelClass={expandedInline}
+                            className={expandedIndent}
+                          />
+                        ))}
+                      </div>
+                    );
+                  },
+                )}
             </div>
           );
         })}
       </nav>
     </aside>
+  );
+}
+
+function SidebarLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+  labelClass,
+  className,
+}: {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  labelClass: string;
+  className?: string;
+}) {
+  return (
+    <Link
+      href={href}
+      className={cn(
+        "flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+        active
+          ? `${NAV_ACTIVE_ITEM} text-sidebar-foreground`
+          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+        className,
+      )}
+    >
+      <Icon className="size-4 shrink-0" />
+      <span className={labelClass}>{label}</span>
+    </Link>
   );
 }

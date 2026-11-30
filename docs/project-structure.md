@@ -114,7 +114,7 @@ src/lib/
 ├── newsletter/ SMTP-Mailer (`mailer.ts`, nodemailer, ohne `SMTP_HOST` → `MailerError`, #612), Abonnenten beider Quellen — anonym mit Double-Opt-in
 │               und Meeple-Profil-Toggle ohne Double-Opt-in (`subscribers.ts`) —, Versand-Queue
 │               analog zur Instagram-Queue (`dispatch.ts`), deutsche Kategorie-Labels (`labels.ts`)
-└── utils/      Fachfrei: cn(), Datums-Formatter, nav-config, prisma-Client, `use-blob-upload.ts` (geteilter Blob-Upload-Hook, Browser → SeaweedFS per Presigned POST), `search-params.ts`,
+└── utils/      Fachfrei: cn(), Datums-Formatter, nav-config (Menüeinträge, Rechte-Filter) und `nav-groups.ts` (Themengruppen in „Administration“ mit Eltern-Seiten unter `/admin/bereich/<gruppe>`, aktiver Eintrag), prisma-Client, `use-blob-upload.ts` (geteilter Blob-Upload-Hook, Browser → SeaweedFS per Presigned POST), `search-params.ts`,
                 `require-env.ts` (Pflicht-Env-Var mit klarer Fehlermeldung statt `!`), `s3.ts` (S3-Client für SeaweedFS, `putBlob()` → Key),
                 `blob-url.ts` (Public-URL ↔ Key, Endpoint/Bucket, ohne SDK/`server-only`), `blob-access.ts` (#112: `PUBLIC_BLOB_PREFIXES`, `signedBlobUrl()`
                 (synchrone SigV4-Signatur, 1 h), `toStoredBlobRef()` (Client-Verweis → Key mit Präfixprüfung)); die Prisma-Result-Extension in `prisma.ts`
@@ -151,7 +151,7 @@ Design-System-Bausteine (shadcn-Stil auf Base-UI) plus fachfreie Bausteine mit V
 | `use-infinite-scroll.ts` | Generischer Infinite-Scroll-Hook: `{ items, initialCount, step } → { visibleItems, sentinelRef }`, `IntersectionObserver`-Wiring. Mit `onLoadMore`/`cursor`/`hasMore` echtes Server-Nachladen (News #470, Ludothek #461). Im Test: `stubIntersectionObserver()` aus `lib/__mocks__/intersection-observer.ts` |
 | `card-corner-overlay.tsx` | `CardCornerOverlay` — positioniert Kinder absolut in einer Kartenecke (`top-left`/`top-right`, `z-10`); von `GameCard`, `ContentListRow` genutzt |
 | `stop-row-navigation.tsx` | Stoppt den Klick, bevor er in den umschließenden `Link` einer Zeile/Kachel bubbelt — von Grid-/Listen-/Kompakt-Admin-Overlays geteilt |
-| `bar-row.tsx` | `BarRow` — beschriftete Balkenzeile (Label, Wert, relativer Balken) ohne Chart-Library; von Statistiken und Admin-Seitenaufrufen geteilt |
+| `bar-row.tsx` | `BarRow` — beschriftete Balkenzeile (Label, Wert, relativer Balken) ohne Chart-Library; von den Statistiken (inkl. Seitenaufrufe) geteilt |
 | `column-chart.tsx` | `ColumnChart` — Säulendiagramm für Zeitreihen ohne Chart-Library (HTML/CSS, Server-Komponente, `sr-only`-Tabelle), #599 |
 | `history-list.tsx` | `HistoryList` — Überschrift + Liste mit Limit (Default 5), „Alle anzeigen" lokal, optionaler Hinweis; Aufenthalts- und Kontroll-Historie (#599) |
 | `page-heading`, `page-title`, `stat-tile` (inkl. `StatValue`), `status-pill`, `pill-toggle`, `placeholder-media`, `instagram-icon` | Layout-/Anzeige-Primitives |

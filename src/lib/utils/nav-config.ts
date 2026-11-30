@@ -22,10 +22,10 @@ import {
   HandHeart,
   ClipboardList,
   Bell,
-  Activity,
   type LucideIcon,
 } from "lucide-react";
 import type { PermissionKey } from "@/lib/auth/permission-keys";
+import type { NavSubgroupId } from "./nav-groups";
 
 export type NavItem = {
   label: string;
@@ -43,6 +43,11 @@ export type NavItem = {
    * previewing a lower tier still hides these (see sidebar.tsx).
    */
   permission?: PermissionKey | readonly PermissionKey[];
+  /** Themengruppe in „Administration“ (#802) — Menü und Eltern-Seite
+   * gruppieren danach; Einträge ohne Wert stehen ungruppiert. */
+  subgroup?: NavSubgroupId;
+  /** Kurzbeschreibung für die Kachel auf der Eltern-Seite der Themengruppe. */
+  description?: string;
   /**
    * Extra data-dependent visibility gate on top of tier/permission —
    * "openHelperRequest" (#155, event-wide): hides "Helferplan" unless a
@@ -277,20 +282,17 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Newspaper,
         section: "Administration",
         permission: ["posts:public", "posts:internal"],
+        subgroup: "inhalte",
+        description: "Beiträge schreiben und veröffentlichen",
       },
       {
-        label: "Bestand & Inventur",
-        href: "/admin/bestand",
-        icon: Boxes,
+        label: "Benachrichtigungen",
+        href: "/admin/notifications",
+        icon: Bell,
         section: "Administration",
-        permission: "games:manage",
-      },
-      {
-        label: "Ausleihen",
-        href: "/admin/bestand/ausleihen",
-        icon: HandHeart,
-        section: "Administration",
-        permission: "games:manage",
+        permission: "notifications:manage",
+        subgroup: "inhalte",
+        description: "Nachrichten an Mitglieder senden",
       },
       {
         label: "Mitglieder & Einladungen",
@@ -298,6 +300,8 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: UserCog,
         section: "Administration",
         permission: MITGLIEDER_PERMISSIONS,
+        subgroup: "verein",
+        description: "Mitglieder verwalten, Einladungen versenden",
       },
       {
         label: "Beitragseinzug",
@@ -305,6 +309,26 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Landmark,
         section: "Administration",
         permission: "bank:read",
+        subgroup: "verein",
+        description: "SEPA-Lastschriften und Zahlungsstatus",
+      },
+      {
+        label: "Bestand & Inventur",
+        href: "/admin/bestand",
+        icon: Boxes,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Spiele, Exemplare und Inventur",
+      },
+      {
+        label: "Ausleihen",
+        href: "/admin/bestand/ausleihen",
+        icon: HandHeart,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Offene und vergangene Ausleihen",
       },
       {
         label: "Events & Schichten",
@@ -312,6 +336,8 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: CalendarClock,
         section: "Administration",
         permission: "events:manage",
+        subgroup: "events",
+        description: "Termine planen, Helfer einteilen",
       },
       {
         label: "Bring & Buy Kasse",
@@ -319,6 +345,8 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ShoppingBasket,
         section: "Administration",
         permission: "events:manage",
+        subgroup: "events",
+        description: "Verkauf und Abrechnung am Event",
       },
       {
         label: "Einstellungen",
@@ -327,20 +355,26 @@ export const NAV_GROUPS: NavGroup[] = [
         section: "Administration",
         permission: EINSTELLUNGEN_PERMISSIONS,
       },
-      {
-        label: "Benachrichtigungen",
-        href: "/admin/notifications",
-        icon: Bell,
-        section: "Administration",
-        permission: "notifications:manage",
-      },
-      {
-        label: "Seitenaufrufe",
-        href: "/admin/analytics",
-        icon: Activity,
-        section: "Administration",
-        permission: "admin:access",
-      },
     ],
   },
 ];
+
+/** Alle Berechtigungen, die mindestens einen Eintrag der Themengruppe
+ * freischalten — Zugriffsgrenze der Eltern-Seite (`/admin/bereich/<id>`). */
+export function adminSubgroupPermissions(id: NavSubgroupId): PermissionKey[] {
+  const keys = NAV_GROUPS.flatMap((group) => group.items)
+    .filter((item) => item.subgroup === id)
+    .flatMap((item) => item.permission ?? []);
+  return [...new Set(keys)];
+}
+
+/** Die für diese Berechtigungen sichtbaren Einträge einer Themengruppe. */
+export function getAdminSubgroupItems(
+  id: NavSubgroupId,
+  permissions: ReadonlySet<string>,
+) {
+  const noFlags = { openHelperRequest: false, activeMembership: true };
+  return getVisibleNavGroups("admin", permissions, false, noFlags)
+    .flatMap((group) => group.items)
+    .filter((item) => item.subgroup === id);
+}

@@ -42,12 +42,14 @@ export function GuestAreaView({
   freeGames,
   fleaMarketItems,
   sellerAccess,
+  inDevelopment = false,
 }: {
   eventId: string;
   eventTitle: string;
   freeGames: FreeGameEntry[];
   fleaMarketItems: GuestFleaMarketItem[];
   sellerAccess: SellerAccess | null;
+  inDevelopment?: boolean;
 }) {
   const [state, setState] = useState<ViewState>({ kind: "idle" });
   const [manualInput, setManualInput] = useState("");
@@ -78,6 +80,7 @@ export function GuestAreaView({
     <PageContainer className="gap-6">
       <PageHeading
         eyebrow="Gäste-Bereich"
+        inDevelopment={inDevelopment}
         title={eventTitle}
         description="Scanne den Barcode einer Spielebox oder gib ihn manuell ein."
       />

@@ -1,5 +1,3 @@
-import { PageHeading } from "@/components/ui/page-heading";
-import { PageContainer } from "@/components/ui/page-container";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatTile } from "@/components/ui/stat-tile";
 import { FilterPill } from "@/components/ui/filter-pill";
@@ -94,7 +92,9 @@ function RankingCard({
   );
 }
 
-export function AdminAnalyticsView({
+/** Seitenaufrufe-Auswertung innerhalb von „Statistiken“ (#802) — nur für
+ * Betrachter mit `admin:access`; die Seite entscheidet, ob sie gerendert wird. */
+export function AnalyticsSection({
   overview,
 }: {
   overview: AnalyticsOverview;
@@ -105,24 +105,28 @@ export function AdminAnalyticsView({
   const noData = "Im Zeitraum noch keine Seitenaufrufe erfasst.";
 
   return (
-    <PageContainer className="gap-6">
-      <PageHeading
-        eyebrow="Administration"
-        title="Seitenaufrufe"
-        description="Selbst gehostetes, anonymes Tracking: nur Pfad, externe Herkunftsseite und grobe Browser-/Geräteklasse — keine IP-Adressen, keine Cookies, keine Wiedererkennung von Besuchern. Bots und Besucher mit „Do Not Track“ werden nicht gezählt."
-        action={
+    <section id="seitenaufrufe" className="flex scroll-mt-20 flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-serif text-xl font-bold">Seitenaufrufe</h2>
           <div className="flex gap-2">
             {ANALYTICS_WINDOWS.map((option) => (
               <FilterPill
                 key={option}
                 label={`${option} Tage`}
-                href={`/admin/analytics?tage=${option}`}
+                href={`/statistiken?tage=${option}#seitenaufrufe`}
                 active={option === days}
               />
             ))}
           </div>
-        }
-      />
+        </div>
+        <p className="text-muted-foreground max-w-prose text-sm">
+          Selbst gehostetes, anonymes Tracking: nur Pfad, externe Herkunftsseite
+          und grobe Browser-/Geräteklasse — keine IP-Adressen, keine Cookies,
+          keine Wiedererkennung von Besuchern. Bots und Besucher mit „Do Not
+          Track“ werden nicht gezählt. Nur für Administratoren sichtbar.
+        </p>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         <StatTile
@@ -170,6 +174,6 @@ export function AdminAnalyticsView({
           emptyText={noData}
         />
       </div>
-    </PageContainer>
+    </section>
   );
 }
