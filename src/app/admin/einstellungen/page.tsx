@@ -1,4 +1,7 @@
 import { requireAdminPermission } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getClubBankAccount } from "@/lib/donations/club-bank-account";
+import { BankAccountDialog } from "@/components/feature/admin-settings/bank-account-dialog";
 import { EINSTELLUNGEN_PERMISSIONS } from "@/lib/utils/nav-config";
 import { PageHeading } from "@/components/ui/page-heading";
 import { prisma } from "@/lib/utils/prisma";
@@ -12,7 +15,8 @@ import { getShiftSizeMinutes } from "@/lib/events/shift-size";
 import { getDefaultInviteDays } from "@/lib/members/invite-settings";
 
 export default async function AdminSettingsPage() {
-  await requireAdminPermission(EINSTELLUNGEN_PERMISSIONS);
+  const session = await requireAdminPermission(EINSTELLUNGEN_PERMISSIONS);
+  const canWriteBank = await hasPermission(session.user.id, "bank:write");
 
   const [
     connection,
@@ -21,6 +25,7 @@ export default async function AdminSettingsPage() {
     tshirtSizeCount,
     shiftSizeMinutes,
     languageCount,
+    bankAccount,
   ] = await Promise.all([
     prisma.instagramConnection.findFirst(),
     prisma.storageUnit.count(),
@@ -28,6 +33,7 @@ export default async function AdminSettingsPage() {
     prisma.tshirtSize.count(),
     getShiftSizeMinutes(),
     prisma.language.count(),
+    canWriteBank ? getClubBankAccount() : null,
   ]);
 
   const modules = [
@@ -72,6 +78,7 @@ export default async function AdminSettingsPage() {
         <TshirtSizeDialog count={tshirtSizeCount} />
         <ShiftSizeDialog minutes={shiftSizeMinutes} />
         <LanguageDialog count={languageCount} />
+        {canWriteBank && <BankAccountDialog account={bankAccount} />}
       </div>
     </div>
   );

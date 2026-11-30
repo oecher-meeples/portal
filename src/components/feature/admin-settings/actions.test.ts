@@ -21,8 +21,20 @@ vi.mock("@/lib/events/shift-size", () => ({
   setShiftSizeMinutes: (...args: unknown[]) => setShiftSizeMinutesMock(...args),
 }));
 
-const { disconnectInstagram, updateDefaultInviteDays, updateShiftSizeMinutes } =
-  await import("./actions");
+const setClubBankAccountMock = vi.fn();
+vi.mock("@/lib/donations/club-bank-account", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/lib/donations/club-bank-account")
+  >()),
+  setClubBankAccount: (...args: unknown[]) => setClubBankAccountMock(...args),
+}));
+
+const {
+  disconnectInstagram,
+  updateClubBankAccount,
+  updateDefaultInviteDays,
+  updateShiftSizeMinutes,
+} = await import("./actions");
 
 describe("updateShiftSizeMinutes (#768)", () => {
   it("rejects without events:manage", async () => {
@@ -95,5 +107,48 @@ describe("updateDefaultInviteDays", () => {
 
     expect(result).toEqual({ success: true });
     expect(setDefaultInviteDaysMock).toHaveBeenCalledWith(10);
+  });
+});
+
+describe("updateClubBankAccount (#784)", () => {
+  const INPUT = {
+    accountHolder: "",
+    iban: "DE89 3704 0044 0532 0130 00",
+    bic: "",
+  };
+
+  it("lehnt ohne bank:write ab, auch mit bank:read", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys(["bank:read"]);
+
+    expect(await updateClubBankAccount(INPUT)).toEqual({
+      error: "Keine Berechtigung.",
+    });
+    expect(setClubBankAccountMock).not.toHaveBeenCalled();
+  });
+
+  it("lehnt eine IBAN mit falscher Prüfsumme ab", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys(["bank:write"]);
+
+    const result = await updateClubBankAccount({
+      ...INPUT,
+      iban: "DE89 3704 0044 0532 0130 01",
+    });
+
+    expect(result).toHaveProperty("error");
+    expect(setClubBankAccountMock).not.toHaveBeenCalled();
+  });
+
+  it("speichert die normalisierte Bankverbindung mit bank:write", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys(["bank:write"]);
+
+    expect(await updateClubBankAccount(INPUT)).toEqual({ success: true });
+    expect(setClubBankAccountMock).toHaveBeenCalledWith({
+      accountHolder: "Oecher Meeples e. V.",
+      iban: "DE89370400440532013000",
+      bic: null,
+    });
   });
 });

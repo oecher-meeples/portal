@@ -153,6 +153,8 @@ export const EINSTELLUNGEN_PERMISSIONS: PermissionKey[] = [
   "members:manage",
   // #768: Schichtgröße.
   "events:manage",
+  // #784: Vereins-Bankverbindung.
+  "bank:write",
 ];
 
 /** Icon je NAV_GROUPS-Gruppe für die mobile Bottom-Bar (#437), geschlüsselt
