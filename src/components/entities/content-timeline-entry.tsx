@@ -59,7 +59,7 @@ export function ContentTimelineEntry({
           )}
         </div>
       </div>
-      <CardTitle as="h3" className="text-xl tracking-tight">
+      <CardTitle as="h3" className="text-xl tracking-tight wrap-break-word">
         {item.placeholder ? (
           // #678: Event-Termin als Platzhalter — kein Link.
           item.title

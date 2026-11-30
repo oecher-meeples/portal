@@ -39,6 +39,24 @@ describe("parseCalendarEvents", () => {
     });
   });
 
+  it("wandelt HTML-Beschreibungen in Markdown/Klartext um (#694)", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:html-1",
+      "DTSTART:20260810T180000Z",
+      "SUMMARY:Test",
+      'DESCRIPTION:Mehr: <a href="https://example.org/x">hier</a><br>Bis dann',
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const [event] = parseCalendarEvents(ics, { now: REFERENCE_NOW });
+
+    expect(event.body).toBe("Mehr: [hier](https://example.org/x)\nBis dann");
+    expect(event.excerpt).toBe("Mehr: hier Bis dann");
+  });
+
   // #10 (Folgefehler beim Live-Test): Ganztägige ICS-Events
   // (DTSTART;VALUE=DATE:...) tragen keine Zeitzone. node-ical baut daraus ein
   // Date in lokaler Serverzeit — vorher rechnete parseCalendarEvents das über

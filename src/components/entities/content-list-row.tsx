@@ -70,13 +70,13 @@ export function ContentListRow({
         <CardTitle
           as="h3"
           className={cn(
-            "col-span-2 row-start-2 font-semibold",
+            "col-span-2 row-start-2 font-semibold wrap-break-word",
             clickable && "group-hover:brand-underline",
           )}
         >
           {item.title}
         </CardTitle>
-        <p className="text-muted-foreground col-span-2 row-start-4 text-sm sm:row-start-3">
+        <p className="text-muted-foreground col-span-2 row-start-4 text-sm wrap-break-word sm:row-start-3">
           {item.excerpt}
         </p>
       </div>

@@ -1,4 +1,5 @@
 import { requireMember } from "@/lib/auth/session";
+import { IN_STOCK_COPY_WHERE } from "@/lib/ludothek/board-game-stub";
 import { prisma } from "@/lib/utils/prisma";
 import {
   mostActiveLoanWeekdays,
@@ -28,7 +29,7 @@ export default async function StatistikenPage() {
       },
     }),
     prisma.gameCopy.findMany({
-      where: { status: "ACTIVE" },
+      where: IN_STOCK_COPY_WHERE,
       select: { boardGameId: true },
     }),
     prisma.privateGameCollectionEntry.findMany({

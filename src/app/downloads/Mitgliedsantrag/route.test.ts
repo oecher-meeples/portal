@@ -5,10 +5,6 @@ vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
 const { GET } = await import("./route");
 
-const REQUEST = new Request(
-  "https://portal.example.org/downloads/Mitgliedsantrag",
-);
-
 afterEach(() => {
   vi.clearAllMocks();
 });
@@ -23,7 +19,7 @@ describe("GET /downloads/Mitgliedsantrag (#423)", () => {
       status: "PUBLIC",
     } as never);
 
-    const response = await GET(REQUEST);
+    const response = await GET();
 
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe(
@@ -34,22 +30,22 @@ describe("GET /downloads/Mitgliedsantrag (#423)", () => {
     });
   });
 
-  it("resolves an app path from public/ against the request URL", async () => {
+  it("keeps an app path from public/ relative (#772)", async () => {
     prismaMock.download.findFirst.mockResolvedValue({
       fileUrl: "/downloads/Mitgliedsantrag.pdf",
     } as never);
 
-    const response = await GET(REQUEST);
+    const response = await GET();
 
     expect(response.headers.get("location")).toBe(
-      "https://portal.example.org/downloads/Mitgliedsantrag.pdf",
+      "/downloads/Mitgliedsantrag.pdf",
     );
   });
 
   it("returns 404 when no matching PUBLIC download exists", async () => {
     prismaMock.download.findFirst.mockResolvedValue(null);
 
-    const response = await GET(REQUEST);
+    const response = await GET();
 
     expect(response.status).toBe(404);
   });
