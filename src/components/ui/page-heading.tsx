@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { StatusPill } from "@/components/ui/status-pill";
 import { PageTitle } from "@/components/ui/page-title";
 import { EYEBROW_CLASS } from "@/components/ui/icon-badge";
 
@@ -8,6 +9,7 @@ export function PageHeading({
   description,
   action,
   media,
+  inDevelopment,
 }: {
   eyebrow: string;
   title: string;
@@ -21,6 +23,8 @@ export function PageHeading({
    * über Browser hinweg unzuverlässig und kann größer als der Textblock
    * werden). */
   media?: ReactNode;
+  /** Zeigt neben dem Titel den „In Entwicklung“-Hinweis (#799). */
+  inDevelopment?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -32,7 +36,12 @@ export function PageHeading({
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className={EYEBROW_CLASS}>{eyebrow}</p>
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <PageTitle>{title}</PageTitle>
+            <div className="flex flex-wrap items-center gap-3">
+              <PageTitle>{title}</PageTitle>
+              {inDevelopment && (
+                <StatusPill label="In Entwicklung" tone="negative" />
+              )}
+            </div>
             {action}
           </div>
         </div>

@@ -44,6 +44,7 @@ export function SellerDashboardView({
     <PageContainer className="gap-6">
       <PageHeading
         eyebrow="Bring & Buy"
+        inDevelopment
         title={eventTitle}
         description={`Angemeldet als ${sellerLabel} — neue Artikel anmelden und noch nicht freigegebene bearbeiten.`}
       />
