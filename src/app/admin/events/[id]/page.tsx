@@ -2,6 +2,8 @@ import { eventUnitCleanupBlockedReason } from "@/lib/ludothek/event-unit-cleanup
 import { listEventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { getShiftSizeMinutes } from "@/lib/events/shift-size";
 import { notFound } from "next/navigation";
+import { getEventTestState } from "@/lib/events/event-test-server";
+import { resolveVisibleProfilePictureUrl } from "@/lib/members/profile-picture-visibility";
 import { prisma } from "@/lib/utils/prisma";
 import { requireAdminPermission } from "@/lib/auth/session";
 import {
@@ -12,7 +14,10 @@ import type { EditableEventDay } from "@/components/feature/admin-events/event-d
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
 import { effectiveShiftCapacity } from "@/lib/events/shift-capacity";
-import { buildHelperOverview } from "@/lib/events/helper-overview";
+import {
+  buildHelperLoad,
+  buildHelperOverview,
+} from "@/lib/events/helper-overview";
 import {
   helperDisplayName,
   helperKey,
@@ -89,7 +94,13 @@ export default async function AdminEventDetailPage({
                 startsAt: true,
                 endsAt: true,
                 slotIndex: true,
-                meeple: { select: { displayName: true } },
+                meeple: {
+                  select: {
+                    displayName: true,
+                    profilePictureUrl: true,
+                    profilePictureVisibility: true,
+                  },
+                },
                 guest: { select: { name: true } },
               },
             },
@@ -99,13 +110,22 @@ export default async function AdminEventDetailPage({
     }),
     prisma.helperRole.findMany({
       orderBy: { name: "asc" },
-      select: { id: true, name: true },
+      select: { id: true, name: true, hasShifts: true },
     }),
   ]);
 
   if (!event) {
     notFound();
   }
+
+  const testState = await getEventTestState();
+  const eventTest = {
+    active: testState.kind === "active" && testState.eventId === event.id,
+    blockedBy:
+      testState.kind === "active" && testState.eventId !== event.id
+        ? testState.title
+        : null,
+  };
 
   const days: EditableEventDay[] = event.days.map((day) => ({
     id: day.id,
@@ -148,6 +168,11 @@ export default async function AdminEventDetailPage({
           booking,
           booking.meeple?.displayName ?? booking.guest?.name ?? "",
         ),
+        profilePictureUrl: booking.meeple
+          ? resolveVisibleProfilePictureUrl(booking.meeple, {
+              kind: "meeple",
+            })
+          : null,
         startsAt: booking.startsAt.toISOString(),
         endsAt: booking.endsAt.toISOString(),
         confirmedAt: booking.confirmedAt?.toISOString() ?? null,
@@ -158,16 +183,6 @@ export default async function AdminEventDetailPage({
     }
   }
 
-  /** Whoever has ≥1 assignment on a day gets the yellow "bereits verplant"
-   * marker in the pool bar (#161), regardless of which role it's for.
-   * Füller-Rollen (ohne Schichtplanung) zählen nicht als verplant. */
-  const plannedMeepleIdsByDay: Record<string, Set<string>> = Object.fromEntries(
-    Object.entries(bookingsByDay).map(([dayId, bookings]) => [
-      dayId,
-      new Set(bookings.filter((b) => !b.isFiller).map((b) => b.helperId)),
-    ]),
-  );
-
   const pool: Record<string, PoolMeeple[]> = Object.fromEntries(
     event.days.map((day) => [
       day.id,
@@ -175,13 +190,14 @@ export default async function AdminEventDetailPage({
         availability.roles.map((role) => ({
           ...availabilityHelper(availability),
           roleId: role.roleId,
-          alreadyPlanned:
-            plannedMeepleIdsByDay[day.id]?.has(
-              availabilityHelper(availability).helperId,
-            ) ?? false,
           availabilityStartsAt: availability.startsAt.toISOString(),
           availabilityEndsAt: availability.endsAt.toISOString(),
           comment: availability.comment,
+          profilePictureUrl: availability.meeple
+            ? resolveVisibleProfilePictureUrl(availability.meeple, {
+                kind: "meeple",
+              })
+            : null,
         })),
       ),
     ]),
@@ -210,6 +226,25 @@ export default async function AdminEventDetailPage({
     ),
     new Map(helperRoles.map((role) => [role.id, role.name])),
   );
+
+  // Ziele für „Gast mit Meeple verknüpfen“ (#821): nur Meeples mit Login.
+  const linkableMeeples = helperOverview.some((group) => group.isGuest)
+    ? (
+        await prisma.meeple.findMany({
+          where: { neonAuthUserId: { not: null }, anonymizedAt: null },
+          orderBy: { displayName: "asc" },
+          select: {
+            id: true,
+            displayName: true,
+            member: { select: { firstName: true, lastName: true } },
+          },
+        })
+      ).map(({ member, ...meeple }) => ({
+        ...meeple,
+        firstName: member?.firstName ?? null,
+        lastName: member?.lastName ?? null,
+      }))
+    : [];
 
   const gamesTree = event.hasClubGames
     ? await listEventUnitTree(event.id)
@@ -240,9 +275,12 @@ export default async function AdminEventDetailPage({
       shifts={shifts}
       helperRoles={helperRoles}
       helperOverview={helperOverview}
+      helperLoad={buildHelperLoad(helperOverview)}
+      linkableMeeples={linkableMeeples}
       pool={pool}
       bookingsByDay={bookingsByDay}
       shiftSizeMinutes={await getShiftSizeMinutes()}
+      eventTest={eventTest}
     />
   );
 }

@@ -3,7 +3,6 @@ import {
   boundaryIndex,
   buildDayShiftBoundaries,
   buildShiftBoundaries,
-  findFirstFreeShift,
   isValidShiftSize,
   isWholeShiftRange,
   roundToNearestHour,
@@ -105,30 +104,6 @@ describe("isWholeShiftRange", () => {
   it("rejects part shifts", () => {
     expect(isWholeShiftRange(boundaries, at(18), at(19))).toBe(false);
     expect(isWholeShiftRange(boundaries, at(19), at(22))).toBe(false);
-  });
-});
-
-describe("findFirstFreeShift", () => {
-  const boundaries = [16, 18, 20, 22].map((h) => at(h));
-
-  it("returns the first shift fully inside availability", () => {
-    expect(
-      findFirstFreeShift(boundaries, { start: at(17), end: at(22) }, []),
-    ).toEqual({ start: at(18), end: at(20) });
-  });
-
-  it("skips booked shifts", () => {
-    expect(
-      findFirstFreeShift(boundaries, { start: at(16), end: at(22) }, [
-        { start: at(16), end: at(18) },
-      ]),
-    ).toEqual({ start: at(18), end: at(20) });
-  });
-
-  it("returns null when nothing fits", () => {
-    expect(
-      findFirstFreeShift(boundaries, { start: at(17), end: at(19) }, []),
-    ).toBeNull();
   });
 });
 

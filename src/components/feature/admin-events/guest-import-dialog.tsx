@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Field } from "@/components/ui/field";
 import { FileField } from "@/components/ui/file-field";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { NativeSelect } from "@/components/ui/native-select";
 import { decodeCsvBuffer } from "@/lib/utils/csv";
 import {
@@ -48,6 +50,7 @@ export function GuestImportDialog({
 }) {
   const [parsed, setParsed] = useState<ParsedGuestImport | null>(null);
   const [choices, setChoices] = useState<Record<string, GuestRoleChoice>>({});
+  const [clearExisting, setClearExisting] = useState(false);
 
   const unknownRoles = useMemo(
     () => (parsed ? collectUnknownRoleNames(parsed.rows) : []),
@@ -93,10 +96,15 @@ export function GuestImportDialog({
       onReset={() => {
         setParsed(null);
         setChoices({});
+        setClearExisting(false);
       }}
       action={async () => {
         if (!resolved) return { error: "Bitte zuerst eine Datei wählen." };
-        const result = await commitGuestImport(eventId, resolved.rows);
+        const result = await commitGuestImport(
+          eventId,
+          resolved.rows,
+          clearExisting,
+        );
         return "error" in result ? result : { success: true };
       }}
     >
@@ -108,6 +116,24 @@ export function GuestImportDialog({
           if (files[0]) void handleFile(files[0]);
         }}
       />
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <Switch
+            id="guest-import-clear"
+            checked={clearExisting}
+            onCheckedChange={setClearExisting}
+          />
+          <Label htmlFor="guest-import-clear">
+            Vorher alle Helfer und ihre Schichtbuchungen löschen
+          </Label>
+        </div>
+        {clearExisting && (
+          <p className="text-destructive text-xs">
+            Löscht alle Helfer-Meldungen und Schichtbuchungen dieses Events
+            (auch von Mitgliedern) — nicht rückgängig zu machen.
+          </p>
+        )}
+      </div>
       {unknownRoles.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">

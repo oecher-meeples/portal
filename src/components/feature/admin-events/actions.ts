@@ -7,7 +7,13 @@ import { prisma } from "@/lib/utils/prisma";
 import { uniqueSlug } from "@/lib/utils/slug";
 import { HELPER_PHASE_ORDER } from "@/lib/events/helper-phase";
 import { scannerModeHref } from "@/lib/ludothek/scanner-modes";
-import { enumerateEventDates, endOfUtcDay } from "@/lib/events/event-days";
+import {
+  DEFAULT_OPENING_END,
+  DEFAULT_OPENING_START,
+  berlinTimeOnDay,
+  enumerateEventDates,
+  endOfUtcDay,
+} from "@/lib/events/event-days";
 import {
   eventUnitHasGames,
   syncEventUnit,
@@ -25,7 +31,8 @@ export type EventInput = {
 
 /** Bring `EventDay` in sync with the (possibly changed) `startsAt`/`endsAt` range:
  * add rows for newly-added dates, drop rows for dates that fell out of range.
- * Existing days keep their already-set opening times. */
+ * New days get the default opening time 10:00–22:00 (#811); existing days keep
+ * their already-set opening times. */
 async function syncEventDays(eventId: string, input: EventInput) {
   const dates = enumerateEventDates(input.startsAt, input.endsAt ?? null);
 
@@ -33,7 +40,12 @@ async function syncEventDays(eventId: string, input: EventInput) {
     where: { eventId, date: { notIn: dates } },
   });
   await prisma.eventDay.createMany({
-    data: dates.map((date) => ({ eventId, date })),
+    data: dates.map((date) => ({
+      eventId,
+      date,
+      startsAt: berlinTimeOnDay(date, DEFAULT_OPENING_START),
+      endsAt: berlinTimeOnDay(date, DEFAULT_OPENING_END),
+    })),
     skipDuplicates: true,
   });
 }

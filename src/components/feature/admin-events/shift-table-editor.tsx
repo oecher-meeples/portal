@@ -189,15 +189,20 @@ export function ShiftTableEditor({
                   {formatMinutesAsTime(row.endMinutes)}
                 </span>
               </div>
-              <Input
-                aria-label="Stellenzahl"
-                type="number"
-                min={0}
-                value={row.capacity}
-                onChange={(event) =>
-                  updateRow(row.key, { capacity: event.target.value })
-                }
-              />
+              {helperRoles.find((role) => role.id === row.roleId)?.hasShifts ===
+              false ? (
+                <div />
+              ) : (
+                <Input
+                  aria-label="Stellenzahl"
+                  type="number"
+                  min={0}
+                  value={row.capacity}
+                  onChange={(event) =>
+                    updateRow(row.key, { capacity: event.target.value })
+                  }
+                />
+              )}
               <Button
                 type="button"
                 variant="destructive"

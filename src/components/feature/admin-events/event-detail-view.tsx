@@ -24,9 +24,14 @@ import { ShiftPlanEditor } from "@/components/feature/admin-events/shift-plan-ed
 import type { PlanShift, PlanBooking } from "@/lib/events/shift-plan-types";
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
 import { HelperOverviewSection } from "@/components/feature/admin-events/helper-overview-section";
-import type { HelperOverviewGroup } from "@/lib/events/helper-overview";
+import type { LinkableMeeple } from "@/lib/events/guest-link-match";
+import type {
+  HelperLoad,
+  HelperOverviewGroup,
+} from "@/lib/events/helper-overview";
 import { GamesSection } from "@/components/feature/admin-events/games-section";
 import type { EventUnitTree } from "@/lib/ludothek/event-unit-tree";
+import { EventTestSwitch } from "@/components/feature/admin-events/event-test-switch";
 import { PageContainer } from "@/components/ui/page-container";
 
 export type { ShiftRow };
@@ -46,9 +51,12 @@ export function EventDetailView({
   shifts,
   helperRoles,
   helperOverview,
+  helperLoad,
+  linkableMeeples,
   pool,
   bookingsByDay,
   shiftSizeMinutes,
+  eventTest,
 }: {
   eventId: string;
   eventTitle: string;
@@ -64,9 +72,12 @@ export function EventDetailView({
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
   helperOverview: HelperOverviewGroup[];
+  helperLoad: HelperLoad;
+  linkableMeeples: LinkableMeeple[];
   pool: Record<string, PoolMeeple[]>;
   bookingsByDay: Record<string, PlanBooking[]>;
   shiftSizeMinutes: number;
+  eventTest: { active: boolean; blockedBy: string | null };
 }) {
   const planShifts: PlanShift[] = shifts.map((shift) => ({
     id: shift.id,
@@ -83,6 +94,13 @@ export function EventDetailView({
         eyebrow="Event-Betrieb"
         title={eventTitle}
         description="Schichten mit Zeitfenster, Kapazität und Füllstand."
+        action={
+          <EventTestSwitch
+            eventId={eventId}
+            active={eventTest.active}
+            blockedBy={eventTest.blockedBy}
+          />
+        }
       />
 
       {/* #459: `multiple` fehlte — ohne dieses Prop fällt base-ui nach der
@@ -151,7 +169,11 @@ export function EventDetailView({
                 helperRoles={helperRoles}
               />
             </div>
-            <HelperOverviewSection groups={helperOverview} />
+            <HelperOverviewSection
+              eventId={eventId}
+              groups={helperOverview}
+              linkableMeeples={linkableMeeples}
+            />
           </AccordionPanel>
         </AccordionItem>
 
@@ -179,6 +201,7 @@ export function EventDetailView({
               pool={pool}
               bookings={bookingsByDay}
               shiftSizeMinutes={shiftSizeMinutes}
+              helperLoad={helperLoad}
             />
           </AccordionPanel>
         </AccordionItem>

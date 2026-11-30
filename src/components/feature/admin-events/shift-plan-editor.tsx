@@ -21,19 +21,16 @@ import {
   type PoolMeeple,
   type PoolDragData,
 } from "@/components/feature/admin-events/helper-pool-bar";
-import {
-  ShiftPlanGrid,
-  type RoleDropData,
-} from "@/components/feature/admin-events/shift-plan-grid";
+import { SHIFT_ROW_HEIGHT_PX } from "@/components/feature/admin-events/assigned-block";
+import { ShiftPlanGrid } from "@/components/feature/admin-events/shift-plan-grid";
+import type { RoleDropData } from "@/components/feature/admin-events/slot-drop-zone";
 import {
   assignHelperToShift,
   unassignHelperFromShift,
 } from "@/components/feature/admin-events/shift-plan-actions";
-import { buildRoleColumns, intersectTimeRanges } from "@/lib/events/shift-plan";
-import {
-  buildDayShiftBoundaries,
-  findFirstFreeShift,
-} from "@/lib/events/shift-slots";
+import { buildRoleColumns } from "@/lib/events/shift-plan";
+import type { HelperLoad } from "@/lib/events/helper-overview";
+import { planSlotDrop } from "@/lib/events/shift-drop";
 import {
   ShiftDialog,
   type HelperRoleOption,
@@ -61,8 +58,7 @@ type ActiveDrag = {
  * Helferpool-Leiste synchron zum Kalender-Spaltenraster darüber, Drag&Drop
  * eines Pool-Helfers auf eine Rollen-Spalte (@dnd-kit) legt eine Zuweisung
  * mit dem Ziel-Zeitraum der Schicht an. Der Pool-Eintrag bleibt danach
- * sichtbar und wird gelb markiert, solange die Person an diesem Tag
- * mindestens eine Zuweisung hat (`alreadyPlanned`); Entf-Taste auf einem
+ * sichtbar (die Auslastung zeigt der Punkt); Entf-Taste auf einem
  * fokussierten Block entfernt die Zuweisung wieder, dessen Griffpunkte
  * oben/unten strecken/stauchen den Zeitblock (#160 Resize) — beide Pfade
  * teilen sich dieselbe serverseitige Validierung (assignHelperToShift).
@@ -75,6 +71,7 @@ export function ShiftPlanEditor({
   pool,
   bookings,
   shiftSizeMinutes,
+  helperLoad,
 }: {
   eventId: string;
   days: PlanDay[];
@@ -84,6 +81,8 @@ export function ShiftPlanEditor({
   bookings: Record<string, PlanBooking[]>;
   /** Schichtgröße aus den Einstellungen (#768). */
   shiftSizeMinutes: number;
+  /** Gebuchte Minuten je Helfer — Auslastungs-Punkte (#832). */
+  helperLoad: HelperLoad;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -98,6 +97,8 @@ export function ShiftPlanEditor({
   });
   const [activeDrag, setActiveDrag] = useState<ActiveDrag>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Zeilenhöhe der Schichtplan-Tabelle, per Griff änderbar (#834). */
+  const [rowHeight, setRowHeight] = useState(SHIFT_ROW_HEIGHT_PX);
   /** Aus einer Zellen-Auswahl im Grid heraus programmatisch geöffneter
    * Schicht-anlegen-Dialog (Schnellanlage), vorausgefüllt mit Tag + Ziel-
    * Zeit der Auswahl. */
@@ -145,69 +146,55 @@ export function ShiftPlanEditor({
     const shift = shifts.find((s) => s.id === dropData.shiftId);
     if (!shift) return;
 
-    // Default block darf nicht einfach der volle Ziel-Zeitraum der Schicht
-    // sein — reicht die gemeldete Verfügbarkeit dieser Person nicht so weit,
-    // schlägt die serverseitige Prüfung sonst mit einer für die Admin kaum
-    // nachvollziehbaren Fehlermeldung fehl (Bugreport). Also erst auf die
-    // Schnittmenge mit der eigenen Verfügbarkeit einengen.
-    const poolEntry = pool[dropData.dayId]?.find(
-      (candidate) =>
-        candidate.helperId === dragData.helperId &&
-        candidate.roleId === dragData.roleId,
-    );
-    const targetRange = {
-      start: new Date(shift.targetStartsAt),
-      end: new Date(shift.targetEndsAt),
-    };
-    const availableRange = poolEntry
-      ? intersectTimeRanges(targetRange, {
-          start: new Date(poolEntry.availabilityStartsAt),
-          end: new Date(poolEntry.availabilityEndsAt),
-        })
-      : targetRange;
-    if (!availableRange) {
-      setError("Der Zeitblock liegt außerhalb der gemeldeten Verfügbarkeit.");
-      return;
-    }
+    await bookInSlot(shift, dragData.helperId, dragData.isGuest, {
+      start: new Date(dropData.slotStartsAt),
+      end: new Date(dropData.slotEndsAt),
+    });
+  }
 
-    // #768: Ein Drop vergibt genau eine Schicht in der eingestellten Größe —
-    // die früheste, die komplett in der Verfügbarkeit liegt und noch frei
-    // ist. Spätere Vergrößerung auf Vielfache geht über die Resize-Griffe.
-    const boundaries = buildDayShiftBoundaries(
-      { date: new Date(days.find((d) => d.id === dropData.dayId)?.date ?? "") },
-      shifts
-        .filter((candidate) => candidate.dayId === dropData.dayId)
-        .map((candidate) => ({
-          capacity: candidate.capacity,
-          targetStartsAt: new Date(candidate.targetStartsAt),
-          targetEndsAt: new Date(candidate.targetEndsAt),
-        })),
-      shiftSizeMinutes,
+  /** Bucht einen Helfer in einen Zeitslot (Drop und Rechtsklick-Menü, #826):
+   * der Slot bestimmt die Zeit, die Spalte ist die linkeste freie — dieselbe
+   * Prüfung wie die Hervorhebung im Grid (#816/#817). */
+  async function bookInSlot(
+    shift: PlanShift,
+    helperId: string,
+    isGuest: boolean,
+    slot: { start: Date; end: Date },
+  ) {
+    setError(null);
+    const poolEntry = pool[shift.dayId]?.find(
+      (candidate) =>
+        candidate.helperId === helperId && candidate.roleId === shift.roleId,
     );
-    const existingForShift = (bookings[dropData.dayId] ?? []).filter(
-      (booking) => booking.shiftId === dropData.shiftId,
-    );
-    const freeRange = findFirstFreeShift(
-      boundaries,
-      availableRange,
-      existingForShift.map((booking) => ({
-        start: new Date(booking.startsAt),
-        end: new Date(booking.endsAt),
-      })),
-    );
-    if (!freeRange) {
-      setError(
-        "Keine freie, vollständig verfügbare Schicht mehr in diesem Zeitraum.",
-      );
+    const plan = planSlotDrop({
+      slot,
+      shift,
+      shifts: shifts.filter(
+        (candidate) =>
+          candidate.dayId === shift.dayId && candidate.capacity > 0,
+      ),
+      bookings: bookings[shift.dayId] ?? [],
+      helperId,
+      availability: poolEntry
+        ? {
+            start: new Date(poolEntry.availabilityStartsAt),
+            end: new Date(poolEntry.availabilityEndsAt),
+          }
+        : null,
+    });
+    if ("error" in plan) {
+      setError(plan.error);
       return;
     }
 
     const result = await assignHelperToShift(
-      dropData.shiftId,
-      dragData.helperId,
-      dragData.isGuest,
-      freeRange.start,
-      freeRange.end,
+      shift.id,
+      helperId,
+      isGuest,
+      slot.start,
+      slot.end,
+      undefined,
+      plan.slotIndex,
     );
     if ("error" in result) {
       setError(result.error);
@@ -231,6 +218,40 @@ export function ShiftPlanEditor({
       return;
     }
     router.refresh();
+  }
+
+  /** Mehrere Zuweisungen nacheinander (#820), danach nur ein Refresh. */
+  async function runBulk(
+    items: unknown[],
+    step: (item: never) => Promise<{ error: string } | object>,
+  ) {
+    setError(null);
+    for (const item of items) {
+      const result = await step(item as never);
+      if ("error" in result) {
+        setError(result.error as string);
+        break;
+      }
+    }
+    router.refresh();
+  }
+
+  function handleAssignAllListRole(role: ListRole, entries: PoolMeeple[]) {
+    return runBulk(entries, (entry: PoolMeeple) =>
+      assignHelperToShift(
+        role.shiftId,
+        entry.helperId,
+        entry.isGuest,
+        new Date(entry.availabilityStartsAt),
+        new Date(entry.availabilityEndsAt),
+      ),
+    );
+  }
+
+  function handleUnassignAll(list: PlanBooking[]) {
+    return runBulk(list, (booking: PlanBooking) =>
+      unassignHelperFromShift(booking.id, booking.shiftId),
+    );
   }
 
   async function handleUnassign(booking: PlanBooking) {
@@ -369,6 +390,7 @@ export function ShiftPlanEditor({
                 columns={columns}
                 pool={pool[day.id] ?? []}
                 activeHelperId={activeDrag?.helperId ?? null}
+                helperLoad={helperLoad}
               />
               <ShiftPlanGrid
                 day={day}
@@ -381,14 +403,13 @@ export function ShiftPlanEditor({
                 onSelectRange={(startsAt, endsAt) =>
                   setPendingRange({ dayId: day.id, startsAt, endsAt })
                 }
-                activeAvailability={
-                  activeDrag
-                    ? {
-                        roleId: activeDrag.roleId,
-                        startsAt: activeDrag.startsAt,
-                        endsAt: activeDrag.endsAt,
-                      }
-                    : null
+                activeDrag={activeDrag}
+                pool={pool[day.id] ?? []}
+                helperLoad={helperLoad}
+                rowHeight={rowHeight}
+                onRowHeightChange={setRowHeight}
+                onBookHelper={(shift, slot, entry) =>
+                  bookInSlot(shift, entry.helperId, entry.isGuest, slot)
                 }
               />
               <HelperListRoles
@@ -397,6 +418,8 @@ export function ShiftPlanEditor({
                 bookings={dayBookings.filter((b) => b.isFiller)}
                 onAssign={handleAssignListRole}
                 onUnassign={handleUnassign}
+                onAssignAll={handleAssignAllListRole}
+                onUnassignAll={handleUnassignAll}
               />
             </TabsContent>
           );

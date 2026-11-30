@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildHelperLoad,
   buildHelperOverview,
   averageBookedMinutes,
   filterOverviewGroups,
@@ -236,5 +237,24 @@ describe("buildHelperOverview", () => {
       roles,
     );
     expect(group.rows.map((r) => r.utilizationPercent)).toEqual([50, 0]);
+  });
+});
+
+describe("buildHelperLoad (#832)", () => {
+  it("sums booked minutes per helper and averages over helpers", () => {
+    const group = (helperId: string, bookedMinutes: number) =>
+      ({
+        helperId,
+        isGuest: false,
+        displayName: helperId,
+        profilePictureUrl: null,
+        profilePictureVisibility: "INTERN",
+        rows: [{ bookedMinutes }],
+      }) as unknown as HelperOverviewGroup;
+
+    expect(buildHelperLoad([group("a", 120), group("b", 240)])).toEqual({
+      minutesByHelper: { a: 120, b: 240 },
+      averageMinutes: 180,
+    });
   });
 });

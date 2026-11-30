@@ -24,10 +24,12 @@ const rowsSchema = z
   )
   .max(MAX_IMPORT_ROWS);
 
-/** Legt Gäste samt Verfügbarkeit aus den im Browser geparsten Zeilen an (#698). */
+/** Legt Gäste samt Verfügbarkeit aus den im Browser geparsten Zeilen an (#698);
+ * `clearExisting` löscht vorher alle Helfer-Meldungen und Buchungen (#813). */
 export async function commitGuestImport(
   eventId: string,
   rows: GuestImportRow[],
+  clearExisting = false,
 ) {
   await requireActionPermission("events:manage");
 
@@ -39,7 +41,7 @@ export async function commitGuestImport(
           `Ungültige Importdaten (höchstens ${MAX_IMPORT_ROWS} Zeilen).`,
         );
       }
-      return commitGuestImportRecord(eventId, parsed.data);
+      return commitGuestImportRecord(eventId, parsed.data, { clearExisting });
     },
     () => revalidatePath(`/admin/events/${eventId}`),
   );

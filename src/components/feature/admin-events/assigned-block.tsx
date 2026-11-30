@@ -9,12 +9,13 @@ import {
 import { isWithinAvailability } from "@/lib/events/booking-availability";
 import { formatTimePlain } from "@/lib/utils/format";
 import { helperColorClass } from "@/lib/events/helper-colors";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils/cn";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
 
 /** Höhe einer Schicht-Zeile im Schichtplan-Grid (#768) — Grid und Drag-
  * Rechnung teilen sich diesen Wert. */
-export const SHIFT_ROW_HEIGHT_PX = 56;
+export const SHIFT_ROW_HEIGHT_PX = 112;
 
 type ResizeEdge = "top" | "bottom" | "move";
 
@@ -39,6 +40,7 @@ export function AssignedBlock({
   rowStart,
   rowEnd,
   maxRow,
+  rowHeightPx,
   boundaries,
   onUnassign,
   onResize,
@@ -55,6 +57,8 @@ export function AssignedBlock({
   rowEnd: number;
   /** One past the last valid row line (`boundaries.length + 1`). */
   maxRow: number;
+  /** Aktuelle Zeilenhöhe — Drag-Rechnung und Skalierung von Schrift/Bild (#834). */
+  rowHeightPx: number;
   /** Schichtgrenzen des Tages (#768) — Zeilenlinie `n` liegt auf
    * `boundaries[n - 2]`; Resize/Verschieben rasten darauf ein. */
   boundaries: Date[];
@@ -84,6 +88,10 @@ export function AssignedBlock({
   }, [drag]);
 
   const slot = gridColumn - columnStart;
+  // Name und Bild skalieren mit der Zeilenhöhe (#834); 1 = Standardhöhe.
+  const scale = rowHeightPx / SHIFT_ROW_HEIGHT_PX;
+  const fontSize = Math.min(20, Math.max(8, 12 * scale));
+  const avatarPx = Math.min(120, Math.max(20, 56 * scale));
 
   useEffect(() => {
     if (!drag) return;
@@ -92,7 +100,7 @@ export function AssignedBlock({
       const current = dragRef.current;
       if (!current) return;
       const deltaRows = Math.round(
-        (pointerEvent.clientY - current.startY) / SHIFT_ROW_HEIGHT_PX,
+        (pointerEvent.clientY - current.startY) / rowHeightPx,
       );
       if (current.edge === "top") {
         const next = Math.min(
@@ -253,6 +261,7 @@ export function AssignedBlock({
       style={{
         gridColumn: columnStart + displaySlot,
         gridRow: `${displayStart} / ${displayEnd}`,
+        fontSize,
       }}
     >
       {confirmed && !focused && (
@@ -270,7 +279,21 @@ export function AssignedBlock({
       {tooLong && (
         <TriangleAlert className="absolute right-0.5 bottom-0.5 size-3 text-amber-700" />
       )}
-      {booking.displayName}
+      {/* Name immer mittig; mit Profilbild (Meeples, #824) darüber das Bild.
+       * Kein MeepleAvatar — dessen Vergrößern-Klick kollidiert mit dem Drag. */}
+      <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+        {booking.profilePictureUrl && (
+          <Avatar size="md" style={{ width: avatarPx, height: avatarPx }}>
+            <AvatarImage
+              src={booking.profilePictureUrl}
+              alt={booking.displayName}
+              draggable={false}
+            />
+            <AvatarFallback>{booking.displayName.slice(0, 1)}</AvatarFallback>
+          </Avatar>
+        )}
+        <span>{booking.displayName}</span>
+      </div>
       {focused && (
         <>
           <div

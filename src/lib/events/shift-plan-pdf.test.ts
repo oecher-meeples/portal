@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { PDFDocument } from "pdf-lib";
 import { buildExportDays } from "./shift-plan-export";
@@ -40,8 +41,35 @@ describe("renderShiftPlanPdf", () => {
     expect(width).toBeGreaterThan(height);
   });
 
-  it("breaks between days when they do not fit", async () => {
+  it("keeps the whole plan on a single page, however many days", async () => {
     const pdf = await load(await renderShiftPlanPdf(days(12)));
-    expect(pdf.getPageCount()).toBeGreaterThan(1);
+    expect(pdf.getPageCount()).toBe(1);
+  });
+
+  it("renders the colorful variant with letterhead bars and pictures on one page (#825)", async () => {
+    const photo = await readFile("public/icons/meeple-black-150x150.png");
+    const plain = await renderShiftPlanPdf(days(1));
+    const bytes = await renderShiftPlanPdf(days(1), {
+      colorful: { pictures: new Map([["m1", photo]]) },
+    });
+    expect((await load(bytes)).getPageCount()).toBe(1);
+    expect(bytes.length).toBeGreaterThan(plain.length);
+  });
+
+  it("reserves the top-right corner for the logo and stays on one page (#835)", async () => {
+    const logo = await readFile("public/icons/meeple-black-150x150.png");
+    const bytes = await renderShiftPlanPdf(days(3), { logoPng: logo });
+    expect((await load(bytes)).getPageCount()).toBe(1);
+    expect(bytes.length).toBeGreaterThan(
+      (await renderShiftPlanPdf(days(3))).length,
+    );
+  });
+
+  it("embeds the meeple icon when given", async () => {
+    const icon = await readFile("public/icons/meeple-black-150x150.png");
+    const bytes = await renderShiftPlanPdf(days(1), { meepleIconPng: icon });
+    expect(bytes.length).toBeGreaterThan(
+      (await renderShiftPlanPdf(days(1))).length,
+    );
   });
 });

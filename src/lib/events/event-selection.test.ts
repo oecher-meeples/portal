@@ -29,6 +29,16 @@ describe("listRecentEvents (#741)", () => {
       }),
     );
   });
+
+  it("includes drafts on request (Event-Test, #742)", async () => {
+    prismaMock.event.findMany.mockResolvedValue([] as never);
+
+    await listRecentEvents(1, { includeDrafts: true });
+
+    expect(prismaMock.event.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: {}, take: 1 }),
+    );
+  });
 });
 
 describe("resolveSelectedEvent (#741, #737)", () => {

@@ -23,7 +23,12 @@ export type EditableShift = {
   capacity: number;
 };
 
-export type HelperRoleOption = { id: string; name: string };
+/** `hasShifts = false`: Rolle ohne Schichtplanung — keine Stellenzahl (#827). */
+export type HelperRoleOption = {
+  id: string;
+  name: string;
+  hasShifts: boolean;
+};
 export type EventDayOption = {
   id: string;
   date: string;
@@ -184,16 +189,18 @@ export function ShiftDialog({
         onChange={setTargetEndsAt}
         required
       />
-      <TextField
-        id="shift-capacity"
-        label="Stellenzahl"
-        type="number"
-        min={0}
-        hint="0 = unbegrenzt (Rollen ohne Schichtplanung)"
-        value={capacity}
-        onChange={(event) => setCapacity(event.target.value)}
-        required
-      />
+      {helperRoles.find((role) => role.id === roleId)?.hasShifts !== false && (
+        <TextField
+          id="shift-capacity"
+          label="Stellenzahl"
+          type="number"
+          min={0}
+          hint="0 = unbegrenzt (Rollen ohne Schichtplanung)"
+          value={capacity}
+          onChange={(event) => setCapacity(event.target.value)}
+          required
+        />
+      )}
     </ActionDialog>
   );
 }

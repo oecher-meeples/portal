@@ -246,7 +246,7 @@ Ein Meeple mit einem dauerhaften Profil aus Spielen (Bezug auf echte `BoardGame`
 _Avoid_: Schicht, Spielelehrer, Erklärbär als reine Event-Anmeldung ohne Profil
 
 **Erklärer gesucht**:
-Ein globales Flag am Spiel (`BoardGame.explainerWanted`), das `events:manage` setzt, wenn für dieses Spiel Erklärbären fehlen. Gilt unabhängig von Events und davon, ob schon jemand das Spiel erklärt (auch mit Erklärern möglich). Erklärbären sehen die gesuchten Spiele auf `/erklaerbaeren` (Filter „Gesucht“) und als Info-Card im Dashboard, die nur gesuchte Spiele ohne eigenes Niveau zählt. Es gibt bewusst keine gezielte Benachrichtigung. Den Eintrag des eigenen Niveaus zu entfernen lässt das Flag unberührt.
+Ein globales Flag am Spiel (`BoardGame.explainerWanted`), das `events:manage` setzt, wenn für dieses Spiel Erklärbären fehlen. Gilt unabhängig von Events und davon, ob schon jemand das Spiel erklärt (auch mit Erklärern möglich). Erklärbären sehen die gesuchten Spiele auf `/erklaerbaeren` (Filter „Gesucht“) und als Info-Card im Dashboard, die nur gesuchte Spiele ohne eigenes Niveau zählt. Es gibt bewusst keine gezielte Benachrichtigung. Den Eintrag des eigenen Niveaus zu entfernen lässt das Flag unberührt. Im Gäste-Bereich erscheinen bei gesetztem Flag zusätzlich Helfer-Gäste (`Guest`, kein Portalzugang) mit Buchung in einer Erklärer-Rolle als „Helfer vor Ort“ — nur Name, ohne Stufe/Kontakt, solange sie laut gebuchter Zeit anwesend und nicht in einer anderen Schicht sind (#822).
 _Avoid_: Erklärer-Bedarf pro Event, Erinnerung/Push an Erklärbären
 
 **Schicht**:

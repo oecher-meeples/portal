@@ -3,6 +3,8 @@
 import { Info } from "lucide-react";
 import { useDraggable } from "@dnd-kit/core";
 import type { RoleColumnGroup } from "@/lib/events/shift-plan";
+import { UtilizationDot } from "@/components/entities/utilization-dot";
+import type { HelperLoad } from "@/lib/events/helper-overview";
 import { helperColorClass } from "@/lib/events/helper-colors";
 import { formatTimePlain } from "@/lib/utils/format";
 
@@ -13,8 +15,6 @@ export type PoolMeeple = {
   /** One row per (meeple, role) — a meeple available for several roles
    * appears once per role, per AC (#158). */
   roleId: string;
-  /** Set once this meeple has ≥1 assignment on this day (#161) — yellow marker. */
-  alreadyPlanned?: boolean;
   /** Gemeldetes Verfügbarkeitsfenster für diesen Tag — als Tooltip
    * angezeigt, sonst sieht man im Pool nicht, wann die Person tatsächlich
    * Zeit hat. */
@@ -22,6 +22,8 @@ export type PoolMeeple = {
   availabilityEndsAt: string;
   /** Freier Hinweis der Person (#700) — Tooltip + blaues Info-Icon. */
   comment?: string | null;
+  /** Für Admins sichtbares Profilbild eines Meeples (nie bei Gästen), #828. */
+  profilePictureUrl?: string | null;
 };
 
 export type PoolDragData = {
@@ -33,15 +35,11 @@ export type PoolDragData = {
   dayId: string;
 };
 
-/** Tooltip eines Pool-Eintrags: Verfügbarkeit, ggf. "bereits verplant" und
- * der Kommentar der Person (#700). */
+/** Tooltip eines Pool-Eintrags: Verfügbarkeit und der Kommentar der Person (#700). */
 export function poolEntryTitle(entry: PoolMeeple): string {
   const parts = [
     `Verfügbar ${formatTimePlain(entry.availabilityStartsAt)}–${formatTimePlain(entry.availabilityEndsAt)}`,
   ];
-  if (entry.alreadyPlanned) {
-    parts.push(`${entry.displayName} ist an diesem Tag bereits verplant.`);
-  }
   if (entry.comment) parts.push(`Kommentar: ${entry.comment}`);
   return parts.join(" · ");
 }
@@ -53,20 +51,26 @@ export function poolEntryTitle(entry: PoolMeeple): string {
  * ausgerichtet sind. Farbige Rechtecke je Helfer (`helperColorClass`,
  * konsistent über Pool und spätere Zuweisung hinweg). Jedes Rechteck ist ein
  * @dnd-kit-Draggable (#159); während des Drags werden andere Vorkommen
- * derselben Person rot markiert (`activeHelperId`). Dauerhaft gelb markiert
- * (`alreadyPlanned`, #161), solange die Person an diesem Tag mindestens
- * eine Zuweisung hat.
+ * derselben Person rot markiert (`activeHelperId`). Je Rolle alphabetisch
+ * sortiert (#833), zeilenweise von links nach rechts; wie ausgelastet eine
+ * Person ist, zeigt der Auslastungs-Punkt.
  */
+/** Alle Pool-Felder gleich groß und ohne Fill (#818): so breit wie eine
+ * Schicht-Spalte, drei Textzeilen hoch (#832) — Platz für Zeilenumbrüche. */
+const POOL_CHIP_SIZE = "h-12 w-full min-w-0";
+
 export function HelperPoolBar({
   dayId,
   columns,
   pool,
   activeHelperId,
+  helperLoad,
 }: {
   dayId: string;
   columns: RoleColumnGroup[];
   pool: PoolMeeple[];
   activeHelperId: string | null;
+  helperLoad: HelperLoad;
 }) {
   if (columns.length === 0) return null;
 
@@ -81,15 +85,24 @@ export function HelperPoolBar({
     >
       <div />
       {columns.map((group) => {
-        const forRole = pool.filter((entry) => entry.roleId === group.roleId);
+        const forRole = pool
+          .filter((entry) => entry.roleId === group.roleId)
+          .sort((a, b) => a.displayName.localeCompare(b.displayName, "de"));
         return (
           <div
             key={group.roleId}
-            className="flex flex-wrap gap-1 border-l p-1.5"
-            style={{ gridColumn: `span ${group.capacity}` }}
+            className="border-foreground/30 grid content-start gap-2 border-l-2 p-2"
+            style={{
+              gridColumn: `span ${group.capacity}`,
+              // So viele Spalten wie die Rolle Stellen hat (#832).
+              gridTemplateColumns: `repeat(${group.capacity}, minmax(0, 1fr))`,
+            }}
           >
             {forRole.length === 0 ? (
-              <span className="text-muted-foreground text-xs">
+              <span
+                className="text-muted-foreground text-xs"
+                style={{ gridColumn: "1 / -1" }}
+              >
                 Niemand verfügbar
               </span>
             ) : (
@@ -98,6 +111,7 @@ export function HelperPoolBar({
                   key={`${entry.helperId}-${entry.roleId}`}
                   dayId={dayId}
                   entry={entry}
+                  helperLoad={helperLoad}
                   isSameHelperDragging={
                     activeHelperId !== null && activeHelperId === entry.helperId
                   }
@@ -114,10 +128,12 @@ export function HelperPoolBar({
 function PoolEntry({
   dayId,
   entry,
+  helperLoad,
   isSameHelperDragging,
 }: {
   dayId: string;
   entry: PoolMeeple;
+  helperLoad: HelperLoad;
   /** True for every occurrence of the currently-dragged meeple, including
    * the one being dragged — the dragged node itself is hidden (DragOverlay
    * shows it instead), the others get the red "already elsewhere" marker. */
@@ -137,7 +153,7 @@ function PoolEntry({
   });
 
   if (isDragging) {
-    return <span ref={setNodeRef} className="rounded px-2 py-1 opacity-0" />;
+    return <span ref={setNodeRef} className={`${POOL_CHIP_SIZE} opacity-0`} />;
   }
 
   return (
@@ -147,17 +163,24 @@ function PoolEntry({
       {...listeners}
       {...attributes}
       title={poolEntryTitle(entry)}
-      className={`rounded px-2 py-1 text-xs font-medium ${helperColorClass(entry.helperId)} ${
+      className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-1.5 text-left text-[11px] leading-tight font-medium ${helperColorClass(entry.helperId)} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
-      } ${entry.alreadyPlanned ? "ring-2 ring-amber-600 ring-offset-1" : ""}`}
+      }`}
     >
-      {entry.displayName}
-      {entry.comment && (
-        <Info
-          className="ml-1 inline size-3 text-sky-600 dark:text-sky-400"
-          aria-label="Kommentar vorhanden"
-        />
-      )}
+      <span className="line-clamp-3 min-w-0 flex-1 break-words">
+        {entry.displayName}
+        {entry.comment && (
+          <Info
+            className="ml-1 inline size-3 text-sky-600 dark:text-sky-400"
+            aria-label="Kommentar vorhanden"
+          />
+        )}
+      </span>
+      <UtilizationDot
+        minutes={helperLoad.minutesByHelper[entry.helperId] ?? 0}
+        averageMinutes={helperLoad.averageMinutes}
+        label="Auslastung über alle Tage"
+      />
     </button>
   );
 }

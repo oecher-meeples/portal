@@ -1,7 +1,15 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { HelperOverviewSection } from "./helper-overview-section";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+vi.mock("@/components/feature/admin-events/guest-link-actions", () => ({
+  linkGuestToMeeple: vi.fn(),
+}));
+
+const { HelperOverviewSection } = await import("./helper-overview-section");
 
 afterEach(cleanup);
 
@@ -19,6 +27,8 @@ describe("HelperOverviewSection", () => {
   it("shows the average booked hours above the table", () => {
     render(
       <HelperOverviewSection
+        eventId="e1"
+        linkableMeeples={[]}
         groups={[
           {
             helperId: "m1",
@@ -48,6 +58,8 @@ describe("HelperOverviewSection", () => {
     const many = Array.from({ length: 12 }, (_, i) => String(10 + i));
     render(
       <HelperOverviewSection
+        eventId="e1"
+        linkableMeeples={[]}
         groups={[
           person("m1", "Anna", many),
           person("m2", "Ben", many),
@@ -88,6 +100,8 @@ describe("HelperOverviewSection", () => {
   it("renders the person once across all of their day rows", () => {
     render(
       <HelperOverviewSection
+        eventId="e1"
+        linkableMeeples={[]}
         groups={[
           {
             helperId: "m1",
@@ -110,7 +124,49 @@ describe("HelperOverviewSection", () => {
   });
 
   it("shows an empty hint without availabilities", () => {
-    render(<HelperOverviewSection groups={[]} />);
+    render(
+      <HelperOverviewSection eventId="e1" linkableMeeples={[]} groups={[]} />,
+    );
     expect(screen.getByText(/Noch keine Verfügbarkeit/)).toBeInTheDocument();
+  });
+
+  it("offers the Meeple link only for guests (#821)", () => {
+    render(
+      <HelperOverviewSection
+        eventId="e1"
+        linkableMeeples={[
+          {
+            id: "m1",
+            displayName: "Andi",
+            firstName: "André",
+            lastName: "Neumann",
+          },
+        ]}
+        groups={[
+          {
+            helperId: "g1",
+            isGuest: true,
+            displayName: "Andre N. (Gast)",
+            profilePictureUrl: null,
+            profilePictureVisibility: "INTERN",
+            rows: [
+              {
+                dayDate: "2026-10-10T00:00:00.000Z",
+                startsAt: "2026-10-10T08:00:00.000Z",
+                endsAt: "2026-10-10T16:00:00.000Z",
+                roleNames: ["Küche"],
+                utilizationPercent: 50,
+                bookedMinutes: 240,
+                offeredMinutes: 480,
+              },
+            ],
+          },
+        ]}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Andre N. mit Meeple verknüpfen" }),
+    ).toBeInTheDocument();
   });
 });

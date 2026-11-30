@@ -206,8 +206,11 @@ export function ShiftTableSection({
                       </TableCell>
                       <TableCell>
                         {shift.capacity === 0 ? (
-                          <span className="text-muted-foreground">
-                            unbegrenzt
+                          // Rollen ohne Schichtplanung (#829): Anzahl / ∞.
+                          <span
+                            aria-label={`${fillLevel.booked} von unbegrenzt`}
+                          >
+                            {fillLevel.booked} / ∞
                           </span>
                         ) : fillLevel.isFull ? (
                           <StatusPill label="voll" tone="warning" />

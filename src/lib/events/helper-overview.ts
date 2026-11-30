@@ -106,6 +106,22 @@ export function averageBookedMinutesPerHelper(
   );
 }
 
+/** Gebuchte Minuten je Helfer über alle Tage plus Ø je Helfer — Grundlage der
+ * Auslastungs-Punkte im Schichtplan (#832), gleiche Zahlen wie die Übersicht. */
+export type HelperLoad = {
+  minutesByHelper: Record<string, number>;
+  averageMinutes: number;
+};
+
+export function buildHelperLoad(groups: HelperOverviewGroup[]): HelperLoad {
+  return {
+    minutesByHelper: Object.fromEntries(
+      groups.map((group) => [group.helperId, totalBookedMinutes(group)]),
+    ),
+    averageMinutes: averageBookedMinutesPerHelper(groups),
+  };
+}
+
 /** Verlauf Rot (0 h) → Grün (Durchschnitt und darüber) als CSS-Farbe. Ist der
  * Durchschnitt 0, sind alle gleichauf und damit grün. */
 export function utilizationColor(

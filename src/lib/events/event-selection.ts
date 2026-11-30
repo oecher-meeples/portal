@@ -11,12 +11,16 @@ export type SelectableEvent = {
   endsAt: Date | null;
 };
 
-/** Die letzten Events (ohne Entwürfe), neueste zuerst — Auswahl des Event-Betriebs (#741). */
+/**
+ * Die letzten Events, neueste zuerst — Auswahl des Event-Betriebs (#741).
+ * Ohne Entwürfe, außer `includeDrafts` (Event-Test, #742: vor der Freigabe testen).
+ */
 export function listRecentEvents(
   limit: number = EVENT_DROPDOWN_LIMIT,
+  { includeDrafts = false }: { includeDrafts?: boolean } = {},
 ): Promise<SelectableEvent[]> {
   return prisma.event.findMany({
-    where: { visibility: { not: "DRAFT" } },
+    where: includeDrafts ? {} : { visibility: { not: "DRAFT" } },
     orderBy: { startsAt: "desc" },
     take: limit,
     select: { id: true, title: true, startsAt: true, endsAt: true },

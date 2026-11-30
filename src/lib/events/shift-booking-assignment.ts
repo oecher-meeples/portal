@@ -136,12 +136,13 @@ export async function assignShiftBooking({
     // Re-times an existing block. Ändert sich der Zeitraum (#683), gilt eine
     // erteilte Bestätigung nicht mehr — die Person hat einer anderen Zeit
     // zugestimmt. Ein reiner Spaltenwechsel (`slotIndex`) lässt sie bestehen.
+    // Gäste haben keinen Account zum Bestätigen — sie bleiben bestätigt.
     await prisma.shiftBooking.update({
       where: { id: bookingId },
       data: {
         startsAt,
         endsAt,
-        ...(timesChanged && { confirmedAt: null }),
+        ...(timesChanged && !isGuest && { confirmedAt: null }),
         ...(slotIndex !== undefined && { slotIndex }),
       },
     });

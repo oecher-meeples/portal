@@ -238,8 +238,18 @@ describe("createEvent", () => {
 
     expect(prismaMock.eventDay.createMany).toHaveBeenCalledWith({
       data: [
-        { eventId: "event-1", date: new Date("2026-10-10T00:00:00Z") },
-        { eventId: "event-1", date: new Date("2026-10-11T00:00:00Z") },
+        {
+          eventId: "event-1",
+          date: new Date("2026-10-10T00:00:00Z"),
+          startsAt: new Date("2026-10-10T08:00:00Z"),
+          endsAt: new Date("2026-10-10T20:00:00Z"),
+        },
+        {
+          eventId: "event-1",
+          date: new Date("2026-10-11T00:00:00Z"),
+          startsAt: new Date("2026-10-11T08:00:00Z"),
+          endsAt: new Date("2026-10-11T20:00:00Z"),
+        },
       ],
       skipDuplicates: true,
     });

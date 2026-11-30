@@ -25,15 +25,21 @@ export function IdCombobox({
   value,
   onValueChange,
   placeholder,
+  initialInput,
 }: {
   options: IdOption[];
   value: string | null;
   onValueChange: (id: string | null) => void;
   placeholder?: string;
+  /** Vorbelegter Suchtext ohne Auswahl (z. B. ein Name, den es zu finden gilt). */
+  initialInput?: string;
 }) {
   const selectedLabel =
     options.find((option) => option.id === value)?.label ?? null;
-  const [inputValue, setInputValue] = useControlledComboboxInput(selectedLabel);
+  const [inputValue, setInputValue] = useControlledComboboxInput(
+    selectedLabel,
+    initialInput,
+  );
 
   return (
     <Combobox

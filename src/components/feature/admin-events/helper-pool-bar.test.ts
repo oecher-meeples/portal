@@ -18,15 +18,9 @@ describe("poolEntryTitle", () => {
     expect(poolEntryTitle(entry)).toBe(base);
   });
 
-  it("appends the planned hint and the comment", () => {
-    expect(
-      poolEntryTitle({
-        ...entry,
-        alreadyPlanned: true,
-        comment: "Bin erst ab 10 Uhr da",
-      }),
-    ).toBe(
-      `${base} · Anna ist an diesem Tag bereits verplant. · Kommentar: Bin erst ab 10 Uhr da`,
+  it("appends the comment", () => {
+    expect(poolEntryTitle({ ...entry, comment: "Bin erst ab 10 Uhr da" })).toBe(
+      `${base} · Kommentar: Bin erst ab 10 Uhr da`,
     );
   });
 });

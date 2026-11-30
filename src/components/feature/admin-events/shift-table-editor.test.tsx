@@ -39,13 +39,18 @@ const shifts = [
   },
 ];
 
+const roles = [
+  { id: "r1", name: "Theke", hasShifts: true },
+  { id: "r2", name: "Aufbau", hasShifts: false },
+];
+
 function renderEditor() {
   render(
     <ShiftTableEditor
       eventId="e1"
       days={days}
       shifts={shifts}
-      helperRoles={[{ id: "r1", name: "Theke" }]}
+      helperRoles={roles}
       onCancel={vi.fn()}
       onSaved={vi.fn()}
     />,
@@ -72,5 +77,20 @@ describe("ShiftTableEditor", () => {
     expect(
       within(screen.getAllByRole("region")[1]).getAllByLabelText("Stellenzahl"),
     ).toHaveLength(1);
+  });
+
+  it("hides the Stellenzahl for roles without shift planning (#827)", () => {
+    renderEditor();
+    expect(screen.queryAllByLabelText("Stellenzahl")).toHaveLength(1);
+
+    fireEvent.change(screen.getByLabelText("Rolle"), {
+      target: { value: "r2" },
+    });
+    expect(screen.queryAllByLabelText("Stellenzahl")).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText("Rolle"), {
+      target: { value: "r1" },
+    });
+    expect(screen.queryAllByLabelText("Stellenzahl")).toHaveLength(1);
   });
 });

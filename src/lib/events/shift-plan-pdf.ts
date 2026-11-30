@@ -1,117 +1,109 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import type { PDFFont, PDFPage } from "pdf-lib";
+import type { PDFFont, PDFImage, PDFPage } from "pdf-lib";
+import {
+  COLORFUL_THEME,
+  PLAIN_THEME,
+  drawHatch,
+  drawLetterheadBars,
+  drawRoundedRect,
+  fitFontSize,
+  sanitize,
+  type PdfTheme,
+} from "@/lib/events/shift-plan-pdf-helpers";
+import {
+  HEADER_HEIGHT,
+  ICON_SIZE,
+  LIST_FONT_SIZE,
+  LIST_LABEL_GAP,
+  LIST_LINE_HEIGHT,
+  dayLayout,
+  type Layout,
+  type LogoBox,
+} from "@/lib/events/shift-plan-pdf-layout";
 import type { ExportDay } from "@/lib/events/shift-plan-export";
 import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 
 const PAGE_WIDTH = 841.89; // A4 quer
 const PAGE_HEIGHT = 595.28;
-const MARGIN = 28;
-const TIME_COLUMN_WIDTH = 42;
-const TITLE_HEIGHT = 20;
-const HEADER_HEIGHT = 16;
+const TIME_COLUMN_WIDTH = 66;
 const DAY_GAP = 14;
-const LIST_LINE_HEIGHT = 11;
-const MAX_ROW_HEIGHT = 18;
-const MIN_ROW_HEIGHT = 8;
+/** Höhe einer regulären Schicht (z. B. 2 h): wächst bis hierhin, wenn Platz ist. */
+const MAX_UNIT_HEIGHT = 44;
+const MIN_UNIT_HEIGHT = 4;
+/** Höhe des Logos oben rechts in pt. */
+const LOGO_HEIGHT = 34;
 const GREY = rgb(0.85, 0.85, 0.85);
 const BORDER = rgb(0.2, 0.2, 0.2);
 const LIGHT_BORDER = rgb(0.75, 0.75, 0.75);
 
-/** Standard-Helvetica kann nur WinAnsi (hier: Latin-1) — alles andere wird "?". */
-function sanitize(text: string): string {
-  return text.replace(/[^ -~ -ÿ]/g, "?");
-}
+/** Alles, was beim Zeichnen eines Tages gebraucht wird. */
+type RenderContext = {
+  fonts: { font: PDFFont; bold: PDFFont };
+  icon: PDFImage | null;
+  theme: PdfTheme;
+  /** Runde Profilbilder je Meeple-ID (nur im bunten Export). */
+  pictures: Map<string, PDFImage>;
+};
 
-function wrapText(
-  text: string,
-  font: PDFFont,
-  size: number,
-  maxWidth: number,
-): string[] {
-  const lines: string[] = [];
-  let line = "";
-  for (const word of text.split(" ")) {
-    const candidate = line ? `${line} ${word}` : word;
-    if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
-      lines.push(line);
-      line = word;
-    } else {
-      line = candidate;
-    }
-  }
-  if (line) lines.push(line);
-  return lines;
-}
-
-/** Größte Schrift (<= `max`), mit der `text` in die Box passt, nie unter `min`. */
-function fitFontSize(
-  text: string,
-  font: PDFFont,
-  maxWidth: number,
-  maxHeight: number,
-  max = 9,
-  min = 4.5,
-): number {
-  const byHeight = Math.min(max, maxHeight * 0.75);
-  const byWidth = (maxWidth / font.widthOfTextAtSize(text, 1)) * 0.95;
-  return Math.max(min, Math.min(byHeight, byWidth));
-}
-
-type Layout = { rowHeight: number; height: number; listLines: string[][] };
-
-function dayLayout(
-  day: ExportDay,
-  rowHeight: number,
-  font: PDFFont,
-  contentWidth: number,
-): Layout {
-  const listLines = day.lists.map((list) =>
-    wrapText(
-      sanitize(`${list.roleName} (${list.count} P.): ${list.names.join(", ")}`),
-      font,
-      8,
-      contentWidth,
-    ),
-  );
-  const listHeight = listLines.reduce(
-    (sum, lines) => sum + lines.length * LIST_LINE_HEIGHT + 3,
-    0,
-  );
-  const grid =
-    day.columns.length > 0
-      ? HEADER_HEIGHT + day.timeSlots.length * rowHeight
-      : 0;
-  return {
-    rowHeight,
-    height: TITLE_HEIGHT + grid + (listHeight > 0 ? listHeight + 4 : 0),
-    listLines,
-  };
+/** Linker Rand und Inhaltsbreite des gewählten Themes. */
+function contentBox(theme: PdfTheme) {
+  const { left, right } = theme.edges;
+  return { left, width: PAGE_WIDTH - left - right };
 }
 
 function drawDay(
   page: PDFPage,
   day: ExportDay,
   layout: Layout,
+  unit: number,
   top: number,
-  font: PDFFont,
-  bold: PDFFont,
+  { fonts, icon, theme, pictures }: RenderContext,
 ) {
-  const contentWidth = PAGE_WIDTH - 2 * MARGIN;
-  const { rowHeight } = layout;
-  page.drawText(sanitize(formatWeekdayDate(day.date)), {
-    x: MARGIN,
+  const { font, bold } = fonts;
+  const { left, width: contentWidth } = contentBox(theme);
+  const title = sanitize(formatWeekdayDate(day.date));
+  if (theme.titleFill) {
+    drawRoundedRect(
+      page,
+      {
+        x: left,
+        y: top - 17,
+        width: bold.widthOfTextAtSize(title, 12) + 14,
+        height: 18,
+      },
+      {
+        radius: 6,
+        color: theme.titleFill,
+        borderColor: BORDER,
+        borderWidth: 0.9,
+      },
+    );
+  }
+  page.drawText(title, {
+    x: left + (theme.titleFill ? 7 : 0),
     y: top - 13,
     size: 12,
     font: bold,
   });
-  let y = top - TITLE_HEIGHT;
+  let y = top - layout.titleHeight;
 
   if (day.columns.length > 0) {
     const columnWidth = (contentWidth - TIME_COLUMN_WIDTH) / day.columnCount;
-    const x0 = MARGIN + TIME_COLUMN_WIDTH;
+    const x0 = left + TIME_COLUMN_WIDTH;
     const gridTop = y - HEADER_HEIGHT;
-    const gridHeight = day.timeSlots.length * rowHeight;
-    const rowY = (row: number) => gridTop - (row + 1) * rowHeight;
+    // offsets[r] = Abstand der Oberkante von Zeile r zur Gitter-Oberkante.
+    const offsets = [0];
+    for (const weight of layout.weights) {
+      offsets.push(offsets[offsets.length - 1] + weight * unit);
+    }
+    const gridHeight = offsets[offsets.length - 1];
+    const rowBottom = (row: number) => gridTop - offsets[row + 1];
+    const cellBox = (column: number, startRow: number, rowSpan: number) => ({
+      x: x0 + column * columnWidth,
+      y: gridTop - offsets[startRow + rowSpan],
+      width: columnWidth,
+      height: offsets[startRow + rowSpan] - offsets[startRow],
+    });
 
     for (const group of day.columns) {
       const x = x0 + group.startColumn * columnWidth;
@@ -121,6 +113,7 @@ function drawDay(
         y: gridTop,
         width,
         height: HEADER_HEIGHT,
+        ...(theme.headerFill ? { color: theme.headerFill } : {}),
         borderColor: BORDER,
         borderWidth: 0.7,
       });
@@ -135,28 +128,42 @@ function drawDay(
     }
 
     day.timeSlots.forEach((slot, row) => {
-      if (rowHeight >= 9 || row % 2 === 0) {
-        page.drawText(formatTimePlain(slot), {
-          x: MARGIN + 2,
-          y: rowY(row) + rowHeight / 2 - 3,
-          size: 7,
-          font,
+      const height = offsets[row + 1] - offsets[row];
+      const label = `${formatTimePlain(slot)} – ${formatTimePlain(day.timeSlotEnds[row])}`;
+      const size = Math.max(3.5, Math.min(7, height - 1.5));
+      if (theme.timeFill && row % 2 === 0) {
+        page.drawRectangle({
+          x: left,
+          y: rowBottom(row),
+          width: TIME_COLUMN_WIDTH,
+          height,
+          color: theme.timeFill,
         });
       }
+      page.drawText(label, {
+        x: left + 2,
+        y: rowBottom(row) + height / 2 - size * 0.35,
+        size,
+        font,
+      });
       page.drawLine({
-        start: { x: x0, y: rowY(row) },
-        end: { x: x0 + day.columnCount * columnWidth, y: rowY(row) },
+        start: { x: x0, y: rowBottom(row) },
+        end: { x: x0 + day.columnCount * columnWidth, y: rowBottom(row) },
         thickness: 0.3,
         color: LIGHT_BORDER,
       });
     });
 
+    for (const cell of day.emptyCells) {
+      drawHatch(
+        page,
+        cellBox(cell.column, cell.startRow, cell.rowSpan),
+        theme.hatch,
+      );
+    }
     for (const cell of day.greyCells) {
       page.drawRectangle({
-        x: x0 + cell.column * columnWidth,
-        y: rowY(cell.startRow + cell.rowSpan - 1),
-        width: columnWidth,
-        height: cell.rowSpan * rowHeight,
+        ...cellBox(cell.column, cell.startRow, cell.rowSpan),
         color: GREY,
       });
     }
@@ -168,6 +175,16 @@ function drawDay(
         thickness: 0.7,
         color: BORDER,
       });
+      // Mehrere Spalten einer Rolle: schwache, gestrichelte Trennlinien.
+      for (let slot = 1; slot < group.capacity; slot++) {
+        page.drawLine({
+          start: { x: x + slot * columnWidth, y: gridTop },
+          end: { x: x + slot * columnWidth, y: gridTop - gridHeight },
+          thickness: 0.4,
+          color: LIGHT_BORDER,
+          dashArray: [2, 2],
+        });
+      }
     }
     page.drawRectangle({
       x: x0,
@@ -179,23 +196,41 @@ function drawDay(
     });
 
     for (const block of day.blocks) {
-      const x = x0 + block.column * columnWidth;
-      const height = block.rowSpan * rowHeight;
-      const yBottom = rowY(block.startRow + block.rowSpan - 1);
+      const box = cellBox(block.column, block.startRow, block.rowSpan);
       page.drawRectangle({
-        x,
-        y: yBottom,
-        width: columnWidth,
-        height,
-        color: rgb(1, 1, 1),
+        ...box,
+        color: theme.blockFill,
         borderColor: BORDER,
         borderWidth: 0.9,
       });
+      if (theme.blockAccent) {
+        page.drawRectangle({
+          x: box.x,
+          y: box.y,
+          width: 3,
+          height: box.height,
+          color: theme.blockAccent,
+        });
+      }
+      // Profilbild links (nur Meeples mit Bild), Name im restlichen Platz.
+      const picture = pictures.get(block.helperId);
+      const photo = picture ? Math.min(box.height - 6, box.width * 0.4, 30) : 0;
+      const hasPhoto = picture !== undefined && photo >= 10;
+      if (hasPhoto && picture) {
+        page.drawImage(picture, {
+          x: box.x + 6,
+          y: box.y + (box.height - photo) / 2,
+          width: photo,
+          height: photo,
+        });
+      }
+      const textX = box.x + (hasPhoto ? photo + 9 : 0);
+      const textWidth = box.width - (hasPhoto ? photo + 9 : 0);
       const label = sanitize(block.label);
-      const size = fitFontSize(label, font, columnWidth - 4, height);
+      const size = fitFontSize(label, font, textWidth - 4, box.height);
       page.drawText(label, {
-        x: x + (columnWidth - font.widthOfTextAtSize(label, size)) / 2,
-        y: yBottom + (height - size) / 2 + size * 0.2,
+        x: textX + (textWidth - font.widthOfTextAtSize(label, size)) / 2,
+        y: box.y + (box.height - size) / 2 + size * 0.2,
         size,
         font,
       });
@@ -204,79 +239,147 @@ function drawDay(
   }
 
   y -= 4;
-  for (const lines of layout.listLines) {
-    for (const line of lines) {
-      y -= LIST_LINE_HEIGHT;
-      page.drawText(line, { x: MARGIN, y: y + 2, size: 8, font });
+  for (const entry of layout.entries) {
+    const baseline = y - LIST_LINE_HEIGHT + 2;
+    // Rolle (fett, ohne Schichtplanung) mit Personenzahl und Meeple-Symbol.
+    let x = left;
+    const draw = (text: string, textFont: PDFFont) => {
+      page.drawText(text, {
+        x,
+        y: baseline,
+        size: LIST_FONT_SIZE,
+        font: textFont,
+      });
+      x += textFont.widthOfTextAtSize(text, LIST_FONT_SIZE);
+    };
+    if (theme.headerFill) {
+      page.drawRectangle({
+        x: left - 2,
+        y: baseline - 2,
+        width: layout.labelWidth + 4,
+        height: LIST_FONT_SIZE + 3,
+        color: theme.headerFill,
+      });
     }
-    y -= 3;
+    draw(entry.label, bold);
+    if (icon) {
+      draw(` (${entry.count} `, font);
+      page.drawImage(icon, {
+        x,
+        y: baseline - 1,
+        width: ICON_SIZE,
+        height: ICON_SIZE,
+      });
+      x += ICON_SIZE;
+      draw(")", font);
+    } else {
+      draw(` (${entry.count} P.)`, font);
+    }
+    // Namen rechts neben der Rolle, Umbrüche bleiben in dieser Spalte.
+    entry.lines.forEach((line, index) => {
+      page.drawText(line, {
+        x: left + layout.labelWidth + LIST_LABEL_GAP,
+        y: baseline - index * LIST_LINE_HEIGHT,
+        size: LIST_FONT_SIZE,
+        font,
+      });
+    });
+    y -= Math.max(1, entry.lines.length) * LIST_LINE_HEIGHT + 3;
   }
 }
 
 /**
- * Rendert den Schichtplan als PDF (#697), A4 quer: Tage untereinander,
- * Zeilenhöhe so skaliert, dass möglichst alle Tage auf eine Seite passen;
- * sonst Umbruch an Tagesgrenzen. Gibt die PDF-Bytes zurück.
+ * Rendert den Schichtplan als PDF (#697), A4 quer, immer auf einer Seite: Tage
+ * untereinander, die Zeilenhöhe folgt der Schichtlänge (1 h halb so hoch wie
+ * 2 h) und wird gemeinsam so skaliert, dass alles passt — bei Platz bis zu
+ * `MAX_UNIT_HEIGHT` für eine reguläre Schicht. `meepleIconPng` ist das
+ * schwarze Meeple-Symbol für die Personenzahl; ohne fällt es auf „P.“ zurück.
  */
 export async function renderShiftPlanPdf(
   days: ExportDay[],
+  options: {
+    meepleIconPng?: Uint8Array;
+    /** Vereinslogo oben rechts (beschnitten); der Platz ist reserviert, Text
+     * bricht davor um (#835). */
+    logoPng?: Uint8Array;
+    /** Bunter Export (#825): Akzentfarben, Briefbogen-Balken, Profilbilder. */
+    colorful?: {
+      /** Runde Profilbilder als PNG je Meeple-ID. */
+      pictures?: Map<string, Uint8Array>;
+    };
+  } = {},
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const contentWidth = PAGE_WIDTH - 2 * MARGIN;
-  const available = PAGE_HEIGHT - 2 * MARGIN;
+  const icon = options.meepleIconPng
+    ? await pdf.embedPng(options.meepleIconPng)
+    : null;
+  const theme = options.colorful ? COLORFUL_THEME : PLAIN_THEME;
+  const { left, width: contentWidth } = contentBox(theme);
+  const available = PAGE_HEIGHT - theme.edges.top - theme.edges.bottom;
 
-  const layoutAt = (rowHeight: number) =>
-    days.map((day) => dayLayout(day, rowHeight, font, contentWidth));
-  const totalHeight = (layouts: Layout[]) =>
-    layouts.reduce((sum, l) => sum + l.height, 0) +
-    DAY_GAP * Math.max(0, layouts.length - 1);
-
-  // Größte einheitliche Zeilenhöhe, mit der alle Tage auf eine Seite passen.
-  let rowHeight = MAX_ROW_HEIGHT;
-  let layouts = layoutAt(rowHeight);
-  while (totalHeight(layouts) > available && rowHeight > MIN_ROW_HEIGHT) {
-    rowHeight -= 0.5;
-    layouts = layoutAt(rowHeight);
-  }
-
-  // Reicht auch die Mindesthöhe nicht: Seitenumbruch an Tagesgrenzen.
-  const pages: number[][] = [];
-  let current: number[] = [];
-  let used = 0;
-  layouts.forEach((layout, index) => {
-    const gap = current.length > 0 ? DAY_GAP : 0;
-    if (current.length > 0 && used + gap + layout.height > available) {
-      pages.push(current);
-      current = [];
-      used = 0;
-    }
-    used += (current.length > 0 ? DAY_GAP : 0) + layout.height;
-    current.push(index);
-  });
-  if (current.length > 0) pages.push(current);
-  if (pages.length === 0) pages.push([]);
-
-  for (const indices of pages) {
-    const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
-    let top = PAGE_HEIGHT - MARGIN;
-    for (const index of indices) {
-      let layout = layouts[index];
-      if (layout.height > available) {
-        // Ein einzelner zu hoher Tag wird auf die Seite gestaucht.
-        const rows = Math.max(1, days[index].timeSlots.length);
-        layout = dayLayout(
-          days[index],
-          Math.max(3, layout.rowHeight - (layout.height - available) / rows),
-          font,
-          contentWidth,
-        );
+  const logo = options.logoPng ? await pdf.embedPng(options.logoPng) : null;
+  const logoBox: LogoBox | null = logo
+    ? {
+        width: (LOGO_HEIGHT * logo.width) / logo.height,
+        height: LOGO_HEIGHT,
       }
-      drawDay(page, days[index], layout, top, font, bold);
-      top -= layout.height + DAY_GAP;
-    }
+    : null;
+
+  const layouts = days.map((day, index) =>
+    dayLayout(
+      day,
+      { font, bold },
+      contentWidth,
+      icon !== null,
+      // Nur der erste Tag liegt in der Logo-Ecke.
+      index === 0 ? logoBox : null,
+    ),
+  );
+  const fixed =
+    layouts.reduce((sum, layout) => sum + layout.fixed, 0) +
+    DAY_GAP * Math.max(0, layouts.length - 1);
+  const weightSum = layouts.reduce(
+    (sum, layout) => sum + layout.weights.reduce((a, b) => a + b, 0),
+    0,
+  );
+  const unit =
+    weightSum === 0
+      ? 0
+      : Math.min(
+          MAX_UNIT_HEIGHT,
+          Math.max(MIN_UNIT_HEIGHT, (available - fixed) / weightSum),
+        );
+
+  const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+  const pictures = new Map<string, PDFImage>();
+  for (const [helperId, png] of options.colorful?.pictures ?? []) {
+    pictures.set(helperId, await pdf.embedPng(png));
   }
+  const context: RenderContext = {
+    fonts: { font, bold },
+    icon,
+    theme,
+    pictures,
+  };
+  if (theme.letterheadBars) drawLetterheadBars(page, PAGE_WIDTH, PAGE_HEIGHT);
+  let top = PAGE_HEIGHT - theme.edges.top;
+  if (logo && logoBox) {
+    page.drawImage(logo, {
+      x: PAGE_WIDTH - theme.edges.right - logoBox.width,
+      y: top - logoBox.height,
+      width: logoBox.width,
+      height: logoBox.height,
+    });
+  }
+  days.forEach((day, index) => {
+    drawDay(page, day, layouts[index], unit, top, context);
+    const height =
+      layouts[index].fixed +
+      unit * layouts[index].weights.reduce((a, b) => a + b, 0);
+    top -= height + DAY_GAP;
+  });
 
   return pdf.save();
 }

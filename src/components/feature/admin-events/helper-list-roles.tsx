@@ -1,6 +1,6 @@
 "use client";
 
-import { Minus, Plus } from "lucide-react";
+import { ChevronsLeft, ChevronsRight, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
@@ -22,6 +22,8 @@ export function HelperListRoles({
   bookings,
   onAssign,
   onUnassign,
+  onAssignAll,
+  onUnassignAll,
 }: {
   roles: ListRole[];
   pool: PoolMeeple[];
@@ -29,6 +31,10 @@ export function HelperListRoles({
   bookings: PlanBooking[];
   onAssign: (role: ListRole, entry: PoolMeeple) => void;
   onUnassign: (booking: PlanBooking) => void;
+  /** Alle verfügbaren Helfer der Rolle auf einmal zuweisen (#820). */
+  onAssignAll: (role: ListRole, entries: PoolMeeple[]) => void;
+  /** Alle Zuweisungen der Rolle auf einmal entfernen (#820). */
+  onUnassignAll: (bookings: PlanBooking[]) => void;
 }) {
   if (roles.length === 0) return null;
 
@@ -73,8 +79,34 @@ export function HelperListRoles({
                 </li>
               ))}
             </ul>
+            <div className="border-l-border flex flex-col justify-center self-stretch border-l">
+              <div className="bg-background -ml-3.5 flex flex-col gap-1 py-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label={`${role.roleName}: alle entfernen`}
+                  title="Alle entfernen"
+                  disabled={assigned.length === 0}
+                  onClick={() => onUnassignAll(assigned)}
+                >
+                  <ChevronsRight className="size-3" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-xs"
+                  aria-label={`${role.roleName}: alle zuweisen`}
+                  title="Alle zuweisen"
+                  disabled={available.length === 0}
+                  onClick={() => onAssignAll(role, available)}
+                >
+                  <ChevronsLeft className="size-3" />
+                </Button>
+              </div>
+            </div>
             <ul
-              className="border-l-border flex min-w-48 flex-1 flex-wrap gap-1 border-l pl-4"
+              className="flex min-w-48 flex-1 flex-wrap gap-1"
               aria-label={`${role.roleName}: verfügbare Helfer`}
             >
               {available.length === 0 && (

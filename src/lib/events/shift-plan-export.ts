@@ -30,6 +30,8 @@ export type ExportBooking = {
 };
 
 export type ExportBlock = {
+  /** Meeple-/Gast-ID der Person — Schlüssel für Profilbilder im bunten Export. */
+  helperId: string;
   column: number;
   startRow: number;
   rowSpan: number;
@@ -50,6 +52,13 @@ export type ExportDay = {
   rangeStart: Date;
   /** Zeilenanfänge (je Schicht, #768); Zeilenzahl = `timeSlots.length`. */
   timeSlots: Date[];
+  /** Zeilenenden — `timeSlotEnds[i]` gehört zu `timeSlots[i]`. */
+  timeSlotEnds: Date[];
+  /** Reguläre Schichtlänge in Minuten: Bezug für die Zeilenhöhe (eine kürzere
+   * Schicht ist entsprechend niedriger). */
+  regularMinutes: number;
+  /** Planbare, aber unbesetzte Felder (schraffiert); ohne graue und belegte. */
+  emptyCells: ExportGreyCell[];
   columns: RoleColumnGroup[];
   columnCount: number;
   blocks: ExportBlock[];
@@ -82,11 +91,12 @@ function mergeAdjacent(
       merged.push({ ...block });
     }
   }
-  return merged.map(({ column, startRow, rowSpan, label }) => ({
+  return merged.map(({ column, startRow, rowSpan, label, helperId }) => ({
     column,
     startRow,
     rowSpan,
     label,
+    helperId,
   }));
 }
 
@@ -169,6 +179,38 @@ function placeBookings(
   return placed;
 }
 
+/** Planbare Felder ohne Block: weder grau noch von einem Block belegt, je
+ * Spalte zu senkrechten Läufen zusammengefasst. */
+function buildEmptyCells(
+  columnCount: number,
+  rowCount: number,
+  greyCells: ExportGreyCell[],
+  blocks: ExportBlock[],
+): ExportGreyCell[] {
+  const taken = Array.from({ length: columnCount }, () =>
+    Array.from({ length: rowCount }, () => false),
+  );
+  for (const cell of [...greyCells, ...blocks]) {
+    for (let row = cell.startRow; row < cell.startRow + cell.rowSpan; row++) {
+      if (taken[cell.column]?.[row] !== undefined)
+        taken[cell.column][row] = true;
+    }
+  }
+  const cells: ExportGreyCell[] = [];
+  for (let column = 0; column < columnCount; column++) {
+    let runStart: number | null = null;
+    for (let row = 0; row <= rowCount; row++) {
+      const free = row < rowCount && !taken[column][row];
+      if (free && runStart === null) runStart = row;
+      if (!free && runStart !== null) {
+        cells.push({ column, startRow: runStart, rowSpan: row - runStart });
+        runStart = null;
+      }
+    }
+  }
+  return cells;
+}
+
 /**
  * Seitenmodell des Schichtplan-Exports (#697): je Event-Tag ein Raster mit
  * Rollen-Spalten, verschmolzenen Personenblöcken, grauen Feldern und den
@@ -229,13 +271,17 @@ export function buildExportDays(
       );
     }
 
+    const columnCount = columns.reduce((sum, group) => sum + group.capacity, 0);
     result.push({
       dayId: day.id,
       date: day.date,
       rangeStart: boundaries[0],
       timeSlots,
+      timeSlotEnds: boundaries.slice(1),
+      regularMinutes: shiftSizeMinutes,
+      emptyCells: buildEmptyCells(columnCount, rowCount, greyCells, blocks),
       columns,
-      columnCount: columns.reduce((sum, group) => sum + group.capacity, 0),
+      columnCount,
       blocks,
       greyCells,
       lists,

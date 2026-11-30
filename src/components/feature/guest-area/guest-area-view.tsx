@@ -147,6 +147,22 @@ export function GuestAreaView({
               Erklärvideo ansehen →
             </a>
           )}
+          {state.detail.helperGuests.length > 0 && (
+            <div>
+              <p className="text-sm font-medium">Helfer vor Ort</p>
+              <p className="text-muted-foreground text-sm">
+                Unsere Meeples helfen Euch bei Fragen gerne weiter. Sprich uns
+                einfach an.
+              </p>
+              <ul className="text-muted-foreground text-sm">
+                {state.detail.helperGuests.map((helper) => (
+                  <li key={helper.guestId} className="py-0.5">
+                    {helper.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {state.detail.attendingExplainers.length > 0 && (
             <div>
               <p className="text-sm font-medium">Anwesende Erklärbären</p>

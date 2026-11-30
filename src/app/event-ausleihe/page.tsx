@@ -18,7 +18,6 @@ import {
   listRecentEvents,
   resolveSelectedEvent,
 } from "@/lib/events/event-selection";
-import { EventTestSwitch } from "@/components/feature/event-betrieb/event-test-switch";
 import { readEventTestEventId } from "@/lib/events/event-test-server";
 import { hasPermission } from "@/lib/auth/permissions";
 import { EventSelect } from "@/components/feature/event-betrieb/event-select";
@@ -45,13 +44,15 @@ export default async function EventBetriebPage({
   const tab = resolveEventBetriebTab(params.tab, tabs);
   if (!tab) redirect("/403");
 
-  const events = await listRecentEvents();
-  const testEventId = await readEventTestEventId();
+  const isAdmin = await hasPermission(user.id, "admin:access");
+  const testEventId = isAdmin ? await readEventTestEventId() : null;
+  const events = await listRecentEvents(undefined, {
+    includeDrafts: testEventId !== null,
+  });
   const event = resolveSelectedEvent(
     params.event ?? testEventId ?? undefined,
     events,
   );
-  const isAdmin = await hasPermission(user.id, "admin:access");
   const runningEventId =
     event && (await isEventRunning(event)) ? event.id : null;
 
@@ -73,7 +74,6 @@ export default async function EventBetriebPage({
             : "Kein Event im Betriebsfenster — wähle eins aus."
         }
       />
-      {isAdmin && <EventTestSwitch active={testEventId !== null} />}
       <EventBetriebView tab={tab} tabs={tabs} eventId={event?.id}>
         {tab === "verleih" ? (
           <div className="flex flex-col gap-4">

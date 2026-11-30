@@ -6,6 +6,9 @@ import { Field } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Pagination } from "@/components/ui/pagination";
 import { usePagination } from "@/components/ui/use-pagination";
+import { GuestLinkDialog } from "@/components/feature/admin-events/guest-link-dialog";
+import type { LinkableMeeple } from "@/lib/events/guest-link-match";
+import { UtilizationDot } from "@/components/entities/utilization-dot";
 import { MeepleAvatar } from "@/components/entities/meeple-avatar";
 import {
   Table,
@@ -25,7 +28,6 @@ import {
   totalBookedMinutes,
   formatHoursLabel,
   formatUtilization,
-  utilizationColor,
   type HelperOverviewGroup,
 } from "@/lib/events/helper-overview";
 import { formatWeekdayDate } from "@/lib/utils/format";
@@ -36,9 +38,14 @@ import {
 
 /** Übersicht aller gemeldeten Helfer-Verfügbarkeiten eines Events (#692). */
 export function HelperOverviewSection({
+  eventId,
   groups,
+  linkableMeeples,
 }: {
+  eventId: string;
   groups: HelperOverviewGroup[];
+  /** Meeples mit Login — Ziele für „Gast mit Meeple verknüpfen“ (#821). */
+  linkableMeeples: LinkableMeeple[];
 }) {
   const [dayFilter, setDayFilter] = useState("alle");
   const [roleFilter, setRoleFilter] = useState("alle");
@@ -159,17 +166,18 @@ export function HelperOverviewSection({
                           size="sm"
                         />
                         {group.displayName}
-                        <span
-                          role="img"
-                          aria-label={`${formatHoursLabel(totalByHelper.get(group.helperId) ?? 0)} gebucht (Ø ${formatHoursLabel(averagePerHelper)} je Helfer)`}
-                          title={`${formatHoursLabel(totalByHelper.get(group.helperId) ?? 0)} gebucht über alle Tage (Ø ${formatHoursLabel(averagePerHelper)} je Helfer)`}
-                          className="size-2.5 rounded-full"
-                          style={{
-                            backgroundColor: utilizationColor(
-                              totalByHelper.get(group.helperId) ?? 0,
-                              averagePerHelper,
-                            ),
-                          }}
+                        {group.isGuest && (
+                          <GuestLinkDialog
+                            eventId={eventId}
+                            guestId={group.helperId}
+                            guestName={group.displayName}
+                            meeples={linkableMeeples}
+                          />
+                        )}
+                        <UtilizationDot
+                          minutes={totalByHelper.get(group.helperId) ?? 0}
+                          averageMinutes={averagePerHelper}
+                          label={`${formatHoursLabel(totalByHelper.get(group.helperId) ?? 0)} gebucht über alle Tage (Ø ${formatHoursLabel(averagePerHelper)} je Helfer)`}
                         />
                       </span>
                     </TableCell>
@@ -184,15 +192,9 @@ export function HelperOverviewSection({
                   <TableCell>{row.roleNames.join(", ")}</TableCell>
                   <TableCell className="text-right">
                     <span className="inline-flex items-center justify-end gap-2">
-                      <span
-                        aria-hidden
-                        className="size-2.5 rounded-full"
-                        style={{
-                          backgroundColor: utilizationColor(
-                            row.bookedMinutes,
-                            average,
-                          ),
-                        }}
+                      <UtilizationDot
+                        minutes={row.bookedMinutes}
+                        averageMinutes={average}
                       />
                       {formatUtilization(row)}
                     </span>

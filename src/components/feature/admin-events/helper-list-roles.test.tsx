@@ -41,6 +41,8 @@ describe("HelperListRoles", () => {
         bookings={[booking("m1", "Anna")]}
         onAssign={onAssign}
         onUnassign={onUnassign}
+        onAssignAll={vi.fn()}
+        onUnassignAll={vi.fn()}
       />,
     );
 
@@ -64,8 +66,60 @@ describe("HelperListRoles", () => {
         bookings={[]}
         onAssign={vi.fn()}
         onUnassign={vi.fn()}
+        onAssignAll={vi.fn()}
+        onUnassignAll={vi.fn()}
       />,
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("moves everyone at once with the double-arrow buttons (#820)", () => {
+    const onAssignAll = vi.fn();
+    const onUnassignAll = vi.fn();
+    render(
+      <HelperListRoles
+        roles={[role]}
+        pool={[entry("m1", "Anna"), entry("m2", "Ben"), entry("m3", "Cem")]}
+        bookings={[booking("m1", "Anna")]}
+        onAssign={vi.fn()}
+        onUnassign={vi.fn()}
+        onAssignAll={onAssignAll}
+        onUnassignAll={onUnassignAll}
+      />,
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Erklärer: alle entfernen" }),
+    );
+    expect(onUnassignAll).toHaveBeenCalledWith([booking("m1", "Anna")]);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Erklärer: alle zuweisen" }),
+    );
+    expect(onAssignAll).toHaveBeenCalledWith(role, [
+      entry("m2", "Ben"),
+      entry("m3", "Cem"),
+    ]);
+  });
+
+  it("disables a double-arrow button when its list is empty (#820)", () => {
+    render(
+      <HelperListRoles
+        roles={[role]}
+        pool={[]}
+        bookings={[]}
+        onAssign={vi.fn()}
+        onUnassign={vi.fn()}
+        onAssignAll={vi.fn()}
+        onUnassignAll={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole("button", { name: "Erklärer: alle entfernen" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: "Erklärer: alle zuweisen" }),
+    ).toBeDisabled();
   });
 });
