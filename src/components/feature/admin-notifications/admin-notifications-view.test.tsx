@@ -11,9 +11,26 @@ vi.mock("@/lib/notifications/actions", () => ({
   setManualNotificationActive: vi.fn(),
   deleteManualNotification: vi.fn(),
   setAutomatedNotificationDisabled: vi.fn(),
+  updateAutomatedNotification: vi.fn(),
+  resetAutomatedNotification: vi.fn(),
 }));
 
 afterEach(cleanup);
+
+const AUTOMATED_ROW = {
+  name: "db-fill-level",
+  label: "DB-Füllstand",
+  description: "Erscheint bei hohem Füllstand.",
+  message: "Füllstand {prozent}",
+  placeholders: { prozent: "Füllstand in Prozent" },
+  audienceOverridden: false,
+  audienceRoleIds: [],
+  type: "danger" as const,
+  audienceRoles: ["Admin"],
+  closeable: "no" as const,
+  isDisabled: false,
+  isOverridden: false,
+};
 
 describe("AdminNotificationsView (#339)", () => {
   it("shows an empty-state hint when no manual notifications exist", () => {
@@ -63,22 +80,37 @@ describe("AdminNotificationsView (#339)", () => {
     render(
       <AdminNotificationsView
         manual={[]}
-        automated={[
-          {
-            name: "db-fill-level",
-            type: "danger",
-            audienceRoles: ["Admin"],
-            closeable: "no",
-            isDisabled: false,
-          },
-        ]}
+        automated={[AUTOMATED_ROW]}
         roles={[]}
       />,
     );
 
-    expect(screen.getByText("db-fill-level")).toBeInTheDocument();
+    expect(screen.getByText("DB-Füllstand")).toBeInTheDocument();
+    expect(
+      screen.getByText("Erscheint bei hohem Füllstand."),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Deaktivieren" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Bearbeiten" }),
+    ).toBeInTheDocument();
+    // Ohne Abweichung vom Code-Default gibt es nichts zurückzusetzen.
+    expect(screen.queryByRole("button", { name: "Zurücksetzen" })).toBeNull();
+  });
+
+  it("marks an overridden automated notification and offers a reset", () => {
+    render(
+      <AdminNotificationsView
+        manual={[]}
+        automated={[{ ...AUTOMATED_ROW, isOverridden: true }]}
+        roles={[]}
+      />,
+    );
+
+    expect(screen.getByText("(angepasst)")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Zurücksetzen" }),
     ).toBeInTheDocument();
   });
 });

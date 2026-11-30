@@ -3,6 +3,10 @@ import {
   AUTOMATED_NOTIFICATIONS,
   type NotificationViewer,
 } from "@/lib/notifications/registry";
+import {
+  applyOverride,
+  renderMessageTemplate,
+} from "@/lib/notifications/automated-overrides";
 import type {
   ActiveNotification,
   NotificationCloseable,
@@ -75,9 +79,23 @@ export async function listActiveNotificationsForViewer(
       message: row.message,
     }));
 
-  const eligible = AUTOMATED_NOTIFICATIONS.filter((definition) =>
-    isVisibleToViewer(definition.audiencePermissionKey ?? null, permissionKeys),
+  // #778: Überschreibungen können die Zielgruppe ersetzen — vor der Auswahl laden.
+  const overrides = new Map(
+    (
+      await prisma.automatedNotificationOverride.findMany({
+        where: { name: { in: AUTOMATED_NOTIFICATIONS.map((d) => d.name) } },
+      })
+    ).map((row) => [row.name, row]),
   );
+  const eligible = AUTOMATED_NOTIFICATIONS.filter((definition) => {
+    const override = overrides.get(definition.name);
+    return override?.audienceOverridden
+      ? isVisibleForRoles(override.audienceRoleIds, roleIds)
+      : isVisibleToViewer(
+          definition.audiencePermissionKey ?? null,
+          permissionKeys,
+        );
+  });
   const automated: ActiveNotification[] = [];
   if (eligible.length > 0) {
     const disabled = await prisma.automatedNotificationDisable.findMany({
@@ -89,11 +107,18 @@ export async function listActiveNotificationsForViewer(
     for (const definition of eligible) {
       if (disabledNames.has(definition.name)) continue;
       if (!(await definition.isTriggered(viewer))) continue;
+      const { messageTemplate } = applyOverride(
+        definition,
+        overrides.get(definition.name) ?? null,
+      );
       automated.push({
         id: `automated:${definition.name}`,
         type: definition.type,
         closeable: definition.closeable,
-        message: await definition.message(viewer),
+        message: renderMessageTemplate(
+          messageTemplate,
+          await definition.placeholderValues(viewer),
+        ),
       });
     }
   }

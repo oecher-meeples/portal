@@ -63,15 +63,21 @@ export const findPendingExplainerAttendanceEvent = cache(
  * erscheinen. `temporary`: weggeklickt kommt sie nach 18 h zurück. */
 export const EXPLAINER_ATTENDANCE_REMINDER: AutomatedNotificationDefinition = {
   name: "explainer-attendance-reminder",
+  label: "Erklärbär-Anmeldung",
+  description:
+    "Erscheint für Erklärbären mit Recht „event:explainer“, solange ein Event läuft und sie sich heute noch nicht mit „Ich bin da“ angemeldet haben. Die Anmeldung wird täglich um 05:00 Uhr zurückgesetzt; weggeklickt kommt der Hinweis nach 18 Stunden zurück.",
   type: "info",
   closeable: "temporary",
   isTriggered: async ({ meepleId }) =>
     meepleId !== null &&
     (await findPendingExplainerAttendanceEvent(meepleId)) !== null,
-  message: async ({ meepleId }) => {
+  defaultMessage:
+    "„{event}“ läuft – melde dich im Helferplan mit „Ich bin da“ als Erklärbär an.",
+  placeholders: { event: "Titel des laufenden Events" },
+  placeholderValues: async ({ meepleId }) => {
     const event = meepleId
       ? await findPendingExplainerAttendanceEvent(meepleId)
       : null;
-    return `„${event?.title ?? "Das Event"}" läuft – melde dich im Helferplan mit „Ich bin da" als Erklärbär an.`;
+    return { event: event?.title ?? "Das Event" };
   },
 };

@@ -58,8 +58,8 @@ describe("EXPLAINER_ATTENDANCE_REMINDER (#338)", () => {
       true,
     );
     expect(
-      await EXPLAINER_ATTENDANCE_REMINDER.message(viewer("m-1")),
-    ).toContain("Spieleabend");
+      await EXPLAINER_ATTENDANCE_REMINDER.placeholderValues(viewer("m-1")),
+    ).toEqual({ event: "Spieleabend" });
   });
 
   it("does not trigger for guests", async () => {

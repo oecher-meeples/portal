@@ -1957,6 +1957,23 @@ model AutomatedNotificationDisable {
   @@map("automated_notification_disables")
 }
 
+/// Inhaltliche Überschreibung einer automatisierten Notification (#778): der
+/// Code (`registry.ts`) liefert Default-Texte und die Auslösebedingung, diese
+/// Zeile nur die vom Admin geänderten Felder. `null` = Code-Default;
+/// `audienceOverridden` schaltet `audienceRoleIds` (leer = alle) scharf. `name`
+/// ist der stabile Registry-Key.
+model AutomatedNotificationOverride {
+  name               String   @id
+  displayName        String?
+  description        String?
+  message            String?
+  audienceOverridden Boolean  @default(false)
+  audienceRoleIds    String[]
+  updatedAt          DateTime @updatedAt
+
+  @@map("automated_notification_overrides")
+}
+
 /// Protokoll eines Cron-Laufs (#714): `summary` nimmt die Job-Zusammenfassung
 /// unverändert auf, `error` den Fehlertext bei einem fehlgeschlagenen Lauf.
 /// Pro `jobName` bleiben nur die letzten Läufe (siehe `cron-run-log.ts`).

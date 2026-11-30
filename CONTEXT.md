@@ -316,3 +316,7 @@ Person ohne Portal-Account (`Guest`), die per CSV-Import (`Name;Tag;Von;Bis;Roll
 ## Listen-Rolle
 
 Helferrolle mit `hasShifts = false` („Schichtplanung nötig" abgewählt; z. B. Erklärer, Aufbau, Abbau): keine zeitgenaue Planung im Schichtplan-Grid; ihre Schichten haben `capacity = 0` (= unbegrenzt) und der PDF-Export listet die Namen aus den gemeldeten Verfügbarkeiten unter dem Raster.
+
+## Automatisierte Benachrichtigung
+
+Eine im Code (`src/lib/notifications/registry.ts`) verdrahtete Benachrichtigung, die erscheint, wenn eine feste Bedingung (`isTriggered`) erfüllt ist. **Hartcodiert** bleiben: Auslösebedingung, Typ, Schließbarkeit und der stabile Key `name`. **Admin-editierbar** (#778, `AutomatedNotificationOverride`, nur die abweichenden Felder): Anzeigename, Beschreibung (Admin-Info, erklärt die Auslösebedingung), Anzeigetext mit `{platzhalter}` (die verfügbaren Platzhalter kommen aus dem Code, unbekannte werden beim Speichern abgelehnt) und Zielgruppe (Standard aus dem Code oder eigene Rollen, leer = alle). „Zurücksetzen“ löscht den Override; Deaktivieren (#339) ist davon unabhängig.

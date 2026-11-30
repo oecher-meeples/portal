@@ -10,25 +10,36 @@ export type NotificationViewer = {
 };
 
 /**
- * Eine im Code hartcodierte automatisierte Notification (#339) — Name, Typ,
- * Zielgruppe, Schließbarkeit und Anzeigetext/-Generator sind fest im Code
- * verdrahtet. Über die CRUD-Seite nur deaktivierbar (siehe
- * `AutomatedNotificationDisable`), nicht inhaltlich bearbeitbar.
+ * Eine im Code verdrahtete automatisierte Notification (#339). Der Code
+ * bestimmt **wann** sie erscheint (`isTriggered`) und liefert die Standard-
+ * Werte; Anzeigename, Beschreibung, Text und Zielgruppe kann ein Admin per
+ * `AutomatedNotificationOverride` überschreiben (#778) — Typ und
+ * Schließbarkeit bleiben Code.
  */
 export type AutomatedNotificationDefinition = {
   /** Eindeutiger, stabiler Key — identifiziert die Notification sowohl im
-   * `AutomatedNotificationDisable`-Flag als auch als `localStorage`-Id
-   * (`automated:<name>`). Nie ändern, ohne das Deaktivierungs-Flag und
+   * `AutomatedNotificationDisable`-Flag und im Override als auch als
+   * `localStorage`-Id (`automated:<name>`). Nie ändern, ohne beides sowie
    * bereits gespeicherte Schließen-Einträge nachzuziehen. */
   name: string;
+  /** Standard-Anzeigename in der Admin-Übersicht. */
+  label: string;
+  /** Standard-Beschreibung (Admin-Info) — erklärt, **wann** die Notification erscheint. */
+  description: string;
   type: NotificationType;
   /** `undefined` = für alle sichtbar (auch Gäste). */
   audiencePermissionKey?: string;
   closeable: NotificationCloseable;
-  /** Auslösebedingung — z. B. "DB-Füllstand > X%". */
+  /** Auslösebedingung — z. B. "DB-Füllstand > X%". Nicht editierbar. */
   isTriggered: (viewer: NotificationViewer) => Promise<boolean>;
-  /** Anzeigetext, ggf. dynamisch generiert. */
-  message: (viewer: NotificationViewer) => Promise<string> | string;
+  /** Standard-Anzeigetext; `{platzhalter}` werden mit `placeholderValues` ersetzt. */
+  defaultMessage: string;
+  /** Verfügbare Platzhalter → kurze Erklärung (im Editor angezeigt). */
+  placeholders: Record<string, string>;
+  /** Aktuelle Werte der Platzhalter für diesen Betrachter. */
+  placeholderValues: (
+    viewer: NotificationViewer,
+  ) => Promise<Record<string, string>> | Record<string, string>;
 };
 
 /**
