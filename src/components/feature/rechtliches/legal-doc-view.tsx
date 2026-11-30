@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Download, Pencil } from "lucide-react";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import type { LegalDoc } from "@/data/downloads";
 import type { LegalSection } from "@/data/legal";
 import { PageContainer } from "@/components/ui/page-container";
@@ -63,7 +64,7 @@ export function LegalDocView({
             </a>
           ))}
         </nav>
-        <div className="flex flex-col gap-8">
+        <Card className="gap-8 self-start">
           {sections.map((section) => (
             <section key={section.id} id={section.id} className="scroll-mt-24">
               <h2 className="font-serif text-xl font-bold">
@@ -81,7 +82,7 @@ export function LegalDocView({
               </div>
             </section>
           ))}
-        </div>
+        </Card>
       </div>
     </PageContainer>
   );
