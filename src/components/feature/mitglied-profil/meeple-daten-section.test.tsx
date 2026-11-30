@@ -36,6 +36,7 @@ afterEach(() => {
 
 const MEEPLE = {
   id: "meeple-1",
+  displayName: "Erika",
   bggUsername: "erika",
   bgaUsername: null,
   telegramHandle: null,
@@ -104,6 +105,33 @@ describe("MeepleDatenSection (#382)", () => {
     expect(updateMeepleDatenMock).toHaveBeenCalledWith(
       "meeple-1",
       expect.objectContaining({ bggUsername: "neu", languages: ["Deutsch"] }),
+    );
+  });
+
+  it("lets the meeple change the Spitzname (#617)", async () => {
+    updateMeepleDatenMock.mockResolvedValue({ success: true });
+
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={[]}
+        languageOptions={[]}
+        canEdit
+        showAddress
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /bearbeiten/i }));
+    expect(screen.getByLabelText("Spitzname")).toHaveValue("Erika");
+    fireEvent.change(screen.getByLabelText("Spitzname"), {
+      target: { value: "Würfelwurm" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+    await screen.findByRole("button", { name: /bearbeiten/i });
+    expect(updateMeepleDatenMock).toHaveBeenCalledWith(
+      "meeple-1",
+      expect.objectContaining({ displayName: "Würfelwurm" }),
     );
   });
 

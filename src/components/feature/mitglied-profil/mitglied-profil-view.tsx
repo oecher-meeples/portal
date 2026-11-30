@@ -72,7 +72,6 @@ export async function MitgliedProfilView({
   member: Member & {
     meeple:
       | (MeepleDatenMeeple & {
-          displayName: string;
           neonAuthUserId: string | null;
           privateCollectionVisible: boolean;
           importWantToPlay: boolean;
