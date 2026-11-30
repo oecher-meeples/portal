@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { findActionActor } from "@/lib/auth/action-guards";
+import { relativeRedirect } from "@/lib/utils/relative-redirect";
 import { prisma } from "@/lib/utils/prisma";
 import { encryptSecret } from "@/lib/utils/crypto";
 import {
@@ -63,9 +64,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const response = NextResponse.redirect(
-    new URL("/admin/einstellungen", request.url),
-  );
+  const response = relativeRedirect("/admin/einstellungen");
   response.headers.append("Set-Cookie", clearStateCookie());
   return response;
 }
