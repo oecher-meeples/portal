@@ -25,11 +25,15 @@ import {
   updateMeepleDaten,
   updateMeepleDatenVisibility,
 } from "@/components/feature/mitglied-profil/meeple-daten-actions";
+import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/members/display-name-rules";
 import { MAX_LANGUAGE_NAME_LENGTH } from "@/lib/members/language-name";
+import { useProfilePreview } from "@/components/feature/mitglied-profil/profile-preview";
+import { isVisibleInPreview } from "@/lib/members/profile-preview";
 import { ProfilePictureUpload } from "@/components/feature/mitglied-profil/profile-picture-upload";
 
 export type MeepleDatenMeeple = {
   id: string;
+  displayName: string;
   bggUsername: string | null;
   bgaUsername: string | null;
   telegramHandle: string | null;
@@ -48,6 +52,7 @@ export type MeepleDatenMeeple = {
 };
 
 type MeepleDatenForm = {
+  displayName: string;
   bggUsername: string;
   bgaUsername: string;
   telegramHandle: string;
@@ -64,6 +69,7 @@ function toForm(
   languages: string[],
 ): MeepleDatenForm {
   return {
+    displayName: meeple.displayName,
     bggUsername: meeple.bggUsername ?? "",
     bgaUsername: meeple.bgaUsername ?? "",
     telegramHandle: meeple.telegramHandle ?? "",
@@ -84,8 +90,8 @@ export function MeepleDatenSection({
   meeple,
   languages,
   languageOptions,
-  canEdit,
-  showAddress,
+  canEdit: canEditProfile,
+  showAddress: showAddressProfile,
 }: {
   meeple: MeepleDatenMeeple;
   /** Vom Meeple gesprochene Sprachen (#717). */
@@ -97,6 +103,11 @@ export function MeepleDatenSection({
   /** `shareAddress` freigegeben, oder der Betrachter ist der Meeple selbst. */
   showAddress: boolean;
 }) {
+  // #514: In der Profil-Vorschau sieht man den Bereich wie die gewählte
+  // Stufe — ohne Bearbeiten, Sichtbarkeits-Auswahl und eigene Adresse.
+  const { tier, isPreview } = useProfilePreview();
+  const canEdit = canEditProfile && !isPreview;
+  const showAddress = isPreview ? meeple.shareAddress : showAddressProfile;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<MeepleDatenForm>(() =>
     toForm(meeple, languages),
@@ -122,6 +133,8 @@ export function MeepleDatenSection({
     setVisibility(next);
     await runVisibility(() => updateMeepleDatenVisibility(meeple.id, next));
   }
+
+  if (!isVisibleInPreview(tier, visibility)) return null;
 
   return (
     <Card className="gap-4">
@@ -173,13 +186,27 @@ export function MeepleDatenSection({
 
       <ProfilePictureUpload
         meepleId={meeple.id}
-        profilePictureUrl={meeple.profilePictureUrl}
+        profilePictureUrl={
+          isVisibleInPreview(tier, meeple.profilePictureVisibility)
+            ? meeple.profilePictureUrl
+            : null
+        }
         visibility={meeple.profilePictureVisibility}
         canEdit={canEdit}
       />
 
-      {editing ? (
+      {editing && canEdit ? (
         <div className="flex flex-col gap-4">
+          <TextField
+            id="meeple-display-name"
+            label="Spitzname"
+            hint="Leer lassen für „Vorname N.“."
+            maxLength={MAX_DISPLAY_NAME_LENGTH}
+            value={form.displayName}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, displayName: e.target.value }))
+            }
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               id="meeple-bgg"
@@ -279,6 +306,10 @@ export function MeepleDatenSection({
         </div>
       ) : (
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="text-muted-foreground">Spitzname</dt>
+            <dd>{meeple.displayName}</dd>
+          </div>
           <div>
             <dt className="text-muted-foreground">BoardGameGeek</dt>
             <dd>{meeple.bggUsername ?? "—"}</dd>
