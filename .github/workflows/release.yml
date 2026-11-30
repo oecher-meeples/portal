@@ -2,7 +2,7 @@ name: Release
 
 # Befördert einen bereits geprüften develop-Commit nach `release`, setzt einen
 # SemVer-Tag und legt ein GitHub Release an. Keine eigenen Tests: der Commit
-# wurde als PR und in der Merge Queue geprüft; hier wird nur verifiziert, dass
+# wurde als PR und nach dem Merge auf develop geprüft; hier wird nur verifiziert, dass
 # sein `verify`-Check grün war. Der Push auf `release` startet Docker-Build und
 # Production-Deploy (docker-build.yml).
 #

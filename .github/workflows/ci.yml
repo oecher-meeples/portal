@@ -1,11 +1,12 @@
 name: CI
 
-# Läuft nur auf PRs und in der Merge Queue (merge_group). Kein `push`-Trigger:
-# develop wird ausschließlich über die Queue befüllt, deren Merge-Ergebnis hier
-# schon geprüft wurde.
+# Läuft auf PRs (jede Base, auch gestapelte PRs) und nach dem Merge auf develop.
+# Der Push-Lauf prüft das Merge-Ergebnis und liefert den `verify`-Check am
+# develop-Commit, den release.yml für ein Release voraussetzt. Keine Merge Queue.
 on:
   pull_request:
-  merge_group:
+  push:
+    branches: [develop]
 
 # Ein laufender Check pro Branch reicht — ältere Läufe abbrechen.
 concurrency:
@@ -26,8 +27,8 @@ jobs:
       - name: Änderungen klassifizieren
         id: changes
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
-          HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.event.after }}
         run: |
           if git diff --name-only "$BASE" "$HEAD" | grep -qvE '^(\.claude/|docs/|\.github/|\.husky/)|\.md$'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
