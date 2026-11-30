@@ -37,7 +37,7 @@ describe("HelperPoolBar (#832)", () => {
 
   it("lays the helpers out in as many columns as the role has places", () => {
     const { container } = setup(3);
-    const area = container.querySelector(".border-l") as HTMLElement;
+    const area = container.querySelector(".border-l-2") as HTMLElement;
     expect(area.style.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
   });
 

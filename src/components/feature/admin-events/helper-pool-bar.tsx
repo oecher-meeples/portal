@@ -63,7 +63,7 @@ export function poolEntryTitle(entry: PoolMeeple): string {
  */
 /** Alle Pool-Felder gleich groß und ohne Fill (#818): so breit wie eine
  * Schicht-Spalte, drei Textzeilen hoch (#832) — Platz für Zeilenumbrüche. */
-const POOL_CHIP_SIZE = "h-14 w-full min-w-0";
+const POOL_CHIP_SIZE = "h-12 w-full min-w-0";
 
 export function HelperPoolBar({
   dayId,
@@ -95,7 +95,7 @@ export function HelperPoolBar({
         return (
           <div
             key={group.roleId}
-            className="grid content-start gap-1 border-l p-1"
+            className="border-foreground/30 grid content-start gap-2 border-l-2 p-2"
             style={{
               gridColumn: `span ${group.capacity}`,
               // So viele Spalten wie die Rolle Stellen hat (#832).
@@ -167,7 +167,7 @@ function PoolEntry({
       {...listeners}
       {...attributes}
       title={poolEntryTitle(entry)}
-      className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-2 text-left text-xs font-medium ${helperColorClass(entry.helperId)} ${
+      className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-1.5 text-left text-[11px] leading-tight font-medium ${helperColorClass(entry.helperId)} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
       } ${entry.alreadyPlanned ? "ring-2 ring-amber-600 ring-offset-1" : ""}`}
     >
