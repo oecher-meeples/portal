@@ -57,6 +57,10 @@ export function poolEntryTitle(entry: PoolMeeple): string {
  * (`alreadyPlanned`, #161), solange die Person an diesem Tag mindestens
  * eine Zuweisung hat.
  */
+/** Alle Pool-Felder gleich groß und ohne Fill (#818): feste Breite/Höhe, lange
+ * Namen werden abgeschnitten (Tooltip zeigt den vollen). */
+const POOL_CHIP_SIZE = "h-7 w-36 shrink-0 grow-0";
+
 export function HelperPoolBar({
   dayId,
   columns,
@@ -85,7 +89,7 @@ export function HelperPoolBar({
         return (
           <div
             key={group.roleId}
-            className="flex flex-wrap gap-1 border-l p-1.5"
+            className="flex flex-wrap content-start gap-1 border-l p-1.5"
             style={{ gridColumn: `span ${group.capacity}` }}
           >
             {forRole.length === 0 ? (
@@ -137,7 +141,7 @@ function PoolEntry({
   });
 
   if (isDragging) {
-    return <span ref={setNodeRef} className="rounded px-2 py-1 opacity-0" />;
+    return <span ref={setNodeRef} className={`${POOL_CHIP_SIZE} opacity-0`} />;
   }
 
   return (
@@ -147,7 +151,7 @@ function PoolEntry({
       {...listeners}
       {...attributes}
       title={poolEntryTitle(entry)}
-      className={`rounded px-2 py-1 text-xs font-medium ${helperColorClass(entry.helperId)} ${
+      className={`${POOL_CHIP_SIZE} truncate rounded px-2 text-left text-xs font-medium ${helperColorClass(entry.helperId)} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
       } ${entry.alreadyPlanned ? "ring-2 ring-amber-600 ring-offset-1" : ""}`}
     >
