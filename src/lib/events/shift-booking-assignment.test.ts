@@ -328,6 +328,22 @@ describe("confirmedAt reset on re-timing (#683)", () => {
     });
   });
 
+  it("keeps a guest confirmed when the time changes", async () => {
+    mockExisting();
+
+    await assignShiftBooking({
+      shiftId: "shift-1",
+      helperId: "guest-1",
+      isGuest: true,
+      startsAt: OLD_START,
+      endsAt: new Date("2026-10-10T16:00:00Z"),
+      bookingId: "booking-1",
+    });
+
+    const call = prismaMock.shiftBooking.update.mock.calls[0][0];
+    expect(call.data).not.toHaveProperty("confirmedAt");
+  });
+
   it("keeps confirmedAt on a pure slotIndex change", async () => {
     mockExisting();
 
