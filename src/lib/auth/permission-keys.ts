@@ -52,6 +52,10 @@ export const PERMISSIONS = [
     description: "Bankdaten entschlüsselt einsehen und exportieren",
   },
   {
+    key: "bank:write",
+    description: "Vereins-Bankverbindung für die Spendenseite pflegen",
+  },
+  {
     key: "events:manage",
     description:
       "Events, Schichten und die Event-Einheit verwalten, Flohmarkt-Artikel freigeben/Kasse bedienen außerhalb einer Kasse-Schicht",

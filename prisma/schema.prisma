@@ -938,12 +938,18 @@ model MeepleLanguage {
 /// Singleton row for global site settings — always exactly one row, fixed id
 /// (Muster `InviteSettings`).
 model SiteSettings {
-  id               String   @id @default("singleton")
+  id                String   @id @default("singleton")
   /// Schichtgröße des Schichtplans in Minuten (#768).
-  shiftSizeMinutes Int      @default(120)
+  shiftSizeMinutes  Int      @default(120)
   /// Objekt-Key des Willkommensbilds der Startseite (#704), null = Logo.
-  heroImageKey     String?
-  updatedAt        DateTime @updatedAt
+  heroImageKey      String?
+  /// Öffentliche Vereins-Bankverbindung der Spendenseite (#784), alles null =
+  /// kein Überweisungs-Block. Bewusst unverschlüsselt (öffentliche Angabe),
+  /// anders als die Mitglieder-IBAN (ADR 0003).
+  bankAccountHolder String?
+  bankIban          String?
+  bankBic           String?
+  updatedAt         DateTime @updatedAt
 
   @@map("site_settings")
 }
@@ -1927,14 +1933,14 @@ enum SystemNotificationCloseable {
 /// Deaktivierungs-Flag in `AutomatedNotificationDisable` — der Code bleibt
 /// bei einer Deaktivierung unverändert.
 model SystemNotification {
-  id                    String                      @id @default(cuid())
-  name                  String
-  type                  SystemNotificationType
-  audienceRoleIds       String[]                    @default([])
-  closeable             SystemNotificationCloseable
-  message               String
-  isActive              Boolean                     @default(true)
-  createdAt             DateTime                    @default(now())
+  id              String                      @id @default(cuid())
+  name            String
+  type            SystemNotificationType
+  audienceRoleIds String[]                    @default([])
+  closeable       SystemNotificationCloseable
+  message         String
+  isActive        Boolean                     @default(true)
+  createdAt       DateTime                    @default(now())
 
   @@map("system_notifications")
 }

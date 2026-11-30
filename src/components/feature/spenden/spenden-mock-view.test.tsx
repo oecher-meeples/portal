@@ -61,4 +61,29 @@ describe("SpendenMockView (#267)", () => {
       screen.queryByText("auf Einladung eines Mitglieds"),
     ).not.toBeInTheDocument();
   });
+
+  it("zeigt den Überweisungs-Block nur mit hinterlegter Bankverbindung (#784)", () => {
+    const { rerender } = render(<SpendenMockView bankAccount={null} />);
+    expect(
+      screen.queryByText("Per Überweisung spenden"),
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <SpendenMockView
+        bankAccount={{
+          accountHolder: "Oecher Meeples e. V.",
+          iban: "DE89370400440532013000",
+          bic: "COBADEFF370",
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Per Überweisung spenden")).toBeInTheDocument();
+    expect(screen.getByText("DE89 3704 0044 0532 0130 00")).toBeInTheDocument();
+    expect(screen.getByText("COBADEFF370")).toBeInTheDocument();
+    expect(screen.getByText("Oecher Meeples e. V.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "IBAN kopieren" }),
+    ).toBeInTheDocument();
+  });
 });

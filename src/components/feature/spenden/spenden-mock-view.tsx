@@ -2,12 +2,19 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Button } from "@/components/ui/button";
 import { PaypalDonationCard } from "@/components/feature/spenden/paypal-donation-card";
+import { BankTransferCard } from "@/components/feature/spenden/bank-transfer-card";
+import type { ClubBankAccount } from "@/lib/donations/club-bank-account-format";
 import { PageContainer } from "@/components/ui/page-container";
 import { CONTRIBUTION_CATEGORY_LABELS } from "@/lib/members/contribution";
 
 const GAME_DONATION_MAIL = "spenden@oecher-meeples.org";
 
-export function SpendenMockView() {
+export function SpendenMockView({
+  bankAccount,
+}: {
+  /** Vereins-Bankverbindung (#784); ohne IBAN entfällt der Überweisungs-Block. */
+  bankAccount?: ClubBankAccount | null;
+}) {
   return (
     <PageContainer className="gap-6">
       <PageHeading
@@ -17,6 +24,8 @@ export function SpendenMockView() {
       />
       <div className="grid gap-6 md:grid-cols-2">
         <PaypalDonationCard />
+
+        {bankAccount && <BankTransferCard account={bankAccount} />}
 
         <Card className="gap-4">
           <CardTitle>Spiele spenden</CardTitle>

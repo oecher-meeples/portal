@@ -65,7 +65,7 @@ const ROLES: SeedRole[] = [
     name: "Kassenwart",
     description:
       "Beitragseinzug — darf Bankdaten entschlüsseln, jeder Zugriff wird protokolliert",
-    permissionKeys: ["bank:read"],
+    permissionKeys: ["bank:read", "bank:write"],
   },
   {
     name: "Spielewart",

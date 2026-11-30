@@ -10,6 +10,11 @@ import { MAX_INVITE_DAYS, MIN_INVITE_DAYS } from "@/lib/members/invites";
 import { setDefaultInviteDays } from "@/lib/members/invite-settings";
 import { setShiftSizeMinutes } from "@/lib/events/shift-size";
 import { isValidShiftSize } from "@/lib/events/shift-slots";
+import {
+  parseClubBankAccountInput,
+  setClubBankAccount,
+} from "@/lib/donations/club-bank-account";
+import type { ClubBankAccountInput } from "@/lib/donations/club-bank-account-format";
 
 export async function disconnectInstagram() {
   const denied = await actionPermissionDenied("instagram:connect");
@@ -44,6 +49,21 @@ export async function updateShiftSizeMinutes(minutes: number) {
   await setShiftSizeMinutes(minutes);
   // Raster von Schichtplan-Editor und -Export hängt daran (#768).
   revalidatePath("/admin/events", "layout");
+  revalidatePath("/admin/einstellungen");
+  return { success: true as const };
+}
+
+/** Vereins-Bankverbindung der Spendenseite (#784) — nur mit `bank:write`
+ * (Kassenwart), Prüfsumme der IBAN serverseitig. */
+export async function updateClubBankAccount(input: ClubBankAccountInput) {
+  const denied = await actionPermissionDenied("bank:write");
+  if (denied) return denied;
+
+  const parsed = parseClubBankAccountInput(input);
+  if ("error" in parsed) return parsed;
+
+  await setClubBankAccount(parsed.value);
+  revalidatePath("/spenden");
   revalidatePath("/admin/einstellungen");
   return { success: true as const };
 }

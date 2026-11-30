@@ -1,5 +1,6 @@
 import { SpendenMockView } from "@/components/feature/spenden/spenden-mock-view";
+import { getClubBankAccount } from "@/lib/donations/club-bank-account";
 
-export default function SpendenPage() {
-  return <SpendenMockView />;
+export default async function SpendenPage() {
+  return <SpendenMockView bankAccount={await getClubBankAccount()} />;
 }
