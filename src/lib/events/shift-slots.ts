@@ -104,27 +104,6 @@ export function isWholeShiftRange(
 }
 
 /**
- * Die erste Schicht, die vollständig im verfügbaren Zeitraum liegt und sich
- * mit keiner bereits gebuchten überschneidet — das Ergebnis eines Drops.
- */
-export function findFirstFreeShift(
-  boundaries: Date[],
-  available: { start: Date; end: Date },
-  bookedRanges: { start: Date; end: Date }[],
-): { start: Date; end: Date } | null {
-  for (let index = 0; index < boundaries.length - 1; index++) {
-    const start = boundaries[index];
-    const end = boundaries[index + 1];
-    if (start < available.start || end > available.end) continue;
-    const taken = bookedRanges.some(
-      (booked) => booked.start < end && booked.end > start,
-    );
-    if (!taken) return { start, end };
-  }
-  return null;
-}
-
-/**
  * Schichtgrenzen eines Tages aus seinen Schicht-Zielfenstern (Rollen mit
  * Schichtplanung, `capacity > 0`; ohne solche alle) — ohne Zusatzpolster.
  * Derselbe Aufruf für Editor, Export und Server, damit alle dasselbe Raster

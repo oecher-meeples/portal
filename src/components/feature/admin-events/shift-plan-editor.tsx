@@ -29,11 +29,8 @@ import {
   assignHelperToShift,
   unassignHelperFromShift,
 } from "@/components/feature/admin-events/shift-plan-actions";
-import { buildRoleColumns, intersectTimeRanges } from "@/lib/events/shift-plan";
-import {
-  buildDayShiftBoundaries,
-  findFirstFreeShift,
-} from "@/lib/events/shift-slots";
+import { buildRoleColumns } from "@/lib/events/shift-plan";
+import { planSlotDrop } from "@/lib/events/shift-drop";
 import {
   ShiftDialog,
   type HelperRoleOption,
@@ -145,60 +142,35 @@ export function ShiftPlanEditor({
     const shift = shifts.find((s) => s.id === dropData.shiftId);
     if (!shift) return;
 
-    // Default block darf nicht einfach der volle Ziel-Zeitraum der Schicht
-    // sein — reicht die gemeldete Verfügbarkeit dieser Person nicht so weit,
-    // schlägt die serverseitige Prüfung sonst mit einer für die Admin kaum
-    // nachvollziehbaren Fehlermeldung fehl (Bugreport). Also erst auf die
-    // Schnittmenge mit der eigenen Verfügbarkeit einengen.
+    // #816/#817: der Slot unter dem Zeiger bestimmt die Zeit, die Spalte ist
+    // die linkeste freie - gleiche Pruefung wie die Hervorhebung im Grid.
     const poolEntry = pool[dropData.dayId]?.find(
       (candidate) =>
         candidate.helperId === dragData.helperId &&
         candidate.roleId === dragData.roleId,
     );
-    const targetRange = {
-      start: new Date(shift.targetStartsAt),
-      end: new Date(shift.targetEndsAt),
+    const slot = {
+      start: new Date(dropData.slotStartsAt),
+      end: new Date(dropData.slotEndsAt),
     };
-    const availableRange = poolEntry
-      ? intersectTimeRanges(targetRange, {
-          start: new Date(poolEntry.availabilityStartsAt),
-          end: new Date(poolEntry.availabilityEndsAt),
-        })
-      : targetRange;
-    if (!availableRange) {
-      setError("Der Zeitblock liegt außerhalb der gemeldeten Verfügbarkeit.");
-      return;
-    }
-
-    // #768: Ein Drop vergibt genau eine Schicht in der eingestellten Größe —
-    // die früheste, die komplett in der Verfügbarkeit liegt und noch frei
-    // ist. Spätere Vergrößerung auf Vielfache geht über die Resize-Griffe.
-    const boundaries = buildDayShiftBoundaries(
-      { date: new Date(days.find((d) => d.id === dropData.dayId)?.date ?? "") },
-      shifts
-        .filter((candidate) => candidate.dayId === dropData.dayId)
-        .map((candidate) => ({
-          capacity: candidate.capacity,
-          targetStartsAt: new Date(candidate.targetStartsAt),
-          targetEndsAt: new Date(candidate.targetEndsAt),
-        })),
-      shiftSizeMinutes,
-    );
-    const existingForShift = (bookings[dropData.dayId] ?? []).filter(
-      (booking) => booking.shiftId === dropData.shiftId,
-    );
-    const freeRange = findFirstFreeShift(
-      boundaries,
-      availableRange,
-      existingForShift.map((booking) => ({
-        start: new Date(booking.startsAt),
-        end: new Date(booking.endsAt),
-      })),
-    );
-    if (!freeRange) {
-      setError(
-        "Keine freie, vollständig verfügbare Schicht mehr in diesem Zeitraum.",
-      );
+    const plan = planSlotDrop({
+      slot,
+      shift,
+      shifts: shifts.filter(
+        (candidate) =>
+          candidate.dayId === dropData.dayId && candidate.capacity > 0,
+      ),
+      bookings: bookings[dropData.dayId] ?? [],
+      helperId: dragData.helperId,
+      availability: poolEntry
+        ? {
+            start: new Date(poolEntry.availabilityStartsAt),
+            end: new Date(poolEntry.availabilityEndsAt),
+          }
+        : null,
+    });
+    if ("error" in plan) {
+      setError(plan.error);
       return;
     }
 
@@ -206,8 +178,10 @@ export function ShiftPlanEditor({
       dropData.shiftId,
       dragData.helperId,
       dragData.isGuest,
-      freeRange.start,
-      freeRange.end,
+      slot.start,
+      slot.end,
+      undefined,
+      plan.slotIndex,
     );
     if ("error" in result) {
       setError(result.error);
@@ -381,15 +355,7 @@ export function ShiftPlanEditor({
                 onSelectRange={(startsAt, endsAt) =>
                   setPendingRange({ dayId: day.id, startsAt, endsAt })
                 }
-                activeAvailability={
-                  activeDrag
-                    ? {
-                        roleId: activeDrag.roleId,
-                        startsAt: activeDrag.startsAt,
-                        endsAt: activeDrag.endsAt,
-                      }
-                    : null
-                }
+                activeDrag={activeDrag}
               />
               <HelperListRoles
                 roles={listRoles}

@@ -7,7 +7,6 @@ import {
   buildRoleColumns,
   totalColumnCount,
   isSlotStaffable,
-  intersectTimeRanges,
   resolveSelectedTimeRange,
   shiftGridRows,
   type RoleColumnGroup,
@@ -16,6 +15,7 @@ import {
   boundaryIndex,
   buildDayShiftBoundaries,
 } from "@/lib/events/shift-slots";
+import { assignColumns, planSlotDrop } from "@/lib/events/shift-drop";
 import { computeShiftFillStatus } from "@/lib/events/shift-capacity";
 import { formatTimePlain } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
@@ -35,6 +35,17 @@ export type RoleDropData = {
   dayId: string;
   roleId: string;
   shiftId: string;
+  /** Der Zeitslot unter dem Zeiger (#816) - ISO-Zeitpunkte. */
+  slotStartsAt: string;
+  slotEndsAt: string;
+};
+
+/** Der gerade aus dem Pool gezogene Helfer samt gemeldeter Verfuegbarkeit. */
+export type ActiveHelperDrag = {
+  helperId: string;
+  roleId: string;
+  startsAt: string;
+  endsAt: string;
 };
 
 /** "Voll geplant" (#162, #677): every Shift row for this role on this day
@@ -73,7 +84,7 @@ export function ShiftPlanGrid({
   onResize,
   onMove,
   onSelectRange,
-  activeAvailability,
+  activeDrag,
   shiftSizeMinutes,
 }: {
   day: PlanDay;
@@ -97,15 +108,9 @@ export function ShiftPlanGrid({
    * (Schicht-Schnellanlage) — öffnet den Schicht-anlegen-Dialog mit
    * vorausgefüllter Ziel-Zeit. */
   onSelectRange: (startsAt: Date, endsAt: Date) => void;
-  /** Verfügbarkeitsfenster des gerade aus dem Pool gezogenen Meeples —
-   * grenzt den Hervorhebungsbereich beim Drüberziehen auf die tatsächlich
-   * eintragbare Zeit ein (gemeldete Verfügbarkeit ∩ Ziel-Zeitraum der
-   * Schicht), statt die ganze Spalte einheitlich zu markieren. */
-  activeAvailability: {
-    roleId: string;
-    startsAt: string;
-    endsAt: string;
-  } | null;
+  /** Der gerade gezogene Helfer - der Zeitslot unter dem Zeiger wird ueber
+   * die ganze Rollen-Gruppe hervorgehoben (#816), ungueltige Slots abweichend. */
+  activeDrag: ActiveHelperDrag | null;
   /** Schichtgröße aus den Einstellungen (#768) — bestimmt die Zeilen. */
   shiftSizeMinutes: number;
 }) {
@@ -157,6 +162,20 @@ export function ShiftPlanGrid({
       </p>
     );
   }
+
+  // Spalte je Buchung (#816): gesetzter Wert, sonst linkeste zeitlich freie.
+  const columnCache = new Map<string, Map<string, number>>();
+  const columnOf = (roleId: string, group: RoleColumnGroup) => {
+    let cached = columnCache.get(roleId);
+    if (!cached) {
+      cached = assignColumns(
+        bookings.filter((b) => b.roleId === roleId),
+        group.capacity,
+      );
+      columnCache.set(roleId, cached);
+    }
+    return cached;
+  };
 
   const rowForTime = (iso: string) => boundaryIndex(boundaries, new Date(iso));
 
@@ -261,60 +280,49 @@ export function ShiftPlanGrid({
             },
             boundaries,
           );
-
-          // Hervorhebungsbereich beim Drüberziehen: gemeldete Verfügbarkeit
-          // des gezogenen Meeples ∩ Ziel-Zeitraum dieser Schicht — nur
-          // relevant, wenn der Drag zu dieser Rolle gehört.
-          let highlightRows: { rowStart: number; rowEnd: number } | null = null;
-          if (
-            activeAvailability &&
-            activeAvailability.roleId === group.roleId &&
-            activeAvailability.startsAt &&
-            activeAvailability.endsAt
-          ) {
-            const overlap = intersectTimeRanges(
-              {
-                start: new Date(activeAvailability.startsAt),
-                end: new Date(activeAvailability.endsAt),
-              },
-              {
-                start: new Date(shift.targetStartsAt),
-                end: new Date(shift.targetEndsAt),
-              },
-            );
-            if (overlap) {
-              highlightRows = shiftGridRows(
-                { targetStartsAt: overlap.start, targetEndsAt: overlap.end },
-                boundaries,
+          // Eine Drop-Zone je Zeitslot (#816): der Slot unter dem Zeiger
+          // bestimmt die Buchungszeit.
+          return Array.from(
+            { length: shiftRows.rowEnd - shiftRows.rowStart },
+            (_, offset) => {
+              const row = shiftRows.rowStart + offset;
+              const slot = {
+                start: boundaries[row - 2],
+                end: boundaries[row - 1],
+              };
+              const plan =
+                activeDrag && activeDrag.roleId === group.roleId
+                  ? planSlotDrop({
+                      slot,
+                      shift,
+                      shifts,
+                      bookings,
+                      helperId: activeDrag.helperId,
+                      availability: {
+                        start: new Date(activeDrag.startsAt),
+                        end: new Date(activeDrag.endsAt),
+                      },
+                    })
+                  : null;
+              return (
+                <SlotDropZone
+                  key={`drop-${shift.id}-${row}`}
+                  day={day}
+                  group={group}
+                  shiftId={shift.id}
+                  row={row}
+                  slot={slot}
+                  valid={plan === null ? null : !("error" in plan)}
+                />
               );
-            }
-          }
-
-          return (
-            <RoleDropZone
-              key={`drop-${shift.id}`}
-              day={day}
-              group={group}
-              shiftId={shift.id}
-              rows={shiftRows}
-              highlightRows={highlightRows}
-            />
+            },
           );
         })}
 
         {bookings.map((booking) => {
           const group = columns.find((g) => g.roleId === booking.roleId);
           if (!group) return null;
-          // Explizit per Drag gesetzte Spalte hat Vorrang; sonst automatisch
-          // aus der Reihenfolge der Buchungen dieser Rolle ableiten.
-          const sameRole = bookings.filter((b) => b.roleId === booking.roleId);
-          const autoSlot = sameRole.findIndex(
-            (b) => b.helperId === booking.helperId,
-          );
-          const slot = Math.min(
-            Math.max(booking.slotIndex ?? autoSlot, 0),
-            group.capacity - 1,
-          );
+          const slot = columnOf(booking.roleId, group).get(booking.id) ?? 0;
           const rowStart = Math.max(2, rowForTime(booking.startsAt) + 2);
           const rowEnd = Math.max(rowStart + 1, rowForTime(booking.endsAt) + 2);
           return (
@@ -381,49 +389,50 @@ export function ShiftPlanGrid({
   );
 }
 
-function RoleDropZone({
+function SlotDropZone({
   day,
   group,
   shiftId,
-  rows,
-  highlightRows,
+  row,
+  slot,
+  valid,
 }: {
   day: PlanDay;
   group: RoleColumnGroup;
   shiftId: string;
-  /** Zeilenbereich dieser Schicht — die Drop-Zone deckt nur ihn ab (#620). */
-  rows: { rowStart: number; rowEnd: number };
-  /** Nur dieser Zeilenbereich wird beim Drüberziehen hervorgehoben —
-   * fehlt er (kein passender Drag oder keine Überschneidung), bleibt die
-   * Spalte beim Hovern unmarkiert statt komplett einheitlich zu leuchten. */
-  highlightRows: { rowStart: number; rowEnd: number } | null;
+  /** Grid-Zeile dieses Zeitslots. */
+  row: number;
+  slot: { start: Date; end: Date };
+  /** `null` ohne passenden Drag; sonst, ob der Slot fuer den gezogenen Helfer
+   * gueltig ist (Verfuegbarkeit, keine Ueberschneidung, Platz frei). */
+  valid: boolean | null;
 }) {
   const { setNodeRef, isOver } = useDroppable({
-    id: `role::${day.id}::${group.roleId}::${shiftId}`,
+    id: `role::${day.id}::${group.roleId}::${shiftId}::${row}`,
     data: {
       type: "role-column",
       dayId: day.id,
       roleId: group.roleId,
       shiftId,
+      slotStartsAt: slot.start.toISOString(),
+      slotEndsAt: slot.end.toISOString(),
     } satisfies RoleDropData,
   });
+  const style = {
+    gridColumn: `${group.startColumn + 2} / span ${group.capacity}`,
+    gridRow: `${row} / ${row + 1}`,
+  };
 
   return (
     <>
-      <div
-        ref={setNodeRef}
-        style={{
-          gridColumn: `${group.startColumn + 2} / span ${group.capacity}`,
-          gridRow: `${rows.rowStart} / ${rows.rowEnd}`,
-        }}
-      />
-      {isOver && highlightRows && (
+      <div ref={setNodeRef} style={style} />
+      {isOver && valid !== null && (
         <div
-          className="bg-primary/15 pointer-events-none"
-          style={{
-            gridColumn: `${group.startColumn + 2} / span ${group.capacity}`,
-            gridRow: `${highlightRows.rowStart} / ${highlightRows.rowEnd}`,
-          }}
+          className={cn(
+            "pointer-events-none",
+            valid ? "bg-primary/20" : "bg-destructive/15",
+          )}
+          style={style}
         />
       )}
     </>
