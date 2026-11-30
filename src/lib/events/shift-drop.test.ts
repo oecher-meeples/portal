@@ -30,6 +30,7 @@ const booking = (
   isGuest: true,
   isFiller: false,
   displayName: helperId,
+  profilePictureUrl: null,
   startsAt: iso(from),
   endsAt: iso(to),
   confirmedAt: null,

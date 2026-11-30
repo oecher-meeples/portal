@@ -38,6 +38,8 @@ export type PlanBooking = {
    * ganze Verfügbarkeit, blockiert aber nichts und hat keinen Grid-Block. */
   isFiller: boolean;
   displayName: string;
+  /** Für Admins sichtbares Profilbild eines Meeples (nie bei Gästen). */
+  profilePictureUrl: string | null;
   startsAt: string;
   endsAt: string;
   /** null solange das zugewiesene Meeple die Zuweisung nicht selbst

@@ -3,6 +3,7 @@ import { listEventUnitTree } from "@/lib/ludothek/event-unit-tree";
 import { getShiftSizeMinutes } from "@/lib/events/shift-size";
 import { notFound } from "next/navigation";
 import { getEventTestState } from "@/lib/events/event-test-server";
+import { resolveVisibleProfilePictureUrl } from "@/lib/members/profile-picture-visibility";
 import { prisma } from "@/lib/utils/prisma";
 import { requireAdminPermission } from "@/lib/auth/session";
 import {
@@ -90,7 +91,13 @@ export default async function AdminEventDetailPage({
                 startsAt: true,
                 endsAt: true,
                 slotIndex: true,
-                meeple: { select: { displayName: true } },
+                meeple: {
+                  select: {
+                    displayName: true,
+                    profilePictureUrl: true,
+                    profilePictureVisibility: true,
+                  },
+                },
                 guest: { select: { name: true } },
               },
             },
@@ -158,6 +165,11 @@ export default async function AdminEventDetailPage({
           booking,
           booking.meeple?.displayName ?? booking.guest?.name ?? "",
         ),
+        profilePictureUrl: booking.meeple
+          ? resolveVisibleProfilePictureUrl(booking.meeple, {
+              kind: "meeple",
+            })
+          : null,
         startsAt: booking.startsAt.toISOString(),
         endsAt: booking.endsAt.toISOString(),
         confirmedAt: booking.confirmedAt?.toISOString() ?? null,

@@ -9,12 +9,13 @@ import {
 import { isWithinAvailability } from "@/lib/events/booking-availability";
 import { formatTimePlain } from "@/lib/utils/format";
 import { helperColorClass } from "@/lib/events/helper-colors";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils/cn";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
 
 /** Höhe einer Schicht-Zeile im Schichtplan-Grid (#768) — Grid und Drag-
  * Rechnung teilen sich diesen Wert. */
-export const SHIFT_ROW_HEIGHT_PX = 56;
+export const SHIFT_ROW_HEIGHT_PX = 112;
 
 type ResizeEdge = "top" | "bottom" | "move";
 
@@ -270,7 +271,23 @@ export function AssignedBlock({
       {tooLong && (
         <TriangleAlert className="absolute right-0.5 bottom-0.5 size-3 text-amber-700" />
       )}
-      {booking.displayName}
+      {booking.profilePictureUrl ? (
+        // Meeple mit Bild (#824): Avatar zentriert, Name darunter. Bewusst
+        // kein MeepleAvatar — dessen Vergrößern-Klick kollidiert mit dem Drag.
+        <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+          <Avatar size="md">
+            <AvatarImage
+              src={booking.profilePictureUrl}
+              alt={booking.displayName}
+              draggable={false}
+            />
+            <AvatarFallback>{booking.displayName.slice(0, 1)}</AvatarFallback>
+          </Avatar>
+          <span>{booking.displayName}</span>
+        </div>
+      ) : (
+        booking.displayName
+      )}
       {focused && (
         <>
           <div
