@@ -25,7 +25,7 @@ const booking = (extra: Partial<PlanBooking> = {}): PlanBooking => ({
   ...extra,
 });
 
-function renderBlock(b: PlanBooking) {
+function renderBlock(b: PlanBooking, rowHeightPx = SHIFT_ROW_HEIGHT_PX) {
   const boundaries = [
     new Date("2026-12-05T09:00:00.000Z"),
     new Date("2026-12-05T11:00:00.000Z"),
@@ -39,6 +39,7 @@ function renderBlock(b: PlanBooking) {
       rowStart={2}
       rowEnd={3}
       maxRow={3}
+      rowHeightPx={rowHeightPx}
       boundaries={boundaries}
       onUnassign={vi.fn()}
       onResize={vi.fn()}
@@ -76,5 +77,13 @@ describe("AssignedBlock — Profilbild (#824)", () => {
       "Anna",
     );
     expect(container.querySelector("[data-slot='avatar']")).toBeNull();
+  });
+});
+
+describe("AssignedBlock — Skalierung (#834)", () => {
+  it("scales the name with the row height", () => {
+    const render1 = renderBlock(booking(), 224);
+    const block = render1.container.firstElementChild as HTMLElement;
+    expect(block.style.fontSize).toBe("20px");
   });
 });

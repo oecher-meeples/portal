@@ -21,6 +21,7 @@ import {
   type PoolMeeple,
   type PoolDragData,
 } from "@/components/feature/admin-events/helper-pool-bar";
+import { SHIFT_ROW_HEIGHT_PX } from "@/components/feature/admin-events/assigned-block";
 import { ShiftPlanGrid } from "@/components/feature/admin-events/shift-plan-grid";
 import type { RoleDropData } from "@/components/feature/admin-events/slot-drop-zone";
 import {
@@ -96,6 +97,8 @@ export function ShiftPlanEditor({
   });
   const [activeDrag, setActiveDrag] = useState<ActiveDrag>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Zeilenhöhe der Schichtplan-Tabelle, per Griff änderbar (#834). */
+  const [rowHeight, setRowHeight] = useState(SHIFT_ROW_HEIGHT_PX);
   /** Aus einer Zellen-Auswahl im Grid heraus programmatisch geöffneter
    * Schicht-anlegen-Dialog (Schnellanlage), vorausgefüllt mit Tag + Ziel-
    * Zeit der Auswahl. */
@@ -403,6 +406,8 @@ export function ShiftPlanEditor({
                 activeDrag={activeDrag}
                 pool={pool[day.id] ?? []}
                 helperLoad={helperLoad}
+                rowHeight={rowHeight}
+                onRowHeightChange={setRowHeight}
                 onBookHelper={(shift, slot, entry) =>
                   bookInSlot(shift, entry.helperId, entry.isGuest, slot)
                 }

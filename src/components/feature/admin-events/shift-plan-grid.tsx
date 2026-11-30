@@ -19,10 +19,11 @@ import {
   listBookableHelpers,
   planSlotDrop,
 } from "@/lib/events/shift-drop";
-import { computeShiftFillStatus } from "@/lib/events/shift-capacity";
+import { isRoleFullyCovered } from "@/lib/events/shift-role-coverage";
 import { formatTimePlain } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
+import { RowHeightHandle } from "@/components/feature/admin-events/row-height-handle";
 import type { HelperLoad } from "@/lib/events/helper-overview";
 import {
   SlotDropZone,
@@ -40,34 +41,6 @@ import {
   SHIFT_ROW_HEIGHT_PX,
 } from "@/components/feature/admin-events/assigned-block";
 
-/** "Voll geplant" (#162, #677): every Shift row for this role on this day
- * must be full per the shared fill status (count reached and gap-free) — a
- * role with several target windows only counts once all of them are staffed. */
-function isRoleFullyCovered(
-  group: RoleColumnGroup,
-  shifts: PlanShift[],
-  bookings: PlanBooking[],
-): boolean {
-  const roleShifts = shifts.filter((shift) => shift.roleId === group.roleId);
-  if (roleShifts.length === 0) return false;
-  return roleShifts.every(
-    (shift) =>
-      computeShiftFillStatus(
-        {
-          capacity: shift.capacity,
-          targetStartsAt: new Date(shift.targetStartsAt),
-          targetEndsAt: new Date(shift.targetEndsAt),
-        },
-        bookings
-          .filter((booking) => booking.shiftId === shift.id)
-          .map((booking) => ({
-            startsAt: new Date(booking.startsAt),
-            endsAt: new Date(booking.endsAt),
-          })),
-      ).isFull,
-  );
-}
-
 export function ShiftPlanGrid({
   day,
   shifts,
@@ -81,6 +54,8 @@ export function ShiftPlanGrid({
   pool,
   helperLoad,
   onBookHelper,
+  rowHeight,
+  onRowHeightChange,
 }: {
   day: PlanDay;
   shifts: PlanShift[];
@@ -112,6 +87,9 @@ export function ShiftPlanGrid({
   pool: PoolMeeple[];
   /** Auslastung je Helfer für die Punkte im Menü (#832). */
   helperLoad: HelperLoad;
+  /** Zeilenhöhe in px, per Griff am unteren Rand veränderbar (#834). */
+  rowHeight: number;
+  onRowHeightChange: (rowHeight: number) => void;
   /** Bucht einen Helfer aus dem Rechtsklick-Menü in den Slot ein. */
   onBookHelper: (
     shift: PlanShift,
@@ -191,236 +169,255 @@ export function ShiftPlanGrid({
   const rowForTime = (iso: string) => boundaryIndex(boundaries, new Date(iso));
 
   return (
-    <div className="max-h-[80vh] overflow-auto rounded-lg border">
+    <div>
       <div
-        className="grid"
+        className="overflow-auto rounded-lg border"
+        // Unterhalb der Standardhöhe begrenzt; vergrößert wächst die Tabelle frei.
         style={{
-          gridTemplateColumns: `5rem repeat(${columnCount}, minmax(4rem, 1fr))`,
-          gridTemplateRows: `auto repeat(${timeSlots.length}, ${SHIFT_ROW_HEIGHT_PX}px)`,
+          maxHeight: rowHeight > SHIFT_ROW_HEIGHT_PX ? undefined : "80vh",
         }}
       >
         <div
-          className="bg-muted/50 sticky top-0 z-20 border-b"
-          style={{ gridRow: 1 }}
-        />
-        {columns.map((group) => {
-          const fullyCovered = isRoleFullyCovered(group, shifts, bookings);
-          return (
-            <div
-              key={group.roleId}
-              title={
-                fullyCovered ? "Voll geplant — lückenlos abgedeckt" : undefined
-              }
-              className={`sticky top-0 z-20 border-b border-l px-2 py-1.5 text-center text-xs font-semibold ${
-                fullyCovered
-                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                  : "bg-muted/50"
-              }`}
-              style={{ gridColumn: `span ${group.capacity}`, gridRow: 1 }}
-            >
-              {group.roleName}
-            </div>
-          );
-        })}
-
-        {timeSlots.map((slot, rowIndex) => {
-          const selected =
-            drag !== null &&
-            rowIndex >= Math.min(drag.anchor, drag.current) &&
-            rowIndex <= Math.max(drag.anchor, drag.current);
-          return (
-            <div key={slot.toISOString()} className="contents">
-              <div
-                className={cn(
-                  "text-muted-foreground border-b px-2 py-1 text-right font-mono text-xs select-none",
-                  "hover:bg-primary/10 cursor-pointer",
-                  selected && "bg-primary/15",
-                )}
-                style={{ gridRow: rowIndex + 2 }}
-                onMouseDown={() => {
-                  setDrag({ anchor: rowIndex, current: rowIndex });
-                  setIsDragging(true);
-                }}
-                onMouseEnter={() => {
-                  if (!isDragging) return;
-                  setDrag((current) =>
-                    current ? { ...current, current: rowIndex } : current,
-                  );
-                }}
-              >
-                {formatTimePlain(slot.toISOString())}
-                <br />
-                <span className="opacity-60">
-                  {formatTimePlain(boundaries[rowIndex + 1].toISOString())}
-                </span>
-              </div>
-              {columns.flatMap((group) => {
-                // Mitte der Schicht statt ihres Beginns: ein Zielfenster, das
-                // nur eine halbe Schicht abdeckt, färbt sie sonst nicht ein.
-                const staffable = isSlotStaffable(
-                  new Date(
-                    (slot.getTime() + boundaries[rowIndex + 1].getTime()) / 2,
-                  ),
-                  targetRangesByRole.get(group.roleId) ?? [],
-                );
-                return Array.from({ length: group.capacity }, (_, index) => (
-                  <div
-                    key={`${group.roleId}-${index}`}
-                    className={cn(
-                      "border-b border-l",
-                      !staffable && "bg-muted/40",
-                    )}
-                    style={{
-                      gridColumn: group.startColumn + 2 + index,
-                      gridRow: rowIndex + 2,
-                    }}
-                  />
-                ));
-              })}
-            </div>
-          );
-        })}
-
-        {shifts.map((shift) => {
-          const group = columns.find((g) => g.roleId === shift.roleId);
-          if (!group) return null;
-          const shiftRows = shiftGridRows(
-            {
-              targetStartsAt: new Date(shift.targetStartsAt),
-              targetEndsAt: new Date(shift.targetEndsAt),
-            },
-            boundaries,
-          );
-          // Eine Drop-Zone je Zeitslot (#816): der Slot unter dem Zeiger
-          // bestimmt die Buchungszeit.
-          return Array.from(
-            { length: shiftRows.rowEnd - shiftRows.rowStart },
-            (_, offset) => {
-              const row = shiftRows.rowStart + offset;
-              const slot = {
-                start: boundaries[row - 2],
-                end: boundaries[row - 1],
-              };
-              const plan =
-                activeDrag && activeDrag.roleId === group.roleId
-                  ? planSlotDrop({
-                      slot,
-                      shift,
-                      shifts,
-                      bookings,
-                      helperId: activeDrag.helperId,
-                      availability: {
-                        start: new Date(activeDrag.startsAt),
-                        end: new Date(activeDrag.endsAt),
-                      },
-                    })
-                  : null;
-              return (
-                <SlotDropZone
-                  key={`drop-${shift.id}-${row}`}
-                  day={day}
-                  group={group}
-                  shiftId={shift.id}
-                  row={row}
-                  slot={slot}
-                  valid={plan === null ? null : !("error" in plan)}
-                  onContextMenu={(x, y) => setSlotMenu({ x, y, shift, slot })}
-                />
-              );
-            },
-          );
-        })}
-
-        {bookings.map((booking) => {
-          const group = columns.find((g) => g.roleId === booking.roleId);
-          if (!group) return null;
-          const slot = columnOf(booking.roleId, group).get(booking.id) ?? 0;
-          const rowStart = Math.max(2, rowForTime(booking.startsAt) + 2);
-          const rowEnd = Math.max(rowStart + 1, rowForTime(booking.endsAt) + 2);
-          return (
-            <AssignedBlock
-              key={booking.id}
-              booking={booking}
-              gridColumn={group.startColumn + 2 + slot}
-              columnStart={group.startColumn + 2}
-              columnCount={group.capacity}
-              rowStart={rowStart}
-              rowEnd={rowEnd}
-              maxRow={boundaries.length + 1}
-              boundaries={boundaries}
-              onUnassign={onUnassign}
-              onResize={onResize}
-              onMove={onMove}
-            />
-          );
-        })}
-
-        {drag &&
-          !isDragging &&
-          (() => {
-            const { startsAt, endsAt } = resolveSelectedTimeRange(
-              boundaries,
-              drag.anchor,
-              drag.current,
-            );
+          className="grid"
+          style={{
+            gridTemplateColumns: `5rem repeat(${columnCount}, minmax(4rem, 1fr))`,
+            gridTemplateRows: `auto repeat(${timeSlots.length}, ${rowHeight}px)`,
+          }}
+        >
+          <div
+            className="bg-muted/50 sticky top-0 z-20 border-b"
+            style={{ gridRow: 1 }}
+          />
+          {columns.map((group) => {
+            const fullyCovered = isRoleFullyCovered(group, shifts, bookings);
             return (
               <div
-                className="bg-popover text-popover-foreground z-10 flex items-center gap-2 self-start justify-self-start rounded-md border px-3 py-1.5 text-xs shadow-md"
-                style={{
-                  gridColumn: "1 / -1",
-                  gridRow: Math.min(drag.anchor, drag.current) + 2,
-                }}
+                key={group.roleId}
+                title={
+                  fullyCovered
+                    ? "Voll geplant — lückenlos abgedeckt"
+                    : undefined
+                }
+                className={`sticky top-0 z-20 border-b border-l px-2 py-1.5 text-center text-xs font-semibold ${
+                  fullyCovered
+                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
+                    : "bg-muted/50"
+                }`}
+                style={{ gridColumn: `span ${group.capacity}`, gridRow: 1 }}
               >
-                <span>
-                  Schicht für {formatTimePlain(startsAt.toISOString())}–
-                  {formatTimePlain(endsAt.toISOString())} anlegen?
-                </span>
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    onSelectRange(startsAt, endsAt);
-                    setDrag(null);
-                  }}
-                >
-                  Anlegen
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label="Auswahl verwerfen"
-                  onClick={() => setDrag(null)}
-                >
-                  <X className="size-3.5" />
-                </Button>
+                {group.roleName}
               </div>
             );
-          })()}
-      </div>
-      {slotMenu && (
-        <SlotContextMenu
-          x={slotMenu.x}
-          y={slotMenu.y}
-          slotLabel={`${formatTimePlain(slotMenu.slot.start.toISOString())} – ${formatTimePlain(slotMenu.slot.end.toISOString())}`}
-          options={listBookableHelpers({
-            slot: slotMenu.slot,
-            shift: slotMenu.shift,
-            shifts,
-            bookings,
-            pool,
           })}
-          helperLoad={helperLoad}
-          onBook={(option) => {
-            const entry = pool.find(
-              (candidate) =>
-                candidate.helperId === option.helperId &&
-                candidate.roleId === slotMenu.shift.roleId,
+
+          {timeSlots.map((slot, rowIndex) => {
+            const selected =
+              drag !== null &&
+              rowIndex >= Math.min(drag.anchor, drag.current) &&
+              rowIndex <= Math.max(drag.anchor, drag.current);
+            return (
+              <div key={slot.toISOString()} className="contents">
+                <div
+                  className={cn(
+                    "text-muted-foreground border-b px-2 py-1 text-right font-mono text-xs select-none",
+                    "hover:bg-primary/10 cursor-pointer",
+                    selected && "bg-primary/15",
+                  )}
+                  style={{ gridRow: rowIndex + 2 }}
+                  onMouseDown={() => {
+                    setDrag({ anchor: rowIndex, current: rowIndex });
+                    setIsDragging(true);
+                  }}
+                  onMouseEnter={() => {
+                    if (!isDragging) return;
+                    setDrag((current) =>
+                      current ? { ...current, current: rowIndex } : current,
+                    );
+                  }}
+                >
+                  {formatTimePlain(slot.toISOString())}
+                  <br />
+                  <span className="opacity-60">
+                    {formatTimePlain(boundaries[rowIndex + 1].toISOString())}
+                  </span>
+                </div>
+                {columns.flatMap((group) => {
+                  // Mitte der Schicht statt ihres Beginns: ein Zielfenster, das
+                  // nur eine halbe Schicht abdeckt, färbt sie sonst nicht ein.
+                  const staffable = isSlotStaffable(
+                    new Date(
+                      (slot.getTime() + boundaries[rowIndex + 1].getTime()) / 2,
+                    ),
+                    targetRangesByRole.get(group.roleId) ?? [],
+                  );
+                  return Array.from({ length: group.capacity }, (_, index) => (
+                    <div
+                      key={`${group.roleId}-${index}`}
+                      className={cn(
+                        "border-b border-l",
+                        !staffable && "bg-muted/40",
+                      )}
+                      style={{
+                        gridColumn: group.startColumn + 2 + index,
+                        gridRow: rowIndex + 2,
+                      }}
+                    />
+                  ));
+                })}
+              </div>
             );
-            if (entry) onBookHelper(slotMenu.shift, slotMenu.slot, entry);
-          }}
-          onClose={() => setSlotMenu(null)}
-        />
-      )}
+          })}
+
+          {shifts.map((shift) => {
+            const group = columns.find((g) => g.roleId === shift.roleId);
+            if (!group) return null;
+            const shiftRows = shiftGridRows(
+              {
+                targetStartsAt: new Date(shift.targetStartsAt),
+                targetEndsAt: new Date(shift.targetEndsAt),
+              },
+              boundaries,
+            );
+            // Eine Drop-Zone je Zeitslot (#816): der Slot unter dem Zeiger
+            // bestimmt die Buchungszeit.
+            return Array.from(
+              { length: shiftRows.rowEnd - shiftRows.rowStart },
+              (_, offset) => {
+                const row = shiftRows.rowStart + offset;
+                const slot = {
+                  start: boundaries[row - 2],
+                  end: boundaries[row - 1],
+                };
+                const plan =
+                  activeDrag && activeDrag.roleId === group.roleId
+                    ? planSlotDrop({
+                        slot,
+                        shift,
+                        shifts,
+                        bookings,
+                        helperId: activeDrag.helperId,
+                        availability: {
+                          start: new Date(activeDrag.startsAt),
+                          end: new Date(activeDrag.endsAt),
+                        },
+                      })
+                    : null;
+                return (
+                  <SlotDropZone
+                    key={`drop-${shift.id}-${row}`}
+                    day={day}
+                    group={group}
+                    shiftId={shift.id}
+                    row={row}
+                    slot={slot}
+                    valid={plan === null ? null : !("error" in plan)}
+                    onContextMenu={(x, y) => setSlotMenu({ x, y, shift, slot })}
+                  />
+                );
+              },
+            );
+          })}
+
+          {bookings.map((booking) => {
+            const group = columns.find((g) => g.roleId === booking.roleId);
+            if (!group) return null;
+            const slot = columnOf(booking.roleId, group).get(booking.id) ?? 0;
+            const rowStart = Math.max(2, rowForTime(booking.startsAt) + 2);
+            const rowEnd = Math.max(
+              rowStart + 1,
+              rowForTime(booking.endsAt) + 2,
+            );
+            return (
+              <AssignedBlock
+                key={booking.id}
+                booking={booking}
+                gridColumn={group.startColumn + 2 + slot}
+                columnStart={group.startColumn + 2}
+                columnCount={group.capacity}
+                rowStart={rowStart}
+                rowEnd={rowEnd}
+                maxRow={boundaries.length + 1}
+                rowHeightPx={rowHeight}
+                boundaries={boundaries}
+                onUnassign={onUnassign}
+                onResize={onResize}
+                onMove={onMove}
+              />
+            );
+          })}
+
+          {drag &&
+            !isDragging &&
+            (() => {
+              const { startsAt, endsAt } = resolveSelectedTimeRange(
+                boundaries,
+                drag.anchor,
+                drag.current,
+              );
+              return (
+                <div
+                  className="bg-popover text-popover-foreground z-10 flex items-center gap-2 self-start justify-self-start rounded-md border px-3 py-1.5 text-xs shadow-md"
+                  style={{
+                    gridColumn: "1 / -1",
+                    gridRow: Math.min(drag.anchor, drag.current) + 2,
+                  }}
+                >
+                  <span>
+                    Schicht für {formatTimePlain(startsAt.toISOString())}–
+                    {formatTimePlain(endsAt.toISOString())} anlegen?
+                  </span>
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      onSelectRange(startsAt, endsAt);
+                      setDrag(null);
+                    }}
+                  >
+                    Anlegen
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Auswahl verwerfen"
+                    onClick={() => setDrag(null)}
+                  >
+                    <X className="size-3.5" />
+                  </Button>
+                </div>
+              );
+            })()}
+        </div>
+        {slotMenu && (
+          <SlotContextMenu
+            x={slotMenu.x}
+            y={slotMenu.y}
+            slotLabel={`${formatTimePlain(slotMenu.slot.start.toISOString())} – ${formatTimePlain(slotMenu.slot.end.toISOString())}`}
+            options={listBookableHelpers({
+              slot: slotMenu.slot,
+              shift: slotMenu.shift,
+              shifts,
+              bookings,
+              pool,
+            })}
+            helperLoad={helperLoad}
+            onBook={(option) => {
+              const entry = pool.find(
+                (candidate) =>
+                  candidate.helperId === option.helperId &&
+                  candidate.roleId === slotMenu.shift.roleId,
+              );
+              if (entry) onBookHelper(slotMenu.shift, slotMenu.slot, entry);
+            }}
+            onClose={() => setSlotMenu(null)}
+          />
+        )}
+      </div>
+      <RowHeightHandle
+        rowHeight={rowHeight}
+        rowCount={timeSlots.length}
+        onChange={onRowHeightChange}
+      />
     </div>
   );
 }
