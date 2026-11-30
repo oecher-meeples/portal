@@ -3,6 +3,10 @@ import { getAllContent, getUpcomingEvents } from "@/lib/content/content";
 import type { ContentItem } from "@/lib/content/content-types";
 import { findCalendarUpcomingEvents } from "@/lib/events/upcoming";
 import { formatDateRange } from "@/lib/utils/format";
+import {
+  icsDescriptionToMarkdown,
+  markdownToExcerpt,
+} from "@/lib/content/ics-description";
 import { isEventVisible } from "@/lib/events/visibility";
 
 const REVALIDATE_SECONDS = 15 * 60;
@@ -89,15 +93,18 @@ export function parseCalendarEvents(
     .filter((event) => event.start >= now)
     .sort((a, b) => a.start.getTime() - b.start.getTime())
     .slice(0, limit)
-    .map((event) => ({
-      slug: `kalender-${event.uid}`,
-      type: "termin" as const,
-      title: toText(event.summary) ?? "Termin",
-      excerpt: toText(event.description) ?? "",
-      body: toText(event.description) ?? "",
-      date: formatEventDate(event),
-      location: toText(event.location),
-    }));
+    .map((event) => {
+      const body = icsDescriptionToMarkdown(toText(event.description) ?? "");
+      return {
+        slug: `kalender-${event.uid}`,
+        type: "termin" as const,
+        title: toText(event.summary) ?? "Termin",
+        excerpt: markdownToExcerpt(body),
+        body,
+        date: formatEventDate(event),
+        location: toText(event.location),
+      };
+    });
 }
 
 /** Never throws — a feed outage must not break whichever calendar rendered

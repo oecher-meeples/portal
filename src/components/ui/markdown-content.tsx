@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils/cn";
  * sichtbares Styling für alle Standard-Elemente. Ein Ort statt Duplikaten in
  * post-detail-view.tsx / post-form.tsx / content-timeline-entry.tsx (#319). */
 const MARKDOWN_CLASSES = cn(
-  "flex flex-col gap-4 text-base leading-relaxed",
+  "flex flex-col gap-4 text-base leading-relaxed wrap-break-word",
   "[&_a]:link-brand",
   "[&_strong]:font-semibold",
   "[&_h1]:font-serif [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight",
