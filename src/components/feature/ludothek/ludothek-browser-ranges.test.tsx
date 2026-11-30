@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { stubIntersectionObserver } from "@/lib/__mocks__/intersection-observer";
 
@@ -32,7 +32,16 @@ const { LudothekBrowser } = await import("./ludothek-browser");
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  localStorage.clear();
 });
+
+// #578: Erstveröffentlichung ist standardmäßig ausgeblendet — hier eingeblendet.
+function showYearFilter() {
+  localStorage.setItem(
+    "ludothek-visible-filters",
+    JSON.stringify(["players", "duration", "year", "rating"]),
+  );
+}
 
 function baseProps() {
   return {
@@ -46,6 +55,8 @@ function baseProps() {
 }
 
 describe("LudothekBrowser — Erstveröffentlichung von/bis (#205, Slider seit #214-Folge)", () => {
+  beforeEach(showYearFilter);
+
   it("commits a jahrVon change to the router immediately (native range 'change' = commit)", () => {
     render(<LudothekBrowser {...baseProps()} internal={false} />);
 

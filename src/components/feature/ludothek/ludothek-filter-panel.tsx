@@ -6,6 +6,10 @@ import { FilterPill } from "@/components/ui/filter-pill";
 import { MeepleCombobox } from "@/components/entities/meeple-combobox";
 import { LudothekMultiSelectFilter } from "@/components/feature/ludothek/ludothek-multi-select-filter";
 import { LudothekContributorFilter } from "@/components/feature/ludothek/ludothek-contributor-filter";
+import {
+  LudothekFilterConfigButton,
+  useVisibleLudothekFilters,
+} from "@/components/feature/ludothek/ludothek-filter-config";
 import { LudothekFilterSliders } from "@/components/feature/ludothek/ludothek-filter-sliders";
 import type { LudothekFilters } from "@/lib/ludothek/browser";
 import type { GameZustand } from "@/lib/ludothek/holdings";
@@ -55,12 +59,29 @@ export function LudothekFilterPanel({
   showExplainerFilter?: boolean;
 }) {
   const router = useRouter();
+  const { visible, selected, setSelected } = useVisibleLudothekFilters(
+    filters,
+    internal,
+  );
+
+  const hasContributorFilters = (
+    ["publisher", "author", "illustrator", "mechanics", "categories"] as const
+  ).some((id) => visible.has(id));
 
   return (
     <details className="group">
       <summary className="text-muted-foreground hover:text-foreground flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium select-none">
         <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
         Filter
+        <span className="ml-auto">
+          <LudothekFilterConfigButton
+            filters={filters}
+            internal={internal}
+            visible={visible}
+            selected={selected}
+            setSelected={setSelected}
+          />
+        </span>
       </summary>
 
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-3">
@@ -68,111 +89,124 @@ export function LudothekFilterPanel({
           href={href}
           filters={filters}
           maxDurationBound={maxDurationBound}
+          visible={visible}
         />
 
-        <div className="flex w-full flex-wrap gap-x-5 gap-y-3 border-t pt-4">
-          <LudothekContributorFilter
-            id="verlag-filter"
-            label="Verlag"
-            placeholder="z. B. Feuerland Spiele"
-            value={filters.publisher}
-            onCommit={(publisher) =>
-              router.replace(href({ verlag: publisher || undefined }))
-            }
-          />
-          <LudothekContributorFilter
-            id="autor-filter"
-            label="Autor"
-            placeholder="z. B. Uwe Rosenberg"
-            value={filters.author}
-            onCommit={(author) =>
-              router.replace(href({ autor: author || undefined }))
-            }
-          />
-          <LudothekContributorFilter
-            id="illustrator-filter"
-            label="Illustrator"
-            placeholder="z. B. Klemens Franz"
-            value={filters.illustrator}
-            onCommit={(illustrator) =>
-              router.replace(href({ illustrator: illustrator || undefined }))
-            }
-          />
-          {mechanicsOptions.length > 0 && (
-            <div className="flex min-w-56 flex-1 flex-col gap-1.5">
-              <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                Mechanik
-              </span>
-              <LudothekMultiSelectFilter
-                id="mechanik-filter"
-                paramKey="mechanik"
-                basePath={basePath}
-                rawSearchParams={rawSearchParams}
-                options={mechanicsOptions}
-                selected={filters.mechanics ?? []}
-                placeholder="Mechanik suchen …"
-                emptyLabel="Keine passende Mechanik"
+        {hasContributorFilters && (
+          <div className="flex w-full flex-wrap gap-x-5 gap-y-3 border-t pt-4">
+            {visible.has("publisher") && (
+              <LudothekContributorFilter
+                id="verlag-filter"
+                label="Verlag"
+                placeholder="z. B. Feuerland Spiele"
+                value={filters.publisher}
+                onCommit={(publisher) =>
+                  router.replace(href({ verlag: publisher || undefined }))
+                }
               />
-            </div>
-          )}
+            )}
+            {visible.has("author") && (
+              <LudothekContributorFilter
+                id="autor-filter"
+                label="Autor"
+                placeholder="z. B. Uwe Rosenberg"
+                value={filters.author}
+                onCommit={(author) =>
+                  router.replace(href({ autor: author || undefined }))
+                }
+              />
+            )}
+            {visible.has("illustrator") && (
+              <LudothekContributorFilter
+                id="illustrator-filter"
+                label="Illustrator"
+                placeholder="z. B. Klemens Franz"
+                value={filters.illustrator}
+                onCommit={(illustrator) =>
+                  router.replace(
+                    href({ illustrator: illustrator || undefined }),
+                  )
+                }
+              />
+            )}
+            {visible.has("mechanics") && mechanicsOptions.length > 0 && (
+              <div className="flex min-w-56 flex-1 flex-col gap-1.5">
+                <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                  Mechanik
+                </span>
+                <LudothekMultiSelectFilter
+                  id="mechanik-filter"
+                  paramKey="mechanik"
+                  basePath={basePath}
+                  rawSearchParams={rawSearchParams}
+                  options={mechanicsOptions}
+                  selected={filters.mechanics ?? []}
+                  placeholder="Mechanik suchen …"
+                  emptyLabel="Keine passende Mechanik"
+                />
+              </div>
+            )}
 
-          {categoriesOptions.length > 0 && (
-            <div className="flex min-w-56 flex-1 flex-col gap-1.5">
-              <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-                Kategorie
-              </span>
-              <LudothekMultiSelectFilter
-                id="kategorie-filter"
-                paramKey="kategorie"
-                basePath={basePath}
-                rawSearchParams={rawSearchParams}
-                options={categoriesOptions}
-                selected={filters.categories ?? []}
-                placeholder="Kategorie suchen …"
-                emptyLabel="Keine passende Kategorie"
-              />
-            </div>
-          )}
-        </div>
+            {visible.has("categories") && categoriesOptions.length > 0 && (
+              <div className="flex min-w-56 flex-1 flex-col gap-1.5">
+                <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+                  Kategorie
+                </span>
+                <LudothekMultiSelectFilter
+                  id="kategorie-filter"
+                  paramKey="kategorie"
+                  basePath={basePath}
+                  rawSearchParams={rawSearchParams}
+                  options={categoriesOptions}
+                  selected={filters.categories ?? []}
+                  placeholder="Kategorie suchen …"
+                  emptyLabel="Keine passende Kategorie"
+                />
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Unabhängige Ein/Aus-Filter (Checkbox-artig, beliebig kombinierbar)
             in einer gemeinsamen Gruppe statt verstreuter Einzelzeilen —
             klare Abgrenzung zu "Zustand" darunter, das eine Einzelauswahl
             ist. */}
-        <div className="flex w-full flex-col gap-2 border-t pt-4">
-          <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
-            Weitere Filter
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterPill
-              label="Erweiterungen ausblenden"
-              href={href({
-                ohneErweiterungen: filters.hideExpansions ? undefined : "1",
-              })}
-              active={Boolean(filters.hideExpansions)}
-            />
-            {showExplainerFilter && (
+        {visible.has("more") && (
+          <div className="flex w-full flex-col gap-2 border-t pt-4">
+            <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
+              Weitere Filter
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
               <FilterPill
-                label="Erklärbär vorhanden"
+                label="Erweiterungen ausblenden"
                 href={href({
-                  erklaerbaer: filters.hasExplainer ? undefined : "1",
+                  ohneErweiterungen: filters.hideExpansions ? undefined : "1",
                 })}
-                active={Boolean(filters.hasExplainer)}
+                active={Boolean(filters.hideExpansions)}
               />
-            )}
-            {internal && (
-              <FilterPill
-                label="Zeige nur Spielergesuche"
-                href={href({
-                  nurGesuche: filters.onlyWithOpenLfg ? undefined : "1",
-                })}
-                active={Boolean(filters.onlyWithOpenLfg)}
-              />
-            )}
+              {showExplainerFilter && (
+                <FilterPill
+                  label="Erklärbär vorhanden"
+                  href={href({
+                    erklaerbaer: filters.hasExplainer ? undefined : "1",
+                  })}
+                  active={Boolean(filters.hasExplainer)}
+                />
+              )}
+              {internal && (
+                <FilterPill
+                  label="Zeige nur Spielergesuche"
+                  href={href({
+                    nurGesuche: filters.onlyWithOpenLfg ? undefined : "1",
+                  })}
+                  active={Boolean(filters.onlyWithOpenLfg)}
+                />
+              )}
+            </div>
           </div>
-        </div>
+        )}
 
-        {internal && (
+        {internal && visible.has("zustand") && (
           <>
             <div className="flex w-full flex-col gap-2 border-t pt-4">
               <span className="text-muted-foreground text-xs font-semibold tracking-wider uppercase">
