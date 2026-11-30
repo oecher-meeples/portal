@@ -1,7 +1,11 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { LudothekSortControl } from "./ludothek-sort";
+import {
+  LudothekSortControl,
+  rememberSort,
+  useRestoreStoredSort,
+} from "./ludothek-sort";
 
 function mockViewport(narrow: boolean) {
   window.matchMedia = vi.fn().mockImplementation((query: string) => ({
@@ -19,11 +23,12 @@ afterEach(() => {
 });
 
 describe("LudothekSortControl", () => {
-  it("shows five buttons on a wide viewport and reports clicks", () => {
+  it("shows six buttons on a wide viewport and reports clicks", () => {
     const onSelect = vi.fn();
     render(<LudothekSortControl sort={undefined} onSelect={onSelect} />);
 
     for (const label of [
+      "A–Z",
       "Neu",
       "Beliebt",
       "Hot",
@@ -60,5 +65,40 @@ describe("LudothekSortControl", () => {
       await screen.findByRole("button", { name: "Sortieren" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Beliebt" })).toBeNull();
+  });
+});
+
+describe("gemerkte Sortierung (#809)", () => {
+  function Harness({
+    urlHasSort,
+    restore,
+  }: {
+    urlHasSort: boolean;
+    restore: (sort: unknown) => void;
+  }) {
+    useRestoreStoredSort(urlHasSort, restore);
+    return null;
+  }
+
+  afterEach(() => localStorage.clear());
+
+  it("restores a stored non-default sort when the URL has none", () => {
+    rememberSort({ key: "popular", dir: "asc" });
+    const restore = vi.fn();
+    render(<Harness urlHasSort={false} restore={restore} />);
+    expect(restore).toHaveBeenCalledWith({ key: "popular", dir: "asc" });
+  });
+
+  it("lets the URL win, ignores the default and invalid values", () => {
+    const restore = vi.fn();
+    rememberSort({ key: "popular", dir: "asc" });
+    render(<Harness urlHasSort restore={restore} />);
+    cleanup();
+    rememberSort({ key: "new", dir: "desc" });
+    render(<Harness urlHasSort={false} restore={restore} />);
+    cleanup();
+    localStorage.setItem("ludothek-sort", "kaputt");
+    render(<Harness urlHasSort={false} restore={restore} />);
+    expect(restore).not.toHaveBeenCalled();
   });
 });

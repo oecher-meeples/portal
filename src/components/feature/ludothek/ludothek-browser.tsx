@@ -15,8 +15,12 @@ import { SingleSlider } from "@/components/ui/range-slider";
 import { useLocalStorageState } from "@/components/ui/use-local-storage-state";
 import { useIsMobile } from "@/components/ui/use-media-query";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
-import { LudothekSortControl } from "@/components/feature/ludothek/ludothek-sort";
-import { nextSort } from "@/lib/ludothek/browser-sort";
+import {
+  LudothekSortControl,
+  rememberSort,
+  useRestoreStoredSort,
+} from "@/components/feature/ludothek/ludothek-sort";
+import { nextSort, sortUrlPatch } from "@/lib/ludothek/browser-sort";
 import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-board-game-dialog";
 import { buildHref } from "@/lib/utils/query-string";
 import { classifyScannedSearch } from "@/lib/short-id/short-id";
@@ -202,6 +206,9 @@ export function LudothekBrowser({
   const router = useRouter();
   const href = (patch: Record<string, string | string[] | undefined>) =>
     buildHref(basePath, rawSearchParams, patch);
+  useRestoreStoredSort(rawSearchParams.sort !== undefined, (stored) =>
+    router.replace(href(sortUrlPatch(stored))),
+  );
   // #585: Liste/Kompakt sind auf `< md` unbrauchbar — dort immer Raster.
   // `?ansicht=` bleibt dabei unangetastet und greift wieder ab `md`.
   const isMobile = useIsMobile();
@@ -322,12 +329,8 @@ export function LudothekBrowser({
             sort={filters.sort}
             onSelect={(key) => {
               const next = nextSort(filters.sort, key);
-              router.replace(
-                href({
-                  sort: next.key,
-                  dir: next.dir === "asc" ? "asc" : undefined,
-                }),
-              );
+              rememberSort(next);
+              router.replace(href(sortUrlPatch(next)));
             }}
           />
           {/* #446: nur Grid-Ansicht, nur Desktop — auf Mobile/Tablet

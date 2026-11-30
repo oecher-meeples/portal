@@ -9,7 +9,7 @@ import {
   findMaxDurationBound,
   listDistinctCategories,
   listDistinctMechanics,
-} from "@/lib/ludothek/browser";
+} from "@/lib/ludothek/browser-options";
 import {
   loadFilteredLudothekGames,
   resolveLudothekBrowseContext,
