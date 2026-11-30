@@ -66,15 +66,6 @@ describe("filterLudothekGames", () => {
     expect(filterLudothekGames(games, { search: "wing" })).toHaveLength(1);
   });
 
-  it("filters by maximum weight", () => {
-    const light = game({ weight: 1.5 });
-    const heavy = game({ weight: 4.2 });
-
-    expect(filterLudothekGames([light, heavy], { maxWeight: 2 })).toEqual([
-      light,
-    ]);
-  });
-
   it("filters by mechanic with a multi-select OR match", () => {
     const engineBuilding = game({ mechanics: ["Engine-Building"] });
     const tileLaying = game({ mechanics: ["Plättchenlegen"] });
@@ -241,14 +232,14 @@ describe("parseLudothekSearchParams", () => {
       parseLudothekSearchParams(
         {
           q: "arche",
-          gewicht: "3.5",
+          komplexitaetBis: "3.5",
           mechanik: ["Engine-Building", "Plättchenlegen"],
         },
         { internal: false },
       ),
     ).toEqual({
       search: "arche",
-      maxWeight: 3.5,
+      weightTo: 3.5,
       mechanics: ["Engine-Building", "Plättchenlegen"],
       hideExpansions: false,
       hasExplainer: false,
