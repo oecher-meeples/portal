@@ -1,6 +1,9 @@
 import { redirect } from "next/navigation";
 import { requireMember } from "@/lib/auth/session";
-import { hasEventPermission } from "@/lib/events/event-permission";
+import {
+  hasEventLoanAccess,
+  hasEventPermission,
+} from "@/lib/events/event-permission";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeading } from "@/components/ui/page-heading";
 import { EventBetriebView } from "@/components/feature/event-betrieb/event-betrieb-view";
@@ -14,6 +17,7 @@ import { loadEventMovement } from "@/lib/events/event-movement-target";
 import { listOfferedPrivateLoansForEvent } from "@/lib/ludothek/private-event-loans";
 import { listEventLoanTitleOptions } from "@/lib/events/event-loans-lookup";
 import { isEventRunning } from "@/lib/events/upcoming";
+import { listRunningClubGamesEvents } from "@/lib/events/event-rights";
 import {
   listRecentEvents,
   resolveSelectedEvent,
@@ -36,19 +40,21 @@ export default async function EventBetriebPage({
   const params = await searchParams;
   const { user, meeple } = await requireMember();
   const who = { userId: user.id, meepleId: meeple.id };
-  const [canGames, canStats] = await Promise.all([
+  const [canGames, canLoans, canStats] = await Promise.all([
     hasEventPermission(who, "event:games"),
+    hasEventLoanAccess(who),
     hasEventPermission(who, "event:stats"),
   ]);
-  const tabs = visibleEventBetriebTabs({ canGames, canStats });
+  // #840: nur `event:operate` → Verleih/Private/Info, ohne „Spiele bewegen“.
+  const tabs = visibleEventBetriebTabs({ canGames: canLoans, canStats });
   const tab = resolveEventBetriebTab(params.tab, tabs);
   if (!tab) redirect("/403");
 
   const isAdmin = await hasPermission(user.id, "admin:access");
   const testEventId = isAdmin ? await readEventTestEventId() : null;
-  const events = await listRecentEvents(undefined, {
-    includeDrafts: testEventId !== null,
-  });
+  const events = canGames
+    ? await listRecentEvents(undefined, { includeDrafts: testEventId !== null })
+    : await listRunningClubGamesEvents();
   const event = resolveSelectedEvent(
     params.event ?? testEventId ?? undefined,
     events,
@@ -77,9 +83,11 @@ export default async function EventBetriebPage({
       <EventBetriebView tab={tab} tabs={tabs} eventId={event?.id}>
         {tab === "verleih" ? (
           <div className="flex flex-col gap-4">
-            <EventMovementPanel
-              movement={event ? await loadEventMovement(event.id) : null}
-            />
+            {canGames && (
+              <EventMovementPanel
+                movement={event ? await loadEventMovement(event.id) : null}
+              />
+            )}
             <EventLoanTab
               eventId={runningEventId}
               titleOptions={

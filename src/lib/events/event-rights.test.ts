@@ -12,6 +12,7 @@ const {
   hasEventRoleGrantedPermission,
   listEventRoleGrantedKeys,
   hasEventPermissionForMeeple,
+  hasEventOperateAccess,
 } = await import("./event-rights");
 
 const NOW = new Date("2027-05-10T22:00:00Z");
@@ -112,5 +113,35 @@ describe("hasEventPermissionForMeeple (#740)", () => {
     expect(await hasEventPermissionForMeeple("m1", "event:explainer")).toBe(
       false,
     );
+  });
+});
+
+describe("hasEventOperateAccess (#840)", () => {
+  it("grants with event:operate while a club-games event runs (whole event span)", async () => {
+    hasPermissionMock.mockResolvedValue(true);
+    prismaMock.event.findFirst.mockResolvedValue({ id: "e1" } as never);
+
+    expect(await hasEventOperateAccess("u1", "e1", NOW)).toBe(true);
+    expect(prismaMock.event.findFirst.mock.calls[0]![0]!.where).toEqual({
+      startsAt: { lte: NOW },
+      OR: [{ endsAt: null }, { endsAt: { gte: NOW } }],
+      hasClubGames: true,
+      visibility: { not: "DRAFT" },
+      id: "e1",
+    });
+  });
+
+  it("denies without the permission, without querying events", async () => {
+    hasPermissionMock.mockResolvedValue(false);
+
+    expect(await hasEventOperateAccess("u1", undefined, NOW)).toBe(false);
+    expect(prismaMock.event.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("denies when no club-games event is running", async () => {
+    hasPermissionMock.mockResolvedValue(true);
+    prismaMock.event.findFirst.mockResolvedValue(null);
+
+    expect(await hasEventOperateAccess("u1", undefined, NOW)).toBe(false);
   });
 });

@@ -20,6 +20,43 @@ function runningEventWhere(now: Date) {
   };
 }
 
+/** Laufende, veröffentlichte Events mit „Vereinsspiele dabei“ (#840) — bei `eventId` genau dieses. */
+function runningClubGamesEventWhere(now: Date, eventId?: string) {
+  return {
+    ...runningEventWhere(now),
+    hasClubGames: true,
+    visibility: { not: "DRAFT" as const },
+    ...(eventId ? { id: eventId } : {}),
+  };
+}
+
+export function listRunningClubGamesEvents(now: Date = new Date()) {
+  return prisma.event.findMany({
+    where: runningClubGamesEventWhere(now),
+    orderBy: { startsAt: "desc" },
+    select: { id: true, title: true, startsAt: true, endsAt: true },
+  });
+}
+
+/**
+ * `event:operate` (#840): jedes Mitglied mit dieser Permission darf den
+ * Verleih des Event-Betriebs bedienen, solange ein Event mit Vereinsspielen
+ * läuft (alle Eventtage, nicht nur Öffnungszeiten). Ersetzt nur
+ * `event:games`-Verleih-Aktionen, nie „Spiele bewegen“ oder Auswertung.
+ */
+export async function hasEventOperateAccess(
+  userId: string,
+  eventId?: string,
+  now: Date = new Date(),
+): Promise<boolean> {
+  if (!(await hasPermission(userId, "event:operate"))) return false;
+  const event = await prisma.event.findFirst({
+    where: runningClubGamesEventWhere(now, eventId),
+    select: { id: true },
+  });
+  return event !== null;
+}
+
 /** Hat das Meeple eine passende Buchung für ein gerade laufendes Event (bei `eventId`: genau dieses)? */
 export async function hasEventRoleGrantedPermission(
   meepleId: string,
