@@ -1,4 +1,6 @@
 import "server-only";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import sharp from "sharp";
 
 const SIZE = 96;
@@ -42,4 +44,24 @@ export async function loadRoundAvatars(
     }),
   );
   return result;
+}
+
+/**
+ * Vereinslogo ohne Skyline für die obere rechte Ecke der PDF-Exporte (#835):
+ * transparente Ränder abgeschnitten (der reservierte Platz soll nicht größer
+ * sein als das Bild) und auf eine für Druck ausreichende Größe verkleinert.
+ * Fehlt die Datei, gibt es kein Logo — der Export läuft trotzdem.
+ */
+export async function loadTrimmedLogo(): Promise<Uint8Array | undefined> {
+  try {
+    const file = await readFile(
+      path.join(
+        process.cwd(),
+        "public/icons/Logo-Oecher-Meeples-ohne-Skyline.png",
+      ),
+    );
+    return await sharp(file).trim().resize({ height: 240 }).png().toBuffer();
+  } catch {
+    return undefined;
+  }
 }

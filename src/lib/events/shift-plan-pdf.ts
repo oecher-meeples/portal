@@ -8,107 +8,33 @@ import {
   drawRoundedRect,
   fitFontSize,
   sanitize,
-  wrapText,
   type PdfTheme,
 } from "@/lib/events/shift-plan-pdf-helpers";
+import {
+  HEADER_HEIGHT,
+  ICON_SIZE,
+  LIST_FONT_SIZE,
+  LIST_LABEL_GAP,
+  LIST_LINE_HEIGHT,
+  dayLayout,
+  type Layout,
+  type LogoBox,
+} from "@/lib/events/shift-plan-pdf-layout";
 import type { ExportDay } from "@/lib/events/shift-plan-export";
 import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 
 const PAGE_WIDTH = 841.89; // A4 quer
 const PAGE_HEIGHT = 595.28;
 const TIME_COLUMN_WIDTH = 66;
-const TITLE_HEIGHT = 20;
-const HEADER_HEIGHT = 16;
 const DAY_GAP = 14;
-const LIST_LINE_HEIGHT = 11;
-const LIST_FONT_SIZE = 8;
-const LIST_LABEL_GAP = 8;
-const ICON_SIZE = 8;
 /** Höhe einer regulären Schicht (z. B. 2 h): wächst bis hierhin, wenn Platz ist. */
 const MAX_UNIT_HEIGHT = 44;
 const MIN_UNIT_HEIGHT = 4;
+/** Höhe des Logos oben rechts in pt. */
+const LOGO_HEIGHT = 34;
 const GREY = rgb(0.85, 0.85, 0.85);
 const BORDER = rgb(0.2, 0.2, 0.2);
 const LIGHT_BORDER = rgb(0.75, 0.75, 0.75);
-
-type ListEntry = { label: string; count: number; lines: string[] };
-
-type Layout = {
-  /** Feste Höhe ohne Zeilen: Titel, Kopf, Listen. */
-  fixed: number;
-  /** Zeilenhöhe relativ zur regulären Schicht (kürzere Schicht = niedriger). */
-  weights: number[];
-  entries: ListEntry[];
-  labelWidth: number;
-};
-
-function labelWidth(
-  entry: Pick<ListEntry, "label" | "count">,
-  font: PDFFont,
-  bold: PDFFont,
-  hasIcon: boolean,
-) {
-  const suffix = hasIcon ? `)` : " P.)";
-  return (
-    bold.widthOfTextAtSize(entry.label, LIST_FONT_SIZE) +
-    font.widthOfTextAtSize(
-      ` (${entry.count}${hasIcon ? " " : ""}`,
-      LIST_FONT_SIZE,
-    ) +
-    (hasIcon ? ICON_SIZE : 0) +
-    font.widthOfTextAtSize(suffix, LIST_FONT_SIZE)
-  );
-}
-
-function dayLayout(
-  day: ExportDay,
-  fonts: { font: PDFFont; bold: PDFFont },
-  contentWidth: number,
-  hasIcon: boolean,
-): Layout {
-  const labels = day.lists.map((list) => ({
-    label: sanitize(list.roleName),
-    count: list.count,
-  }));
-  // Namen stehen rechts neben der Rolle: eine gemeinsame Beschriftungsbreite,
-  // Zeilenumbrüche bleiben in der Namensspalte.
-  const widest = Math.max(
-    0,
-    ...labels.map((entry) =>
-      labelWidth(entry, fonts.font, fonts.bold, hasIcon),
-    ),
-  );
-  const nameWidth = contentWidth - widest - LIST_LABEL_GAP;
-  const entries = day.lists.map((list, index) => ({
-    ...labels[index],
-    lines: wrapText(
-      sanitize(list.names.join(", ")),
-      fonts.font,
-      LIST_FONT_SIZE,
-      nameWidth,
-    ),
-  }));
-  const listHeight = entries.reduce(
-    (sum, entry) =>
-      sum + Math.max(1, entry.lines.length) * LIST_LINE_HEIGHT + 3,
-    0,
-  );
-  const grid = day.columns.length > 0 ? HEADER_HEIGHT : 0;
-  return {
-    fixed: TITLE_HEIGHT + grid + (listHeight > 0 ? listHeight + 4 : 0),
-    weights:
-      day.columns.length > 0
-        ? day.timeSlots.map(
-            (start, row) =>
-              (day.timeSlotEnds[row].getTime() - start.getTime()) /
-              60_000 /
-              day.regularMinutes,
-          )
-        : [],
-    entries,
-    labelWidth: widest,
-  };
-}
 
 /** Alles, was beim Zeichnen eines Tages gebraucht wird. */
 type RenderContext = {
@@ -159,7 +85,7 @@ function drawDay(
     size: 12,
     font: bold,
   });
-  let y = top - TITLE_HEIGHT;
+  let y = top - layout.titleHeight;
 
   if (day.columns.length > 0) {
     const columnWidth = (contentWidth - TIME_COLUMN_WIDTH) / day.columnCount;
@@ -373,6 +299,9 @@ export async function renderShiftPlanPdf(
   days: ExportDay[],
   options: {
     meepleIconPng?: Uint8Array;
+    /** Vereinslogo oben rechts (beschnitten); der Platz ist reserviert, Text
+     * bricht davor um (#835). */
+    logoPng?: Uint8Array;
     /** Bunter Export (#825): Akzentfarben, Briefbogen-Balken, Profilbilder. */
     colorful?: {
       /** Runde Profilbilder als PNG je Meeple-ID. */
@@ -390,8 +319,23 @@ export async function renderShiftPlanPdf(
   const { left, width: contentWidth } = contentBox(theme);
   const available = PAGE_HEIGHT - theme.edges.top - theme.edges.bottom;
 
-  const layouts = days.map((day) =>
-    dayLayout(day, { font, bold }, contentWidth, icon !== null),
+  const logo = options.logoPng ? await pdf.embedPng(options.logoPng) : null;
+  const logoBox: LogoBox | null = logo
+    ? {
+        width: (LOGO_HEIGHT * logo.width) / logo.height,
+        height: LOGO_HEIGHT,
+      }
+    : null;
+
+  const layouts = days.map((day, index) =>
+    dayLayout(
+      day,
+      { font, bold },
+      contentWidth,
+      icon !== null,
+      // Nur der erste Tag liegt in der Logo-Ecke.
+      index === 0 ? logoBox : null,
+    ),
   );
   const fixed =
     layouts.reduce((sum, layout) => sum + layout.fixed, 0) +
@@ -421,6 +365,14 @@ export async function renderShiftPlanPdf(
   };
   if (theme.letterheadBars) drawLetterheadBars(page, PAGE_WIDTH, PAGE_HEIGHT);
   let top = PAGE_HEIGHT - theme.edges.top;
+  if (logo && logoBox) {
+    page.drawImage(logo, {
+      x: PAGE_WIDTH - theme.edges.right - logoBox.width,
+      y: top - logoBox.height,
+      width: logoBox.width,
+      height: logoBox.height,
+    });
+  }
   days.forEach((day, index) => {
     drawDay(page, day, layouts[index], unit, top, context);
     const height =

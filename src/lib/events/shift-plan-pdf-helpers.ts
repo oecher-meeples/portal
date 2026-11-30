@@ -6,17 +6,21 @@ export function sanitize(text: string): string {
   return text.replace(/[^ -~ -ÿ]/g, "?");
 }
 
-export function wrapText(
+/** Zeilenumbruch mit zeilenabhängiger Breite (z. B. neben dem Logo, #835). */
+export function wrapTextVariable(
   text: string,
   font: PDFFont,
   size: number,
-  maxWidth: number,
+  widthOfLine: (lineIndex: number) => number,
 ): string[] {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(" ")) {
     const candidate = line ? `${line} ${word}` : word;
-    if (line && font.widthOfTextAtSize(candidate, size) > maxWidth) {
+    if (
+      line &&
+      font.widthOfTextAtSize(candidate, size) > widthOfLine(lines.length)
+    ) {
       lines.push(line);
       line = word;
     } else {

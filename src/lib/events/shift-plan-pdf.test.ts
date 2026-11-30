@@ -56,6 +56,15 @@ describe("renderShiftPlanPdf", () => {
     expect(bytes.length).toBeGreaterThan(plain.length);
   });
 
+  it("reserves the top-right corner for the logo and stays on one page (#835)", async () => {
+    const logo = await readFile("public/icons/meeple-black-150x150.png");
+    const bytes = await renderShiftPlanPdf(days(3), { logoPng: logo });
+    expect((await load(bytes)).getPageCount()).toBe(1);
+    expect(bytes.length).toBeGreaterThan(
+      (await renderShiftPlanPdf(days(3))).length,
+    );
+  });
+
   it("embeds the meeple icon when given", async () => {
     const icon = await readFile("public/icons/meeple-black-150x150.png");
     const bytes = await renderShiftPlanPdf(days(1), { meepleIconPng: icon });

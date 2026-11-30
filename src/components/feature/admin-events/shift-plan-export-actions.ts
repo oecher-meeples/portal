@@ -8,7 +8,10 @@ import { escapeCsvField } from "@/lib/utils/csv";
 import { helperDisplayName, helperKey } from "@/lib/events/helper-identity";
 import { effectiveShiftCapacity } from "@/lib/events/shift-capacity";
 import { buildExportDays } from "@/lib/events/shift-plan-export";
-import { loadRoundAvatars } from "@/lib/events/shift-plan-pictures";
+import {
+  loadRoundAvatars,
+  loadTrimmedLogo,
+} from "@/lib/events/shift-plan-pictures";
 import { resolveVisibleProfilePictureUrl } from "@/lib/members/profile-picture-visibility";
 import { renderShiftPlanPdf } from "@/lib/events/shift-plan-pdf";
 import { slugify } from "@/lib/utils/slug";
@@ -162,6 +165,7 @@ export async function exportShiftPlanPdf(
 
   const bytes = await renderShiftPlanPdf(exportDays, {
     meepleIconPng: await loadMeepleIcon(),
+    logoPng: await loadTrimmedLogo(),
     ...(colorful && {
       colorful: {
         pictures: await loadRoundAvatars(
