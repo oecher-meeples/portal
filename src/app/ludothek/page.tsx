@@ -18,6 +18,7 @@ import {
 import { hasUnconfirmedHoldingsForMeeple } from "@/lib/ludothek/holdings";
 import { LudothekBrowser } from "@/components/feature/ludothek/ludothek-browser";
 import { loadBoardGameTraitTextsByTrait } from "@/lib/ludothek/board-game-trait-texts";
+import { countDistinctTitles } from "@/lib/ludothek/board-game-stub";
 import { parseShortId } from "@/lib/short-id/short-id";
 import { firstString } from "@/lib/utils/search-params";
 import { buildHref } from "@/lib/utils/query-string";
@@ -84,7 +85,7 @@ export default async function LudothekPage({
     <PageContainer variant="wide">
       <PageHeading
         eyebrow="Das Herzstück"
-        title={`Ludothek – ${allGames.length} Spiele`}
+        title={`Ludothek – ${countDistinctTitles(allGames)} Spiele`}
         description="Durchstöbere den Vereinsbestand und filtere nach Spieleranzahl, Dauer oder Mechanik."
       />
       {hasUnconfirmedOwnHoldings && (
