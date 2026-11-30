@@ -207,6 +207,40 @@ export function ShiftPlanEditor({
     router.refresh();
   }
 
+  /** Mehrere Zuweisungen nacheinander (#820), danach nur ein Refresh. */
+  async function runBulk(
+    items: unknown[],
+    step: (item: never) => Promise<{ error: string } | object>,
+  ) {
+    setError(null);
+    for (const item of items) {
+      const result = await step(item as never);
+      if ("error" in result) {
+        setError(result.error as string);
+        break;
+      }
+    }
+    router.refresh();
+  }
+
+  function handleAssignAllListRole(role: ListRole, entries: PoolMeeple[]) {
+    return runBulk(entries, (entry: PoolMeeple) =>
+      assignHelperToShift(
+        role.shiftId,
+        entry.helperId,
+        entry.isGuest,
+        new Date(entry.availabilityStartsAt),
+        new Date(entry.availabilityEndsAt),
+      ),
+    );
+  }
+
+  function handleUnassignAll(list: PlanBooking[]) {
+    return runBulk(list, (booking: PlanBooking) =>
+      unassignHelperFromShift(booking.id, booking.shiftId),
+    );
+  }
+
   async function handleUnassign(booking: PlanBooking) {
     setError(null);
     const result = await unassignHelperFromShift(booking.id, booking.shiftId);
@@ -363,6 +397,8 @@ export function ShiftPlanEditor({
                 bookings={dayBookings.filter((b) => b.isFiller)}
                 onAssign={handleAssignListRole}
                 onUnassign={handleUnassign}
+                onAssignAll={handleAssignAllListRole}
+                onUnassignAll={handleUnassignAll}
               />
             </TabsContent>
           );
