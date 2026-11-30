@@ -143,7 +143,13 @@ export default async function AdminEventDetailPage({
     targetStartsAt: shift.targetStartsAt.toISOString(),
     targetEndsAt: shift.targetEndsAt.toISOString(),
     capacity: effectiveShiftCapacity(shift),
-    bookings: shift.bookings,
+    // Nur die benötigten Felder als einfache Objekte: die Prisma-Rohobjekte
+    // (mit berechneten Meeple-Feldern) sind nicht an Client Components übergebbar.
+    bookings: shift.bookings.map(({ confirmedAt, startsAt, endsAt }) => ({
+      confirmedAt,
+      startsAt,
+      endsAt,
+    })),
   }));
 
   const bookingsByDay: Record<string, PlanBooking[]> = {};
@@ -239,10 +245,12 @@ export default async function AdminEventDetailPage({
             member: { select: { firstName: true, lastName: true } },
           },
         })
-      ).map(({ member, ...meeple }) => ({
-        ...meeple,
-        firstName: member?.firstName ?? null,
-        lastName: member?.lastName ?? null,
+      ).map((meeple) => ({
+        // Explizit kopiert: Prisma-Rohobjekte gehen nicht an Client Components.
+        id: meeple.id,
+        displayName: meeple.displayName,
+        firstName: meeple.member?.firstName ?? null,
+        lastName: meeple.member?.lastName ?? null,
       }))
     : [];
 
