@@ -44,21 +44,30 @@ export function CodeScanner({
     <div
       className={cn("bg-muted overflow-hidden rounded-lg border", className)}
     >
-      <div className="relative flex aspect-video items-center justify-center">
+      {status === "idle" ? (
+        // #839: Vor dem Start nur eine kompakte Zeile statt leerer 16:9-Fläche.
+        <div className="text-muted-foreground flex items-center justify-between gap-3 px-4 py-3 text-sm">
+          <span className="flex items-center gap-2">
+            <Camera className="size-5" />
+            Kamera ist aus
+          </span>
+          <Button size="sm" onClick={start}>
+            Kamera starten
+          </Button>
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          "relative flex aspect-video items-center justify-center",
+          status === "idle" && "hidden",
+        )}
+      >
         <video
           ref={videoRef}
           className="h-full w-full object-cover"
           muted
           playsInline
         />
-        {status === "idle" && (
-          <div className="text-muted-foreground absolute inset-0 flex flex-col items-center justify-center gap-2">
-            <Camera className="size-8" />
-            <Button size="sm" onClick={start}>
-              Kamera starten
-            </Button>
-          </div>
-        )}
         {frame && (
           <div className="border-primary pointer-events-none absolute top-1/2 left-1/2 aspect-square h-3/4 -translate-x-1/2 -translate-y-1/2 rounded-lg border-2" />
         )}
@@ -68,14 +77,14 @@ export function CodeScanner({
           </div>
         )}
       </div>
-      <div className="bg-card text-foreground flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm">
-        <span>{STATUS_LABELS[status]}</span>
-        {status !== "idle" && (
+      {status !== "idle" && (
+        <div className="bg-card text-foreground flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm">
+          <span>{STATUS_LABELS[status]}</span>
           <Button size="sm" variant="ghost" onClick={stop}>
             Stoppen
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
