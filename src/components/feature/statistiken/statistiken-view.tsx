@@ -9,6 +9,8 @@ import type {
   WeekdayCount,
 } from "@/lib/statistics/loan-stats";
 import type { InventoryCounts } from "@/lib/statistics/inventory-stats";
+import type { AnalyticsOverview } from "@/lib/analytics/queries";
+import { AnalyticsSection } from "./analytics-section";
 
 const WEEKDAY_LABELS = [
   "Sonntag",
@@ -61,12 +63,15 @@ export function StatistikenView({
   titleCounts,
   copyCounts,
   checksPerMonth,
+  analytics,
 }: {
   mostBorrowed: MostBorrowedGame[];
   weekdays: WeekdayCount[];
   titleCounts: InventoryCounts;
   copyCounts: InventoryCounts;
   checksPerMonth: MonthCount[];
+  /** Seitenaufrufe (#802) — `null` ohne `admin:access`, dann ohne Bereich. */
+  analytics: AnalyticsOverview | null;
 }) {
   const hasChecks = checksPerMonth.some((month) => month.count > 0);
   const maxWeekdayCount = Math.max(1, ...weekdays.map((d) => d.count));
@@ -156,6 +161,8 @@ export function StatistikenView({
           </CardContent>
         </Card>
       </div>
+
+      {analytics && <AnalyticsSection overview={analytics} />}
     </PageContainer>
   );
 }

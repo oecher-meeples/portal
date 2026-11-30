@@ -624,8 +624,9 @@ zusätzlicher Container, keine Env-Vars; die Daten liegen in der Tabelle
   „Mobil"). **Keine IP-Adresse, kein roher User-Agent, keine Cookies**, keine
   Besucher-Kennung. Bots sowie Besucher mit „Do Not Track"/GPC werden nicht
   gezählt.
-- Auswertung unter **`/admin/analytics`** (Navigation „Seitenaufrufe"), nur
-  mit der Berechtigung `admin:access`.
+- Auswertung auf der Seite **„Statistiken“** (`/statistiken#seitenaufrufe`),
+  nur mit der Berechtigung `admin:access` sichtbar. `/admin/analytics` leitet
+  dorthin um.
 - Hinter einem eigenen Reverse Proxy `Host`/`X-Forwarded-Host` durchreichen
   ([8.2](#82-variante-a-vorhandener-reverse-proxy)).
 - Keine automatische Löschfrist (die Zeilen sind nicht personenbezogen).

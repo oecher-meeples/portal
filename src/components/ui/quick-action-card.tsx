@@ -11,10 +11,13 @@ export function QuickActionCard({
   href,
   label,
   icon: Icon,
+  description,
 }: {
   href: string;
   label: string;
   icon: LucideIcon;
+  /** Optionale Zeile unter dem Label (z. B. Kachelseiten der Admin-Gruppen). */
+  description?: string;
 }) {
   return (
     <Link
@@ -23,6 +26,9 @@ export function QuickActionCard({
     >
       <Icon className={cn(ICON_BADGE_CLASS, "size-6")} />
       <span className="font-serif text-sm font-semibold">{label}</span>
+      {description && (
+        <span className="text-muted-foreground text-xs">{description}</span>
+      )}
     </Link>
   );
 }
