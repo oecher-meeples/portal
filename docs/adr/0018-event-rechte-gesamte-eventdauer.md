@@ -21,3 +21,7 @@ Für Rechte mit dem Präfix `event:` gilt die Gewährung über die Helferrolle f
 - **Zeitblock beibehalten:** verworfen — Helfer verlieren mitten in der Rückgabe das Recht.
 - **Dauerhafte Permission vergeben:** verworfen — Aufräumen nach jedem Event, genau das wollte ADR-0006 vermeiden.
 - **Gewährung über Betriebsfenster (30/14 Tage):** verworfen — Verleih bleibt ohnehin an das laufende Event gebunden, ein längerer Zugriff bringt nichts.
+
+## Nachtrag #840: `event:operate`
+
+Neben dem dauerhaften `event:games` und der Helferrolle gibt es die Permission `event:operate` (gedacht für die Rolle Meeple). Sie wirkt **nur** als Ersatz für `event:games` bei Verleih-Aktionen (Herausgeben, Zurücknehmen, private Spiele) und **nur**, solange ein veröffentlichtes Event mit `hasClubGames` läuft (`startsAt`–`endsAt`, alle Eventtage, nicht nur Öffnungszeiten; bei Aktionen mit `eventId` genau dieses). „Spiele bewegen“ und Auswertung bleiben bei `event:games` bzw. `event:stats`. Umsetzung: `hasEventOperateAccess` (`event-rights.ts`), `ActionGuardOptions.eventOperate`, `hasEventLoanAccess` für Seiten; Nav-Eintrag nur während des Events.

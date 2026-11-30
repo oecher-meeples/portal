@@ -66,6 +66,11 @@ export const PERMISSIONS = [
       "Event-Betrieb: Spiele an Gäste herausgeben und zurücknehmen (#719)",
   },
   {
+    key: "event:operate",
+    description:
+      "Event-Betrieb: Spiele herausgeben und zurücknehmen, solange ein Event mit Vereinsspielen läuft (#840) — für die Rolle Meeple gedacht",
+  },
+  {
     key: "event:stats",
     description: "Event-Betrieb: Info und Auswertung einsehen (#719)",
   },

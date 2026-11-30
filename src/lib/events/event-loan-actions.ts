@@ -37,6 +37,14 @@ function requireEventGames(eventId?: string) {
   return requireActionPermission(EVENT_GAMES, { eventRole: { eventId } });
 }
 
+/** Verleih-Aktionen (#840): zusätzlich `event:operate` während eines Events mit Vereinsspielen. */
+function requireEventLoanAccess(eventId?: string) {
+  return requireActionPermission(EVENT_GAMES, {
+    eventRole: { eventId },
+    eventOperate: { eventId },
+  });
+}
+
 function revalidateEventLoanViews() {
   revalidatePath("/event-ausleihe");
   revalidatePath("/ludothek", "layout");
@@ -66,7 +74,7 @@ export async function issueEventLoanAction(
   target: EventLoanTarget,
   onConflict?: EventLoanConflictResolution,
 ): Promise<EventLoanActionResult> {
-  const actor = await requireEventGames(eventId);
+  const actor = await requireEventLoanAccess(eventId);
   try {
     const loan = await issueEventLoan({
       eventId,
@@ -99,7 +107,7 @@ export async function returnEventLoanAction(
   eventId: string,
   target: EventLoanTarget,
 ): Promise<EventLoanActionResult> {
-  const actor = await requireEventGames(eventId);
+  const actor = await requireEventLoanAccess(eventId);
   try {
     const loan = await returnEventLoan({
       eventId,
@@ -114,7 +122,7 @@ export async function returnEventLoanAction(
 }
 
 export async function resolveEventLoanCodeAction(raw: string) {
-  await requireEventGames();
+  await requireEventLoanAccess();
   return toResult(() => resolveEventLoanCode(raw));
 }
 
@@ -123,7 +131,7 @@ export async function findIssueCandidatesAction(
   boardGameId: string,
   privateOnly = false,
 ) {
-  await requireEventGames(eventId);
+  await requireEventLoanAccess(eventId);
   return toResult(() =>
     findIssueCandidates(eventId, boardGameId, { privateOnly }),
   );
@@ -133,7 +141,7 @@ export async function findOpenLoansForTitleAction(
   eventId: string,
   boardGameId: string,
 ) {
-  await requireEventGames(eventId);
+  await requireEventLoanAccess(eventId);
   return toResult(() => findOpenLoansForTitle(eventId, boardGameId));
 }
 
@@ -157,7 +165,7 @@ export async function moveDirectEventGamesToUnsortiertAction(eventId: string) {
 
 /** Freigegebenes privates Exemplar an einen Gast ausgeben (#122) — event-weit statt schichtgebunden. */
 export async function issuePrivateLoanAction(loanId: string) {
-  const actor = await requireEventGames();
+  const actor = await requireEventLoanAccess();
   return toResult(async () => {
     const outcome = await issuePrivateLoan(loanId, actor.meeple.id);
     if ("error" in outcome) throw new UserFacingError(outcome.error);
@@ -165,7 +173,7 @@ export async function issuePrivateLoanAction(loanId: string) {
 }
 
 export async function returnPrivateLoanAction(loanId: string) {
-  await requireEventGames();
+  await requireEventLoanAccess();
   return toResult(async () => {
     const outcome = await returnPrivateLoan(loanId);
     if ("error" in outcome) throw new UserFacingError(outcome.error);

@@ -7,7 +7,10 @@ import { getCurrentUser } from "@/lib/auth/server";
 import { getUserPermissionKeys, getUserRoleIds } from "@/lib/auth/permissions";
 import { ensureMeeple, getMeepleMembership } from "@/lib/members/meeples";
 import { hasOpenHelperRequest } from "@/lib/events/upcoming";
-import { listEventRoleGrantedKeys } from "@/lib/events/event-rights";
+import {
+  hasEventOperateAccess,
+  listEventRoleGrantedKeys,
+} from "@/lib/events/event-rights";
 import { listActiveNotificationsForViewer } from "@/lib/notifications/queries";
 
 export async function AppShell({ children }: { children: ReactNode }) {
@@ -28,9 +31,18 @@ export async function AppShell({ children }: { children: ReactNode }) {
   ]);
   // #739: `event:*` über eine Helferrolle zeigt nur den Nav-Eintrag — die
   // Benachrichtigungs-Zielgruppen bleiben bei den dauerhaften Rechten.
-  const navPermissions = meeple
-    ? [...permissions, ...(await listEventRoleGrantedKeys(meeple.id))]
-    : permissions;
+  // #840: `event:operate` zeigt ihn nur, solange ein Event mit Vereinsspielen läuft.
+  const navPermissions =
+    meeple && user
+      ? [
+          ...permissions,
+          ...(await listEventRoleGrantedKeys(meeple.id)),
+          ...(permissions.includes("event:operate") &&
+          (await hasEventOperateAccess(user.id))
+            ? (["event:games"] as const)
+            : []),
+        ]
+      : permissions;
   // #339: Banner + Glocke teilen sich dieselbe Liste — ein Server-Lookup
   // statt je einer eigenen Query. Braucht `permissions` (Zielgruppen-Filter),
   // kann daher erst nach dem zweiten Promise.all starten.

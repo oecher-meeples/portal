@@ -63,6 +63,7 @@ describe("event loan actions (#721)", () => {
     await actions.resolveEventLoanCodeAction("x");
     expect(requireActionPermissionMock).toHaveBeenCalledWith("event:games", {
       eventRole: { eventId: undefined },
+      eventOperate: { eventId: undefined },
     });
   });
 
@@ -154,6 +155,7 @@ describe("private loan actions (#122)", () => {
     const result = await actions.issuePrivateLoanAction("loan-1");
     expect(requireActionPermissionMock).toHaveBeenCalledWith("event:games", {
       eventRole: { eventId: undefined },
+      eventOperate: { eventId: undefined },
     });
     expect(issuePrivateMock).toHaveBeenCalledWith("loan-1", "meeple-1");
     expect(result).toEqual({ success: true });
@@ -173,6 +175,7 @@ describe("private loan actions (#122)", () => {
     });
     expect(requireActionPermissionMock).toHaveBeenCalledWith("event:games", {
       eventRole: { eventId: undefined },
+      eventOperate: { eventId: undefined },
     });
   });
 });

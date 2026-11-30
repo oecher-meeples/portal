@@ -1,7 +1,10 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/server";
-import { hasEventRoleGrantedPermission } from "@/lib/events/event-rights";
+import {
+  hasEventOperateAccess,
+  hasEventRoleGrantedPermission,
+} from "@/lib/events/event-rights";
 import { hasPermission, type PermissionKey } from "@/lib/auth/permissions";
 import {
   ensureMeeple,
@@ -36,6 +39,11 @@ export type ActionGuardOptions = {
    * `eventId` nur für dieses Event, sonst für jedes laufende.
    */
   eventRole?: { eventId?: string };
+  /**
+   * `event:operate` (#840) als weiterer Weg zu `event:games`, solange ein
+   * Event mit Vereinsspielen läuft (mit `eventId`: genau dieses).
+   */
+  eventOperate?: { eventId?: string };
 };
 
 export type ActionActor = NonNullable<
@@ -65,20 +73,31 @@ async function resolveActionActor(
     keys.map((key) => hasPermission(user.id, key)),
   );
   const durable = granted.some(Boolean);
-  if (!durable && !options.eventRole)
+  if (!durable && !options.eventRole && !options.eventOperate)
     return { denied: "forbidden" as const, actor: null };
 
   const meeple = await ensureMeeple(user);
   if (!durable) {
-    const { eventId } = options.eventRole!;
-    const viaHelperRole = (
-      await Promise.all(
-        keys.map((key) =>
-          hasEventRoleGrantedPermission(meeple.id, key, eventId),
-        ),
-      )
-    ).some(Boolean);
-    if (!viaHelperRole) return { denied: "forbidden" as const, actor: null };
+    const viaHelperRole =
+      !!options.eventRole &&
+      (
+        await Promise.all(
+          keys.map((key) =>
+            hasEventRoleGrantedPermission(
+              meeple.id,
+              key,
+              options.eventRole!.eventId,
+            ),
+          ),
+        )
+      ).some(Boolean);
+    const viaOperate =
+      !viaHelperRole &&
+      !!options.eventOperate &&
+      keys.includes("event:games") &&
+      (await hasEventOperateAccess(user.id, options.eventOperate.eventId));
+    if (!viaHelperRole && !viaOperate)
+      return { denied: "forbidden" as const, actor: null };
   }
   const { member, membershipState } = await getMeepleMembership(meeple);
   if (!membershipAllows(membershipState, options)) {
