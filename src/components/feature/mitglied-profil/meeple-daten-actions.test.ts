@@ -77,4 +77,42 @@ describe("updateMeepleDaten (#382)", () => {
       }),
     );
   });
+
+  it("speichert einen gesetzten Spitznamen sofort (#617)", async () => {
+    requireMemberMock.mockResolvedValue({ meeple: { id: "meeple-1" } });
+
+    await updateMeepleDaten("meeple-1", { displayName: " Würfelwurm " });
+
+    expect(prismaMock.meeple.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ displayName: "Würfelwurm" }),
+      }),
+    );
+  });
+
+  it("berechnet bei leerem Spitznamen den Standardwert (#617)", async () => {
+    requireMemberMock.mockResolvedValue({ meeple: { id: "meeple-1" } });
+    prismaMock.meeple.findUniqueOrThrow.mockResolvedValue({
+      memberNumber: 5,
+      member: { firstName: "Erika", lastName: "Muster" },
+    } as never);
+    prismaMock.meeple.findFirst.mockResolvedValue(null);
+
+    await updateMeepleDaten("meeple-1", { displayName: "" });
+
+    expect(prismaMock.meeple.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ displayName: "Erika M." }),
+      }),
+    );
+  });
+
+  it("lässt den Spitznamen unverändert, wenn er nicht übergeben wird", async () => {
+    requireMemberMock.mockResolvedValue({ meeple: { id: "meeple-1" } });
+
+    await updateMeepleDaten("meeple-1", { bggUsername: "erika" });
+
+    const data = prismaMock.meeple.update.mock.calls[0][0].data;
+    expect(data.displayName).toBeUndefined();
+  });
 });

@@ -6,9 +6,12 @@ import { requireMember } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { revalidateMemberProfile } from "@/lib/members/revalidate-profile";
 import { setMeepleLanguages } from "@/lib/members/languages";
+import { resolveDisplayName } from "@/lib/members/resolve-display-name";
 import { optionalHandle, optionalText } from "@/lib/utils/optional-text";
 
 export type MeepleDatenInput = {
+  /** Spitzname (#617); leer = Standardwert, fehlt = unverändert. */
+  displayName?: string;
   bggUsername?: string | null;
   bgaUsername?: string | null;
   telegramHandle?: string | null;
@@ -43,9 +46,17 @@ export async function updateMeepleDaten(
     if ("error" in languageResult) return languageResult;
   }
 
+  let displayName: string | undefined;
+  if (input.displayName !== undefined) {
+    const resolved = await resolveDisplayName(meepleId, input.displayName);
+    if ("error" in resolved) return resolved;
+    displayName = resolved.value;
+  }
+
   await prisma.meeple.update({
     where: { id: meepleId },
     data: {
+      displayName,
       bggUsername: optionalText(input.bggUsername),
       bgaUsername: optionalText(input.bgaUsername),
       telegramHandle: optionalHandle(input.telegramHandle),
