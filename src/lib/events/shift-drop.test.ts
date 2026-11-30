@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignColumns, planSlotDrop } from "./shift-drop";
+import { assignColumns, listBookableHelpers, planSlotDrop } from "./shift-drop";
 import type { PlanBooking, PlanShift } from "./shift-plan-types";
 
 const at = (hour: number) => new Date(Date.UTC(2026, 11, 5, hour));
@@ -114,5 +114,42 @@ describe("planSlotDrop (#816, #817)", () => {
     ).toEqual({
       error: "Der Zeitblock liegt außerhalb der gemeldeten Verfügbarkeit.",
     });
+  });
+});
+
+describe("listBookableHelpers (#826)", () => {
+  const entry = (helperId: string, roleId = "r1") => ({
+    helperId,
+    roleId,
+    availabilityStartsAt: iso(10),
+    availabilityEndsAt: iso(22),
+  });
+  const list = (
+    pool: ReturnType<typeof entry>[],
+    bookings: PlanBooking[],
+    from = 10,
+    to = 12,
+  ) =>
+    listBookableHelpers({
+      slot: { start: at(from), end: at(to) },
+      shift,
+      shifts: [shift],
+      bookings,
+      pool,
+    }).map((candidate) => candidate.helperId);
+
+  it("lists helpers of the role who fit into the slot", () => {
+    expect(list([entry("a"), entry("b")], [])).toEqual(["a", "b"]);
+  });
+
+  it("leaves out other roles, booked helpers and full slots", () => {
+    expect(
+      list(
+        [entry("a"), entry("b", "r2"), entry("c")],
+        [booking("x", "a", 10, 12)],
+      ),
+    ).toEqual(["c"]);
+    const full = ["x", "y", "z"].map((who) => booking(who, who, 10, 12));
+    expect(list([entry("a")], full)).toEqual([]);
   });
 });

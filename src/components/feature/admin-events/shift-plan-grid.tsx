@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
-import { useDroppable } from "@dnd-kit/core";
 import {
   buildRoleColumns,
   totalColumnCount,
@@ -15,11 +14,21 @@ import {
   boundaryIndex,
   buildDayShiftBoundaries,
 } from "@/lib/events/shift-slots";
-import { assignColumns, planSlotDrop } from "@/lib/events/shift-drop";
+import {
+  assignColumns,
+  listBookableHelpers,
+  planSlotDrop,
+} from "@/lib/events/shift-drop";
 import { computeShiftFillStatus } from "@/lib/events/shift-capacity";
 import { formatTimePlain } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
+import {
+  SlotDropZone,
+  type ActiveHelperDrag,
+} from "@/components/feature/admin-events/slot-drop-zone";
+import { SlotContextMenu } from "@/components/feature/admin-events/slot-context-menu";
+import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
 import type {
   PlanDay,
   PlanShift,
@@ -29,24 +38,6 @@ import {
   AssignedBlock,
   SHIFT_ROW_HEIGHT_PX,
 } from "@/components/feature/admin-events/assigned-block";
-
-export type RoleDropData = {
-  type: "role-column";
-  dayId: string;
-  roleId: string;
-  shiftId: string;
-  /** Der Zeitslot unter dem Zeiger (#816) - ISO-Zeitpunkte. */
-  slotStartsAt: string;
-  slotEndsAt: string;
-};
-
-/** Der gerade aus dem Pool gezogene Helfer samt gemeldeter Verfuegbarkeit. */
-export type ActiveHelperDrag = {
-  helperId: string;
-  roleId: string;
-  startsAt: string;
-  endsAt: string;
-};
 
 /** "Voll geplant" (#162, #677): every Shift row for this role on this day
  * must be full per the shared fill status (count reached and gap-free) — a
@@ -86,6 +77,8 @@ export function ShiftPlanGrid({
   onSelectRange,
   activeDrag,
   shiftSizeMinutes,
+  pool,
+  onBookHelper,
 }: {
   day: PlanDay;
   shifts: PlanShift[];
@@ -113,7 +106,21 @@ export function ShiftPlanGrid({
   activeDrag: ActiveHelperDrag | null;
   /** Schichtgröße aus den Einstellungen (#768) — bestimmt die Zeilen. */
   shiftSizeMinutes: number;
+  /** Verfügbare Helfer dieses Tages — Kandidaten im Rechtsklick-Menü (#826). */
+  pool: PoolMeeple[];
+  /** Bucht einen Helfer aus dem Rechtsklick-Menü in den Slot ein. */
+  onBookHelper: (
+    shift: PlanShift,
+    slot: { start: Date; end: Date },
+    entry: PoolMeeple,
+  ) => void;
 }) {
+  const [slotMenu, setSlotMenu] = useState<{
+    x: number;
+    y: number;
+    shift: PlanShift;
+    slot: { start: Date; end: Date };
+  } | null>(null);
   const [drag, setDrag] = useState<{
     anchor: number;
     current: number;
@@ -313,6 +320,7 @@ export function ShiftPlanGrid({
                   row={row}
                   slot={slot}
                   valid={plan === null ? null : !("error" in plan)}
+                  onContextMenu={(x, y) => setSlotMenu({ x, y, shift, slot })}
                 />
               );
             },
@@ -385,56 +393,29 @@ export function ShiftPlanGrid({
             );
           })()}
       </div>
-    </div>
-  );
-}
-
-function SlotDropZone({
-  day,
-  group,
-  shiftId,
-  row,
-  slot,
-  valid,
-}: {
-  day: PlanDay;
-  group: RoleColumnGroup;
-  shiftId: string;
-  /** Grid-Zeile dieses Zeitslots. */
-  row: number;
-  slot: { start: Date; end: Date };
-  /** `null` ohne passenden Drag; sonst, ob der Slot fuer den gezogenen Helfer
-   * gueltig ist (Verfuegbarkeit, keine Ueberschneidung, Platz frei). */
-  valid: boolean | null;
-}) {
-  const { setNodeRef, isOver } = useDroppable({
-    id: `role::${day.id}::${group.roleId}::${shiftId}::${row}`,
-    data: {
-      type: "role-column",
-      dayId: day.id,
-      roleId: group.roleId,
-      shiftId,
-      slotStartsAt: slot.start.toISOString(),
-      slotEndsAt: slot.end.toISOString(),
-    } satisfies RoleDropData,
-  });
-  const style = {
-    gridColumn: `${group.startColumn + 2} / span ${group.capacity}`,
-    gridRow: `${row} / ${row + 1}`,
-  };
-
-  return (
-    <>
-      <div ref={setNodeRef} style={style} />
-      {isOver && valid !== null && (
-        <div
-          className={cn(
-            "pointer-events-none",
-            valid ? "bg-primary/20" : "bg-destructive/15",
-          )}
-          style={style}
+      {slotMenu && (
+        <SlotContextMenu
+          x={slotMenu.x}
+          y={slotMenu.y}
+          slotLabel={`${formatTimePlain(slotMenu.slot.start.toISOString())} – ${formatTimePlain(slotMenu.slot.end.toISOString())}`}
+          options={listBookableHelpers({
+            slot: slotMenu.slot,
+            shift: slotMenu.shift,
+            shifts,
+            bookings,
+            pool,
+          })}
+          onBook={(option) => {
+            const entry = pool.find(
+              (candidate) =>
+                candidate.helperId === option.helperId &&
+                candidate.roleId === slotMenu.shift.roleId,
+            );
+            if (entry) onBookHelper(slotMenu.shift, slotMenu.slot, entry);
+          }}
+          onClose={() => setSlotMenu(null)}
         />
       )}
-    </>
+    </div>
   );
 }

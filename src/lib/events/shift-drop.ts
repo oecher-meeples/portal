@@ -129,3 +129,40 @@ export function planSlotDrop({
   }
   return { slotIndex: free };
 }
+
+/** Helfer, die im `slot` der Schicht eingebucht werden können (#826): Rolle der
+ * Spalte, am Tag verfügbar, `planSlotDrop` lässt es zu — dieselbe Prüfung wie
+ * beim Drop, nur als Liste. */
+export function listBookableHelpers<
+  T extends {
+    helperId: string;
+    roleId: string;
+    availabilityStartsAt: string;
+    availabilityEndsAt: string;
+  },
+>(args: {
+  slot: Range;
+  shift: PlanShift;
+  shifts: PlanShift[];
+  bookings: PlanBooking[];
+  pool: T[];
+}): T[] {
+  return args.pool.filter(
+    (entry) =>
+      entry.roleId === args.shift.roleId &&
+      !(
+        "error" in
+        planSlotDrop({
+          slot: args.slot,
+          shift: args.shift,
+          shifts: args.shifts,
+          bookings: args.bookings,
+          helperId: entry.helperId,
+          availability: {
+            start: new Date(entry.availabilityStartsAt),
+            end: new Date(entry.availabilityEndsAt),
+          },
+        })
+      ),
+  );
+}

@@ -21,10 +21,8 @@ import {
   type PoolMeeple,
   type PoolDragData,
 } from "@/components/feature/admin-events/helper-pool-bar";
-import {
-  ShiftPlanGrid,
-  type RoleDropData,
-} from "@/components/feature/admin-events/shift-plan-grid";
+import { ShiftPlanGrid } from "@/components/feature/admin-events/shift-plan-grid";
+import type { RoleDropData } from "@/components/feature/admin-events/slot-drop-zone";
 import {
   assignHelperToShift,
   unassignHelperFromShift,
@@ -142,26 +140,35 @@ export function ShiftPlanEditor({
     const shift = shifts.find((s) => s.id === dropData.shiftId);
     if (!shift) return;
 
-    // #816/#817: der Slot unter dem Zeiger bestimmt die Zeit, die Spalte ist
-    // die linkeste freie - gleiche Pruefung wie die Hervorhebung im Grid.
-    const poolEntry = pool[dropData.dayId]?.find(
-      (candidate) =>
-        candidate.helperId === dragData.helperId &&
-        candidate.roleId === dragData.roleId,
-    );
-    const slot = {
+    await bookInSlot(shift, dragData.helperId, dragData.isGuest, {
       start: new Date(dropData.slotStartsAt),
       end: new Date(dropData.slotEndsAt),
-    };
+    });
+  }
+
+  /** Bucht einen Helfer in einen Zeitslot (Drop und Rechtsklick-Menü, #826):
+   * der Slot bestimmt die Zeit, die Spalte ist die linkeste freie — dieselbe
+   * Prüfung wie die Hervorhebung im Grid (#816/#817). */
+  async function bookInSlot(
+    shift: PlanShift,
+    helperId: string,
+    isGuest: boolean,
+    slot: { start: Date; end: Date },
+  ) {
+    setError(null);
+    const poolEntry = pool[shift.dayId]?.find(
+      (candidate) =>
+        candidate.helperId === helperId && candidate.roleId === shift.roleId,
+    );
     const plan = planSlotDrop({
       slot,
       shift,
       shifts: shifts.filter(
         (candidate) =>
-          candidate.dayId === dropData.dayId && candidate.capacity > 0,
+          candidate.dayId === shift.dayId && candidate.capacity > 0,
       ),
-      bookings: bookings[dropData.dayId] ?? [],
-      helperId: dragData.helperId,
+      bookings: bookings[shift.dayId] ?? [],
+      helperId,
       availability: poolEntry
         ? {
             start: new Date(poolEntry.availabilityStartsAt),
@@ -175,9 +182,9 @@ export function ShiftPlanEditor({
     }
 
     const result = await assignHelperToShift(
-      dropData.shiftId,
-      dragData.helperId,
-      dragData.isGuest,
+      shift.id,
+      helperId,
+      isGuest,
       slot.start,
       slot.end,
       undefined,
@@ -390,6 +397,10 @@ export function ShiftPlanEditor({
                   setPendingRange({ dayId: day.id, startsAt, endsAt })
                 }
                 activeDrag={activeDrag}
+                pool={pool[day.id] ?? []}
+                onBookHelper={(shift, slot, entry) =>
+                  bookInSlot(shift, entry.helperId, entry.isGuest, slot)
+                }
               />
               <HelperListRoles
                 roles={listRoles}
