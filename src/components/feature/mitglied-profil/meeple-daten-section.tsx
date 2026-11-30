@@ -26,6 +26,8 @@ import {
   updateMeepleDatenVisibility,
 } from "@/components/feature/mitglied-profil/meeple-daten-actions";
 import { MAX_LANGUAGE_NAME_LENGTH } from "@/lib/members/language-name";
+import { useProfilePreview } from "@/components/feature/mitglied-profil/profile-preview";
+import { isVisibleInPreview } from "@/lib/members/profile-preview";
 import { ProfilePictureUpload } from "@/components/feature/mitglied-profil/profile-picture-upload";
 
 export type MeepleDatenMeeple = {
@@ -84,8 +86,8 @@ export function MeepleDatenSection({
   meeple,
   languages,
   languageOptions,
-  canEdit,
-  showAddress,
+  canEdit: canEditProfile,
+  showAddress: showAddressProfile,
 }: {
   meeple: MeepleDatenMeeple;
   /** Vom Meeple gesprochene Sprachen (#717). */
@@ -97,6 +99,11 @@ export function MeepleDatenSection({
   /** `shareAddress` freigegeben, oder der Betrachter ist der Meeple selbst. */
   showAddress: boolean;
 }) {
+  // #514: In der Profil-Vorschau sieht man den Bereich wie die gewählte
+  // Stufe — ohne Bearbeiten, Sichtbarkeits-Auswahl und eigene Adresse.
+  const { tier, isPreview } = useProfilePreview();
+  const canEdit = canEditProfile && !isPreview;
+  const showAddress = isPreview ? meeple.shareAddress : showAddressProfile;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<MeepleDatenForm>(() =>
     toForm(meeple, languages),
@@ -122,6 +129,8 @@ export function MeepleDatenSection({
     setVisibility(next);
     await runVisibility(() => updateMeepleDatenVisibility(meeple.id, next));
   }
+
+  if (!isVisibleInPreview(tier, visibility)) return null;
 
   return (
     <Card className="gap-4">
@@ -173,12 +182,16 @@ export function MeepleDatenSection({
 
       <ProfilePictureUpload
         meepleId={meeple.id}
-        profilePictureUrl={meeple.profilePictureUrl}
+        profilePictureUrl={
+          isVisibleInPreview(tier, meeple.profilePictureVisibility)
+            ? meeple.profilePictureUrl
+            : null
+        }
         visibility={meeple.profilePictureVisibility}
         canEdit={canEdit}
       />
 
-      {editing ? (
+      {editing && canEdit ? (
         <div className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
