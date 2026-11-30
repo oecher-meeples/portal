@@ -56,6 +56,31 @@ describe("SlotContextMenu (#826, #828)", () => {
     ).toHaveLength(2);
   });
 
+  it("sorts the helpers by utilization, lowest first (#833)", () => {
+    const onClose = vi.fn();
+    render(
+      <SlotContextMenu
+        x={0}
+        y={0}
+        slotLabel="10:00 – 12:00"
+        options={[
+          { helperId: "a", displayName: "Anna" },
+          { helperId: "b", displayName: "Ben" },
+          { helperId: "c", displayName: "Cem" },
+        ]}
+        helperLoad={{
+          minutesByHelper: { a: 300, b: 60, c: 60 },
+          averageMinutes: 120,
+        }}
+        onBook={vi.fn()}
+        onClose={onClose}
+      />,
+    );
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["Ben", "Cem", "Anna"]);
+  });
+
   it("books directly on click, without a confirmation", () => {
     const { onBook, onClose } = setup();
 

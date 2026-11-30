@@ -57,8 +57,7 @@ type ActiveDrag = {
  * Helferpool-Leiste synchron zum Kalender-Spaltenraster darüber, Drag&Drop
  * eines Pool-Helfers auf eine Rollen-Spalte (@dnd-kit) legt eine Zuweisung
  * mit dem Ziel-Zeitraum der Schicht an. Der Pool-Eintrag bleibt danach
- * sichtbar und wird gelb markiert, solange die Person an diesem Tag
- * mindestens eine Zuweisung hat (`alreadyPlanned`); Entf-Taste auf einem
+ * sichtbar (die Auslastung zeigt der Punkt); Entf-Taste auf einem
  * fokussierten Block entfernt die Zuweisung wieder, dessen Griffpunkte
  * oben/unten strecken/stauchen den Zeitblock (#160 Resize) — beide Pfade
  * teilen sich dieselbe serverseitige Validierung (assignHelperToShift).

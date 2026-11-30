@@ -20,7 +20,7 @@ const LONG_PRESS_MS = 500;
  * Kontextmenü eines Zeitslots im Schichtplan (#826): Liste der buchbaren
  * Helfer an der Mausposition. Ein Klick bucht direkt ein (#828), ein
  * Longpress auf einen Helfer mit Bild öffnet dessen Profilbild in der
- * Vorschau. Esc oder ein Klick daneben schließt.
+ * Vorschau. Sortiert nach Auslastung, die niedrigste zuerst (#833). Esc oder ein Klick daneben schließt.
  */
 export function SlotContextMenu({
   x,
@@ -41,6 +41,13 @@ export function SlotContextMenu({
   onBook: (option: SlotMenuOption) => void;
   onClose: () => void;
 }) {
+  // Niedrigste Auslastung zuerst (#833), bei Gleichstand alphabetisch.
+  const load = (option: SlotMenuOption) =>
+    helperLoad.minutesByHelper[option.helperId] ?? 0;
+  const sortedOptions = [...options].sort(
+    (a, b) =>
+      load(a) - load(b) || a.displayName.localeCompare(b.displayName, "de"),
+  );
   const [preview, setPreview] = useState<SlotMenuOption | null>(null);
   const previewOpen = useRef(false);
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -98,7 +105,7 @@ export function SlotContextMenu({
             Niemand für diesen Slot verfügbar.
           </p>
         )}
-        {options.map((option) => (
+        {sortedOptions.map((option) => (
           <button
             key={option.helperId}
             type="button"

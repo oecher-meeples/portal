@@ -183,16 +183,6 @@ export default async function AdminEventDetailPage({
     }
   }
 
-  /** Whoever has ≥1 assignment on a day gets the yellow "bereits verplant"
-   * marker in the pool bar (#161), regardless of which role it's for.
-   * Füller-Rollen (ohne Schichtplanung) zählen nicht als verplant. */
-  const plannedMeepleIdsByDay: Record<string, Set<string>> = Object.fromEntries(
-    Object.entries(bookingsByDay).map(([dayId, bookings]) => [
-      dayId,
-      new Set(bookings.filter((b) => !b.isFiller).map((b) => b.helperId)),
-    ]),
-  );
-
   const pool: Record<string, PoolMeeple[]> = Object.fromEntries(
     event.days.map((day) => [
       day.id,
@@ -200,10 +190,6 @@ export default async function AdminEventDetailPage({
         availability.roles.map((role) => ({
           ...availabilityHelper(availability),
           roleId: role.roleId,
-          alreadyPlanned:
-            plannedMeepleIdsByDay[day.id]?.has(
-              availabilityHelper(availability).helperId,
-            ) ?? false,
           availabilityStartsAt: availability.startsAt.toISOString(),
           availabilityEndsAt: availability.endsAt.toISOString(),
           comment: availability.comment,

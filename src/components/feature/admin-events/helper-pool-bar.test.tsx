@@ -41,6 +41,30 @@ describe("HelperPoolBar (#832)", () => {
     expect(area.style.gridTemplateColumns).toBe("repeat(3, minmax(0px, 1fr))");
   });
 
+  it("sorts the helpers alphabetically, row by row (#833)", () => {
+    render(
+      <DndContext>
+        <HelperPoolBar
+          dayId="d1"
+          columns={[
+            { roleId: "r1", roleName: "Küche", capacity: 2, startColumn: 0 },
+          ]}
+          pool={[entry("h3", "Zoe"), entry("h1", "Anna"), entry("h2", "Ben")]}
+          activeHelperId={null}
+          helperLoad={{ minutesByHelper: {}, averageMinutes: 0 }}
+        />
+      </DndContext>,
+    );
+    expect(
+      screen.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Anna", "Ben", "Zoe"]);
+  });
+
+  it("has no already-planned ring anymore (#833)", () => {
+    const { container } = setup(1);
+    expect(container.querySelector(".ring-amber-600")).toBeNull();
+  });
+
   it("shows a utilization dot behind every helper", () => {
     setup(2);
     expect(

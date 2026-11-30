@@ -15,8 +15,6 @@ export type PoolMeeple = {
   /** One row per (meeple, role) — a meeple available for several roles
    * appears once per role, per AC (#158). */
   roleId: string;
-  /** Set once this meeple has ≥1 assignment on this day (#161) — yellow marker. */
-  alreadyPlanned?: boolean;
   /** Gemeldetes Verfügbarkeitsfenster für diesen Tag — als Tooltip
    * angezeigt, sonst sieht man im Pool nicht, wann die Person tatsächlich
    * Zeit hat. */
@@ -37,15 +35,11 @@ export type PoolDragData = {
   dayId: string;
 };
 
-/** Tooltip eines Pool-Eintrags: Verfügbarkeit, ggf. "bereits verplant" und
- * der Kommentar der Person (#700). */
+/** Tooltip eines Pool-Eintrags: Verfügbarkeit und der Kommentar der Person (#700). */
 export function poolEntryTitle(entry: PoolMeeple): string {
   const parts = [
     `Verfügbar ${formatTimePlain(entry.availabilityStartsAt)}–${formatTimePlain(entry.availabilityEndsAt)}`,
   ];
-  if (entry.alreadyPlanned) {
-    parts.push(`${entry.displayName} ist an diesem Tag bereits verplant.`);
-  }
   if (entry.comment) parts.push(`Kommentar: ${entry.comment}`);
   return parts.join(" · ");
 }
@@ -57,9 +51,9 @@ export function poolEntryTitle(entry: PoolMeeple): string {
  * ausgerichtet sind. Farbige Rechtecke je Helfer (`helperColorClass`,
  * konsistent über Pool und spätere Zuweisung hinweg). Jedes Rechteck ist ein
  * @dnd-kit-Draggable (#159); während des Drags werden andere Vorkommen
- * derselben Person rot markiert (`activeHelperId`). Dauerhaft gelb markiert
- * (`alreadyPlanned`, #161), solange die Person an diesem Tag mindestens
- * eine Zuweisung hat.
+ * derselben Person rot markiert (`activeHelperId`). Je Rolle alphabetisch
+ * sortiert (#833), zeilenweise von links nach rechts; wie ausgelastet eine
+ * Person ist, zeigt der Auslastungs-Punkt.
  */
 /** Alle Pool-Felder gleich groß und ohne Fill (#818): so breit wie eine
  * Schicht-Spalte, drei Textzeilen hoch (#832) — Platz für Zeilenumbrüche. */
@@ -91,7 +85,9 @@ export function HelperPoolBar({
     >
       <div />
       {columns.map((group) => {
-        const forRole = pool.filter((entry) => entry.roleId === group.roleId);
+        const forRole = pool
+          .filter((entry) => entry.roleId === group.roleId)
+          .sort((a, b) => a.displayName.localeCompare(b.displayName, "de"));
         return (
           <div
             key={group.roleId}
@@ -169,7 +165,7 @@ function PoolEntry({
       title={poolEntryTitle(entry)}
       className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-1.5 text-left text-[11px] leading-tight font-medium ${helperColorClass(entry.helperId)} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
-      } ${entry.alreadyPlanned ? "ring-2 ring-amber-600 ring-offset-1" : ""}`}
+      }`}
     >
       <span className="line-clamp-3 min-w-0 flex-1 break-words">
         {entry.displayName}
