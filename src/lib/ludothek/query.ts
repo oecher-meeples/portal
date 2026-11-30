@@ -7,10 +7,12 @@ import {
   boardGameDisplayFields,
 } from "@/lib/ludothek/board-game-display";
 import { prisma } from "@/lib/utils/prisma";
-import { IN_INVENTORY_WHERE } from "@/lib/ludothek/board-game-stub";
+import {
+  IN_INVENTORY_WHERE,
+  IN_STOCK_COPY_WHERE,
+} from "@/lib/ludothek/board-game-stub";
 import {
   BoardGameKind,
-  GameInventoryStatus,
   ProfilePictureVisibility,
   type Prisma,
 } from "@prisma/client";
@@ -43,10 +45,7 @@ export async function buildLudothekGames({
 }: { where?: Prisma.GameCopyWhereInput } = {}): Promise<LudothekGame[]> {
   const [copies, units] = await Promise.all([
     prisma.gameCopy.findMany({
-      where: {
-        ...where,
-        status: { not: GameInventoryStatus.DEINVENTARISED },
-      },
+      where: { ...where, ...IN_STOCK_COPY_WHERE },
       // Default sort: highest-rated first, titles without a rating last (#214).
       orderBy: [
         { boardGame: { averageRating: { sort: "desc", nulls: "last" } } },
