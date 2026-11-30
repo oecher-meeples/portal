@@ -16,7 +16,12 @@ import {
 } from "@/components/ui/table";
 import { CreateNotificationDialog } from "@/components/feature/admin-notifications/create-notification-dialog";
 import {
+  EditAutomatedNotificationDialog,
+  type EditableAutomatedNotification,
+} from "@/components/feature/admin-notifications/edit-automated-notification-dialog";
+import {
   deleteManualNotification,
+  resetAutomatedNotification,
   setAutomatedNotificationDisabled,
   setManualNotificationActive,
 } from "@/lib/notifications/actions";
@@ -41,13 +46,14 @@ export type ManualNotificationRow = {
   isActive: boolean;
 };
 
-export type AutomatedNotificationRow = {
-  name: string;
+export type AutomatedNotificationRow = EditableAutomatedNotification & {
   type: NotificationType;
-  /** Rollen, die die Ziel-Berechtigung halten; leer = alle. */
+  /** Rollen der effektiven Zielgruppe; leer = alle. */
   audienceRoles: string[];
   closeable: NotificationCloseable;
   isDisabled: boolean;
+  /** Mindestens ein Feld weicht vom Code-Default ab. */
+  isOverridden: boolean;
 };
 
 function formatAudience(roles: string[]): string {
@@ -56,8 +62,9 @@ function formatAudience(roles: string[]): string {
 
 /** CRUD-Seite für globale Benachrichtigungen (#339), Recht
  * `notifications:manage`. Manuelle Notifications: anlegen/deaktivieren/
- * löschen. Automatisierte (Code-Registry, `registry.ts`): nur deaktivierbar
- * — Name, Typ, Zielgruppe, Text bleiben Code, nicht hier editierbar. */
+ * löschen. Automatisierte (Code-Registry, `registry.ts`): deaktivierbar und
+ * inhaltlich bearbeitbar (Name, Beschreibung, Text, Zielgruppe, #778) — die
+ * Auslösebedingung sowie Typ und Schließbarkeit bleiben Code. */
 export function AdminNotificationsView({
   manual,
   automated,
@@ -189,8 +196,16 @@ export function AdminNotificationsView({
               <TableBody>
                 {automated.map((notification) => (
                   <TableRow key={notification.name}>
-                    <TableCell className="font-medium">
-                      {notification.name}
+                    <TableCell className="max-w-sm">
+                      <span className="font-medium">{notification.label}</span>
+                      {notification.isOverridden && (
+                        <span className="text-muted-foreground ml-2 text-xs">
+                          (angepasst)
+                        </span>
+                      )}
+                      <p className="text-muted-foreground text-xs">
+                        {notification.description}
+                      </p>
                     </TableCell>
                     <TableCell>
                       <StatusPill
@@ -210,19 +225,38 @@ export function AdminNotificationsView({
                       />
                     </TableCell>
                     <TableCell className="text-right">
-                      <ActionButton
-                        variant="outline"
-                        size="sm"
-                        action={setAutomatedNotificationDisabled.bind(
-                          null,
-                          notification.name,
-                          !notification.isDisabled,
+                      <div className="flex justify-end gap-2">
+                        <EditAutomatedNotificationDialog
+                          notification={notification}
+                          roles={roles}
+                        />
+                        {notification.isOverridden && (
+                          <ActionButton
+                            variant="outline"
+                            size="sm"
+                            confirm="Auf die Standardwerte zurücksetzen?"
+                            action={resetAutomatedNotification.bind(
+                              null,
+                              notification.name,
+                            )}
+                          >
+                            Zurücksetzen
+                          </ActionButton>
                         )}
-                      >
-                        {notification.isDisabled
-                          ? "Aktivieren"
-                          : "Deaktivieren"}
-                      </ActionButton>
+                        <ActionButton
+                          variant="outline"
+                          size="sm"
+                          action={setAutomatedNotificationDisabled.bind(
+                            null,
+                            notification.name,
+                            !notification.isDisabled,
+                          )}
+                        >
+                          {notification.isDisabled
+                            ? "Aktivieren"
+                            : "Deaktivieren"}
+                        </ActionButton>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

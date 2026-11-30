@@ -14,8 +14,12 @@ vi.mock("@/lib/notifications/registry", () => ({
       name: "db-fill-level",
       type: "danger" as const,
       closeable: "no" as const,
+      label: "DB-Füllstand",
+      description: "Standardbeschreibung",
+      defaultMessage: "Füllstand {prozent}",
+      placeholders: { prozent: "Füllstand in Prozent" },
       isTriggered: vi.fn(),
-      message: vi.fn(),
+      placeholderValues: vi.fn(),
     },
   ],
 }));
@@ -27,6 +31,8 @@ const {
   setManualNotificationActive,
   deleteManualNotification,
   setAutomatedNotificationDisabled,
+  updateAutomatedNotification,
+  resetAutomatedNotification,
 } = await import("./actions");
 
 function grantPermission() {
@@ -164,5 +170,114 @@ describe("setAutomatedNotificationDisabled (#339)", () => {
     expect(
       prismaMock.automatedNotificationDisable.deleteMany,
     ).toHaveBeenCalledWith({ where: { name: "db-fill-level" } });
+  });
+});
+
+describe("updateAutomatedNotification (#778)", () => {
+  const INPUT = {
+    displayName: "Neuer Name",
+    description: "Neue Beschreibung",
+    message: "Jetzt {prozent}",
+    audienceRoleIds: ["role-1"] as string[] | null,
+  };
+
+  it("requires notifications:manage", async () => {
+    denyPermission();
+
+    expect(await updateAutomatedNotification("db-fill-level", INPUT)).toEqual({
+      error: "Keine Berechtigung.",
+    });
+    expect(
+      prismaMock.automatedNotificationOverride.upsert,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown notification key", async () => {
+    grantPermission();
+
+    expect(await updateAutomatedNotification("nope", INPUT)).toEqual({
+      error: "Unbekannte automatisierte Notification.",
+    });
+  });
+
+  it("rejects empty fields and unknown placeholders", async () => {
+    grantPermission();
+
+    expect(
+      await updateAutomatedNotification("db-fill-level", {
+        ...INPUT,
+        message: "  ",
+      }),
+    ).toHaveProperty("error");
+    expect(
+      await updateAutomatedNotification("db-fill-level", {
+        ...INPUT,
+        message: "Wert {prozen}",
+      }),
+    ).toEqual({ error: "Unbekannter Platzhalter: {prozen}." });
+    expect(
+      prismaMock.automatedNotificationOverride.upsert,
+    ).not.toHaveBeenCalled();
+  });
+
+  it("stores only fields that differ from the code default", async () => {
+    grantPermission();
+
+    const result = await updateAutomatedNotification("db-fill-level", {
+      displayName: "DB-Füllstand",
+      description: "Neue Beschreibung",
+      message: "Füllstand {prozent}",
+      audienceRoleIds: null,
+    });
+
+    expect(result).toEqual({ success: true });
+    const data = {
+      displayName: null,
+      description: "Neue Beschreibung",
+      message: null,
+      audienceOverridden: false,
+      audienceRoleIds: [],
+    };
+    expect(
+      prismaMock.automatedNotificationOverride.upsert,
+    ).toHaveBeenCalledWith({
+      where: { name: "db-fill-level" },
+      create: { name: "db-fill-level", ...data },
+      update: data,
+    });
+  });
+
+  it("stores an overridden audience", async () => {
+    grantPermission();
+
+    await updateAutomatedNotification("db-fill-level", INPUT);
+
+    expect(
+      prismaMock.automatedNotificationOverride.upsert.mock.calls[0]![0]!.update,
+    ).toMatchObject({
+      audienceOverridden: true,
+      audienceRoleIds: ["role-1"],
+    });
+  });
+});
+
+describe("resetAutomatedNotification (#778)", () => {
+  it("removes the override", async () => {
+    grantPermission();
+
+    expect(await resetAutomatedNotification("db-fill-level")).toEqual({
+      success: true,
+    });
+    expect(
+      prismaMock.automatedNotificationOverride.deleteMany,
+    ).toHaveBeenCalledWith({ where: { name: "db-fill-level" } });
+  });
+
+  it("requires notifications:manage", async () => {
+    denyPermission();
+
+    expect(await resetAutomatedNotification("db-fill-level")).toEqual({
+      error: "Keine Berechtigung.",
+    });
   });
 });
