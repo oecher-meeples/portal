@@ -61,6 +61,15 @@ describe("AssignedBlock — Profilbild (#824)", () => {
     );
   });
 
+  it("centers the name even without a picture (#830)", () => {
+    renderBlock(booking());
+    expect(screen.getByText("Anna").parentElement).toHaveClass(
+      "items-center",
+      "justify-center",
+      "text-center",
+    );
+  });
+
   it("shows only the name without a picture (guests, hidden pictures)", () => {
     const { container } = renderBlock(booking());
     expect(screen.getByRole("button", { name: /Anna/ })).toHaveTextContent(

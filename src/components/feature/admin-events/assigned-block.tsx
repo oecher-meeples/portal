@@ -271,10 +271,10 @@ export function AssignedBlock({
       {tooLong && (
         <TriangleAlert className="absolute right-0.5 bottom-0.5 size-3 text-amber-700" />
       )}
-      {booking.profilePictureUrl ? (
-        // Meeple mit Bild (#824): Avatar zentriert, Name darunter. Bewusst
-        // kein MeepleAvatar — dessen Vergrößern-Klick kollidiert mit dem Drag.
-        <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+      {/* Name immer mittig; mit Profilbild (Meeples, #824) darüber das Bild.
+       * Kein MeepleAvatar — dessen Vergrößern-Klick kollidiert mit dem Drag. */}
+      <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+        {booking.profilePictureUrl && (
           <Avatar size="md">
             <AvatarImage
               src={booking.profilePictureUrl}
@@ -283,11 +283,9 @@ export function AssignedBlock({
             />
             <AvatarFallback>{booking.displayName.slice(0, 1)}</AvatarFallback>
           </Avatar>
-          <span>{booking.displayName}</span>
-        </div>
-      ) : (
-        booking.displayName
-      )}
+        )}
+        <span>{booking.displayName}</span>
+      </div>
       {focused && (
         <>
           <div
