@@ -33,7 +33,9 @@ export default async function EventGuestAreaPage({
     notFound();
   }
 
-  const showBringAndBuy = isBringAndBuyMarketOpen(event);
+  // Bring & Buy ist in Entwicklung (#799): nur für admin:access sichtbar.
+  const isAdmin = !!user && (await hasPermission(user.id, "admin:access"));
+  const showBringAndBuy = isAdmin && isBringAndBuyMarketOpen(event);
 
   const [freeGames, fleaMarketItems, meeple] = await Promise.all([
     getFreeGamesInRoom(event.id, {}),
@@ -61,6 +63,7 @@ export default async function EventGuestAreaPage({
       freeGames={freeGameEntries}
       fleaMarketItems={fleaMarketItems}
       sellerAccess={sellerAccess}
+      inDevelopment={showBringAndBuy}
     />
   );
 }

@@ -318,7 +318,7 @@ export const NAV_GROUPS: NavGroup[] = [
         href: "/admin/bringbuy",
         icon: ShoppingBasket,
         section: "Administration",
-        permission: "events:manage",
+        permission: "admin:access",
       },
       {
         label: "Einstellungen",
