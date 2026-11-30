@@ -204,6 +204,11 @@ export default async function AdminEventDetailPage({
           availabilityStartsAt: availability.startsAt.toISOString(),
           availabilityEndsAt: availability.endsAt.toISOString(),
           comment: availability.comment,
+          profilePictureUrl: availability.meeple
+            ? resolveVisibleProfilePictureUrl(availability.meeple, {
+                kind: "meeple",
+              })
+            : null,
         })),
       ),
     ]),

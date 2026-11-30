@@ -22,6 +22,8 @@ export type PoolMeeple = {
   availabilityEndsAt: string;
   /** Freier Hinweis der Person (#700) — Tooltip + blaues Info-Icon. */
   comment?: string | null;
+  /** Für Admins sichtbares Profilbild eines Meeples (nie bei Gästen), #828. */
+  profilePictureUrl?: string | null;
 };
 
 export type PoolDragData = {

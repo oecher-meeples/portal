@@ -1,12 +1,26 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { SlotContextMenu } from "./slot-context-menu";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { SlotContextMenu, type SlotMenuOption } from "./slot-context-menu";
 
-afterEach(cleanup);
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
-const options = [
-  { helperId: "h1", displayName: "Anna" },
+const options: SlotMenuOption[] = [
+  {
+    helperId: "h1",
+    displayName: "Anna",
+    profilePictureUrl: "https://example.test/anna.png",
+  },
   { helperId: "h2", displayName: "Ben" },
 ];
 
@@ -26,33 +40,56 @@ function setup(opts = options) {
   return { onBook, onClose };
 }
 
-describe("SlotContextMenu (#826)", () => {
-  it("lists the bookable helpers", () => {
+describe("SlotContextMenu (#826, #828)", () => {
+  it("lists the bookable helpers, with a small picture when available", () => {
     setup();
     expect(screen.getByRole("menuitem", { name: "Anna" })).toBeInTheDocument();
     expect(screen.getByRole("menuitem", { name: "Ben" })).toBeInTheDocument();
+    expect(document.querySelectorAll("img")).toHaveLength(1);
   });
 
-  it("books only after the confirmation", () => {
+  it("books directly on click, without a confirmation", () => {
     const { onBook, onClose } = setup();
 
-    fireEvent.click(screen.getByRole("menuitem", { name: "Anna" }));
-    expect(onBook).not.toHaveBeenCalled();
-    expect(
-      screen.getByText(/von 10:00 – 12:00 einbuchen\?/),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Ben" }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Einbuchen" }));
-    expect(onBook).toHaveBeenCalledWith(options[0]);
+    expect(onBook).toHaveBeenCalledWith(options[1]);
     expect(onClose).toHaveBeenCalled();
   });
 
-  it("goes back to the list on Abbrechen", () => {
+  it("opens the picture preview on long press instead of booking", () => {
     const { onBook } = setup();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Anna" }));
-    fireEvent.click(screen.getByRole("button", { name: "Abbrechen" }));
+    const anna = screen.getByRole("menuitem", { name: "Anna" });
+
+    fireEvent.pointerDown(anna);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    fireEvent.pointerUp(anna);
+    fireEvent.click(anna);
+
+    expect(screen.getByAltText("Anna")).toBeInTheDocument();
     expect(onBook).not.toHaveBeenCalled();
-    expect(screen.getByRole("menuitem", { name: "Ben" })).toBeInTheDocument();
+  });
+
+  it("does not open a preview for a short press or without a picture", () => {
+    const { onBook } = setup();
+    const anna = screen.getByRole("menuitem", { name: "Anna" });
+    fireEvent.pointerDown(anna);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    fireEvent.pointerUp(anna);
+    fireEvent.click(anna);
+    expect(screen.queryByAltText("Anna")).toBeNull();
+    expect(onBook).toHaveBeenCalledWith(options[0]);
+
+    const ben = screen.getByRole("menuitem", { name: "Ben" });
+    fireEvent.pointerDown(ben);
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(screen.queryByAltText("Ben")).toBeNull();
   });
 
   it("closes on Escape and shows a hint without candidates", () => {
