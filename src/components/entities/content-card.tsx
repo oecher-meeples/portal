@@ -43,11 +43,14 @@ export function ContentCard({ item }: { item: ContentItem }) {
                 />
               )}
             </div>
-            <CardTitle as="h3" className="line-clamp-2 font-semibold">
+            <CardTitle
+              as="h3"
+              className="line-clamp-2 font-semibold wrap-break-word"
+            >
               {item.title}
             </CardTitle>
           </div>
-          <p className="text-muted-foreground pointer-events-none absolute inset-x-0 top-0 line-clamp-3 translate-y-full text-sm opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
+          <p className="text-muted-foreground pointer-events-none absolute inset-x-0 top-0 line-clamp-3 translate-y-full text-sm wrap-break-word opacity-0 transition-all duration-300 group-hover:translate-y-0 group-hover:opacity-100">
             {item.excerpt}
           </p>
         </div>
