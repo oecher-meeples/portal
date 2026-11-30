@@ -27,6 +27,7 @@ import { HelperOverviewSection } from "@/components/feature/admin-events/helper-
 import type { HelperOverviewGroup } from "@/lib/events/helper-overview";
 import { GamesSection } from "@/components/feature/admin-events/games-section";
 import type { EventUnitTree } from "@/lib/ludothek/event-unit-tree";
+import { EventTestSwitch } from "@/components/feature/admin-events/event-test-switch";
 import { PageContainer } from "@/components/ui/page-container";
 
 export type { ShiftRow };
@@ -49,6 +50,7 @@ export function EventDetailView({
   pool,
   bookingsByDay,
   shiftSizeMinutes,
+  eventTest,
 }: {
   eventId: string;
   eventTitle: string;
@@ -67,6 +69,7 @@ export function EventDetailView({
   pool: Record<string, PoolMeeple[]>;
   bookingsByDay: Record<string, PlanBooking[]>;
   shiftSizeMinutes: number;
+  eventTest: { active: boolean; blockedBy: string | null };
 }) {
   const planShifts: PlanShift[] = shifts.map((shift) => ({
     id: shift.id,
@@ -83,6 +86,13 @@ export function EventDetailView({
         eyebrow="Event-Betrieb"
         title={eventTitle}
         description="Schichten mit Zeitfenster, Kapazität und Füllstand."
+        action={
+          <EventTestSwitch
+            eventId={eventId}
+            active={eventTest.active}
+            blockedBy={eventTest.blockedBy}
+          />
+        }
       />
 
       {/* #459: `multiple` fehlte — ohne dieses Prop fällt base-ui nach der
