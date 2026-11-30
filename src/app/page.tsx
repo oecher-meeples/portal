@@ -1,4 +1,5 @@
 import { HomeView } from "@/components/feature/home/home-view";
+import { getHomeHeroImageUrl } from "@/lib/content/home-hero";
 import { getLatestPosts } from "@/lib/content/content";
 import { getUpcomingEventsWithCalendar } from "@/lib/content/calendar";
 import { countBoardGameTitles, roundDownToHundred } from "@/lib/ludothek/query";
@@ -17,6 +18,15 @@ export default async function HomePage() {
   // #420: die Spenden-Sperre aus #96 ist aufgehoben — der Spenden-Callout
   // steht jetzt für alle neben dem Kalender, also immer dieselbe Event-Zahl.
   const events = await getUpcomingEventsWithCalendar(3);
+  const heroImageUrl = await getHomeHeroImageUrl();
 
-  return <HomeView events={events} posts={posts} gameCount={gameCount} />;
+  return (
+    <HomeView
+      events={events}
+      posts={posts}
+      gameCount={gameCount}
+      heroImageUrl={heroImageUrl}
+      canEditHero={tierAtLeast(sessionTier, "admin")}
+    />
+  );
 }

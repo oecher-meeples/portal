@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Calendar, HeartHandshake } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CoverMedia } from "@/components/ui/cover-media";
+import { HomeHeroUpload } from "@/components/feature/home/home-hero-upload";
 import { ContentCard } from "@/components/entities/content-card";
 import { formatDate } from "@/lib/utils/format";
 import type { getLatestPosts } from "@/lib/content/content";
@@ -16,9 +18,19 @@ type HomeViewProps = {
   events: Awaited<ReturnType<typeof getUpcomingEventsWithCalendar>>;
   posts: Awaited<ReturnType<typeof getLatestPosts>>;
   gameCount: number;
+  /** Willkommensbild (#704); `null` = Vereinslogo als Platzhalter. */
+  heroImageUrl: string | null;
+  /** Admins sehen die Upload-Steuerung unter dem Bild. */
+  canEditHero: boolean;
 };
 
-export function HomeView({ events, posts, gameCount }: HomeViewProps) {
+export function HomeView({
+  events,
+  posts,
+  gameCount,
+  heroImageUrl,
+  canEditHero,
+}: HomeViewProps) {
   return (
     <PageContainer className="gap-10">
       <section className="flex flex-col gap-2">
@@ -33,26 +45,33 @@ export function HomeView({ events, posts, gameCount }: HomeViewProps) {
 
       <section className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <Card className="gap-4">
-          {/*
-            Echtes Vereinsfoto steht noch aus (#TODO) – bis dahin dient das
-            Logo als Platzhalter statt der leeren PlaceholderMedia-Box.
-          */}
-          <div className="bg-muted relative flex aspect-[16/9] items-end justify-center overflow-hidden rounded-md border">
-            <Image
-              src="/icons/Logo-Oecher-Meeples.png"
-              alt="Vereinsfoto / Spieleabend (Platzhalter)"
-              width={3840}
-              height={1000}
-              className="h-auto w-full object-contain dark:hidden"
+          {heroImageUrl ? (
+            <CoverMedia
+              imageUrl={heroImageUrl}
+              alt="Spieleabend der Oecher Meeples"
+              aspect="aspect-[16/9]"
+              sizes="(min-width: 1024px) 60vw, 100vw"
+              className="rounded-md border"
             />
-            <Image
-              src="/icons/oecher-meeples-header-dark.png"
-              alt="Vereinsfoto / Spieleabend (Platzhalter)"
-              width={3840}
-              height={1000}
-              className="hidden h-auto w-full object-contain dark:block"
-            />
-          </div>
+          ) : (
+            <div className="bg-muted relative flex aspect-[16/9] items-end justify-center overflow-hidden rounded-md border">
+              <Image
+                src="/icons/Logo-Oecher-Meeples.png"
+                alt="Vereinslogo"
+                width={3840}
+                height={1000}
+                className="h-auto w-full object-contain dark:hidden"
+              />
+              <Image
+                src="/icons/oecher-meeples-header-dark.png"
+                alt="Vereinslogo"
+                width={3840}
+                height={1000}
+                className="hidden h-auto w-full object-contain dark:block"
+              />
+            </div>
+          )}
+          {canEditHero && <HomeHeroUpload hasImage={heroImageUrl !== null} />}
           <div className="flex flex-wrap gap-3">
             <Button render={<Link href="/downloads">Mitglied werden</Link>} />
             <Button
