@@ -36,7 +36,10 @@ export async function createDownload(input: CreateDownloadInput) {
   const forbidden = await actionPermissionDenied("downloads:manage");
   if (forbidden) return forbidden;
 
-  await prisma.download.create({ data: toDownloadFileData(input) });
+  // #804: neue Dateien starten „privat“ (nur Mitglieder), bis sie bewusst freigegeben werden.
+  await prisma.download.create({
+    data: { ...toDownloadFileData(input), status: "INTERNAL" },
+  });
 
   revalidateDownloadPaths();
   return { success: true as const };
