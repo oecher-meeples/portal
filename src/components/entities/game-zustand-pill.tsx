@@ -6,6 +6,7 @@ const ZUSTAND_TONE: Record<GameZustand, StatusTone> = {
   "ausgeliehen-verfuegbar": "info",
   "ausgeliehen-nicht-verfuegbar": "warning",
   wartung: "warning",
+  ungeklaert: "negative",
   "nicht-erfasst": "neutral",
   privat: "neutral",
 };
@@ -15,6 +16,7 @@ const ZUSTAND_LABELS: Record<GameZustand, string> = {
   "ausgeliehen-verfuegbar": "Ausgeliehen",
   "ausgeliehen-nicht-verfuegbar": "Ausgeliehen (nicht verfügbar)",
   wartung: "Wartung",
+  ungeklaert: "Ungeklärt",
   "nicht-erfasst": "Nicht erfasst",
   privat: "Privatbesitz",
 };

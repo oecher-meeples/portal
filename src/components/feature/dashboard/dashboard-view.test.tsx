@@ -5,6 +5,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
+vi.mock("@/lib/ludothek/holding-dispute-actions", () => ({
+  rejectOwnHolding: vi.fn(),
+}));
 vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanConfirmHolding: vi.fn(),
 }));
@@ -28,6 +31,7 @@ function renderView(
       ownLoansCount={0}
       ownUnitContentsCount={0}
       unconfirmedHoldings={[]}
+      disputes={[]}
       ownOpenLfgCount={0}
       upcomingShiftCount={0}
       totalOpenLfgCount={0}
@@ -98,6 +102,7 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
           id: `h-${i}`,
           gameTitle: `Spiel ${i}`,
         }))}
+        disputes={[]}
         ownOpenLfgCount={0}
         upcomingShiftCount={0}
         totalOpenLfgCount={0}

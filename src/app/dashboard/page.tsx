@@ -1,3 +1,4 @@
+import { listDisputesReturnedTo } from "@/lib/ludothek/holding-disputes-read";
 import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { getInternalContent } from "@/lib/content/content";
@@ -84,6 +85,7 @@ export default async function DashboardPage() {
     member?.membershipEndsAt ?? null,
     summary.ownLoans.length + summary.ownUnitContents.length,
   );
+  const disputes = member ? await listDisputesReturnedTo(member.id) : [];
   const resignationNoticeView = resignationNotice
     ? {
         endsAt: formatDatePlain(resignationNotice.endsAt),
@@ -102,6 +104,7 @@ export default async function DashboardPage() {
         id: h.id,
         gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
       }))}
+      disputes={disputes}
       ownOpenLfgCount={ownOpenLfgCount}
       upcomingShiftCount={upcomingShiftCount}
       totalOpenLfgCount={totalOpenLfgCount}

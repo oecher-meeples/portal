@@ -111,6 +111,7 @@
   - eigenes ausgeliehenes Spiel → Weitergeben / Einlagern
   - Spiel bei anderer Person → "Erhalten" (als Ausleihe oder zur Weitergabe)
   - eigener unbestätigter Aufenthalt → "Bestätigen"
+- Unbestätigte Buchungen lassen sich unter „Offene Vorgänge“ ablehnen; der Spielewart klärt auf `/admin/bestand/klaerung` (#856)
 - Namensregel: echte Halternamen nur mit `games:manage`, sonst Display-Name bzw. "Anonymer Meeple" (#854)
 - `/admin/bestand/ausleihen`: Buchungen beim Sammelkonto je Notiz gruppiert, mit "Gebucht von" und "Zuweisen" an ein Vereinsmitglied; `/admin` zeigt dafür eine Warn-Karte
   - Einheiten-QR → Inhalt anzeigen, Spiel einlagern, Einheit umlagern

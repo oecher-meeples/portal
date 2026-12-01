@@ -143,6 +143,12 @@ export function isCopyActionAvailable(
     return canManageGames && isInUnitAndFree(copy.zustand);
   }
   if (!canBorrow) return false;
+  // #856: ungeklärt — buchen kann nur der Spielewart über den Klärungsfall.
+  if (copy.zustand === "ungeklaert") {
+    return action === "check-request"
+      ? !copy.needsCheck
+      : action === "check-record" && copy.needsCheck;
+  }
   const held = isHeldByPerson(copy.zustand);
 
   switch (action) {

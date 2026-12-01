@@ -17,6 +17,7 @@ export const MEEPLE_RELATED_MODELS = [
   "FleaMarketItem",
   "GameCopyCheck",
   "GameHolding",
+  "GameHoldingDispute",
   "GameWantToPlay",
   "HelperAvailability",
   "MeepleLanguage",
@@ -119,6 +120,7 @@ export async function collectMeeplePersonalData(
     fleaMarketItems,
     gameCopyChecks,
     gameHoldings,
+    gameHoldingDisputes,
     gameWantToPlay,
     helperAvailabilities,
     invites,
@@ -167,6 +169,14 @@ export async function collectMeeplePersonalData(
       orderBy: { checkedAt: "desc" },
       include: {
         gameCopy: { include: { boardGame: { select: { title: true } } } },
+      },
+    }),
+    prisma.gameHoldingDispute.findMany({
+      where: {
+        OR: [
+          { rejectedByMeepleId: meepleId },
+          { resolvedByMeepleId: meepleId },
+        ],
       },
     }),
     prisma.gameHolding.findMany({
@@ -284,6 +294,7 @@ export async function collectMeeplePersonalData(
       FleaMarketItem: fleaMarketItems,
       GameCopyCheck: gameCopyChecks,
       GameHolding: gameHoldings,
+      GameHoldingDispute: gameHoldingDisputes,
       GameWantToPlay: gameWantToPlay,
       HelperAvailability: helperAvailabilities,
       Invite: invites,
