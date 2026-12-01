@@ -14,7 +14,6 @@ import {
   confirmHoldingAsGamesManager,
   handOverGame,
   moveStorageUnit,
-  relocateGame,
   resolveScannedCode,
   returnGame,
   type ResolvedScan,
@@ -79,22 +78,6 @@ export async function scanGiveToMeeple(
   });
 }
 
-export async function scanReturnToUnit(gameCopyId: string, toUnitId: string) {
-  const { meeple } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() =>
-    returnGame({ gameCopyId, toUnitId, recordedByMeepleId: meeple.id }),
-  );
-}
-
-export async function scanRelocateGame(gameCopyId: string, toUnitId: string) {
-  const { meeple } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() =>
-    relocateGame({ gameCopyId, toUnitId, recordedByMeepleId: meeple.id }),
-  );
-}
-
 export async function scanConfirmHolding(holdingId: string) {
   const { member } = await requireActingMeeple();
 
@@ -106,9 +89,7 @@ export async function scanConfirmHolding(holdingId: string) {
 
 /** "Der Spielewart ist von dieser Regel ausgenommen" (#290) — bestätigt eine
  * fremde offene Übergabe direkt, ohne die empfangende Person. Dashboard,
- * `/admin/bestand`-Antrags-Queue und `GameHoldingPanel` (dort zusätzlich zum
- * bestehenden Bestätigen-Button für die empfangende Person selbst) nutzen
- * dieselbe Action. */
+ * Genutzt von der Antrags-Queue auf `/admin/bestand/unbestaetigt`. */
 export async function confirmHoldingForGamesManager(holdingId: string) {
   const user = (await findActionActor("games:manage"))?.user;
   if (!user) return { error: "Keine Berechtigung." };

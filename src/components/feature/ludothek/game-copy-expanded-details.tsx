@@ -1,27 +1,16 @@
 import { StatusPill } from "@/components/ui/status-pill";
 import { HistoryList } from "@/components/ui/history-list";
 import { GameCopyCheckResultPill } from "@/components/entities/game-copy-check-result-pill";
-import { GameHoldingPanel } from "@/components/widgets/game-holding/game-holding-panel";
 import type { CopyHistory } from "@/lib/ludothek/copy-history";
 
 /**
- * One exemplar's aufenthalt-actions + its own histories — the content behind
- * each row's accordion toggle in the merged Exemplare-Bereich (Plan-Schritt
- * 6). Split out of `GameCopiesSection` purely for file-size, not reuse.
- * Die Kontroll-Historie (#599) kommt nur für `games:manage` mit
- * (`history.checks !== null`).
+ * Die Historien eines Exemplars hinter seinem Akkordeon (#849: nur noch
+ * Historie, die Aktionen stehen im ⋮-Menü). Die Kontroll-Historie (#599)
+ * kommt nur für `games:manage` mit (`history.checks !== null`).
  */
-export function GameCopyExpandedDetails({
-  gameCopyId,
-  history,
-}: {
-  gameCopyId: string;
-  history: CopyHistory;
-}) {
+export function GameCopyExpandedDetails({ history }: { history: CopyHistory }) {
   return (
     <div className="flex flex-col gap-4 border-t pt-4">
-      <GameHoldingPanel gameCopyId={gameCopyId} />
-
       {history.holdings.length > 0 && (
         <HistoryList
           title="Aufenthalts-Historie"

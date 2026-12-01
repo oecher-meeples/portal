@@ -181,7 +181,11 @@ export function SingleScan({
         )}
 
         {state.kind === "game" && (
-          <GameHoldingPanel gameCopyId={state.gameCopyId} onDone={reset} />
+          <GameHoldingPanel
+            gameCopyId={state.gameCopyId}
+            canManageGames={canManageGames}
+            onDone={reset}
+          />
         )}
 
         {state.kind === "unit" && (

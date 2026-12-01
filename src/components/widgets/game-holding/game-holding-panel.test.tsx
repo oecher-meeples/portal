@@ -42,14 +42,12 @@ vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanGiveToMeeple: (...args: unknown[]) => scanGiveToMeepleMock(...args),
   scanBorrowGame: vi.fn(),
   scanConfirmHolding: vi.fn(),
-  confirmHoldingForGamesManager: vi.fn(),
 }));
 vi.mock("@/lib/ludothek/holding-actions-external", () => ({
   scanHandOverToExternal: (...args: unknown[]) =>
     scanHandOverToExternalMock(...args),
-  scanLendToExternalMember: vi.fn(),
+  scanLendToMember: vi.fn(),
   scanListMembers: async () => [],
-  scanRebookToMember: vi.fn(),
 }));
 vi.mock("@/lib/ludothek/scanner-actions", () => ({
   scanTransferGame: (...args: unknown[]) => scanTransferGameMock(...args),

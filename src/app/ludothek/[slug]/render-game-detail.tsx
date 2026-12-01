@@ -32,10 +32,7 @@ import {
   loadCopyHistories,
 } from "@/lib/ludothek/copy-history";
 import { GameCopyQuickActions } from "@/components/widgets/game-holding/game-copy-quick-actions";
-import {
-  findOwnOpenHoldings,
-  type OwnOpenHolding,
-} from "@/lib/ludothek/own-holdings";
+import { findOwnUnconfirmedHoldings } from "@/lib/ludothek/own-holdings";
 import { findGameCopyAcquisitions } from "@/lib/ludothek/game-copy-acquisition-read";
 
 /**
@@ -102,7 +99,6 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
               inventoryNumber={selected.inventoryNumber}
               boardGameId={game.boardGameId}
               boardGameTitle={game.title}
-              canManageGames={false}
             />
           )
         }
@@ -154,12 +150,12 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     ]),
   );
   const currentMeeple = await getCurrentMeeple();
-  const ownHoldings = currentMeeple
-    ? await findOwnOpenHoldings(
+  const ownUnconfirmed = currentMeeple
+    ? await findOwnUnconfirmedHoldings(
         copies.map((copy) => copy.id),
         currentMeeple.id,
       )
-    : new Map<string, OwnOpenHolding>();
+    : new Map<string, string>();
   const eventLoanAction = eventLoanTitleAction(
     await loadEventLoanButtonState({
       copies,
@@ -192,14 +188,8 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     condition: copy.condition,
     ruleBookLanguages: copy.ruleBookLanguages,
     inventoryNumber: copy.inventoryNumber,
-    versionId: copy.versionId ?? null,
     publisher: copy.publisher,
-    isMine:
-      currentMeeple !== null && copy.responsibleMeepleId === currentMeeple.id,
-    isPassOnly: ownHoldings.get(copy.id)?.isPassOnly ?? false,
-    ownUnconfirmedHoldingId: ownHoldings.get(copy.id)?.isUnconfirmed
-      ? ownHoldings.get(copy.id)!.holdingId
-      : null,
+    ownUnconfirmedHoldingId: ownUnconfirmed.get(copy.id) ?? null,
     history: historyByCopyId.get(copy.id) ?? EMPTY_COPY_HISTORY,
     isPrivate: copy.isPrivate,
     acquisition: acquisitionByCopyId.get(copy.id) ?? null,
@@ -377,24 +367,9 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
         selected?.inventoryNumber != null && (
           <GameCopyQuickActions
             inventoryNumber={selected.inventoryNumber}
-            copy={{
-              id: selected.id,
-              zustand: selected.zustand,
-              locationChain: selected.locationChain,
-              condition: selected.condition,
-              ruleBookLanguages: selected.ruleBookLanguages,
-              inventoryNumber: selected.inventoryNumber,
-              versionId: selected.versionId ?? null,
-              ...acquisitionByCopyId.get(selected.id),
-              isUnconfirmed: selected.isUnconfirmed,
-              isPassOnly: ownHoldings.get(selected.id)?.isPassOnly ?? false,
-              isMine:
-                currentMeeple !== null &&
-                selected.responsibleMeepleId === currentMeeple.id,
-            }}
+            copyId={selected.id}
             boardGameId={game.boardGameId}
             boardGameTitle={game.title}
-            canManageGames={canManageGames}
           />
         )
       }

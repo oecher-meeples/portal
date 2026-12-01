@@ -15,9 +15,13 @@ import {
   scanGiveToMeeple,
   scanListMeeples,
   scanListUnits,
-  scanRelocateGame,
 } from "@/lib/ludothek/holding-actions";
-import { scanReceiveGame } from "@/lib/ludothek/scanner-actions";
+import {
+  scanReceiveGame,
+  scanTransferGame,
+} from "@/lib/ludothek/scanner-actions";
+import { COPY_ACTION_LABELS } from "@/lib/ludothek/copy-actions";
+import { withCopyLabel } from "@/lib/ludothek/copy-label";
 import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
 import {
   GIVE_MODE_DESCRIPTIONS,
@@ -31,6 +35,8 @@ const TRIGGER_CLASS = "w-full justify-start";
  * opened programmatically right after a Exemplar-Auswahl-Popup instead of by
  * its own trigger click. Omit both for the normal, self-triggered dialog. */
 type ControlledDialogProps = {
+  /** „inv-200" — zeigt, welches Exemplar gemeint ist (#849). */
+  copyLabel?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 };
@@ -55,6 +61,7 @@ type TriggerVariantProp = {
  * liegt (#852). */
 export function BorrowGameDialog({
   gameCopyId,
+  copyLabel,
   open,
   onOpenChange,
 }: { gameCopyId: string } & ControlledDialogProps) {
@@ -70,7 +77,7 @@ export function BorrowGameDialog({
       }
       open={open}
       onOpenChange={onOpenChange}
-      title="Spiel ausleihen"
+      title={withCopyLabel("Spiel ausleihen", copyLabel)}
       description="Du buchst das Exemplar auf dich selbst aus."
       submitLabel="Ausleihen"
       action={() => scanReceiveGame(gameCopyId, "loan")}
@@ -82,6 +89,7 @@ export function BorrowGameDialog({
  * Weitergabe. Überschreibt auch einen unbestätigten Eintrag an mich. */
 export function ReceiveGameDialog({
   gameCopyId,
+  copyLabel,
   open,
   onOpenChange,
   triggerClassName,
@@ -107,7 +115,7 @@ export function ReceiveGameDialog({
       }
       open={open}
       onOpenChange={onOpenChange}
-      title="Erhalten"
+      title={withCopyLabel("Erhalten", copyLabel)}
       description="Du bekommst das Spiel. Wähle, wofür — dein Erhalt ist damit bestätigt."
       submitLabel="Erhalten"
       canSubmit={mode !== null}
@@ -127,6 +135,7 @@ export function ReceiveGameDialog({
  * die Weitergabe erst durch deren eigenen Klick (siehe scanGiveToMeeple). */
 export function GiveToMeepleDialog({
   gameCopyId,
+  copyLabel,
   open,
   onOpenChange,
   triggerClassName,
@@ -156,7 +165,7 @@ export function GiveToMeepleDialog({
       }
       open={open}
       onOpenChange={onOpenChange}
-      title="Weitergeben"
+      title={withCopyLabel("Weitergeben", copyLabel)}
       description={
         viaMeepleQrScan
           ? "Ziel per persönlichem QR-Code bestätigt — die Weitergabe gilt sofort als abgeschlossen."
@@ -194,14 +203,21 @@ export function GiveToMeepleDialog({
   );
 }
 
-/** Umlagern — Zieleinheit per Auswahl oder Scan des Einheiten-Codes. */
-export function RelocateGameDialog({
+/** Einlagern (liegt bei einer Person) bzw. Umlagern (liegt in einer Einheit)
+ * — Zieleinheit per Auswahl oder Scan des Einheiten-Codes. */
+export function UnitTargetDialog({
   gameCopyId,
+  copyLabel,
+  action,
   open,
   onOpenChange,
-}: { gameCopyId: string } & ControlledDialogProps) {
+}: {
+  gameCopyId: string;
+  action: "store" | "relocate";
+} & ControlledDialogProps) {
   const [targets, setTargets] = useState<HoldingTarget[]>([]);
   const [selected, setSelected] = useState("");
+  const label = COPY_ACTION_LABELS[action];
 
   return (
     <ActionDialog
@@ -209,18 +225,20 @@ export function RelocateGameDialog({
       trigger={
         open === undefined ? (
           <Button variant="ghost" size="sm" className={TRIGGER_CLASS}>
-            Umlagern
+            {label}
           </Button>
         ) : undefined
       }
       open={open}
       onOpenChange={onOpenChange}
-      title="Umlagern"
+      title={withCopyLabel(label, copyLabel)}
       description="Wähle die Ziel-Einheit."
-      submitLabel="Umlagern"
+      submitLabel={label}
       canSubmit={selected !== ""}
       onOpen={async () => setTargets(unitTargets(await scanListUnits()))}
-      action={() => scanRelocateGame(gameCopyId, selected)}
+      action={() =>
+        scanTransferGame(gameCopyId, { kind: "unit", unitId: selected })
+      }
       onReset={() => setSelected("")}
     >
       <HoldingTargetPicker

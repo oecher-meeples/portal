@@ -18,7 +18,7 @@ vi.mock("@/lib/ludothek/game-copies", () => ({
   requestCompletenessCheck: (id: string) => requestCompletenessCheckMock(id),
   markUnitForCompletenessCheck: (id: string) => markUnitMock(id),
 }));
-vi.mock("@/components/feature/scan/pruefbogen-panel", () => ({
+vi.mock("@/components/widgets/game-copy-check/pruefbogen-panel", () => ({
   PruefbogenPanel: ({
     title,
     onDone,

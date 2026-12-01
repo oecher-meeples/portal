@@ -8,6 +8,11 @@ vi.mock("@/lib/auth/action-guards", async () =>
   ),
 );
 
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/utils/prisma", () => ({
+  prisma: { gameCopy: { findUnique: async () => null } },
+}));
+
 const confirmMock = vi.fn();
 const reportMock = vi.fn();
 vi.mock("@/lib/ludothek/game-copy-checks", () => ({
@@ -18,7 +23,7 @@ vi.mock("@/lib/ludothek/game-copy-checks", () => ({
 const requirePermissionMock = vi.fn();
 
 const { confirmGameCondition, reportGameDefect } =
-  await import("./inventory-actions");
+  await import("./game-copy-check-actions");
 
 class ForbiddenError extends Error {}
 
@@ -34,7 +39,7 @@ describe("confirmGameCondition", () => {
     const result = await confirmGameCondition("game-1", "Neuwertig");
 
     expect(result).toEqual({ success: true });
-    expect(requirePermissionMock).toHaveBeenCalledWith("games:manage");
+    expect(requirePermissionMock).toHaveBeenCalledWith("ludothek:borrow");
     expect(confirmMock).toHaveBeenCalledWith(
       "game-1",
       "warden-meeple",

@@ -287,22 +287,9 @@ export function AdminBestandView({
                         <div className="flex justify-end gap-2">
                           <EditBoardGameDialog game={game} />
                           <GameActionsMenu
-                            copies={[
-                              {
-                                id: game.id,
-                                zustand: game.zustand,
-                                locationChain: game.locationChain,
-                                condition: game.condition,
-                                ruleBookLanguages: game.ruleBookLanguages,
-                                inventoryNumber: game.inventoryNumber,
-                                valueCents: game.valueCents,
-                                acquiredOn: game.acquiredOn,
-                                versionId: game.versionId,
-                              },
-                            ]}
+                            copyIds={[game.id]}
                             boardGameId={game.boardGameId}
                             boardGameTitle={game.title}
-                            canManageGames={canManageGames}
                           />
                         </div>
                       )}

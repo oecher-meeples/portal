@@ -1,40 +1,19 @@
 import { prisma } from "@/lib/utils/prisma";
-import { isLoanHolding } from "@/lib/ludothek/holding-settlement";
 
-/** Mein offener Aufenthalt an einem Exemplar, soweit die Aktionen ihn brauchen. */
-export type OwnOpenHolding = {
-  holdingId: string;
-  isUnconfirmed: boolean;
-  /** Liegt nur „zur Weitergabe" bei mir, ohne Ausleihe (#852). */
-  isPassOnly: boolean;
-};
-
-export async function findOwnOpenHoldings(
+/** Meine noch unbestätigten Aufenthalte je Exemplar — für „Bestätigen" unter
+ * „Standort/Kontakt" (#852). */
+export async function findOwnUnconfirmedHoldings(
   gameCopyIds: string[],
   meepleId: string,
-): Promise<Map<string, OwnOpenHolding>> {
+): Promise<Map<string, string>> {
   const holdings = await prisma.gameHolding.findMany({
     where: {
       gameCopyId: { in: gameCopyIds },
       endedAt: null,
+      confirmedAt: null,
       vereinsmitglied: { meepleId },
     },
-    select: {
-      id: true,
-      gameCopyId: true,
-      vereinsmitgliedId: true,
-      origin: true,
-      confirmedAt: true,
-    },
+    select: { id: true, gameCopyId: true },
   });
-  return new Map(
-    holdings.map((holding) => [
-      holding.gameCopyId,
-      {
-        holdingId: holding.id,
-        isUnconfirmed: holding.confirmedAt === null,
-        isPassOnly: !isLoanHolding(holding),
-      },
-    ]),
-  );
+  return new Map(holdings.map((holding) => [holding.gameCopyId, holding.id]));
 }
