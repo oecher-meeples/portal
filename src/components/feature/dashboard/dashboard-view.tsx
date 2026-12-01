@@ -22,6 +22,8 @@ import { scanConfirmHolding } from "@/lib/ludothek/holding-actions";
 import { ImportantLinksGrid } from "@/components/widgets/important-links-grid";
 import { ImportantLinksEditor } from "@/components/feature/dashboard/important-links-editor";
 import { PageContainer } from "@/components/ui/page-container";
+import { ZoomableThumbnail } from "@/components/ui/zoomable-thumbnail";
+import { GamePageLinkButton } from "@/components/entities/game-page-link-button";
 
 const QUICK_LINKS = [
   { href: "/ludothek", label: "Ludothek", icon: Dice5 },
@@ -30,10 +32,14 @@ const QUICK_LINKS = [
   { href: "/markt", label: "Marktplatz", icon: Tag },
 ];
 
-export type PendingHolding = {
+type ProcessGame = {
   id: string;
   gameTitle: string;
+  boardGameSlug: string;
+  imageUrl: string | null;
 };
+
+export type PendingHolding = ProcessGame;
 
 type DashboardViewProps = {
   user: Awaited<ReturnType<typeof requireMember>>["user"];
@@ -44,7 +50,7 @@ type DashboardViewProps = {
   /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
   unconfirmedHoldings: PendingHolding[];
   /** Abgelehnte Buchungen, deren Spiel zurück bei mir liegt (#856). */
-  disputes: { id: string; gameTitle: string; rejectedByName: string }[];
+  disputes: (ProcessGame & { rejectedByName: string })[];
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
   totalOpenLfgCount: number;
@@ -63,6 +69,32 @@ type DashboardViewProps = {
   /** Eigene unbestätigte Schichten bei "Bestätigung angefragt" (#682) — 0 blendet die Karte aus. */
   unconfirmedShiftCount: number;
 };
+
+/** Zeile eines offenen Vorgangs: Spielevorschau, Link zur Detailseite (#870),
+ * Text und optional die Aktionen. */
+function ProcessRow({
+  game,
+  children,
+  actions,
+}: {
+  game: ProcessGame;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+      <div className="flex min-w-0 items-center gap-3">
+        <ZoomableThumbnail imageUrl={game.imageUrl} title={game.gameTitle} />
+        <span>{children}</span>
+        <GamePageLinkButton
+          boardGameSlug={game.boardGameSlug}
+          gameTitle={game.gameTitle}
+        />
+      </div>
+      {actions && <span className="flex shrink-0 gap-2">{actions}</span>}
+    </li>
+  );
+}
 
 /** Hinweis-Karte oben im Dashboard, die direkt zur passenden Seite führt. */
 function NoticeLink({ href, children }: { href: string; children: ReactNode }) {
@@ -169,31 +201,33 @@ export function DashboardView({
         >
           <ul className="flex flex-col divide-y">
             {unconfirmedHoldings.map((holding) => (
-              <li
+              <ProcessRow
                 key={holding.id}
-                className="flex items-center justify-between gap-3 py-2.5"
+                game={holding}
+                actions={
+                  <>
+                    <RejectHoldingDialog
+                      holdingId={holding.id}
+                      gameTitle={holding.gameTitle}
+                    />
+                    <ActionButton
+                      refresh
+                      size="sm"
+                      action={scanConfirmHolding.bind(null, holding.id)}
+                    >
+                      Bestätigen
+                    </ActionButton>
+                  </>
+                }
               >
-                <span>{holding.gameTitle} — Weitergabe bestätigen</span>
-                <span className="flex shrink-0 gap-2">
-                  <RejectHoldingDialog
-                    holdingId={holding.id}
-                    gameTitle={holding.gameTitle}
-                  />
-                  <ActionButton
-                    refresh
-                    size="sm"
-                    action={scanConfirmHolding.bind(null, holding.id)}
-                  >
-                    Bestätigen
-                  </ActionButton>
-                </span>
-              </li>
+                {holding.gameTitle} — Weitergabe bestätigen
+              </ProcessRow>
             ))}
             {disputes.map((dispute) => (
-              <li key={dispute.id} className="py-2.5">
+              <ProcessRow key={dispute.id} game={dispute}>
                 {dispute.gameTitle} — {dispute.rejectedByName} hat den Erhalt
                 abgelehnt. Verbleib ungeklärt, der Spielewart kümmert sich.
-              </li>
+              </ProcessRow>
             ))}
           </ul>
         </CountAccordionCard>

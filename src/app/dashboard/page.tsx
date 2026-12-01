@@ -39,7 +39,11 @@ export default async function DashboardPage() {
     prisma.gameHolding.findMany({
       where: { endedAt: null },
       include: {
-        gameCopy: { include: { boardGame: { select: { title: true } } } },
+        gameCopy: {
+          include: {
+            boardGame: { select: { title: true, slug: true, imageUrl: true } },
+          },
+        },
       },
     }),
     prisma.storageUnit.findMany({
@@ -70,8 +74,8 @@ export default async function DashboardPage() {
     shiftBookings,
   );
 
-  const gameTitleByHoldingId = new Map(
-    holdings.map((h) => [h.id, h.gameCopy.boardGame.title]),
+  const boardGameByHoldingId = new Map(
+    holdings.map((h) => [h.id, h.gameCopy.boardGame]),
   );
   const summary = summariseMemberHoldings(
     meeple.id,
@@ -100,10 +104,15 @@ export default async function DashboardPage() {
       internalNews={internalNews}
       ownLoansCount={summary.ownLoans.length}
       ownUnitContentsCount={summary.ownUnitContents.length}
-      unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => ({
-        id: h.id,
-        gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
-      }))}
+      unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => {
+        const boardGame = boardGameByHoldingId.get(h.id)!;
+        return {
+          id: h.id,
+          gameTitle: boardGame.title,
+          boardGameSlug: boardGame.slug,
+          imageUrl: boardGame.imageUrl,
+        };
+      })}
       disputes={disputes}
       ownOpenLfgCount={ownOpenLfgCount}
       upcomingShiftCount={upcomingShiftCount}
