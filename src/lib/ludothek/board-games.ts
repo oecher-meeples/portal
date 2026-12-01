@@ -16,6 +16,7 @@ import {
 } from "@/lib/ludothek/title-conflicts";
 import { TITLE_CONFLICT_FIELD_LABELS } from "@/lib/ludothek/title-conflict-fields";
 import { UserFacingError } from "@/lib/utils/action-result";
+import { keepAsAlternateNames } from "@/lib/ludothek/keep-alternate-names";
 import {
   IN_INVENTORY_WHERE,
   isCatalogStub,
@@ -253,6 +254,10 @@ export async function updateBoardGame(
         categories: input.categories ?? [],
       });
       await replaceBoardGameEans(tx, id, eans);
+      await keepAsAlternateNames(tx, id, input.keepAsAlternateNames ?? [], [
+        input.title,
+        input.secondaryTitle,
+      ]);
       return updated;
     });
   } catch (error) {

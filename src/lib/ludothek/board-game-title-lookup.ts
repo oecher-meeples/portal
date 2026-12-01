@@ -38,6 +38,9 @@ export type BoardGameTitleInput = {
   /** Zweiter Titel neben `title` — z. B. eine deutsche Übersetzung neben
    * einem englischen Haupttitel (#203). */
   secondaryTitle?: string | null;
+  /** Nur beim Bearbeiten: Namen aus dem BGG-Abgleich, die als Alternativtitel
+   * erhalten bleiben, sofern sie nicht primär oder sekundär sind (#883). */
+  keepAsAlternateNames?: string[];
   bggId?: number | null;
   /** Alle EANs des Titels (eine je Edition), global eindeutig (#668). */
   eans?: string[];

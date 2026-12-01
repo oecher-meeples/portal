@@ -79,6 +79,7 @@ function renderPanel(
     bggData?: BggGameData;
     onChange?: (patch: Partial<BoardGameFormValues>) => void;
     onDone?: () => void;
+    onTitlesDecided?: (titles: string[]) => void;
   } = {},
 ) {
   const form = overrides.form ?? FORM;
@@ -90,6 +91,7 @@ function renderPanel(
       compareStatus={compareBoardGameWithBgg(form, bggData)}
       onChange={overrides.onChange ?? vi.fn()}
       onDone={overrides.onDone ?? vi.fn()}
+      onTitlesDecided={overrides.onTitlesDecided ?? vi.fn()}
     />,
   );
 }
@@ -123,6 +125,55 @@ describe("BggComparePanel", () => {
 
     expect(onChange).toHaveBeenCalledWith({ title: "Ark Nova" });
     expect(screen.getByText("Keine Abweichungen mehr.")).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "„Ark Nova“ primär, „Arche Nova“ sekundär",
+      { title: "Ark Nova", secondaryTitle: "Arche Nova" },
+    ],
+    [
+      "„Arche Nova“ primär, „Ark Nova“ sekundär",
+      { secondaryTitle: "Ark Nova" },
+    ],
+  ])("assigns both titles: %s (#883)", async (name, patch) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderPanel({ onChange });
+
+    await user.click(screen.getByRole("button", { name }));
+
+    expect(onChange).toHaveBeenCalledWith(patch);
+    expect(screen.getByText("Keine Abweichungen mehr.")).toBeInTheDocument();
+  });
+
+  it.each([
+    "Titel: bisherigen Wert behalten",
+    "Titel: BGG-Wert übernehmen",
+    "„Ark Nova“ primär, „Arche Nova“ sekundär",
+  ])("hands over every candidate title: %s (#883)", async (name) => {
+    const user = userEvent.setup();
+    const onTitlesDecided = vi.fn();
+    renderPanel({
+      form: { ...FORM, secondaryTitle: "Zoo-Spiel" },
+      onTitlesDecided,
+    });
+
+    await user.click(screen.getByRole("button", { name }));
+
+    expect(onTitlesDecided).toHaveBeenCalledWith([
+      "Arche Nova",
+      "Zoo-Spiel",
+      "Ark Nova",
+    ]);
+  });
+
+  it("names the existing secondary title (#883)", () => {
+    renderPanel({ form: { ...FORM, secondaryTitle: "Zoo-Spiel" } });
+
+    expect(
+      screen.getByText(/Bisheriger Sekundärtitel: „Zoo-Spiel“/),
+    ).toBeInTheDocument();
   });
 
   it("keeps the old value without patching the form, and still removes the row", async () => {
