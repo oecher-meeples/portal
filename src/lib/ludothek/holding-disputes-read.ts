@@ -85,6 +85,8 @@ export async function listOpenDisputes(): Promise<DisputeRow[]> {
 export type OwnDispute = {
   id: string;
   gameTitle: string;
+  boardGameSlug: string;
+  imageUrl: string | null;
   rejectedByName: string;
 };
 
@@ -103,13 +105,19 @@ export async function listDisputesReturnedTo(
     orderBy: { rejectedAt: "asc" },
     select: {
       id: true,
-      gameCopy: { select: { boardGame: { select: { title: true } } } },
+      gameCopy: {
+        select: {
+          boardGame: { select: { title: true, slug: true, imageUrl: true } },
+        },
+      },
       rejectedBy: { select: { displayName: true } },
     },
   });
   return disputes.map((dispute) => ({
     id: dispute.id,
     gameTitle: dispute.gameCopy.boardGame.title,
+    boardGameSlug: dispute.gameCopy.boardGame.slug,
+    imageUrl: dispute.gameCopy.boardGame.imageUrl,
     rejectedByName: dispute.rejectedBy.displayName,
   }));
 }

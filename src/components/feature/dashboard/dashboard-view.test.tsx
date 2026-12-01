@@ -101,6 +101,8 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
         unconfirmedHoldings={Array.from({ length: handovers }, (_, i) => ({
           id: `h-${i}`,
           gameTitle: `Spiel ${i}`,
+          boardGameSlug: `spiel-${i}`,
+          imageUrl: null,
         }))}
         disputes={[]}
         ownOpenLfgCount={0}
@@ -136,6 +138,9 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Offene Vorgänge/ }));
 
     expect(screen.getByText(/Spiel 0/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Spiel 0 in der Ludothek öffnen" }),
+    ).toHaveAttribute("href", "/ludothek/spiel-0");
   });
 
   it.each([

@@ -1,15 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { ExternalLink } from "lucide-react";
 import { cardVariants } from "@/components/ui/card";
 import { cn } from "@/lib/utils/cn";
 import { PageContainer } from "@/components/ui/page-container";
 import { PageHeading } from "@/components/ui/page-heading";
 import { ActionButton } from "@/components/ui/action-button";
-import { buttonVariants } from "@/components/ui/button";
-import { CoverMedia } from "@/components/ui/cover-media";
-import { ImagePreviewDialog } from "@/components/ui/image-preview-dialog";
+import { ZoomableThumbnail } from "@/components/ui/zoomable-thumbnail";
+import { GamePageLinkButton } from "@/components/entities/game-page-link-button";
 import { PillToggle } from "@/components/ui/pill-toggle";
 import { SearchInput } from "@/components/ui/search-input";
 import { StatusPill } from "@/components/ui/status-pill";
@@ -97,48 +95,17 @@ export function UnconfirmedHoldingsQueueView({
 }
 
 function QueueRow({ row }: { row: UnconfirmedHoldingRow }) {
-  const [preview, setPreview] = useState<number | null>(null);
-  const thumbnail = (
-    <CoverMedia
-      imageUrl={row.imageUrl}
-      alt=""
-      aspect="aspect-square"
-      fit="contain"
-      sizes="56px"
-      className="w-14"
-    />
-  );
-
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
       <div className="flex min-w-0 items-center gap-3">
-        {row.imageUrl ? (
-          <button
-            type="button"
-            className="w-14 shrink-0 cursor-zoom-in"
-            aria-label={`Bild von ${row.gameTitle} vergrößern`}
-            onClick={() => setPreview(0)}
-          >
-            {thumbnail}
-          </button>
-        ) : (
-          <span className="w-14 shrink-0">{thumbnail}</span>
-        )}
+        <ZoomableThumbnail imageUrl={row.imageUrl} title={row.gameTitle} />
         <div className="flex min-w-0 flex-col items-start gap-0.5">
           <span className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{row.gameTitle}</span>
-            <a
-              href={`/ludothek/${row.boardGameSlug}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${row.gameTitle} in der Ludothek öffnen`}
-              className={buttonVariants({
-                variant: "outline",
-                size: "icon-sm",
-              })}
-            >
-              <ExternalLink className="size-4" />
-            </a>
+            <GamePageLinkButton
+              boardGameSlug={row.boardGameSlug}
+              gameTitle={row.gameTitle}
+            />
             <StatusPill
               label={KIND_LABELS[kindOf(row)]}
               tone={row.isLoan ? "info" : "neutral"}
@@ -158,15 +125,6 @@ function QueueRow({ row }: { row: UnconfirmedHoldingRow }) {
       >
         Bestätigen
       </ActionButton>
-      {row.imageUrl && (
-        <ImagePreviewDialog
-          images={[row.imageUrl]}
-          title={row.gameTitle}
-          index={preview}
-          onIndexChange={setPreview}
-          showTitle
-        />
-      )}
     </li>
   );
 }
