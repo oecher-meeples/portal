@@ -232,6 +232,35 @@ describe("BggComparePanel", () => {
     });
   });
 
+  it("fills only empty fields and keeps the overwriting rows (#887)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderPanel({
+      form: { ...FORM, minPlayers: "", description: "" },
+      onChange,
+    });
+
+    const fill = screen.getByRole("button", {
+      name: "Leere Felder überschreiben",
+    });
+    await user.click(fill);
+
+    expect(onChange.mock.calls).toEqual([
+      [{ minPlayers: "1" }],
+      [{ description: "Baue einen modernen Zoo." }],
+    ]);
+    // Der Titel hat schon einen Wert und bleibt zur Entscheidung stehen.
+    expect(
+      screen.getByRole("button", { name: "Titel: BGG-Wert übernehmen" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Spieler von: BGG-Wert übernehmen",
+      }),
+    ).not.toBeInTheDocument();
+    expect(fill).toBeDisabled();
+  });
+
   it("calls onDone when 'Fertig' is clicked", async () => {
     const user = userEvent.setup();
     const onDone = vi.fn();

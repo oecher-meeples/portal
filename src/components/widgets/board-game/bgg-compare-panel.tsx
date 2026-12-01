@@ -14,6 +14,9 @@ import type { BggGameData } from "@/lib/bgg/client";
 import type { BoardGameFormValues } from "@/components/widgets/board-game/board-game-form-values";
 import type { BoardGameCompareField } from "@/lib/ludothek/board-game-bgg-compare";
 
+/** Anzeige eines fehlenden Werts, in beiden Spalten. */
+const NO_VALUE = "—";
+
 type DiffRow = {
   field: BoardGameCompareField;
   label: string;
@@ -60,7 +63,7 @@ export function BggComparePanel({
     {
       field: "title",
       label: "Titel",
-      oldValue: form.title || "—",
+      oldValue: form.title || NO_VALUE,
       newValue: bggData.title,
       apply: () => onChange({ title: bggData.title }),
       alternatives: form.title
@@ -92,24 +95,24 @@ export function BggComparePanel({
     {
       field: "minPlayers",
       label: "Spieler von",
-      oldValue: form.minPlayers || "—",
-      newValue: bggData.minPlayers?.toString() ?? "—",
+      oldValue: form.minPlayers || NO_VALUE,
+      newValue: bggData.minPlayers?.toString() ?? NO_VALUE,
       apply: () =>
         onChange({ minPlayers: bggData.minPlayers?.toString() ?? "" }),
     },
     {
       field: "maxPlayers",
       label: "Spieler bis",
-      oldValue: form.maxPlayers || "—",
-      newValue: bggData.maxPlayers?.toString() ?? "—",
+      oldValue: form.maxPlayers || NO_VALUE,
+      newValue: bggData.maxPlayers?.toString() ?? NO_VALUE,
       apply: () =>
         onChange({ maxPlayers: bggData.maxPlayers?.toString() ?? "" }),
     },
     {
       field: "playTimeMinutes",
       label: "Spieldauer (Min.)",
-      oldValue: form.playTimeMinutes || "—",
-      newValue: bggData.playTimeMinutes?.toString() ?? "—",
+      oldValue: form.playTimeMinutes || NO_VALUE,
+      newValue: bggData.playTimeMinutes?.toString() ?? NO_VALUE,
       apply: () =>
         onChange({
           playTimeMinutes: bggData.playTimeMinutes?.toString() ?? "",
@@ -118,45 +121,45 @@ export function BggComparePanel({
     {
       field: "weight",
       label: "Komplexität (1–5)",
-      oldValue: form.weight || "—",
-      newValue: bggData.weight?.toString() ?? "—",
+      oldValue: form.weight || NO_VALUE,
+      newValue: bggData.weight?.toString() ?? NO_VALUE,
       apply: () => onChange({ weight: bggData.weight?.toString() ?? "" }),
     },
     {
       field: "averageRating",
       label: "Durchschnittliche Bewertung (0–10)",
-      oldValue: form.averageRating || "—",
-      newValue: bggData.averageRating?.toString() ?? "—",
+      oldValue: form.averageRating || NO_VALUE,
+      newValue: bggData.averageRating?.toString() ?? NO_VALUE,
       apply: () =>
         onChange({ averageRating: bggData.averageRating?.toString() ?? "" }),
     },
     {
       field: "imageUrl",
       label: "Bild-URL",
-      oldValue: form.imageUrl || "—",
-      newValue: bggData.imageUrl ?? "—",
+      oldValue: form.imageUrl || NO_VALUE,
+      newValue: bggData.imageUrl ?? NO_VALUE,
       apply: () => onChange({ imageUrl: bggData.imageUrl ?? "" }),
     },
     {
       field: "mechanics",
       label: "Mechaniken",
-      oldValue: form.mechanics || "—",
-      newValue: bggData.mechanics.join(", ") || "—",
+      oldValue: form.mechanics || NO_VALUE,
+      newValue: bggData.mechanics.join(", ") || NO_VALUE,
       apply: () => onChange({ mechanics: formatMechanics(bggData.mechanics) }),
     },
     {
       field: "categories",
       label: "Kategorien",
-      oldValue: form.categories || "—",
-      newValue: bggData.categories.join(", ") || "—",
+      oldValue: form.categories || NO_VALUE,
+      newValue: bggData.categories.join(", ") || NO_VALUE,
       apply: () =>
         onChange({ categories: formatCommaSeparatedList(bggData.categories) }),
     },
     {
       field: "description",
       label: "Beschreibung",
-      oldValue: form.description || "—",
-      newValue: bggData.description ?? "—",
+      oldValue: form.description || NO_VALUE,
+      newValue: bggData.description ?? NO_VALUE,
       apply: () => onChange({ description: bggData.description ?? "" }),
     },
     {
@@ -164,10 +167,10 @@ export function BggComparePanel({
       label: "Sprachabhängigkeit",
       oldValue: form.languageDependence
         ? LANGUAGE_DEPENDENCE_LABELS[form.languageDependence]
-        : "—",
+        : NO_VALUE,
       newValue: bggData.languageDependence
         ? LANGUAGE_DEPENDENCE_LABELS[bggData.languageDependence]
-        : "—",
+        : NO_VALUE,
       apply: () => onChange({ languageDependence: bggData.languageDependence }),
     },
     {
@@ -176,11 +179,11 @@ export function BggComparePanel({
       oldValue:
         form.traits
           .map((trait) => BOARD_GAME_TRAIT_FALLBACK_LABELS[trait])
-          .join(", ") || "—",
+          .join(", ") || NO_VALUE,
       newValue:
         bggData.traits
           .map((trait) => BOARD_GAME_TRAIT_FALLBACK_LABELS[trait])
-          .join(", ") || "—",
+          .join(", ") || NO_VALUE,
       apply: () => onChange({ traits: bggData.traits }),
     },
   ];
@@ -207,8 +210,27 @@ export function BggComparePanel({
     resolve(field);
   }
 
+  /** Zeilen, bei denen die Übernahme nichts Vorhandenes überschreibt (#887). */
+  const fillableRows = rows.filter(
+    (row) => row.oldValue === NO_VALUE && row.newValue !== NO_VALUE,
+  );
+
+  function fillEmptyFields() {
+    for (const row of fillableRows) applyAndResolve(row.field, row.apply);
+  }
+
   return (
     <div className="bg-muted/30 flex flex-col gap-3 rounded-md border p-3">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={fillEmptyFields}
+        disabled={fillableRows.length === 0}
+        className="self-start"
+      >
+        Leere Felder überschreiben
+      </Button>
       <p className="text-sm font-medium">Abweichungen zu BGG</p>
 
       {rows.length === 0 ? (
