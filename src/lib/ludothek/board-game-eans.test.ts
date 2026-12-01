@@ -74,6 +74,16 @@ describe("rethrowEanConflict", () => {
   const p2002 = new Prisma.PrismaClientKnownRequestError("dup", {
     code: "P2002",
     clientVersion: "x",
+    meta: { modelName: "BoardGameEan" },
+  });
+
+  it("does not call a bggId collision an ean conflict", async () => {
+    const bggIdDup = new Prisma.PrismaClientKnownRequestError("dup", {
+      code: "P2002",
+      clientVersion: "x",
+      meta: { modelName: "BoardGame" },
+    });
+    await expect(rethrowEanConflict(bggIdDup, [])).rejects.toBe(bggIdDup);
   });
 
   it("maps P2002 to the owner conflict", async () => {
