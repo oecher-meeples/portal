@@ -20,6 +20,9 @@ type DiffRow = {
   oldValue: string;
   newValue: string;
   apply: () => void;
+  /** Weitere Übernahmen neben „alt oder neu“, jeweils eine eigene Zeile. */
+  alternatives?: { label: string; apply: () => void }[];
+  hint?: string;
 };
 
 /**
@@ -38,12 +41,16 @@ export function BggComparePanel({
   compareStatus,
   onChange,
   onDone,
+  onTitlesDecided,
 }: {
   bggData: BggGameData;
   form: BoardGameFormValues;
   compareStatus: Record<BoardGameCompareField, boolean>;
   onChange: (patch: Partial<BoardGameFormValues>) => void;
   onDone: () => void;
+  /** Alle beim Titel zur Wahl stehenden Namen, gleich welche Entscheidung fiel
+   * — was weder primär noch sekundär wird, bleibt Alternativtitel (#883). */
+  onTitlesDecided: (titles: string[]) => void;
 }) {
   const [resolvedFields, setResolvedFields] = useState<
     Set<BoardGameCompareField>
@@ -56,6 +63,24 @@ export function BggComparePanel({
       oldValue: form.title || "—",
       newValue: bggData.title,
       apply: () => onChange({ title: bggData.title }),
+      alternatives: form.title
+        ? [
+            {
+              label: `„${bggData.title}“ primär, „${form.title}“ sekundär`,
+              apply: () =>
+                onChange({ title: bggData.title, secondaryTitle: form.title }),
+            },
+            {
+              label: `„${form.title}“ primär, „${bggData.title}“ sekundär`,
+              apply: () => onChange({ secondaryTitle: bggData.title }),
+            },
+          ]
+        : undefined,
+      hint: `${
+        form.secondaryTitle
+          ? `Bisheriger Sekundärtitel: „${form.secondaryTitle}“. `
+          : ""
+      }Kein Titel geht verloren: Was weder primär noch sekundär wird, bleibt als Alternativtitel erhalten.`,
     },
     {
       field: "kind",
@@ -165,6 +190,11 @@ export function BggComparePanel({
   );
 
   function resolve(field: BoardGameCompareField) {
+    if (field === "title") {
+      onTitlesDecided(
+        [form.title, form.secondaryTitle, bggData.title].filter(Boolean),
+      );
+    }
     setResolvedFields((prev) => new Set(prev).add(field));
   }
 
@@ -172,9 +202,9 @@ export function BggComparePanel({
     resolve(field);
   }
 
-  function applyNew(row: DiffRow) {
-    row.apply();
-    resolve(row.field);
+  function applyAndResolve(field: BoardGameCompareField, apply: () => void) {
+    apply();
+    resolve(field);
   }
 
   return (
@@ -207,13 +237,28 @@ export function BggComparePanel({
                   variant="outline"
                   size="sm"
                   aria-label={`${row.label}: BGG-Wert übernehmen`}
-                  onClick={() => applyNew(row)}
+                  onClick={() => applyAndResolve(row.field, row.apply)}
                   className="h-auto flex-1 justify-end gap-1.5 py-1.5 text-right break-words whitespace-normal"
                 >
                   {row.newValue}
                   <ArrowRight className="size-4 shrink-0" />
                 </Button>
               </div>
+              {row.alternatives?.map((alternative) => (
+                <Button
+                  key={alternative.label}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => applyAndResolve(row.field, alternative.apply)}
+                  className="h-auto py-1.5 break-words whitespace-normal"
+                >
+                  {alternative.label}
+                </Button>
+              ))}
+              {row.hint && (
+                <p className="text-muted-foreground text-xs">{row.hint}</p>
+              )}
             </li>
           ))}
         </ul>

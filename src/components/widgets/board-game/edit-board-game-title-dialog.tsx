@@ -64,6 +64,7 @@ export function EditBoardGameTitleDialog({
   const [isComparing, setIsComparing] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [contributorsValid, setContributorsValid] = useState(true);
+  const [decidedTitles, setDecidedTitles] = useState<string[]>([]);
 
   function patchForm(patch: Partial<BoardGameFormValues>) {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -113,7 +114,11 @@ export function EditBoardGameTitleDialog({
    * mit gelöschter EAN; abgebrochen, bleibt der Fehler stehen (Formular
    * offen zur Korrektur). */
   async function handleUpdate() {
-    const result = await titleConflicts.save(boardGameFormToTitleInput(form));
+    const input = {
+      ...boardGameFormToTitleInput(form),
+      keepAsAlternateNames: decidedTitles,
+    };
+    const result = await titleConflicts.save(input);
     if (
       result &&
       "invalidEan" in result &&
@@ -121,7 +126,7 @@ export function EditBoardGameTitleDialog({
       window.confirm(`${result.error}\n\nEAN löschen und speichern?`)
     ) {
       return titleConflicts.save({
-        ...boardGameFormToTitleInput(form),
+        ...input,
         eans: onlyValidEans(form.eans),
       });
     }
@@ -159,6 +164,7 @@ export function EditBoardGameTitleDialog({
         setForm(toFormValues(game));
         resetCompare();
         titleConflicts.reset();
+        setDecidedTitles([]);
       }}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
@@ -196,6 +202,9 @@ export function EditBoardGameTitleDialog({
             compareStatus={compareStatus}
             onChange={patchForm}
             onDone={resetCompare}
+            onTitlesDecided={(titles) =>
+              setDecidedTitles((prev) => [...prev, ...titles])
+            }
           />
         ) : (
           <EditBoardGameTitle
