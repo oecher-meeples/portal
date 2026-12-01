@@ -77,6 +77,10 @@ export async function buildLudothekGames({
             },
           },
         },
+        disputes: {
+          where: { resolvedAt: null },
+          select: { rejectedBy: { select: { displayName: true } } },
+        },
         holdings: {
           where: { endedAt: null },
           include: {
@@ -124,6 +128,11 @@ export async function buildLudothekGames({
   return copies.map((copy) => {
     const boardGame = copy.boardGame;
     const holding = copy.holdings[0] ?? null;
+    const dispute = copy.disputes?.[0] ?? null;
+    // „Ungeklärt" nennt neben dem Halter, wer abgelehnt hat (#856).
+    const disputeNote = dispute
+      ? `abgelehnt von ${dispute.rejectedBy.displayName}`
+      : "";
     const base = {
       id: copy.id,
       ...boardGameDisplayFields(boardGame),
@@ -167,6 +176,7 @@ export async function buildLudothekGames({
           null,
           copy.status,
           holding.vereinsmitglied,
+          Boolean(dispute),
         ),
         isLoanedOut: isLoanHolding(holding),
         // Nur ein erreichbares (verfügbares) Vereinsmitglied hat eine
@@ -184,8 +194,11 @@ export async function buildLudothekGames({
         // #456: nach einer Weitergabe unbestätigt, bis die empfangende
         // Person die Übernahme aktiv bestätigt.
         isUnconfirmed: !holding.confirmedAt,
-        unitChain: "",
-        locationChain: formatLocationChain({ responsibleName, unitChain: "" }),
+        unitChain: disputeNote,
+        locationChain: formatLocationChain({
+          responsibleName,
+          unitChain: disputeNote,
+        }),
       };
     }
 
@@ -201,7 +214,13 @@ export async function buildLudothekGames({
       : null;
     return {
       ...base,
-      zustand: zustandFromHoldingAndUnit(holding, holding.unit, copy.status),
+      zustand: zustandFromHoldingAndUnit(
+        holding,
+        holding.unit,
+        copy.status,
+        null,
+        Boolean(dispute),
+      ),
       isLoanedOut: false,
       responsibleMeepleId: keeperMeepleId,
       responsibleName,

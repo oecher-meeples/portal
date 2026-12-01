@@ -11,6 +11,7 @@ const ZUSTAND_PRIORITY: Record<GameZustand, number> = {
   "ausgeliehen-verfuegbar": 1,
   "ausgeliehen-nicht-verfuegbar": 1,
   wartung: 2,
+  ungeklaert: 2,
   "nicht-erfasst": 3,
   privat: 4,
 };

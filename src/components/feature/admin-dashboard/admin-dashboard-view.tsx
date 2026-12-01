@@ -59,6 +59,8 @@ export type OpenRequestCounts = {
   unconfirmedHoldings: number | null;
   /** Offene Buchungen mit Notiz beim Sammelkonto (#854). */
   anonymousLoans: number | null;
+  /** Offene Klärungsfälle nach einer Ablehnung (#856). */
+  openDisputes: number | null;
 };
 
 export function AdminDashboardView({
@@ -161,6 +163,18 @@ export function AdminDashboardView({
             value={openRequestCounts.unconfirmedHoldings}
             href="/admin/bestand/unbestaetigt"
           />
+        )}
+        {Boolean(openRequestCounts.openDisputes) && (
+          <Link
+            href="/admin/bestand/klaerung"
+            className={cardVariants({ variant: "destructive" })}
+          >
+            <span className="text-destructive flex items-center gap-2 text-xs font-medium tracking-wider uppercase">
+              <AlertTriangle className="size-4" aria-hidden />
+              Dringend: abgelehnte Buchungen
+            </span>
+            <StatValue>{openRequestCounts.openDisputes}</StatValue>
+          </Link>
         )}
         {Boolean(openRequestCounts.anonymousLoans) && (
           <Link

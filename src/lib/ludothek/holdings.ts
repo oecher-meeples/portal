@@ -4,6 +4,7 @@ import {
   type GameHolding,
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
+import { requireNoOpenDispute } from "@/lib/ludothek/holding-disputes";
 import {
   confirmAndCount,
   confirmationFor,
@@ -100,6 +101,8 @@ export async function closeAndOpen(
     note?: string | null;
   },
 ) {
+  // #856: ein ungeklärtes Exemplar wird nicht gebucht.
+  await requireNoOpenDispute(tx, gameCopyId);
   if ("vereinsmitgliedId" in target) {
     await requireNoteForAnonymous(tx, target.vereinsmitgliedId, note);
   }

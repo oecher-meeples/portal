@@ -129,6 +129,7 @@ export async function buildAdminBoardGameRows({
       include: {
         version: VERSION_DISPLAY_SELECT,
         boardGame: BOARD_GAME_DISPLAY_SELECT,
+        disputes: { where: { resolvedAt: null }, select: { id: true } },
         holdings: {
           where: { endedAt: null },
           include: {
@@ -244,6 +245,7 @@ export async function buildAdminBoardGameRows({
             holding.unit,
             copy.status,
             holding.vereinsmitglied,
+            Boolean(copy.disputes?.length),
           )
         : "nicht-erfasst";
       const boardGame = copy.boardGame;

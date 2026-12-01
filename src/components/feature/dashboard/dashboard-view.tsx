@@ -17,6 +17,7 @@ import type { requireMember } from "@/lib/auth/session";
 import type { getInternalContent } from "@/lib/content/content";
 import type { listImportantLinks } from "@/lib/links/links";
 import { ActionButton } from "@/components/ui/action-button";
+import { RejectHoldingDialog } from "@/components/widgets/game-holding/reject-holding-dialog";
 import { scanConfirmHolding } from "@/lib/ludothek/holding-actions";
 import { ImportantLinksGrid } from "@/components/widgets/important-links-grid";
 import { ImportantLinksEditor } from "@/components/feature/dashboard/important-links-editor";
@@ -42,6 +43,8 @@ type DashboardViewProps = {
   ownUnitContentsCount: number;
   /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
   unconfirmedHoldings: PendingHolding[];
+  /** Abgelehnte Buchungen, deren Spiel zurück bei mir liegt (#856). */
+  disputes: { id: string; gameTitle: string; rejectedByName: string }[];
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
   totalOpenLfgCount: number;
@@ -80,6 +83,7 @@ export function DashboardView({
   ownLoansCount,
   ownUnitContentsCount,
   unconfirmedHoldings,
+  disputes,
   ownOpenLfgCount,
   upcomingShiftCount,
   totalOpenLfgCount,
@@ -92,7 +96,7 @@ export function DashboardView({
   wantedExplainerGamesCount,
   unconfirmedShiftCount,
 }: DashboardViewProps) {
-  const openProcessCount = unconfirmedHoldings.length;
+  const openProcessCount = unconfirmedHoldings.length + disputes.length;
 
   return (
     <PageContainer className="gap-6">
@@ -170,13 +174,25 @@ export function DashboardView({
                 className="flex items-center justify-between gap-3 py-2.5"
               >
                 <span>{holding.gameTitle} — Weitergabe bestätigen</span>
-                <ActionButton
-                  refresh
-                  size="sm"
-                  action={scanConfirmHolding.bind(null, holding.id)}
-                >
-                  Bestätigen
-                </ActionButton>
+                <span className="flex shrink-0 gap-2">
+                  <RejectHoldingDialog
+                    holdingId={holding.id}
+                    gameTitle={holding.gameTitle}
+                  />
+                  <ActionButton
+                    refresh
+                    size="sm"
+                    action={scanConfirmHolding.bind(null, holding.id)}
+                  >
+                    Bestätigen
+                  </ActionButton>
+                </span>
+              </li>
+            ))}
+            {disputes.map((dispute) => (
+              <li key={dispute.id} className="py-2.5">
+                {dispute.gameTitle} — {dispute.rejectedByName} hat den Erhalt
+                abgelehnt. Verbleib ungeklärt, der Spielewart kümmert sich.
               </li>
             ))}
           </ul>

@@ -35,6 +35,8 @@ export type GameZustand =
   | "ausgeliehen-verfuegbar"
   | "ausgeliehen-nicht-verfuegbar"
   | "wartung"
+  /** Offener Klärungsfall nach einer Ablehnung (#856). */
+  | "ungeklaert"
   | "nicht-erfasst"
   /** Privatbesitz-Pseudo-Zustand (#255-Folge) — nie von
    * `zustandFromHoldingAndUnit()` zurückgegeben, nur von
@@ -234,7 +236,9 @@ export function zustandFromHoldingAndUnit(
   vereinsmitglied?: {
     meeple: { neonAuthUserId: string | null } | null;
   } | null,
+  hasOpenDispute = false,
 ): GameZustand {
+  if (hasOpenDispute) return "ungeklaert";
   if (holding.vereinsmitgliedId) {
     return isVerfuegbarerVereinsmitglied(vereinsmitglied ?? null)
       ? "ausgeliehen-verfuegbar"
@@ -263,10 +267,15 @@ export async function getGameZustand(
       `Exemplar ${copy.id} hat keinen offenen Aufenthalt — das darf laut Datenmodell nicht vorkommen.`,
     );
   }
+  const dispute = await prisma.gameHoldingDispute.findFirst({
+    where: { gameCopyId: copy.id, resolvedAt: null },
+    select: { id: true },
+  });
   return zustandFromHoldingAndUnit(
     holding,
     holding.unit,
     copy.status,
     holding.vereinsmitglied,
+    Boolean(dispute),
   );
 }

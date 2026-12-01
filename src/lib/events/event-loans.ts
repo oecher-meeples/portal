@@ -1,3 +1,4 @@
+import { requireNoOpenDispute } from "@/lib/ludothek/holding-disputes";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { UserFacingError } from "@/lib/utils/action-result";
@@ -134,6 +135,10 @@ export async function issueEventLoan({
         } else {
           await tx.eventLoan.delete({ where: { id: open.id } });
         }
+      }
+
+      if ("gameCopyId" in target) {
+        await requireNoOpenDispute(tx, target.gameCopyId);
       }
 
       const loan = await tx.eventLoan.create({
