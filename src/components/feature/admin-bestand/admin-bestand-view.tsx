@@ -30,7 +30,7 @@ import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { matchesAdminBestandSearch } from "@/components/feature/admin-bestand/admin-bestand-search";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
-import { AdminBestandCsvExportDialog } from "@/components/feature/admin-bestand/admin-bestand-csv-export-dialog";
+import { BestandExportButton } from "@/components/feature/admin-bestand/bestand-export-button";
 import { GameCopyQrExportButton } from "@/components/widgets/board-game/game-copy-qr-export-button";
 import type { AdminBoardGameRow } from "@/lib/ludothek/admin-bestand-rows";
 import type { InventoryValueSummary } from "@/lib/ludothek/game-copy-acquisition-read";
@@ -179,9 +179,7 @@ export function AdminBestandView({
         <div className="ml-auto flex gap-2">
           {canManageGames && (
             <>
-              <AdminBestandCsvExportDialog
-                filteredCopyIds={filtered.map((game) => game.id)}
-              />
+              <BestandExportButton />
               <GameCopyQrExportButton
                 label="QR-Codes (gefiltert)"
                 copies={filtered.map((game) => ({

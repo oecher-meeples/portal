@@ -1,171 +1,148 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "@/lib/__mocks__/prisma";
-import { formatValueCents } from "./game-copy-acquisition";
+import { defaultBestandExportConfig } from "./bestand-export-config";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
 const requireGamesManagePermissionMock = vi.fn();
-
-const buildAdminBoardGameRowsMock = vi.fn();
-vi.mock("@/lib/ludothek/admin-bestand-rows", () => ({
-  buildAdminBoardGameRows: (...args: unknown[]) =>
-    buildAdminBoardGameRowsMock(...args),
-}));
 vi.mock("@/lib/auth/action-guards", async () =>
   (await import("@/lib/__mocks__/action-guards")).actionGuardsFrom((...args) =>
     requireGamesManagePermissionMock(...args),
   ),
 );
 
-const { exportBestandCsv } = await import("./bestand-csv");
+const loadTableMock = vi.fn();
+vi.mock("@/lib/ludothek/bestand-export-rows", () => ({
+  loadBestandExportTable: (...args: unknown[]) => loadTableMock(...args),
+}));
 
-function adminRow(overrides: Record<string, unknown> = {}) {
-  return {
-    id: "copy-1",
-    inventoryNumber: 42,
-    title: "Wingspan",
-    lastCheckedAt: "01.10.2026",
-    locationChain: "bei Anna → Regal 2",
-    responsibleName: "Anna Muster",
-    valueCents: 4999,
-    ...overrides,
-  };
-}
+const {
+  exportBestandCsv,
+  previewBestandExport,
+  listBestandExportLocationOptions,
+} = await import("./bestand-csv");
 
-function copyDetails(overrides: Record<string, unknown> = {}) {
-  return {
-    id: "copy-1",
-    lastCheckedAt: new Date("2026-10-01T12:00:00Z"),
-    checks: [{ note: "Eine Karte fehlt" }],
-    holdings: [],
-    ...overrides,
-  };
-}
+const cell = (value: string) => ({ raw: value, text: value });
+const table = (count: number) => ({
+  columns: ["title", "inventoryNumber"],
+  rows: Array.from({ length: count }, (_, i) => [
+    cell(`Spiel ${i + 1}`),
+    cell(String(i + 1)),
+  ]),
+});
 
 beforeEach(() => {
   requireGamesManagePermissionMock.mockReset();
-  buildAdminBoardGameRowsMock.mockReset();
+  loadTableMock.mockReset();
   requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
-  prismaMock.gameCopy.findMany.mockResolvedValue([]);
 });
 
-describe("exportBestandCsv without games:manage permission", () => {
-  it("returns an error and never queries", async () => {
+describe("without games:manage permission", () => {
+  it("returns an error and never loads anything", async () => {
     requireGamesManagePermissionMock.mockResolvedValue(null);
 
-    const result = await exportBestandCsv("all");
+    for (const result of [
+      await exportBestandCsv(defaultBestandExportConfig()),
+      await previewBestandExport(defaultBestandExportConfig()),
+      await listBestandExportLocationOptions(),
+    ]) {
+      expect(result).toEqual({
+        error: "Keine Berechtigung für den Bestands-Export.",
+      });
+    }
+    expect(loadTableMock).not.toHaveBeenCalled();
+    expect(prismaMock.member.findMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("exportBestandCsv (#905)", () => {
+  it("writes the CSV of the table with a dated file name", async () => {
+    loadTableMock.mockResolvedValue(table(2));
+
+    const result = await exportBestandCsv(defaultBestandExportConfig());
+
+    expect(result).toMatchObject({
+      success: true,
+      count: 2,
+      csv: "Spielname;Inventarnummer\r\nSpiel 1;1\r\nSpiel 2;2",
+    });
+    expect((result as { filename: string }).filename).toMatch(
+      /^bestand-export-\d{4}-\d{2}-\d{2}\.csv$/,
+    );
+  });
+
+  it("never trusts the input: garbage becomes the default configuration", async () => {
+    loadTableMock.mockResolvedValue(table(0));
+
+    await exportBestandCsv({ columns: "alle", filters: 7 });
+
+    expect(loadTableMock).toHaveBeenCalledWith(defaultBestandExportConfig());
+  });
+
+  it("refuses an export without any column", async () => {
+    const result = await exportBestandCsv({ columns: [] });
+
+    expect(result).toEqual({ error: "Wähle mindestens eine Spalte." });
+    expect(loadTableMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("previewBestandExport (#905)", () => {
+  it("returns the first five rows, the labels and the total", async () => {
+    loadTableMock.mockResolvedValue(table(8));
+
+    const result = await previewBestandExport(defaultBestandExportConfig());
+
+    expect(result).toMatchObject({
+      success: true,
+      total: 8,
+      columns: [
+        { key: "title", label: "Spielname", type: "text" },
+        { key: "inventoryNumber", label: "Inventarnummer", type: "number" },
+      ],
+    });
+    expect((result as { rows: string[][] }).rows).toHaveLength(5);
+    expect((result as { rows: string[][] }).rows[0]).toEqual(["Spiel 1", "1"]);
+  });
+});
+
+describe("listBestandExportLocationOptions (#905)", () => {
+  it("offers people with member name and display name, and unit paths with code", async () => {
+    prismaMock.member.findMany.mockResolvedValue([
+      {
+        id: "m-2",
+        firstName: "Tom",
+        lastName: "Becker",
+        email: null,
+        memberNumber: 2,
+        meeple: { displayName: "TBecker" },
+      },
+      {
+        id: "m-1",
+        firstName: "Jana",
+        lastName: "Meier",
+        email: null,
+        memberNumber: 1,
+        meeple: { displayName: "Würfelfee" },
+      },
+    ] as never);
+    prismaMock.storageUnit.findMany.mockResolvedValue([
+      { id: "u-1", code: "R-A", label: "Regal A", parentUnitId: null },
+      { id: "u-2", code: "R-A-3", label: "Box 3", parentUnitId: "u-1" },
+    ] as never);
+
+    const result = await listBestandExportLocationOptions();
 
     expect(result).toEqual({
-      error: "Keine Berechtigung für den Bestands-Export.",
-    });
-    expect(buildAdminBoardGameRowsMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("exportBestandCsv scope: filtered", () => {
-  it("re-queries exactly the given copies, deinventarised included", async () => {
-    buildAdminBoardGameRowsMock.mockResolvedValue([]);
-
-    const result = await exportBestandCsv("filtered", ["copy-1", "copy-2"]);
-
-    expect(buildAdminBoardGameRowsMock).toHaveBeenCalledWith({
-      showDeinventarised: true,
-      copyIds: ["copy-1", "copy-2"],
-      nameWithNickname: true,
-    });
-    expect(result).toMatchObject({ filename: "bestand-gefiltert.csv" });
-  });
-});
-
-describe("exportBestandCsv row details (#899)", () => {
-  it("fills loan columns for an open loan and the last storage date", async () => {
-    buildAdminBoardGameRowsMock.mockResolvedValue([adminRow()]);
-    prismaMock.gameCopy.findMany.mockResolvedValue([
-      copyDetails({
-        holdings: [
-          {
-            endedAt: null,
-            unitId: null,
-            vereinsmitgliedId: "m-1",
-            origin: "LOAN",
-            startedAt: new Date("2026-11-20T12:00:00Z"),
-          },
-          {
-            endedAt: new Date("2026-11-20T12:00:00Z"),
-            unitId: "unit-1",
-            vereinsmitgliedId: null,
-            origin: "RETURN",
-            startedAt: new Date("2026-09-03T12:00:00Z"),
-          },
-        ],
-      }),
-    ] as never);
-
-    const result = await exportBestandCsv("all");
-
-    expect(result.csv?.split("\r\n")[1]).toBe(
-      `42;Wingspan;01.10.2026;Eine Karte fehlt;bei Anna → Regal 2;Anna Muster;20.11.2026;${formatValueCents(4999)};03.09.2026`,
-    );
-  });
-
-  it("leaves loan columns empty when a person only holds it for passing on", async () => {
-    buildAdminBoardGameRowsMock.mockResolvedValue([
-      adminRow({
-        valueCents: null,
-        inventoryNumber: null,
-        lastCheckedAt: null,
-      }),
-    ]);
-    prismaMock.gameCopy.findMany.mockResolvedValue([
-      copyDetails({
-        lastCheckedAt: null,
-        checks: [],
-        holdings: [
-          {
-            endedAt: null,
-            unitId: null,
-            vereinsmitgliedId: "m-1",
-            origin: "RETURN",
-            startedAt: new Date("2026-11-20T12:00:00Z"),
-          },
-        ],
-      }),
-    ] as never);
-
-    const result = await exportBestandCsv("all");
-
-    expect(result.csv?.split("\r\n")[1]).toBe(
-      ";Wingspan;;;bei Anna → Regal 2;;;;",
-    );
-  });
-});
-
-describe("exportBestandCsv scope: all", () => {
-  it("fetches rows without deinventarised copies", async () => {
-    buildAdminBoardGameRowsMock.mockResolvedValue([]);
-
-    const result = await exportBestandCsv("all");
-
-    expect(buildAdminBoardGameRowsMock).toHaveBeenCalledWith({
-      showDeinventarised: false,
-      nameWithNickname: true,
-    });
-    expect(result).toMatchObject({ filename: "bestand-vollstaendig.csv" });
-  });
-});
-
-describe("exportBestandCsv scope: all-with-deinventarised", () => {
-  it("fetches rows including deinventarised copies", async () => {
-    buildAdminBoardGameRowsMock.mockResolvedValue([]);
-
-    const result = await exportBestandCsv("all-with-deinventarised");
-
-    expect(buildAdminBoardGameRowsMock).toHaveBeenCalledWith({
-      showDeinventarised: true,
-      nameWithNickname: true,
-    });
-    expect(result).toMatchObject({
-      filename: "bestand-mit-deinventarisierten.csv",
+      success: true,
+      people: [
+        { id: "m-1", label: "Jana Meier (Würfelfee)" },
+        { id: "m-2", label: "Tom Becker (TBecker)" },
+      ],
+      units: [
+        { id: "u-1", label: "Regal A (R-A)" },
+        { id: "u-2", label: "Regal A → Box 3 (R-A-3)" },
+      ],
     });
   });
 });
