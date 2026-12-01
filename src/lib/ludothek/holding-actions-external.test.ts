@@ -58,13 +58,10 @@ vi.mock("@/lib/ludothek/holdings", async () => {
 
 const handOverToExternalMock = vi.fn();
 const rebookHoldingToMemberMock = vi.fn();
-const confirmExternalReturnMock = vi.fn();
 vi.mock("@/lib/ludothek/holdings-external", () => ({
   handOverToExternal: (...args: unknown[]) => handOverToExternalMock(...args),
   rebookHoldingToMember: (...args: unknown[]) =>
     rebookHoldingToMemberMock(...args),
-  confirmExternalReturn: (...args: unknown[]) =>
-    confirmExternalReturnMock(...args),
 }));
 
 const findAnonymerMeepleMemberMock = vi.fn();
@@ -75,7 +72,6 @@ vi.mock("@/lib/ludothek/anonymer-meeple", () => ({
 }));
 
 const {
-  scanConfirmExternalReturn,
   scanHandOverToExternal,
   scanLendToExternalMember,
   scanListMembers,
@@ -95,7 +91,6 @@ beforeEach(() => {
   });
   handOverToExternalMock.mockResolvedValue({ id: "holding-new" });
   rebookHoldingToMemberMock.mockResolvedValue({ id: "holding-new" });
-  confirmExternalReturnMock.mockResolvedValue({ id: "holding-new" });
   borrowGameMock.mockResolvedValue({ id: "holding-new" });
 });
 
@@ -176,24 +171,6 @@ describe("scanRebookToMember (Umbuchen, games:manage)", () => {
       toVereinsmitgliedId: "member-x",
       recordedByMeepleId: "meeple-warden",
     });
-  });
-});
-
-describe("scanConfirmExternalReturn (#333c/d)", () => {
-  it("confirms using the acting Meeple's own Member id", async () => {
-    await scanConfirmExternalReturn("holding-1");
-
-    expect(confirmExternalReturnMock).toHaveBeenCalledWith({
-      holdingId: "holding-1",
-      confirmingVereinsmitgliedId: "member-self",
-    });
-  });
-
-  it("blocks a resigned meeple from confirming", async () => {
-    getMembershipStateMock.mockReturnValue("ausgetreten");
-
-    await expect(scanConfirmExternalReturn("holding-1")).rejects.toThrow();
-    expect(confirmExternalReturnMock).not.toHaveBeenCalled();
   });
 });
 

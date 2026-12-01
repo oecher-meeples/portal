@@ -21,6 +21,13 @@ vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
   }) => <button type="button">Aktionen ({copies[0].id})</button>,
 }));
 
+vi.mock("@/lib/ludothek/scanner-actions", () => ({
+  scanReceiveGame: vi.fn(),
+}));
+vi.mock("@/lib/ludothek/holding-actions", () => ({
+  scanConfirmHolding: vi.fn(),
+}));
+
 afterEach(() => {
   cleanup();
 });
@@ -45,6 +52,34 @@ function copy(overrides: Partial<GameCopyRow> = {}): GameCopyRow {
     ...overrides,
   };
 }
+
+describe("GameCopiesSection — Bestätigen unter dem Standort (#852)", () => {
+  const renderOne = (overrides: Partial<GameCopyRow>) =>
+    render(
+      <GameCopiesSection
+        copies={[copy(overrides)]}
+        boardGameId="bg-1"
+        boardGameTitle="Azul"
+        canManageGames={false}
+      />,
+    );
+
+  it("offers Bestätigen for my unconfirmed holding", () => {
+    renderOne({ ownUnconfirmedHoldingId: "holding-1" });
+
+    expect(
+      screen.getByRole("button", { name: "Bestätigen" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers nothing for a foreign or confirmed holding", () => {
+    renderOne({ isUnconfirmed: true });
+
+    expect(
+      screen.queryByRole("button", { name: "Bestätigen" }),
+    ).not.toBeInTheDocument();
+  });
+});
 
 describe("GameCopiesSection", () => {
   it("renders a card for exactly one copy", () => {

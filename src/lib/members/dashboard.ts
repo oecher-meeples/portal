@@ -21,8 +21,8 @@ export type DashboardUnit = {
 export type MemberHoldingsSummary = {
   ownLoans: DashboardHolding[];
   ownUnitContents: DashboardHolding[];
-  unconfirmedHandovers: DashboardHolding[];
-  unconfirmedReturns: DashboardHolding[];
+  /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
+  unconfirmedHoldings: DashboardHolding[];
 };
 
 /**
@@ -54,11 +54,8 @@ export function summariseMemberHoldings(
     ownUnitContents: openHoldings.filter(
       (h) => h.unitId !== null && keptUnitIds.has(h.unitId),
     ),
-    unconfirmedHandovers: openHoldings.filter(
-      (h) => isOwn(h) && h.origin === "HANDOVER" && !h.confirmedAt,
-    ),
-    unconfirmedReturns: openHoldings.filter(
-      (h) => isOwn(h) && h.origin === "RETURN" && !h.confirmedAt,
+    unconfirmedHoldings: openHoldings.filter(
+      (h) => isOwn(h) && h.origin !== "INITIAL" && !h.confirmedAt,
     ),
   };
 }

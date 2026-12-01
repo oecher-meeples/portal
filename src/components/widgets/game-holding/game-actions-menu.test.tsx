@@ -67,7 +67,7 @@ vi.mock("@/components/widgets/game-holding/holding-mini-dialogs", () => ({
     ) : open ? (
       <p>Ausleihen-Dialog offen für {gameCopyId}</p>
     ) : null,
-  AcceptReturnDialog: ({
+  ReceiveGameDialog: ({
     gameCopyId,
     open,
   }: {
@@ -75,9 +75,9 @@ vi.mock("@/components/widgets/game-holding/holding-mini-dialogs", () => ({
     open?: boolean;
   }) =>
     open === undefined ? (
-      <button type="button">Rückgabe</button>
+      <button type="button">Erhalten</button>
     ) : open ? (
-      <p>Rückgabe-Dialog offen für {gameCopyId}</p>
+      <p>Erhalten-Dialog offen für {gameCopyId}</p>
     ) : null,
   GiveToMeepleDialog: ({
     gameCopyId,
@@ -124,7 +124,7 @@ function copy(overrides: Partial<GameActionsCopy> = {}): GameActionsCopy {
 }
 
 describe("GameActionsMenu — single copy", () => {
-  it("offers Ausleihen/Umlagern on a free copy, not Rückgabe/Weitergeben (#548)", async () => {
+  it("offers Ausleihen/Umlagern on a free copy, not Erhalten/Weitergeben (#548)", async () => {
     render(
       <GameActionsMenu
         copies={[copy()]}
@@ -142,7 +142,7 @@ describe("GameActionsMenu — single copy", () => {
     // "frei" (in einer Einheit) heißt: niemand hält das Exemplar gerade, also
     // gibt es niemanden, der es weitergeben (#405) oder zurückgeben könnte.
     expect(screen.queryByText("Weitergeben")).not.toBeInTheDocument();
-    expect(screen.queryByText("Rückgabe")).not.toBeInTheDocument();
+    expect(screen.queryByText("Erhalten")).not.toBeInTheDocument();
   });
 
   it("shows Weitergeben when the copy is currently with the acting session (#128)", async () => {
@@ -208,7 +208,7 @@ describe("GameActionsMenu — single copy", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Aktionen" }));
 
-    expect(await screen.findByText("Rückgabe")).toBeInTheDocument();
+    expect(await screen.findByText("Erhalten")).toBeInTheDocument();
     expect(screen.queryByText("Weitergeben")).not.toBeInTheDocument();
     // Verliehen — nicht aus einer Einheit ausleihbar oder umlagerbar (#548).
     expect(screen.queryByText("Ausleihen")).not.toBeInTheDocument();

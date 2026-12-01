@@ -236,8 +236,11 @@ describe("handOverGame (Weitergabe)", () => {
     };
     expect(created.data.origin).toBe("HANDOVER");
     expect(isLoanHolding(created.data as never)).toBe(true);
-    // #563: eine Weitergabe lässt das Kontroll-Flag unverändert.
-    expect(prismaMock.gameCopy.update).not.toHaveBeenCalled();
+    // #852: jede Ausleihe markiert zur Kontrolle, auch die Weitergabe.
+    expect(prismaMock.gameCopy.update).toHaveBeenCalledWith({
+      where: { id: GAME_ID },
+      data: { needsCompletenessCheck: true },
+    });
   });
 
   it("rejects handing over a game that is currently in a unit", async () => {

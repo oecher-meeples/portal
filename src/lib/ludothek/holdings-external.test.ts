@@ -3,7 +3,7 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { confirmExternalReturn, handOverToExternal, rebookHoldingToMember } =
+const { handOverToExternal, rebookHoldingToMember } =
   await import("./holdings-external");
 const { HoldingConflictError } = await import("./errors");
 
@@ -117,89 +117,6 @@ describe("rebookHoldingToMember (Spielewart-Umbuchen)", () => {
         gameCopyId: GAME_ID,
         toVereinsmitgliedId: MEMBER_A,
         recordedByMeepleId: MEEPLE_A,
-      }),
-    ).rejects.toThrow(HoldingConflictError);
-  });
-});
-
-describe("confirmExternalReturn (#333c/d)", () => {
-  it("confirms a return whose previous holder had no reachable Meeple login", async () => {
-    prismaMock.gameHolding.findUnique.mockResolvedValue(
-      openHolding({
-        vereinsmitgliedId: MEMBER_A,
-        origin: "RETURN",
-        confirmedAt: null,
-        startedAt: new Date("2026-08-01T10:00:00Z"),
-      }) as never,
-    );
-    prismaMock.gameHolding.findFirst.mockResolvedValue({
-      id: "holding-0",
-      endedAt: new Date("2026-08-01T10:00:00Z"),
-      vereinsmitglied: { meeple: null },
-    } as never);
-
-    await confirmExternalReturn({
-      holdingId: "holding-1",
-      confirmingVereinsmitgliedId: MEMBER_A,
-    });
-
-    expect(prismaMock.gameHolding.update).toHaveBeenCalledWith({
-      where: { id: "holding-1" },
-      data: { confirmedAt: expect.any(Date) },
-    });
-  });
-
-  it("rejects confirming a return whose previous holder had a reachable Meeple login", async () => {
-    prismaMock.gameHolding.findUnique.mockResolvedValue(
-      openHolding({
-        vereinsmitgliedId: MEMBER_A,
-        origin: "RETURN",
-        confirmedAt: null,
-      }) as never,
-    );
-    prismaMock.gameHolding.findFirst.mockResolvedValue({
-      id: "holding-0",
-      vereinsmitglied: { meeple: { neonAuthUserId: "auth-1" } },
-    } as never);
-
-    await expect(
-      confirmExternalReturn({
-        holdingId: "holding-1",
-        confirmingVereinsmitgliedId: MEMBER_A,
-      }),
-    ).rejects.toThrow(HoldingConflictError);
-  });
-
-  it("rejects confirmation by someone other than the receiver", async () => {
-    prismaMock.gameHolding.findUnique.mockResolvedValue(
-      openHolding({
-        vereinsmitgliedId: MEMBER_A,
-        origin: "RETURN",
-        confirmedAt: null,
-      }) as never,
-    );
-
-    await expect(
-      confirmExternalReturn({
-        holdingId: "holding-1",
-        confirmingVereinsmitgliedId: "someone-else",
-      }),
-    ).rejects.toThrow(HoldingConflictError);
-  });
-
-  it("rejects a non-RETURN holding", async () => {
-    prismaMock.gameHolding.findUnique.mockResolvedValue(
-      openHolding({
-        vereinsmitgliedId: MEMBER_A,
-        origin: "HANDOVER",
-        confirmedAt: null,
-      }) as never,
-    );
-
-    await expect(
-      confirmExternalReturn({
-        holdingId: "holding-1",
-        confirmingVereinsmitgliedId: MEMBER_A,
       }),
     ).rejects.toThrow(HoldingConflictError);
   });

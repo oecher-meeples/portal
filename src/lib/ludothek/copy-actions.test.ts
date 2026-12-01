@@ -23,13 +23,13 @@ describe("availableCopyActions (#548)", () => {
     ]);
   });
 
-  it("offers Weitergeben and Rückgabe to the member holding the copy", () => {
+  it("offers only Weitergeben to the member holding the confirmed copy", () => {
     expect(
       availableCopyActions(
         { zustand: "ausgeliehen-verfuegbar", isMine: true },
         MEMBER,
       ),
-    ).toEqual(["give", "return"]);
+    ).toEqual(["give"]);
   });
 
   it("hides Weitergeben from a member who doesn't hold the copy", () => {
@@ -38,7 +38,7 @@ describe("availableCopyActions (#548)", () => {
         { zustand: "ausgeliehen-nicht-verfuegbar", isMine: false },
         MEMBER,
       ),
-    ).toEqual(["return"]);
+    ).toEqual(["receive"]);
   });
 
   it("lets games:manage pass on any lent copy and adds the admin actions", () => {
@@ -49,7 +49,7 @@ describe("availableCopyActions (#548)", () => {
       ),
     ).toEqual([
       "give",
-      "return",
+      "receive",
       "completeness-check",
       "condition",
       "deinventorise",
@@ -81,5 +81,32 @@ describe("isCopyActionAvailable", () => {
   it("keeps the previous unrestricted Weitergeben when isMine is unknown", () => {
     const copy: CopyActionSubject = { zustand: "ausgeliehen-verfuegbar" };
     expect(isCopyActionAvailable("give", copy, MEMBER)).toBe(true);
+  });
+});
+
+describe("Erhalten und Ausleihen an eigenen Exemplaren (#852)", () => {
+  const MINE = { zustand: "ausgeliehen-verfuegbar", isMine: true } as const;
+
+  it("offers Erhalten on my unconfirmed entry to overwrite it", () => {
+    expect(
+      availableCopyActions({ ...MINE, isUnconfirmed: true }, MEMBER),
+    ).toContain("receive");
+  });
+
+  it("offers Ausleihen on my confirmed pass-only copy", () => {
+    expect(availableCopyActions({ ...MINE, isPassOnly: true }, MEMBER)).toEqual(
+      ["borrow", "give"],
+    );
+  });
+
+  it.each([
+    ["is already my loan", MINE],
+    [
+      "is still unconfirmed",
+      { ...MINE, isPassOnly: true, isUnconfirmed: true },
+    ],
+    ["belongs to someone else", { ...MINE, isMine: false, isPassOnly: true }],
+  ])("offers no Ausleihen when the copy %s", (_name, subject) => {
+    expect(isCopyActionAvailable("borrow", subject, MEMBER)).toBe(false);
   });
 });

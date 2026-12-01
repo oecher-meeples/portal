@@ -2,7 +2,6 @@ import { HoldingOrigin } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { HoldingConflictError } from "@/lib/ludothek/errors";
 import { closeAndOpen, requireOpenHolding } from "@/lib/ludothek/holdings";
-import { isVerfuegbarerVereinsmitglied } from "@/lib/ludothek/holdings-lookup";
 
 /**
  * "An extern weitergegeben" (#333b): self-service, jedes Meeple kann sein
@@ -91,68 +90,5 @@ export async function rebookHoldingToMember({
       confirmedAt: new Date(),
       note,
     });
-  });
-}
-
-/**
- * "Ich habe das Spiel erhalten" für eine Rückgabe **von extern** (#333c/d) —
- * bewusst getrennt von `confirmHolding()` (`holdings.ts`), dessen Guard eine
- * Rückgabe generell nicht per Klick bestätigen lässt (Regelfall: Einlagern in
- * eine Einheit ist die Bestätigung, siehe CONTEXT.md "Rückgabe"). Diese
- * Ausnahme gilt nur, wenn die vorherige, gerade beendete Haltung "nicht
- * verfügbar" war (kein erreichbares Portal-Konto — Sammelkonto oder rein
- * extern geführtes Vereinsmitglied): dort gibt es niemanden, der stattdessen
- * einlagern könnte, also braucht die empfangende Seite einen expliziten,
- * einseitigen Bestätigungs-Klick.
- */
-export async function confirmExternalReturn({
-  holdingId,
-  confirmingVereinsmitgliedId,
-}: {
-  holdingId: string;
-  confirmingVereinsmitgliedId: string;
-}) {
-  const holding = await prisma.gameHolding.findUnique({
-    where: { id: holdingId },
-  });
-  if (!holding || holding.endedAt) {
-    throw new HoldingConflictError("Dieser Aufenthalt ist nicht mehr offen.");
-  }
-  if (holding.origin !== HoldingOrigin.RETURN) {
-    throw new HoldingConflictError(
-      "Nur eine Rückgabe kann so bestätigt werden.",
-    );
-  }
-  if (holding.vereinsmitgliedId !== confirmingVereinsmitgliedId) {
-    throw new HoldingConflictError(
-      "Nur die empfangende Person kann diesen Aufenthalt bestätigen.",
-    );
-  }
-
-  const previous = await prisma.gameHolding.findFirst({
-    where: {
-      gameCopyId: holding.gameCopyId,
-      NOT: { id: holding.id },
-      endedAt: holding.startedAt,
-    },
-    include: {
-      vereinsmitglied: {
-        include: { meeple: { select: { neonAuthUserId: true } } },
-      },
-    },
-  });
-  if (previous && isVerfuegbarerVereinsmitglied(previous.vereinsmitglied)) {
-    throw new HoldingConflictError(
-      "Eine Rückgabe von einem erreichbaren Vereinsmitglied wird nicht per Klick bestätigt, sondern durch Einlagern in eine Einheit.",
-    );
-  }
-
-  if (holding.confirmedAt) {
-    return holding;
-  }
-
-  return prisma.gameHolding.update({
-    where: { id: holdingId },
-    data: { confirmedAt: new Date() },
   });
 }

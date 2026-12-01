@@ -30,7 +30,7 @@ import {
 const ACTION_ICONS: Record<CopyActionKey, LucideIcon> = {
   borrow: HandCoins,
   give: ArrowLeftRight,
-  return: Undo2,
+  receive: Undo2,
   relocate: Package,
   "completeness-check": ClipboardCheck,
   condition: Pencil,

@@ -19,6 +19,7 @@ import {
   returnGame,
   type ResolvedScan,
 } from "@/lib/ludothek/holdings";
+import type { HandoverMode } from "@/lib/ludothek/handover-mode";
 import { ANONYMER_MEEPLE_NAME } from "@/lib/ludothek/anonymer-meeple";
 import {
   requireActingMeeple,
@@ -52,55 +53,29 @@ export async function scanBorrowGame(gameCopyId: string) {
   });
 }
 
-/** "Ich habe es erhalten" — die empfangende Person bestätigt die Weitergabe selbst. */
-export async function scanAcceptHandover(gameCopyId: string) {
-  const { meeple, member } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() => {
-    const own = requireOwnMember(member);
-    return handOverGame({
-      gameCopyId,
-      toVereinsmitgliedId: own.id,
-      recordedByMeepleId: meeple.id,
-      isSelf: true,
-    });
-  });
-}
-
-/** Die abgebende Person trägt die Weitergabe ein — bleibt bis zum Klick der
- * Empfängerin unbestätigt, außer das Ziel kam per persönlichem QR-Code der
- * Person selbst (#465, `viaTargetQrScan`) — dann gilt das Scannen selbst als
- * Bestätigungsnachweis. */
+/** Die abgebende Person trägt die Weitergabe ein, als Ausleihe der
+ * empfangenden Person oder nur zur Weitergabe (#852). Bleibt unbestätigt,
+ * außer das Ziel kam per persönlichem QR-Code der Person selbst (#465,
+ * `viaTargetQrScan`) oder der Spielewart bucht. */
 export async function scanGiveToMeeple(
   gameCopyId: string,
   toMeepleId: string,
+  mode: HandoverMode,
   viaTargetQrScan = false,
 ) {
   const { meeple } = await requireActingMeeple();
 
   return toResultAndRevalidate(async () => {
     const toMember = await requireMemberForMeeple(toMeepleId);
-    return handOverGame({
+    const booking = {
       gameCopyId,
       toVereinsmitgliedId: toMember.id,
       recordedByMeepleId: meeple.id,
-      isSelf: false,
       viaTargetQrScan,
-    });
-  });
-}
-
-/** "Ich nehme es zur Rückgabe an" — abgeschlossen ist die Rückgabe erst durchs Einlagern. */
-export async function scanAcceptReturn(gameCopyId: string) {
-  const { meeple, member } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() => {
-    const own = requireOwnMember(member);
-    return returnGame({
-      gameCopyId,
-      toVereinsmitgliedId: own.id,
-      recordedByMeepleId: meeple.id,
-    });
+    };
+    return mode === "loan"
+      ? handOverGame({ ...booking, isSelf: false })
+      : returnGame(booking);
   });
 }
 
@@ -110,27 +85,6 @@ export async function scanReturnToUnit(gameCopyId: string, toUnitId: string) {
   return toResultAndRevalidate(() =>
     returnGame({ gameCopyId, toUnitId, recordedByMeepleId: meeple.id }),
   );
-}
-
-/** Rückgabe an eine Person, die das Spiel einlagern soll — keine Weitergabe.
- * Bleibt unbestätigt, außer das Ziel kam per persönlichem QR-Code der Person
- * selbst (#465, `viaTargetQrScan`). */
-export async function scanReturnToMeeple(
-  gameCopyId: string,
-  toMeepleId: string,
-  viaTargetQrScan = false,
-) {
-  const { meeple } = await requireActingMeeple();
-
-  return toResultAndRevalidate(async () => {
-    const toMember = await requireMemberForMeeple(toMeepleId);
-    return returnGame({
-      gameCopyId,
-      toVereinsmitgliedId: toMember.id,
-      recordedByMeepleId: meeple.id,
-      viaTargetQrScan,
-    });
-  });
 }
 
 export async function scanRelocateGame(gameCopyId: string, toUnitId: string) {
@@ -242,7 +196,7 @@ export async function scanGetGameContext(
   };
 }
 
-/** Target list for the "Weitergeben"/"An Person zurückgeben"-Picker — Meeples
+/** Target list for the "Weitergeben"-Picker — Meeples
  * mit Portal-Konto. Das Sammelkonto "Anonymer Meeple" ist bewusst ausgeschlossen:
  * dorthin führt ausschließlich `scanHandOverToExternal()` (#333b), nicht diese
  * generische Auswahl. */

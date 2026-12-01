@@ -82,7 +82,7 @@ describe("confirmHolding", () => {
     ).rejects.toThrow(HoldingConflictError);
   });
 
-  it("a Rückgabe can only be confirmed by einlagern, not by confirmHolding", async () => {
+  it("confirms a Rückgabe to a person as receipt (#852)", async () => {
     prismaMock.gameHolding.findUnique.mockResolvedValue(
       openHolding({
         vereinsmitgliedId: MEMBER_B,
@@ -91,12 +91,15 @@ describe("confirmHolding", () => {
       }) as never,
     );
 
-    await expect(
-      confirmHolding({
-        holdingId: "holding-1",
-        confirmingVereinsmitgliedId: MEMBER_B,
-      }),
-    ).rejects.toThrow(HoldingConflictError);
+    await confirmHolding({
+      holdingId: "holding-1",
+      confirmingVereinsmitgliedId: MEMBER_B,
+    });
+
+    expect(prismaMock.gameHolding.update).toHaveBeenCalledWith({
+      where: { id: "holding-1" },
+      data: { confirmedAt: expect.any(Date) },
+    });
   });
 });
 
@@ -147,7 +150,7 @@ describe("confirmHoldingAsGamesManager (#290)", () => {
     );
   });
 
-  it("a Rückgabe still can only be confirmed by einlagern, not by the games:manage bypass", async () => {
+  it("lets games:manage confirm a Rückgabe to a person too (#852)", async () => {
     prismaMock.gameHolding.findUnique.mockResolvedValue(
       openHolding({
         vereinsmitgliedId: MEMBER_B,
@@ -156,9 +159,12 @@ describe("confirmHoldingAsGamesManager (#290)", () => {
       }) as never,
     );
 
-    await expect(confirmHoldingAsGamesManager("holding-1")).rejects.toThrow(
-      HoldingConflictError,
-    );
+    await confirmHoldingAsGamesManager("holding-1");
+
+    expect(prismaMock.gameHolding.update).toHaveBeenCalledWith({
+      where: { id: "holding-1" },
+      data: { confirmedAt: expect.any(Date) },
+    });
   });
 });
 

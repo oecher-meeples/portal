@@ -25,8 +25,8 @@ export function loanWeekday(at: Date): number {
 
 /**
  * Pflegt die Ausleih-Zähler (#602) — einzige Schreibstelle, aufgerufen aus
- * `closeAndOpen()` nur für `isLoanHolding()`-Aufenthalte (LOAN/HANDOVER an ein
- * Vereinsmitglied). RETURN, RELOCATION und Einheit-Ziele zählen bewusst nicht;
+ * `countLoanOnce()` (`holding-settlement.ts`) nur für `isLoanHolding()`-
+ * Aufenthalte (LOAN/HANDOVER an ein Vereinsmitglied). RETURN, RELOCATION und Einheit-Ziele zählen bewusst nicht;
  * private Event-Ausleihen (`private-event-loans.ts`) laufen nicht über
  * `GameHolding` und zählen ebenfalls nicht.
  */
@@ -40,7 +40,11 @@ export async function recordLoan(
 ) {
   const copy = await tx.gameCopy.findUnique({
     where: { id: gameCopyId },
-    select: { boardGame: { select: { id: true, loansByWeekday: true } } },
+    select: {
+      boardGame: {
+        select: { id: true, loansByWeekday: true, lastLoanedAt: true },
+      },
+    },
   });
   if (!copy) return;
 
@@ -52,7 +56,11 @@ export async function recordLoan(
     where: { id: copy.boardGame.id },
     data: {
       loanCount: { increment: 1 },
-      lastLoanedAt: at,
+      // Eine spät bestätigte, ältere Ausleihe überschreibt kein neueres Datum.
+      lastLoanedAt:
+        copy.boardGame.lastLoanedAt && copy.boardGame.lastLoanedAt > at
+          ? copy.boardGame.lastLoanedAt
+          : at,
       loansByWeekday: weekdays,
     },
   });

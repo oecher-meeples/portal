@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useAction } from "@/components/ui/use-action";
 import { MemberCombobox } from "@/components/entities/member-combobox";
@@ -15,36 +14,42 @@ import {
 } from "@/components/widgets/game-holding/holding-target-picker";
 import {
   confirmHoldingForGamesManager,
-  scanAcceptHandover,
-  scanAcceptReturn,
   scanBorrowGame,
   scanConfirmHolding,
   scanGetGameContext,
   scanGiveToMeeple,
   scanListMeeples,
   scanListUnits,
-  scanReturnToMeeple,
   type ScannedGameContext,
 } from "@/lib/ludothek/holding-actions";
 import {
-  scanConfirmExternalReturn,
   scanHandOverToExternal,
   scanLendToExternalMember,
   scanListMembers,
   scanRebookToMember,
   type MemberOption,
 } from "@/lib/ludothek/holding-actions-external";
-import { scanTransferGame } from "@/lib/ludothek/scanner-actions";
+import {
+  scanReceiveGame,
+  scanTransferGame,
+} from "@/lib/ludothek/scanner-actions";
+import { ExternalNameForm } from "@/components/widgets/game-holding/external-name-form";
+import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
+import {
+  GIVE_MODE_DESCRIPTIONS,
+  RECEIVE_MODE_DESCRIPTIONS,
+  type HandoverMode,
+} from "@/lib/ludothek/handover-mode";
 
 /** Ziel-Picker mit Scan (#573): Person bzw. Einheit. */
-type TargetPickerFor = "handover" | "return-to-person" | "unit" | null;
+type TargetPickerFor = "handover" | "unit" | null;
 type MemberPickerFor = "lend-to-external" | "rebook" | null;
 
 /**
  * Everything you can do with a single game you currently have in hand —
  * borrow, confirm, hand over, return, put into a storage unit. Since #333
  * also: "An extern weitergegeben"/"an extern ausgeben" (Vereinsmitglied ohne
- * Portal-Konto) und die einseitige Rückgabe-Bestätigung von extern.
+ * Portal-Konto).
  *
  * A widget, not a feature: the same use case is entered from the scan flow,
  * the ludothek detail page and the dashboard, so it belongs to none of them.
@@ -73,8 +78,11 @@ export function GameHoldingPanel({
   const [memberPicker, setMemberPicker] = useState<MemberPickerFor>(null);
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [externalNameOpen, setExternalNameOpen] = useState(false);
-  const [externalName, setExternalName] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  // #852: „Weitergeben" fragt die Art vor der Personenwahl ab, „Erhalten"
+  // bucht mit der Wahl.
+  const [giveMode, setGiveMode] = useState<HandoverMode | null>(null);
+  const [receiveOpen, setReceiveOpen] = useState(false);
   const { run, pending, error } = useAction({ refresh: false });
 
   const isCurrent = loaded?.id === gameCopyId;
@@ -92,6 +100,8 @@ export function GameHoldingPanel({
 
   function closePickers() {
     setTargetPicker(null);
+    setGiveMode(null);
+    setReceiveOpen(false);
     setMemberPicker(null);
     setExternalNameOpen(false);
   }
@@ -147,11 +157,8 @@ export function GameHoldingPanel({
    * Gegenbuchung. Ein Meeple-QR bestätigt die Übergabe direkt (#465). */
   function handleTargetPicked(id: string, source: TargetPickSource) {
     if (targetPicker === "unit") return placeInUnit(id);
-    const viaMeepleQrScan = source === "meeple-qr";
     return perform(() =>
-      targetPicker === "handover"
-        ? scanGiveToMeeple(gameCopyId, id, viaMeepleQrScan)
-        : scanReturnToMeeple(gameCopyId, id, viaMeepleQrScan),
+      scanGiveToMeeple(gameCopyId, id, giveMode!, source === "meeple-qr"),
     );
   }
 
@@ -165,8 +172,10 @@ export function GameHoldingPanel({
   const { game, holding, isSelf } = context;
   const isWithSelf = Boolean(holding?.vereinsmitgliedId) && isSelf;
   const isWithOther = Boolean(holding?.vereinsmitgliedId) && !isSelf;
-  const isReturnFromExtern =
-    isWithOther && holding?.origin === "RETURN" && !holding.verfuegbar;
+  const isPassOnly =
+    holding?.origin !== "LOAN" && holding?.origin !== "HANDOVER";
+  const isUnconfirmed = holding?.confirmedAt === null;
+  const canReceive = isWithOther || (isWithSelf && isUnconfirmed);
 
   return (
     <div className="flex flex-col gap-3">
@@ -224,17 +233,42 @@ export function GameHoldingPanel({
           </Button>
         )}
 
+        {isWithSelf && isPassOnly && !isUnconfirmed && (
+          <Button
+            size="sm"
+            disabled={pending}
+            onClick={() => perform(() => scanReceiveGame(gameCopyId, "loan"))}
+          >
+            Ausleihen
+          </Button>
+        )}
+
+        {isWithSelf && isUnconfirmed && (
+          <Button
+            size="sm"
+            disabled={pending}
+            onClick={() => perform(() => scanConfirmHolding(holding!.id))}
+          >
+            Bestätigen
+          </Button>
+        )}
+
+        {canReceive && (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={pending}
+            onClick={() => {
+              closePickers();
+              setReceiveOpen(true);
+            }}
+          >
+            Erhalten
+          </Button>
+        )}
+
         {isWithSelf && (
           <>
-            {!holding?.confirmedAt && (
-              <Button
-                size="sm"
-                disabled={pending}
-                onClick={() => perform(() => scanConfirmHolding(holding!.id))}
-              >
-                Bestätigen
-              </Button>
-            )}
             <Button
               size="sm"
               variant="outline"
@@ -247,40 +281,12 @@ export function GameHoldingPanel({
               size="sm"
               variant="outline"
               disabled={pending}
-              onClick={() => openTargetPicker("return-to-person")}
-            >
-              An Person zurückgeben
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pending}
               onClick={() => {
                 closePickers();
                 setExternalNameOpen(true);
               }}
             >
               An extern weitergegeben
-            </Button>
-          </>
-        )}
-
-        {isWithOther && (
-          <>
-            <Button
-              size="sm"
-              disabled={pending}
-              onClick={() => perform(() => scanAcceptHandover(game.id))}
-            >
-              Ich habe es erhalten
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pending}
-              onClick={() => perform(() => scanAcceptReturn(game.id))}
-            >
-              Ich nehme es zur Rückgabe an
             </Button>
           </>
         )}
@@ -300,18 +306,6 @@ export function GameHoldingPanel({
               Für {holding?.vereinsmitgliedName} bestätigen
             </Button>
           )}
-
-        {isReturnFromExtern && (
-          <Button
-            size="sm"
-            disabled={pending}
-            onClick={() =>
-              perform(() => scanConfirmExternalReturn(holding!.id))
-            }
-          >
-            Ich habe das Spiel erhalten
-          </Button>
-        )}
 
         {holding?.vereinsmitgliedId &&
           !holding.verfuegbar &&
@@ -343,28 +337,24 @@ export function GameHoldingPanel({
           title="Name der externen Person"
           onCancel={() => setExternalNameOpen(false)}
         >
-          {/* Bewusst ohne Scan: externe Personen haben keinen QR-Code. */}
-          <form
-            className="flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!externalName.trim()) return;
-              void perform(() => scanHandOverToExternal(game.id, externalName));
-            }}
-          >
-            <Input
-              value={externalName}
-              onChange={(event) => setExternalName(event.target.value)}
-              placeholder="Vor- und Nachname"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              disabled={pending || !externalName.trim()}
-            >
-              Weitergeben
-            </Button>
-          </form>
+          <ExternalNameForm
+            pending={pending}
+            onSubmit={(name) =>
+              void perform(() => scanHandOverToExternal(game.id, name))
+            }
+          />
+        </PickerBox>
+      )}
+
+      {receiveOpen && (
+        <PickerBox title="Erhalten" onCancel={() => setReceiveOpen(false)}>
+          <HandoverModeChoice
+            value={null}
+            onChange={(mode) =>
+              void perform(() => scanReceiveGame(gameCopyId, mode))
+            }
+            descriptions={RECEIVE_MODE_DESCRIPTIONS}
+          />
         </PickerBox>
       )}
 
@@ -373,19 +363,28 @@ export function GameHoldingPanel({
           title={TARGET_PICKER_TITLES[targetPicker](Boolean(holding?.unitId))}
           onCancel={() => setTargetPicker(null)}
         >
-          <HoldingTargetPicker
-            key={targetPicker}
-            targets={targetPicker === "unit" ? units : meeples}
-            value={null}
-            placeholder={
-              targetPicker === "unit"
-                ? "Einheit suchen oder scannen …"
-                : "Person suchen oder scannen …"
-            }
-            onPick={(id, source) => {
-              if (id) void handleTargetPicked(id, source);
-            }}
-          />
+          {targetPicker === "handover" && (
+            <HandoverModeChoice
+              value={giveMode}
+              onChange={setGiveMode}
+              descriptions={GIVE_MODE_DESCRIPTIONS}
+            />
+          )}
+          {(targetPicker === "unit" || giveMode) && (
+            <HoldingTargetPicker
+              key={targetPicker}
+              targets={targetPicker === "unit" ? units : meeples}
+              value={null}
+              placeholder={
+                targetPicker === "unit"
+                  ? "Einheit suchen oder scannen …"
+                  : "Person suchen oder scannen …"
+              }
+              onPick={(id, source) => {
+                if (id) void handleTargetPicked(id, source);
+              }}
+            />
+          )}
         </PickerBox>
       )}
 
@@ -417,7 +416,6 @@ const TARGET_PICKER_TITLES: Record<
   (inUnit: boolean) => string
 > = {
   handover: () => "Weitergeben an",
-  "return-to-person": () => "Zurückgeben an",
   unit: (inUnit) => (inUnit ? "Umlagern nach" : "Einlagern in"),
 };
 

@@ -12,14 +12,18 @@ import {
 } from "@/components/widgets/game-holding/holding-target-picker";
 import { cn } from "@/lib/utils/cn";
 import {
-  scanAcceptReturn,
-  scanBorrowGame,
   scanGiveToMeeple,
   scanListMeeples,
   scanListUnits,
   scanRelocateGame,
-  scanReturnToMeeple,
 } from "@/lib/ludothek/holding-actions";
+import { scanReceiveGame } from "@/lib/ludothek/scanner-actions";
+import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
+import {
+  GIVE_MODE_DESCRIPTIONS,
+  RECEIVE_MODE_DESCRIPTIONS,
+  type HandoverMode,
+} from "@/lib/ludothek/handover-mode";
 
 const TRIGGER_CLASS = "w-full justify-start";
 
@@ -46,7 +50,9 @@ type TriggerVariantProp = {
   triggerVariant?: VariantProps<typeof buttonVariants>["variant"];
 };
 
-/** Ausleihen — always self, no target to pick (see holding-actions.ts). */
+/** Ausleihen — always self, no target to pick. Geht aus einer Einheit und,
+ * als zusätzliche Buchung, wenn das Spiel schon zur Weitergabe bei mir
+ * liegt (#852). */
 export function BorrowGameDialog({
   gameCopyId,
   open,
@@ -67,39 +73,23 @@ export function BorrowGameDialog({
       title="Spiel ausleihen"
       description="Du buchst das Exemplar auf dich selbst aus."
       submitLabel="Ausleihen"
-      action={() => scanBorrowGame(gameCopyId)}
+      action={() => scanReceiveGame(gameCopyId, "loan")}
     />
   );
 }
 
-type ReturnMode = "self" | "person";
-
-/** Rückgabe — ein Dialog mit Umschalter statt zweier Menüpunkte (Plan-Schritt
- * 7): "an mich" bleibt der bisherige `scanAcceptReturn` (abgeschlossen erst
- * durchs Einlagern), "an Person" sucht die annehmende Person per
- * `HoldingTargetPicker` und ruft `scanReturnToMeeple`. */
-export function AcceptReturnDialog({
+/** Erhalten (#852) — ich bekomme das Spiel, als Ausleihe oder nur zur
+ * Weitergabe. Überschreibt auch einen unbestätigten Eintrag an mich. */
+export function ReceiveGameDialog({
   gameCopyId,
   open,
   onOpenChange,
   triggerClassName,
   triggerVariant = "ghost",
-  hideSelfMode,
-}: { gameCopyId: string; hideSelfMode?: boolean } & ControlledDialogProps &
+}: { gameCopyId: string } & ControlledDialogProps &
   TriggerClassNameProp &
   TriggerVariantProp) {
-  const initialMode: ReturnMode = hideSelfMode ? "person" : "self";
-  const [mode, setMode] = useState<ReturnMode>(initialMode);
-  const [targets, setTargets] = useState<HoldingTarget[]>([]);
-  const [selected, setSelected] = useState("");
-  // #465: true, sobald das Ziel per persönlichem QR-Code der Person selbst
-  // aufgelöst wurde — löst dann Sofort-Bestätigung statt "unbestätigt" aus.
-  const [viaMeepleQrScan, setViaMeepleQrScan] = useState(false);
-
-  async function loadTargets() {
-    if (targets.length > 0) return;
-    setTargets(meepleTargets(await scanListMeeples()));
-  }
+  const [mode, setMode] = useState<HandoverMode | null>(null);
 
   return (
     <ActionDialog
@@ -111,70 +101,24 @@ export function AcceptReturnDialog({
             size="sm"
             className={cn(TRIGGER_CLASS, triggerClassName)}
           >
-            Rückgabe
+            Erhalten
           </Button>
         ) : undefined
       }
       open={open}
       onOpenChange={onOpenChange}
-      title="Rückgabe"
-      description={
-        mode === "self"
-          ? "Du nimmst das Exemplar zur Rückgabe an — eingelagert werden muss es noch separat."
-          : "Die ausgewählte Person nimmt das Exemplar zur Rückgabe an."
-      }
-      submitLabel={mode === "self" ? "Annehmen" : "An Person übergeben"}
-      canSubmit={mode === "self" || selected !== ""}
-      action={() =>
-        mode === "self"
-          ? scanAcceptReturn(gameCopyId)
-          : scanReturnToMeeple(gameCopyId, selected, viaMeepleQrScan)
-      }
-      onOpen={hideSelfMode ? loadTargets : undefined}
-      onReset={() => {
-        setMode(initialMode);
-        setSelected("");
-        setViaMeepleQrScan(false);
-      }}
+      title="Erhalten"
+      description="Du bekommst das Spiel. Wähle, wofür — dein Erhalt ist damit bestätigt."
+      submitLabel="Erhalten"
+      canSubmit={mode !== null}
+      action={() => scanReceiveGame(gameCopyId, mode!)}
+      onReset={() => setMode(null)}
     >
-      <div className="flex flex-col gap-3">
-        {!hideSelfMode && (
-          <div className="flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === "self" ? "default" : "outline"}
-              className={cn(mode === "self" && "pointer-events-none")}
-              onClick={() => setMode("self")}
-            >
-              An mich
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant={mode === "person" ? "default" : "outline"}
-              className={cn(mode === "person" && "pointer-events-none")}
-              onClick={() => {
-                setMode("person");
-                loadTargets();
-              }}
-            >
-              An Person
-            </Button>
-          </div>
-        )}
-        {mode === "person" && (
-          <HoldingTargetPicker
-            targets={targets}
-            value={selected || null}
-            placeholder="Person suchen …"
-            onPick={(id, source) => {
-              setSelected(id ?? "");
-              setViaMeepleQrScan(source === "meeple-qr");
-            }}
-          />
-        )}
-      </div>
+      <HandoverModeChoice
+        value={mode}
+        onChange={setMode}
+        descriptions={RECEIVE_MODE_DESCRIPTIONS}
+      />
     </ActionDialog>
   );
 }
@@ -192,7 +136,8 @@ export function GiveToMeepleDialog({
   TriggerVariantProp) {
   const [targets, setTargets] = useState<HoldingTarget[]>([]);
   const [selected, setSelected] = useState("");
-  // #465: siehe AcceptReturnDialog — QR-Scan des Ziel-Meeples bestätigt sofort.
+  const [mode, setMode] = useState<HandoverMode | null>(null);
+  // #465: QR-Scan des Ziel-Meeples bestätigt sofort.
   const [viaMeepleQrScan, setViaMeepleQrScan] = useState(false);
 
   return (
@@ -218,23 +163,33 @@ export function GiveToMeepleDialog({
           : "Bestätigt ist die Weitergabe erst durch den Klick der empfangenden Person."
       }
       submitLabel="Weitergeben"
-      canSubmit={selected !== ""}
+      canSubmit={selected !== "" && mode !== null}
       onOpen={async () => setTargets(meepleTargets(await scanListMeeples()))}
-      action={() => scanGiveToMeeple(gameCopyId, selected, viaMeepleQrScan)}
+      action={() =>
+        scanGiveToMeeple(gameCopyId, selected, mode!, viaMeepleQrScan)
+      }
       onReset={() => {
+        setMode(null);
         setSelected("");
         setViaMeepleQrScan(false);
       }}
     >
-      <HoldingTargetPicker
-        targets={targets}
-        value={selected || null}
-        placeholder="Person suchen …"
-        onPick={(id, source) => {
-          setSelected(id ?? "");
-          setViaMeepleQrScan(source === "meeple-qr");
-        }}
-      />
+      <div className="flex flex-col gap-3">
+        <HoldingTargetPicker
+          targets={targets}
+          value={selected || null}
+          placeholder="Person suchen …"
+          onPick={(id, source) => {
+            setSelected(id ?? "");
+            setViaMeepleQrScan(source === "meeple-qr");
+          }}
+        />
+        <HandoverModeChoice
+          value={mode}
+          onChange={setMode}
+          descriptions={GIVE_MODE_DESCRIPTIONS}
+        />
+      </div>
     </ActionDialog>
   );
 }

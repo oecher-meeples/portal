@@ -83,9 +83,13 @@ export function spieleCount(count: number) {
 /** Log-Text je Ergebnis im Modus „Erhalten". */
 export const RECEIVE_OUTCOME_LABELS: Record<ReceiveDecision, string> = {
   borrow: "ausgeliehen",
-  handover: "übernommen",
+  "from-unit":
+    "nicht gebucht — liegt in einer Einheit, dort gibt es nur Ausleihen",
+  handover: "ausgeliehen",
+  "take-back": "zur Weitergabe übernommen",
   "take-over-return": "als Ausleihe übernommen",
   confirm: "bestätigt",
+  override: "mit deiner Wahl bestätigt",
   "already-mine": "hast du schon",
 };
 

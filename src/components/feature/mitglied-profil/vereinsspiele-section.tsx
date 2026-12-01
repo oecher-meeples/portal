@@ -3,23 +3,23 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { formatDatePlain } from "@/lib/utils/format";
 import type { ActiveMeepleHolding } from "@/lib/ludothek/holdings-by-meeple";
 import {
-  AcceptReturnDialog,
   GiveToMeepleDialog,
+  ReceiveGameDialog,
 } from "@/components/widgets/game-holding/holding-mini-dialogs";
 
 /** Vereinsspiele-Bereich der Profilseite (#383) — nur sichtbar, wenn
  * mindestens eine aktive Ausleihe existiert (der Aufrufer blendet den
  * Bereich sonst ganz aus). Quick Actions wiederverwenden die bestehenden
- * Holdings-Dialoge 1:1 (`GiveToMeepleDialog`/`AcceptReturnDialog`) — die
+ * Holdings-Dialoge 1:1 (`GiveToMeepleDialog`/`ReceiveGameDialog`) — die
  * Weitergabe-Logik selbst kennt keine "eigene" vs. "fremde" Ausleihe, sie
  * bezieht sich immer auf den aktuellen Halter des Exemplars (hier: dieses
  * Mitglied), unabhängig davon, wer den Button klickt (Spielewart,
  * Erziehungsberechtigte:r oder das Mitglied selbst).
  *
- * #443: sieht das Mitglied sein eigenes Profil an (`viewerIsSubject`), kann
- * es das Exemplar nicht von sich selbst annehmen — der "An mich"-Tab von
- * `AcceptReturnDialog` wird dann unterdrückt. Für Spielewart/
- * Erziehungsberechtigte:r (`viewerIsSubject: false`) bleibt er verfügbar. */
+ * #443/#852: auf dem eigenen Profil (`viewerIsSubject`) gibt es „Erhalten"
+ * nur für einen noch unbestätigten Eintrag — was bestätigt bei mir liegt,
+ * kann ich nicht noch einmal erhalten.
+ */
 export function VereinsspieleSection({
   holdings,
   viewerIsSubject,
@@ -68,12 +68,13 @@ export function VereinsspieleSection({
                 triggerClassName="w-auto"
                 triggerVariant="outline"
               />
-              <AcceptReturnDialog
-                gameCopyId={holding.gameCopyId}
-                triggerClassName="w-auto"
-                triggerVariant="outline"
-                hideSelfMode={viewerIsSubject}
-              />
+              {(!viewerIsSubject || holding.isUnconfirmed) && (
+                <ReceiveGameDialog
+                  gameCopyId={holding.gameCopyId}
+                  triggerClassName="w-auto"
+                  triggerVariant="outline"
+                />
+              )}
             </div>
           </li>
         ))}

@@ -35,58 +35,61 @@ function copy(
   } as Parameters<typeof decideReceive>[0];
 }
 
-describe("decideReceive (Modus Erhalten)", () => {
-  it("borrows a game that lies in a unit", () => {
-    expect(
-      decideReceive(copy({ unitId: "unit-1", origin: "INITIAL" }), {
-        memberId: ME,
-      }),
-    ).toBe("borrow");
-  });
+describe("decideReceive (Modus Erhalten, #852)", () => {
+  const decide = (state: Parameters<typeof copy>[0], mode: "loan" | "pass") =>
+    decideReceive(copy(state), { memberId: ME }, mode);
 
-  it("takes a game over from another person, incl. the Sammelkonto", () => {
-    expect(
-      decideReceive(copy({ vereinsmitgliedId: B }), { memberId: ME }),
-    ).toBe("handover");
-  });
-
-  it("takes over a RETURN that lies with me as a loan", () => {
-    expect(
-      decideReceive(
-        copy({ vereinsmitgliedId: ME, origin: "RETURN", confirmedAt: null }),
-        { memberId: ME },
-      ),
-    ).toBe("take-over-return");
-  });
-
-  it.each(["LOAN", "HANDOVER"] as const)(
-    "confirms an unconfirmed %s on me",
-    (origin) => {
-      expect(
-        decideReceive(
-          copy({ vereinsmitgliedId: ME, origin, confirmedAt: null }),
-          { memberId: ME },
-        ),
-      ).toBe("confirm");
-    },
-  );
-
-  it("reports already-mine for a confirmed holding on me", () => {
-    expect(
-      decideReceive(copy({ vereinsmitgliedId: ME }), { memberId: ME }),
-    ).toBe("already-mine");
+  it.each([
+    ["unit, loan", { unitId: "unit-1", origin: "INITIAL" }, "loan", "borrow"],
+    ["unit, pass", { unitId: "unit-1" }, "pass", "from-unit"],
+    ["other person, loan", { vereinsmitgliedId: B }, "loan", "handover"],
+    ["other person, pass", { vereinsmitgliedId: B }, "pass", "take-back"],
+    [
+      "unconfirmed, same choice",
+      { vereinsmitgliedId: ME, confirmedAt: null },
+      "loan",
+      "confirm",
+    ],
+    [
+      "unconfirmed, my choice differs",
+      { vereinsmitgliedId: ME, confirmedAt: null },
+      "pass",
+      "override",
+    ],
+    [
+      "confirmed pass, now loan",
+      { vereinsmitgliedId: ME, origin: "RETURN" },
+      "loan",
+      "take-over-return",
+    ],
+    [
+      "confirmed loan, chosen as pass",
+      { vereinsmitgliedId: ME },
+      "pass",
+      "already-mine",
+    ],
+    [
+      "confirmed loan, again loan",
+      { vereinsmitgliedId: ME },
+      "loan",
+      "already-mine",
+    ],
+  ] as const)("%s", (_name, state, mode, expected) => {
+    expect(decide(state, mode)).toBe(expected);
   });
 
   it("rejects a deinventarised copy", () => {
     expect(() =>
-      decideReceive(copy({ unitId: "unit-1" }, "DEINVENTARISED"), {
-        memberId: ME,
-      }),
+      decideReceive(
+        copy({ unitId: "unit-1" }, "DEINVENTARISED"),
+        { memberId: ME },
+        "loan",
+      ),
     ).toThrow("deinventarisiert");
   });
 
   it("rejects a copy without open holding", () => {
-    expect(() => decideReceive(copy(null), { memberId: ME })).toThrow(
+    expect(() => decideReceive(copy(null), { memberId: ME }, "loan")).toThrow(
       "keinen offenen Aufenthalt",
     );
   });

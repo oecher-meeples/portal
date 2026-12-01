@@ -27,8 +27,7 @@ function renderView(
       internalNews={[]}
       ownLoansCount={0}
       ownUnitContentsCount={0}
-      unconfirmedHandovers={[]}
-      unconfirmedReturns={[]}
+      unconfirmedHoldings={[]}
       ownOpenLfgCount={0}
       upcomingShiftCount={0}
       totalOpenLfgCount={0}
@@ -95,11 +94,10 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
         internalNews={[]}
         ownLoansCount={0}
         ownUnitContentsCount={0}
-        unconfirmedHandovers={Array.from({ length: handovers }, (_, i) => ({
+        unconfirmedHoldings={Array.from({ length: handovers }, (_, i) => ({
           id: `h-${i}`,
           gameTitle: `Spiel ${i}`,
         }))}
-        unconfirmedReturns={handovers ? [{ id: "r-1", gameTitle: "Azul" }] : []}
         ownOpenLfgCount={0}
         upcomingShiftCount={0}
         totalOpenLfgCount={0}
@@ -116,7 +114,7 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
   }
 
   it("sits closed above the stat tiles and shows the total count", () => {
-    renderOpen(false, 2);
+    renderOpen(false, 3);
 
     const trigger = screen.getByRole("button", { name: /Offene Vorgänge/ });
     expect(trigger).toHaveTextContent("3");
