@@ -75,6 +75,7 @@ src/lib/
 │               ├── holding-actions.ts  Server Actions über den internen Übergängen
 │               ├── holding-actions-external.ts Server Actions über den externen Übergängen (#333a/b, Umbuchen, Member-Picker)
 │               ├── board-game-display.ts  `BOARD_GAME_DISPLAY_SELECT` + `boardGameDisplayFields()` — Titel-Anzeigefelder, geteilt von `query.ts`, `private-collection.ts`, `admin-bestand-rows.ts` (#526)
+│               ├── bestand-export-*.ts  Bestands-Export (#905): `-config` (Spaltenkatalog, Filter, Normalisierung, localStorage, clientsicher), `-edit` (reine Änderungen am Dialog-State), `-values` (Wert je Spalte), `-rows` (filtern + sortieren, eine Tabelle für Vorschau und CSV), `-sort`; `bestand-csv.ts` hält nur die Actions
 │               ├── unit-chain.ts       Einzige Stelle des Kettenaufstiegs: `MAX_UNIT_CHAIN_DEPTH`, `walkUnitChain`, `unitChainLabel`, `findUnitAncestor`
 │               ├── board-game-kind.ts  `BOARD_GAME_KIND_LABELS` (Basisspiel/Erweiterung)
 │               ├── holding-actions-shared.ts   Von `holding-actions*.ts` und `scanner-actions.ts` geteilte interne Helfer (reine Datei-Größen-Trennung)
