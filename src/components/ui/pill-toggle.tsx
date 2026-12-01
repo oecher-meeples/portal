@@ -1,12 +1,16 @@
 "use client";
 
+import { Fragment } from "react";
 import type { LucideIcon } from "lucide-react";
+import { Explained } from "@/components/ui/explained";
 import { cn } from "@/lib/utils/cn";
 
 export type PillOption<T extends string> = {
   label: string;
   value: T;
   icon?: LucideIcon;
+  /** Erklärung per Tooltip bzw. Longpress (#853). */
+  description?: string;
 };
 
 export function PillToggle<T extends string>({
@@ -43,26 +47,34 @@ export function PillToggle<T extends string>({
         compact ? "text-[clamp(0.6875rem,1.4vw,0.875rem)]" : "text-sm",
       )}
     >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          disabled={disabled}
-          onClick={() => onChange(option.value)}
-          className={cn(
-            "flex items-center gap-1.5 rounded-full font-medium transition-colors",
-            compact
-              ? "px-[clamp(0.5rem,1.2vw,0.75rem)] py-[clamp(0.125rem,0.4vw,0.25rem)]"
-              : "px-3 py-1",
-            value === option.value
-              ? "bg-primary text-primary-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {option.icon && <option.icon className="size-3.5 shrink-0" />}
-          {option.label}
-        </button>
-      ))}
+      {options.map((option) => {
+        const button = (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => onChange(option.value)}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full font-medium transition-colors",
+              compact
+                ? "px-[clamp(0.5rem,1.2vw,0.75rem)] py-[clamp(0.125rem,0.4vw,0.25rem)]"
+                : "px-3 py-1",
+              value === option.value
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {option.icon && <option.icon className="size-3.5 shrink-0" />}
+            {option.label}
+          </button>
+        );
+        return option.description ? (
+          <Explained key={option.value} text={option.description}>
+            {button}
+          </Explained>
+        ) : (
+          <Fragment key={option.value}>{button}</Fragment>
+        );
+      })}
     </div>
   );
 }

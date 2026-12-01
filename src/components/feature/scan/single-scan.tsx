@@ -3,6 +3,8 @@
 import { useImperativeHandle, useState, type Ref } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import { SCAN_ACTION_DESCRIPTIONS } from "@/lib/ludothek/scanner-modes";
 import { Card } from "@/components/ui/card";
 import { GameHoldingPanel } from "@/components/widgets/game-holding/game-holding-panel";
 import {
@@ -208,14 +210,16 @@ export function SingleScan({
                 </ul>
               )}
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="w-fit"
-              onClick={() => onFillUnit(state.id)}
-            >
-              Serienmodus: Einlagern in {state.code}
-            </Button>
+            <Explained text={SCAN_ACTION_DESCRIPTIONS.fillUnit}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-fit"
+                onClick={() => onFillUnit(state.id)}
+              >
+                Serienmodus: Einlagern in {state.code}
+              </Button>
+            </Explained>
           </div>
         )}
 

@@ -2,6 +2,11 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import {
+  COPY_ACTION_DESCRIPTIONS,
+  CONFIRM_HOLDING_DESCRIPTION,
+} from "@/lib/ludothek/copy-actions";
 import { StatusPill } from "@/components/ui/status-pill";
 import { useAction } from "@/components/ui/use-action";
 import { MemberCombobox } from "@/components/entities/member-combobox";
@@ -210,92 +215,114 @@ export function GameHoldingPanel({
 
       <div className="flex flex-wrap gap-2">
         {holding?.unitId && (
-          <Button
-            size="sm"
-            disabled={pending}
-            onClick={() => perform(() => scanBorrowGame(game.id))}
-          >
-            Ausleihen
-          </Button>
+          <Explained text={COPY_ACTION_DESCRIPTIONS.borrow}>
+            <Button
+              size="sm"
+              disabled={pending}
+              onClick={() => perform(() => scanBorrowGame(game.id))}
+            >
+              Ausleihen
+            </Button>
+          </Explained>
         )}
         {holding?.unitId && canManageGames && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() => openMemberPicker()}
-          >
-            An Vereinsmitglied ausgeben
-          </Button>
-        )}
-
-        {isWithSelf && isPassOnly && !isUnconfirmed && (
-          <Button
-            size="sm"
-            disabled={pending}
-            onClick={() => perform(() => scanReceiveGame(gameCopyId, "loan"))}
-          >
-            Ausleihen
-          </Button>
-        )}
-
-        {isWithSelf && isUnconfirmed && (
-          <Button
-            size="sm"
-            disabled={pending}
-            onClick={() => perform(() => scanConfirmHolding(holding!.id))}
-          >
-            Bestätigen
-          </Button>
-        )}
-
-        {canReceive && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() => {
-              closePickers();
-              setReceiveOpen(true);
-            }}
-          >
-            Erhalten
-          </Button>
-        )}
-
-        {isWithSelf && (
-          <>
+          <Explained text={COPY_ACTION_DESCRIPTIONS["lend-member"]}>
             <Button
               size="sm"
               variant="outline"
               disabled={pending}
-              onClick={() => openTargetPicker("handover")}
+              onClick={() => openMemberPicker()}
             >
-              Weitergeben
+              An Vereinsmitglied ausgeben
             </Button>
+          </Explained>
+        )}
+
+        {isWithSelf && isPassOnly && !isUnconfirmed && (
+          <Explained text={COPY_ACTION_DESCRIPTIONS.borrow}>
+            <Button
+              size="sm"
+              disabled={pending}
+              onClick={() => perform(() => scanReceiveGame(gameCopyId, "loan"))}
+            >
+              Ausleihen
+            </Button>
+          </Explained>
+        )}
+
+        {isWithSelf && isUnconfirmed && (
+          <Explained text={CONFIRM_HOLDING_DESCRIPTION}>
+            <Button
+              size="sm"
+              disabled={pending}
+              onClick={() => perform(() => scanConfirmHolding(holding!.id))}
+            >
+              Bestätigen
+            </Button>
+          </Explained>
+        )}
+
+        {canReceive && (
+          <Explained text={COPY_ACTION_DESCRIPTIONS.receive}>
             <Button
               size="sm"
               variant="outline"
               disabled={pending}
               onClick={() => {
                 closePickers();
-                setExternalNameOpen(true);
+                setReceiveOpen(true);
               }}
             >
-              An extern weitergegeben
+              Erhalten
             </Button>
+          </Explained>
+        )}
+
+        {isWithSelf && (
+          <>
+            <Explained text={COPY_ACTION_DESCRIPTIONS.give}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                onClick={() => openTargetPicker("handover")}
+              >
+                Weitergeben
+              </Button>
+            </Explained>
+            <Explained text={COPY_ACTION_DESCRIPTIONS["give-external"]}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={pending}
+                onClick={() => {
+                  closePickers();
+                  setExternalNameOpen(true);
+                }}
+              >
+                An extern weitergegeben
+              </Button>
+            </Explained>
           </>
         )}
 
         {(holding?.unitId || holding?.vereinsmitgliedId) && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            onClick={() => openTargetPicker("unit")}
+          <Explained
+            text={
+              holding?.unitId
+                ? COPY_ACTION_DESCRIPTIONS.relocate
+                : COPY_ACTION_DESCRIPTIONS.store
+            }
           >
-            {holding?.unitId ? "Umlagern" : "Einlagern"}
-          </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() => openTargetPicker("unit")}
+            >
+              {holding?.unitId ? "Umlagern" : "Einlagern"}
+            </Button>
+          </Explained>
         )}
       </div>
 

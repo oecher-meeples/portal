@@ -2,6 +2,8 @@
 
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import { SCAN_ACTION_DESCRIPTIONS } from "@/lib/ludothek/scanner-modes";
 import { IdCombobox } from "@/components/ui/id-combobox";
 import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
 import {
@@ -253,9 +255,11 @@ export function TransferSeries({
           <span>
             Ziel: <strong>{targetName(target)}</strong>
           </span>
-          <Button size="sm" variant="outline" onClick={() => setTarget(null)}>
-            Ziel ändern
-          </Button>
+          <Explained text={SCAN_ACTION_DESCRIPTIONS.changeTarget}>
+            <Button size="sm" variant="outline" onClick={() => setTarget(null)}>
+              Ziel ändern
+            </Button>
+          </Explained>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -295,14 +299,16 @@ export function TransferSeries({
               />
             </div>
           ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              className="w-fit"
-              onClick={() => void loadPickers()}
-            >
-              Ziel manuell wählen
-            </Button>
+            <Explained text={SCAN_ACTION_DESCRIPTIONS.pickTarget}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-fit"
+                onClick={() => void loadPickers()}
+              >
+                Ziel manuell wählen
+              </Button>
+            </Explained>
           )}
         </div>
       )}
@@ -315,15 +321,17 @@ export function TransferSeries({
           value={externalName}
           onChange={(event) => changeExternalName(event.target.value)}
         />
-        <Label htmlFor="external-toggle" className="font-normal">
-          <Switch
-            id="external-toggle"
-            checked={target?.kind === "external"}
-            disabled={!externalName.trim()}
-            onCheckedChange={toggleExternal}
-          />
-          An {ANONYMER_MEEPLE_NAME} weitergeben
-        </Label>
+        <Explained text={SCAN_ACTION_DESCRIPTIONS.external}>
+          <Label htmlFor="external-toggle" className="font-normal">
+            <Switch
+              id="external-toggle"
+              checked={target?.kind === "external"}
+              disabled={!externalName.trim()}
+              onCheckedChange={toggleExternal}
+            />
+            An {ANONYMER_MEEPLE_NAME} weitergeben
+          </Label>
+        </Explained>
       </div>
 
       {target?.kind === "meeple" && (
@@ -342,30 +350,37 @@ export function TransferSeries({
           </p>
           <div className="flex flex-wrap gap-2">
             {pendingContents.length > 0 && (
-              <Button
-                size="sm"
-                onClick={() => void transferAll(pendingContents)}
-              >
-                {target.kind === "unit"
-                  ? `Alle Spiele aus ${targetName(pendingTarget)} nach ${targetName(target)} umlagern (${pendingContents.length})`
-                  : `Alle ${spieleCount(pendingContents.length)} übergeben`}
-              </Button>
+              <Explained text={SCAN_ACTION_DESCRIPTIONS.transferAll}>
+                <Button
+                  size="sm"
+                  onClick={() => void transferAll(pendingContents)}
+                >
+                  {target.kind === "unit"
+                    ? `Alle Spiele aus ${targetName(pendingTarget)} nach ${targetName(target)} umlagern (${pendingContents.length})`
+                    : `Alle ${spieleCount(pendingContents.length)} übergeben`}
+                </Button>
+              </Explained>
             )}
-            <Button
-              size="sm"
-              variant={pendingContents.length > 0 ? "outline" : "default"}
-              onClick={() => void applyTarget(pendingTarget)}
-            >
-              Ziel wechseln
-            </Button>
-            {pendingTarget.kind === "unit" && target.kind === "unit" && (
+            <Explained text={SCAN_ACTION_DESCRIPTIONS.switchTarget}>
               <Button
                 size="sm"
-                variant="outline"
-                onClick={() => void einlagern(pendingTarget, target)}
+                variant={pendingContents.length > 0 ? "outline" : "default"}
+                onClick={() => void applyTarget(pendingTarget)}
               >
-                {targetName(pendingTarget)} in {targetName(target)} hineinlagern
+                Ziel wechseln
               </Button>
+            </Explained>
+            {pendingTarget.kind === "unit" && target.kind === "unit" && (
+              <Explained text={SCAN_ACTION_DESCRIPTIONS.nestUnit}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void einlagern(pendingTarget, target)}
+                >
+                  {targetName(pendingTarget)} in {targetName(target)}{" "}
+                  hineinlagern
+                </Button>
+              </Explained>
             )}
             <Button
               size="sm"

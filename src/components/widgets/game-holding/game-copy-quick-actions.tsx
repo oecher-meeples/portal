@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tooltip } from "@/components/ui/tooltip";
+import { Explained } from "@/components/ui/explained";
 import { GameZustandPill } from "@/components/entities/game-zustand-pill";
 import {
   COPY_ACTION_DESCRIPTIONS,
@@ -126,7 +126,7 @@ function QuickActionBar({
           {actions.map((action) => {
             const Icon = ACTION_ICONS[action];
             return (
-              <Tooltip key={action} content={COPY_ACTION_DESCRIPTIONS[action]}>
+              <Explained key={action} text={COPY_ACTION_DESCRIPTIONS[action]}>
                 <Button
                   variant="outline"
                   size="sm"
@@ -136,7 +136,7 @@ function QuickActionBar({
                   <Icon className="size-4" />
                   {COPY_ACTION_LABELS[action]}
                 </Button>
-              </Tooltip>
+              </Explained>
             );
           })}
         </div>

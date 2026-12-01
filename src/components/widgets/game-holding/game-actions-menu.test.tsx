@@ -376,7 +376,7 @@ describe("GameActionsMenu — Beschreibungen und Datenaufbau (#849)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Aktionen" }));
 
     expect(
-      await screen.findByText(/Wechsel in eine andere Einheit/),
+      await screen.findByText(/Das Spiel wechselt die Einheit/),
     ).toBeInTheDocument();
     isMobileMock.mockReturnValue(false);
   });

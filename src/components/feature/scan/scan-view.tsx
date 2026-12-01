@@ -16,6 +16,7 @@ import { SingleScan } from "@/components/feature/scan/single-scan";
 import { TransferSeries } from "@/components/feature/scan/transfer-series";
 import type { ScanModeHandle } from "@/components/feature/scan/use-scan-series";
 import {
+  SCANNER_PAGE_MODE_DESCRIPTIONS,
   SCANNER_PAGE_MODE_LABELS,
   scannerModeHref,
   scannerModesFor,
@@ -77,6 +78,7 @@ export function ScanView({
             options={scannerModesFor(canManageGames).map((value) => ({
               value,
               label: SCANNER_PAGE_MODE_LABELS[value],
+              description: SCANNER_PAGE_MODE_DESCRIPTIONS[value],
             }))}
             value={mode}
             onChange={(next) => changeMode(next)}
