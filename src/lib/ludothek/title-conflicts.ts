@@ -118,7 +118,7 @@ export async function findTitleConflicts(
   return conflicts;
 }
 
-function staleConflict() {
+export function staleConflict() {
   return new UserFacingError(
     "Der Eintrag wurde inzwischen geändert. Bitte den Dialog neu öffnen.",
   );
