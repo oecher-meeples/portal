@@ -36,7 +36,7 @@ export async function getActiveLoginLocks(
   if (rows.length === 0) return [];
 
   const emails = rows.map((row) => row.key.slice(LOGIN_EMAIL_PREFIX.length));
-  const accounts = await prisma.user.findMany({
+  const accounts = await prisma.authUser.findMany({
     where: { email: { in: emails, mode: "insensitive" } },
     select: { id: true, name: true, email: true },
   });

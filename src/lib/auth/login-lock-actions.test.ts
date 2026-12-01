@@ -6,12 +6,12 @@ vi.mock("@/lib/auth/action-guards", () => ({
   requireActionPermission: (key: string) => guardMock(key),
 }));
 const resetMailMock = vi.fn();
-vi.mock("@/lib/auth/config", () => ({
+vi.mock("@/lib/auth/server", () => ({
   auth: { api: { requestPasswordReset: (a: unknown) => resetMailMock(a) } },
 }));
 const userMock = vi.fn();
 vi.mock("@/lib/utils/prisma", () => ({
-  prisma: { user: { findFirst: () => userMock() } },
+  prisma: { authUser: { findFirst: () => userMock() } },
 }));
 vi.mock("@/lib/utils/request-origin", () => ({
   getRequestOrigin: async () => "https://portal.test",

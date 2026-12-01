@@ -9,7 +9,7 @@ const NOW = new Date("2026-12-01T12:00:00Z");
 
 beforeEach(() => {
   prismaMock.rateLimitAttempt.findMany.mockResolvedValue([]);
-  prismaMock.user.findMany.mockResolvedValue([]);
+  prismaMock.authUser.findMany.mockResolvedValue([]);
   prismaMock.member.findMany.mockResolvedValue([]);
 });
 
@@ -35,7 +35,7 @@ describe("getActiveLoginLocks (#858)", () => {
         manuallyLockedAt: null,
       },
     ] as never);
-    prismaMock.user.findMany.mockResolvedValue([
+    prismaMock.authUser.findMany.mockResolvedValue([
       { id: "u1", name: "Ben", email: "ben@x.de" },
     ] as never);
 

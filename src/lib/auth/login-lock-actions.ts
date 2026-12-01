@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { auth } from "@/lib/auth/config";
+import { auth } from "@/lib/auth/server";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { isOwnLoginEmail, OWN_LOCK_MESSAGE } from "@/lib/auth/own-lock";
 import { prisma } from "@/lib/utils/prisma";
@@ -40,7 +40,7 @@ export async function releaseLoginLock(
 export async function sendLockPasswordReset(email: string) {
   await requireActionPermission("members:manage");
 
-  const account = await prisma.user.findFirst({
+  const account = await prisma.authUser.findFirst({
     where: { email: { equals: email, mode: "insensitive" } },
     select: { email: true },
   });
