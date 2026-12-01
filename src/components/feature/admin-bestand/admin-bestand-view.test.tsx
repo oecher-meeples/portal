@@ -38,6 +38,9 @@ vi.mock("@/components/widgets/board-game/edit-board-game-dialog", () => ({
 vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
   GameActionsMenu: () => null,
 }));
+vi.mock("@/components/widgets/board-game/merge-board-game-dialog", () => ({
+  MergeBoardGameDialog: () => null,
+}));
 vi.mock(
   "@/components/feature/admin-bestand/admin-bestand-csv-export-dialog",
   () => ({

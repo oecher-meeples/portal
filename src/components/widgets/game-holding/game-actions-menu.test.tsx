@@ -151,13 +151,18 @@ function copy(overrides: Partial<GameActionsCopy> = {}): GameActionsCopy {
   };
 }
 
-function renderMenu(copies: GameActionsCopy[], canManageGames: boolean) {
+function renderMenu(
+  copies: GameActionsCopy[],
+  canManageGames: boolean,
+  titleActions?: { label: string; onSelect: () => void }[],
+) {
   loaded = { copies, canManageGames };
   render(
     <GameActionsMenu
       copyIds={copies.map((c) => c.id)}
       boardGameId="game-1"
       boardGameTitle="Arche Nova"
+      titleActions={titleActions}
     />,
   );
 }
@@ -210,6 +215,27 @@ describe("GameActionsMenu — single copy", () => {
     expect(await screen.findByText("Prüfung anfordern")).toBeInTheDocument();
     expect(screen.getByText("Weiteres Exemplar")).toBeInTheDocument();
     expect(screen.getByText("Deinventarisieren")).toBeInTheDocument();
+  });
+
+  it("offers title actions to games:manage holders only (#892)", async () => {
+    const onSelect = vi.fn();
+    renderMenu([copy()], true, [{ label: "Zusammenführen mit …", onSelect }]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Aktionen" }));
+    fireEvent.click(await screen.findByText("Zusammenführen mit …"));
+
+    expect(onSelect).toHaveBeenCalled();
+  });
+
+  it("hides title actions without games:manage (#892)", async () => {
+    renderMenu([copy()], false, [
+      { label: "Zusammenführen mit …", onSelect: vi.fn() },
+    ]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Aktionen" }));
+
+    expect(await screen.findByText("Ausleihen")).toBeInTheDocument();
+    expect(screen.queryByText("Zusammenführen mit …")).not.toBeInTheDocument();
   });
 
   it("hides Weitergeben when the copy is with someone other than the current session (#128)", async () => {

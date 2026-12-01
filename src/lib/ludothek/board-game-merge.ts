@@ -51,3 +51,23 @@ export async function mergeBoardGames(
     },
   );
 }
+
+/** Alle Titel für die Auswahl „Zusammenführen mit …“ (#892). Der Slug macht
+ * gleichnamige Dubletten unterscheidbar — genau die sucht man hier. */
+export async function listMergeTitleOptions(exceptId: string) {
+  const forbidden = await actionPermissionDenied("games:manage");
+  if (forbidden) return forbidden;
+
+  const titles = await prisma.boardGame.findMany({
+    where: { id: { not: exceptId } },
+    select: { id: true, title: true, secondaryTitle: true, slug: true },
+    orderBy: { title: "asc" },
+  });
+  return {
+    success: true as const,
+    options: titles.map((title) => ({
+      id: title.id,
+      label: `${title.title}${title.secondaryTitle ? ` / ${title.secondaryTitle}` : ""} (${title.slug})`,
+    })),
+  };
+}

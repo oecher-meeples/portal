@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  CompareRowsPanel,
+  NO_VALUE,
+  type CompareRow,
+} from "@/components/ui/compare-rows-panel";
 import {
   formatMechanics,
   formatCommaSeparatedList,
@@ -13,9 +15,6 @@ import { BOARD_GAME_TRAIT_FALLBACK_LABELS } from "@/lib/ludothek/board-game-trai
 import type { BggGameData } from "@/lib/bgg/client";
 import type { BoardGameFormValues } from "@/components/widgets/board-game/board-game-form-values";
 import type { BoardGameCompareField } from "@/lib/ludothek/board-game-bgg-compare";
-
-/** Anzeige eines fehlenden Werts, in beiden Spalten. */
-const NO_VALUE = "—";
 
 type DiffRow = {
   field: BoardGameCompareField;
@@ -34,9 +33,10 @@ type DiffRow = {
  * abweicht (`compareStatus`), je Zeile `alter Wert ← / → neuer Wert`. Klick
  * auf eine Seite übernimmt diesen Wert sofort ins Formular und lässt die
  * Zeile verschwinden — "alten Wert behalten" braucht keinen Formular-Patch,
- * zählt aber genauso als erledigt (`resolvedFields`), sonst taucht die Zeile
- * wieder auf. Kein Sammel-"Übernehmen" nötig, da jede Zeile für sich sofort
- * wirkt — "Fertig" schließt den Abgleich nur noch.
+ * zählt aber genauso als erledigt. Kein Sammel-"Übernehmen" nötig, da jede
+ * Zeile für sich sofort wirkt — "Fertig" schließt den Abgleich nur noch. Die
+ * Zeilen-Oberfläche ist `CompareRowsPanel`, geteilt mit dem Zusammenführen
+ * zweier Titel (#892).
  */
 export function BggComparePanel({
   bggData,
@@ -55,10 +55,6 @@ export function BggComparePanel({
    * — was weder primär noch sekundär wird, bleibt Alternativtitel (#883). */
   onTitlesDecided: (titles: string[]) => void;
 }) {
-  const [resolvedFields, setResolvedFields] = useState<
-    Set<BoardGameCompareField>
-  >(new Set());
-
   const allRows: DiffRow[] = [
     {
       field: "title",
@@ -188,113 +184,40 @@ export function BggComparePanel({
     },
   ];
 
-  const rows = allRows.filter(
-    (row) => !compareStatus[row.field] && !resolvedFields.has(row.field),
-  );
+  const rows: CompareRow[] = allRows
+    .filter((row) => !compareStatus[row.field])
+    .map((row) => ({
+      key: row.field,
+      label: row.label,
+      leftValue: row.oldValue,
+      rightValue: row.newValue,
+      onPickRight: row.apply,
+      alternatives: row.alternatives?.map((alternative) => ({
+        label: alternative.label,
+        onPick: alternative.apply,
+      })),
+      hint: row.hint,
+    }));
 
-  function resolve(field: BoardGameCompareField) {
-    if (field === "title") {
+  /** Beim Titel bleibt jeder zur Wahl stehende Name erhalten (#883). */
+  function handleResolved(key: string) {
+    if (key === "title") {
       onTitlesDecided(
         [form.title, form.secondaryTitle, bggData.title].filter(Boolean),
       );
     }
-    setResolvedFields((prev) => new Set(prev).add(field));
-  }
-
-  function keepOld(field: BoardGameCompareField) {
-    resolve(field);
-  }
-
-  function applyAndResolve(field: BoardGameCompareField, apply: () => void) {
-    apply();
-    resolve(field);
-  }
-
-  /** Zeilen, bei denen die Übernahme nichts Vorhandenes überschreibt (#887). */
-  const fillableRows = rows.filter(
-    (row) => row.oldValue === NO_VALUE && row.newValue !== NO_VALUE,
-  );
-
-  function fillEmptyFields() {
-    for (const row of fillableRows) applyAndResolve(row.field, row.apply);
   }
 
   return (
-    <div className="bg-muted/30 flex flex-col gap-3 rounded-md border p-3">
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={fillEmptyFields}
-        disabled={fillableRows.length === 0}
-        className="self-start"
-      >
-        Leere Felder überschreiben
-      </Button>
-      <p className="text-sm font-medium">Abweichungen zu BGG</p>
-
-      {rows.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          Keine Abweichungen mehr.
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {rows.map((row) => (
-            <li key={row.field} className="flex flex-col gap-1 text-sm">
-              <p className="text-muted-foreground text-xs">{row.label}</p>
-              <div className="flex items-stretch gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`${row.label}: bisherigen Wert behalten`}
-                  onClick={() => keepOld(row.field)}
-                  className="h-auto flex-1 justify-start gap-1.5 py-1.5 text-left break-words whitespace-normal"
-                >
-                  <ArrowLeft className="size-4 shrink-0" />
-                  {row.oldValue}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={`${row.label}: BGG-Wert übernehmen`}
-                  onClick={() => applyAndResolve(row.field, row.apply)}
-                  className="h-auto flex-1 justify-end gap-1.5 py-1.5 text-right break-words whitespace-normal"
-                >
-                  {row.newValue}
-                  <ArrowRight className="size-4 shrink-0" />
-                </Button>
-              </div>
-              {row.alternatives?.map((alternative) => (
-                <Button
-                  key={alternative.label}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => applyAndResolve(row.field, alternative.apply)}
-                  className="h-auto py-1.5 break-words whitespace-normal"
-                >
-                  {alternative.label}
-                </Button>
-              ))}
-              {row.hint && (
-                <p className="text-muted-foreground text-xs">{row.hint}</p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={onDone}
-        className="self-end"
-      >
-        Fertig
-      </Button>
-    </div>
+    <CompareRowsPanel
+      heading="Abweichungen zu BGG"
+      rows={rows}
+      leftActionLabel="bisherigen Wert behalten"
+      rightActionLabel="BGG-Wert übernehmen"
+      emptyText="Keine Abweichungen mehr."
+      fillEmptyLabel="Leere Felder überschreiben"
+      onRowResolved={handleResolved}
+      onDone={onDone}
+    />
   );
 }

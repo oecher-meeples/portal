@@ -213,3 +213,34 @@ describe("previewBoardGameMerge (#891)", () => {
     });
   });
 });
+
+describe("listMergeTitleOptions (#892)", () => {
+  it("lists every other title with its secondary title and slug", async () => {
+    const { listMergeTitleOptions } = await import("./board-game-merge");
+    prismaMock.boardGame.findMany.mockResolvedValue([
+      {
+        id: "q",
+        title: "Carcassonne",
+        secondaryTitle: "Die Burg",
+        slug: "carcassonne-2",
+      },
+    ] as never);
+
+    expect(await listMergeTitleOptions("z")).toEqual({
+      success: true,
+      options: [{ id: "q", label: "Carcassonne / Die Burg (carcassonne-2)" }],
+    });
+    expect(prismaMock.boardGame.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: { not: "z" } } }),
+    );
+  });
+
+  it("requires games:manage", async () => {
+    const { listMergeTitleOptions } = await import("./board-game-merge");
+    deniedMock.mockResolvedValue({ error: "Keine Berechtigung." });
+
+    expect(await listMergeTitleOptions("z")).toEqual({
+      error: "Keine Berechtigung.",
+    });
+  });
+});

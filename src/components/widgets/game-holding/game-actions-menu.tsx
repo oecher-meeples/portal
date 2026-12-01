@@ -41,10 +41,15 @@ export function GameActionsMenu({
   copyIds,
   boardGameId,
   boardGameTitle,
+  titleActions = [],
 }: {
   copyIds: string[];
   boardGameId: string;
   boardGameTitle: string;
+  /** Aktionen am Titel statt am Exemplar (z. B. „Zusammenführen mit …“,
+   * #892) — nur mit `games:manage` sichtbar. Den Dialog rendert der Aufrufer
+   * außerhalb des Menüs (siehe Tippsuche-Hinweis unten). */
+  titleActions?: { label: string; onSelect: () => void }[];
 }) {
   const { data, reload } = useCopyActionData(copyIds);
   const isMobile = useIsMobile();
@@ -156,6 +161,22 @@ export function GameActionsMenu({
                 <DropdownMenuItem onClick={() => setAddCopyOpen(true)}>
                   Weiteres Exemplar
                 </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </>
+          )}
+          {canManageGames && titleActions.length > 0 && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>Titel</DropdownMenuLabel>
+                {titleActions.map((titleAction) => (
+                  <DropdownMenuItem
+                    key={titleAction.label}
+                    onClick={titleAction.onSelect}
+                  >
+                    {titleAction.label}
+                  </DropdownMenuItem>
+                ))}
               </DropdownMenuGroup>
             </>
           )}
