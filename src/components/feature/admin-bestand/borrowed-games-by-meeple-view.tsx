@@ -17,25 +17,7 @@ import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-
 import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
 import { formatDatePlain } from "@/lib/utils/format";
 import { PageContainer } from "@/components/ui/page-container";
-import type {
-  ActiveMeepleHolding,
-  MeepleWithActiveHoldings,
-} from "@/lib/ludothek/holdings-by-meeple";
-
-/** Ein person-gehaltenes Exemplar ist per Definition "ausgeliehen" — kein
- * Standort-Baum wie bei `admin-bestand-rows.ts` zu walken. */
-function actionsMenuCopy(holding: ActiveMeepleHolding, verfuegbar: boolean) {
-  return {
-    id: holding.gameCopyId,
-    zustand: verfuegbar
-      ? ("ausgeliehen-verfuegbar" as const)
-      : ("ausgeliehen-nicht-verfuegbar" as const),
-    locationChain: holding.locationChain,
-    condition: holding.condition,
-    ruleBookLanguages: holding.ruleBookLanguages,
-    inventoryNumber: holding.inventoryNumber,
-  };
-}
+import type { MeepleWithActiveHoldings } from "@/lib/ludothek/holdings-by-meeple";
 
 /** Private Kontaktdaten eines Vereinsmitglieds — nur für `games:manage`
  * sichtbar, in beiden "ausgeliehen"-Unterfällen (#333). */
@@ -169,12 +151,9 @@ export function BorrowedGamesByMeepleView({
                             seit {formatDatePlain(holding.startedAt)}
                           </span>
                           <GameActionsMenu
-                            copies={[
-                              actionsMenuCopy(holding, meeple.verfuegbar),
-                            ]}
+                            copyIds={[holding.gameCopyId]}
                             boardGameId={holding.boardGameId}
                             boardGameTitle={holding.boardGameTitle}
-                            canManageGames={canManageGames}
                           />
                         </span>
                       </li>

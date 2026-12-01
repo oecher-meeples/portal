@@ -16,7 +16,7 @@ vi.mock("@/components/widgets/game-holding/game-holding-panel", () => ({
     <div>game-panel-{gameCopyId}</div>
   ),
 }));
-vi.mock("@/components/feature/scan/pruefbogen-panel", () => ({
+vi.mock("@/components/widgets/game-copy-check/pruefbogen-panel", () => ({
   PruefbogenPanel: () => null,
 }));
 

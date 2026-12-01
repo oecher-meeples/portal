@@ -100,7 +100,7 @@
 - Sprachabhängigkeit (BGGs 5-stufiges Poll-Modell, als Vorschlag beim Import übernommen) und je Exemplar die Regelheft-Sprache(n) (DE/EN/Sonstige, Mehrfachauswahl, #188)
 - Intern zusätzlich: **Standort-Kette** (Spiel → Karton → Regal → Verwahrer), Verantwortliche:r, Zustand, letzte Prüfung
 - Intern: **Aufenthalts-Historie** (Vorgang, Ziel, Zeitraum, erfasst von; unbestätigte Aufenthalte mit Herkunftshinweis)
-- Aktionen: "Ausleihen", "Erhalten", "Weitergeben" — je nach aktuellem Aufenthalt. Geht ein Spiel an eine Person, wird „Zum Ausleihen“ oder „Zur Weitergabe“ gewählt (#852)
+- Aktionen stehen im ⋮-Menü und in den Quick-Actions (`/ludothek/<spiel>/inv-<n>`), das Exemplar-Akkordeon zeigt nur die Historie. Regel und Beschreibungen: `lib/ludothek/copy-actions.ts`. "Ausleihen", "Erhalten", "Weitergeben", "An extern weitergegeben", "Einlagern"/"Umlagern", "Prüfung anfordern"/"Kontrolle eintragen", mit `games:manage` auch "An Vereinsmitglied ausgeben" — je nach aktuellem Aufenthalt. Geht ein Spiel an eine Person, wird „Zum Ausleihen“ oder „Zur Weitergabe“ gewählt (#852)
 - Liste der "Erklärbären" mit Erfahrungsstufe (Phase 6)
 - Keine Reservierung und keine Leihfrist
 

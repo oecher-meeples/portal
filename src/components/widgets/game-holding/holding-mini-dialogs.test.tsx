@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
 
 const scanReceiveGameMock = vi.fn().mockResolvedValue({ success: true });
 const scanGiveToMeepleMock = vi.fn().mockResolvedValue({ success: true });
-const scanRelocateGameMock = vi.fn().mockResolvedValue({ success: true });
+const scanTransferGameMock = vi.fn().mockResolvedValue({ success: true });
 const scanListMeeplesMock = vi.fn().mockResolvedValue([
   { id: "meeple-1", displayName: "Lea Demo" },
   { id: "meeple-2", displayName: "Max Demo" },
@@ -26,13 +26,13 @@ const scanListUnitsMock = vi.fn().mockResolvedValue([
 
 vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanGiveToMeeple: (...args: unknown[]) => scanGiveToMeepleMock(...args),
-  scanRelocateGame: (...args: unknown[]) => scanRelocateGameMock(...args),
   scanListMeeples: () => scanListMeeplesMock(),
   scanListUnits: () => scanListUnitsMock(),
 }));
 
 vi.mock("@/lib/ludothek/scanner-actions", () => ({
   scanReceiveGame: (...args: unknown[]) => scanReceiveGameMock(...args),
+  scanTransferGame: (...args: unknown[]) => scanTransferGameMock(...args),
 }));
 
 // Combobox als natives Select: hält die Auswahl-Tests schlicht, das echte
@@ -70,7 +70,7 @@ const {
   BorrowGameDialog,
   ReceiveGameDialog,
   GiveToMeepleDialog,
-  RelocateGameDialog,
+  UnitTargetDialog,
 } = await import("./holding-mini-dialogs");
 
 afterEach(() => {
@@ -190,9 +190,9 @@ describe("GiveToMeepleDialog", () => {
   });
 });
 
-describe("RelocateGameDialog", () => {
+describe("UnitTargetDialog", () => {
   it("submits the manually selected unit", async () => {
-    render(<RelocateGameDialog gameCopyId="copy-1" />);
+    render(<UnitTargetDialog gameCopyId="copy-1" action="relocate" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Umlagern" }));
     const dialog = await screen.findByRole("dialog");
@@ -201,12 +201,15 @@ describe("RelocateGameDialog", () => {
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Umlagern" }));
 
-    expect(scanRelocateGameMock).toHaveBeenCalledWith("copy-1", "unit-2");
+    expect(scanTransferGameMock).toHaveBeenCalledWith("copy-1", {
+      kind: "unit",
+      unitId: "unit-2",
+    });
   });
 
   it("resolves a simulated scan against the unit code and submits the match", async () => {
     nextScannedText = "OM-BOX-0001";
-    render(<RelocateGameDialog gameCopyId="copy-1" />);
+    render(<UnitTargetDialog gameCopyId="copy-1" action="relocate" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Umlagern" }));
     const dialog = await screen.findByRole("dialog");
@@ -214,6 +217,21 @@ describe("RelocateGameDialog", () => {
     fireEvent.click(within(dialog).getByText("simulate-scan"));
     fireEvent.click(within(dialog).getByRole("button", { name: "Umlagern" }));
 
-    expect(scanRelocateGameMock).toHaveBeenCalledWith("copy-1", "unit-1");
+    expect(scanTransferGameMock).toHaveBeenCalledWith("copy-1", {
+      kind: "unit",
+      unitId: "unit-1",
+    });
+  });
+});
+
+describe("Exemplar im Dialogtitel (#849)", () => {
+  it("names the copy the action is about", async () => {
+    render(<BorrowGameDialog gameCopyId="copy-1" copyLabel="inv-200" />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ausleihen" }));
+
+    expect(
+      await screen.findByText("Spiel ausleihen · inv-200"),
+    ).toBeInTheDocument();
   });
 });

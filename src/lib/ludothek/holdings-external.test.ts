@@ -3,8 +3,7 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { handOverToExternal, rebookHoldingToMember } =
-  await import("./holdings-external");
+const { handOverToExternal } = await import("./holdings-external");
 const { HoldingConflictError } = await import("./errors");
 
 const GAME_ID = "game-1";
@@ -37,6 +36,32 @@ beforeEach(() => {
 });
 
 describe("handOverToExternal (#333b)", () => {
+  beforeEach(() => {
+    // Die erfassende Person hält das Exemplar selbst.
+    prismaMock.member.findUnique.mockResolvedValue({
+      meepleId: MEEPLE_A,
+    } as never);
+  });
+
+  it("rejects handing over someone else's copy without games:manage", async () => {
+    prismaMock.member.findUnique.mockResolvedValue({
+      meepleId: "meeple-other",
+    } as never);
+    prismaMock.gameHolding.findFirst.mockResolvedValue(
+      openHolding({ vereinsmitgliedId: MEMBER_A }) as never,
+    );
+
+    await expect(
+      handOverToExternal({
+        gameCopyId: GAME_ID,
+        externalName: "Erika",
+        anonymerMeepleVereinsmitgliedId: ANONYMER_MEEPLE_MEMBER,
+        recordedByMeepleId: MEEPLE_A,
+      }),
+    ).rejects.toThrow("selbst bei sich hat");
+    expect(prismaMock.gameHolding.create).not.toHaveBeenCalled();
+  });
+
   it("closes the acting Member's holding and opens one on the collective account, immediately confirmed", async () => {
     prismaMock.gameHolding.findFirst.mockResolvedValue(
       openHolding({ vereinsmitgliedId: MEMBER_A }) as never,
@@ -80,42 +105,6 @@ describe("handOverToExternal (#333b)", () => {
         gameCopyId: GAME_ID,
         externalName: "Erika Musterfrau",
         anonymerMeepleVereinsmitgliedId: ANONYMER_MEEPLE_MEMBER,
-        recordedByMeepleId: MEEPLE_A,
-      }),
-    ).rejects.toThrow(HoldingConflictError);
-  });
-});
-
-describe("rebookHoldingToMember (Spielewart-Umbuchen)", () => {
-  it("moves the holding onto the given Member, immediately confirmed", async () => {
-    prismaMock.gameHolding.findFirst.mockResolvedValue(
-      openHolding({ vereinsmitgliedId: ANONYMER_MEEPLE_MEMBER }) as never,
-    );
-
-    await rebookHoldingToMember({
-      gameCopyId: GAME_ID,
-      toVereinsmitgliedId: MEMBER_A,
-      recordedByMeepleId: MEEPLE_A,
-    });
-
-    expect(prismaMock.gameHolding.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        vereinsmitgliedId: MEMBER_A,
-        origin: "HANDOVER",
-        confirmedAt: expect.any(Date),
-      }),
-    });
-  });
-
-  it("rejects rebooking a holding that is currently in a unit", async () => {
-    prismaMock.gameHolding.findFirst.mockResolvedValue(
-      openHolding({ unitId: "unit-1" }) as never,
-    );
-
-    await expect(
-      rebookHoldingToMember({
-        gameCopyId: GAME_ID,
-        toVereinsmitgliedId: MEMBER_A,
         recordedByMeepleId: MEEPLE_A,
       }),
     ).rejects.toThrow(HoldingConflictError);

@@ -49,15 +49,8 @@ export type GameCopyRow = {
   ruleBookLanguages: RuleBookLanguage[];
   /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543). */
   inventoryNumber: number | null;
-  /** Edition (BGG-Version) dieses Exemplars - Vorbelegung im Exemplar-Editor. */
-  versionId: string | null;
   /** Verlag(e) der Edition dieses Exemplars; leer ohne Edition. */
   publisher: string[];
-  /** Whether the current session holds this copy — gates "Weitergeben" in
-   * its actions menu (#128). */
-  isMine: boolean;
-  /** Siehe `CopyActionSubject.isPassOnly` (#852). */
-  isPassOnly?: boolean;
   /** Mein noch unbestätigter Aufenthalt — dann steht „Bestätigen" unter
    * „Standort/Kontakt" (#852). */
   ownUnconfirmedHoldingId?: string | null;
@@ -70,24 +63,6 @@ export type GameCopyRow = {
    * darf (ohne `games:manage`) oder beim Privatbesitz. */
   acquisition: GameCopyAcquisition | null;
 };
-
-/** This section already has exactly one copy per row/card, so `GameActionsMenu`
- * never hits its ambiguous multi-copy picker here (#128). */
-function actionsMenuCopy(copy: GameCopyRow) {
-  return {
-    id: copy.id,
-    zustand: copy.zustand,
-    locationChain: copy.unitChain,
-    condition: copy.condition,
-    ruleBookLanguages: copy.ruleBookLanguages,
-    inventoryNumber: copy.inventoryNumber,
-    versionId: copy.versionId,
-    ...copy.acquisition,
-    isMine: copy.isMine,
-    isUnconfirmed: copy.isUnconfirmed,
-    isPassOnly: copy.isPassOnly,
-  };
-}
 
 function ValueText({ acquisition }: { acquisition: GameCopyAcquisition }) {
   return (
@@ -229,7 +204,6 @@ export function GameCopiesSection({
             {copies.map((copy) => (
               <GameCopyTableRow
                 key={copy.id}
-                gameCopyId={copy.id}
                 history={copy.history}
                 colSpan={colSpan}
                 selected={copy.id === selectedCopyId}
@@ -266,10 +240,9 @@ export function GameCopiesSection({
                 <TableCell className="text-right">
                   {!copy.isPrivate && (
                     <GameActionsMenu
-                      copies={[actionsMenuCopy(copy)]}
+                      copyIds={[copy.id]}
                       boardGameId={boardGameId}
                       boardGameTitle={boardGameTitle}
-                      canManageGames={canManageGames}
                     />
                   )}
                 </TableCell>
@@ -281,16 +254,14 @@ export function GameCopiesSection({
         copies.map((copy) => (
           <GameCopyCard
             key={copy.id}
-            gameCopyId={copy.id}
             history={copy.history}
             selected={copy.id === selectedCopyId}
             actions={
               !copy.isPrivate && (
                 <GameActionsMenu
-                  copies={[actionsMenuCopy(copy)]}
+                  copyIds={[copy.id]}
                   boardGameId={boardGameId}
                   boardGameTitle={boardGameTitle}
-                  canManageGames={canManageGames}
                 />
               )
             }

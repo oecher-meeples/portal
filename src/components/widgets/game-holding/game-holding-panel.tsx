@@ -13,7 +13,6 @@ import {
   type TargetPickSource,
 } from "@/components/widgets/game-holding/holding-target-picker";
 import {
-  confirmHoldingForGamesManager,
   scanBorrowGame,
   scanConfirmHolding,
   scanGetGameContext,
@@ -24,9 +23,8 @@ import {
 } from "@/lib/ludothek/holding-actions";
 import {
   scanHandOverToExternal,
-  scanLendToExternalMember,
+  scanLendToMember,
   scanListMembers,
-  scanRebookToMember,
   type MemberOption,
 } from "@/lib/ludothek/holding-actions-external";
 import {
@@ -43,13 +41,11 @@ import {
 
 /** Ziel-Picker mit Scan (#573): Person bzw. Einheit. */
 type TargetPickerFor = "handover" | "unit" | null;
-type MemberPickerFor = "lend-to-external" | "rebook" | null;
 
 /**
  * Everything you can do with a single game you currently have in hand —
  * borrow, confirm, hand over, return, put into a storage unit. Since #333
- * also: "An extern weitergegeben"/"an extern ausgeben" (Vereinsmitglied ohne
- * Portal-Konto).
+ * also: "An extern weitergegeben" und „An Vereinsmitglied ausgeben".
  *
  * A widget, not a feature: the same use case is entered from the scan flow,
  * the ludothek detail page and the dashboard, so it belongs to none of them.
@@ -63,7 +59,7 @@ export function GameHoldingPanel({
   gameCopyId: string;
   /** In series mode the caller moves on instead of re-showing this game. */
   advanceAfterAction?: boolean;
-  /** Blendet "An extern ausgeben"/"Umbuchen" ein (`games:manage`). */
+  /** Blendet „An Vereinsmitglied ausgeben" ein (`games:manage`). */
   canManageGames?: boolean;
   onDone?: () => void;
 }) {
@@ -75,7 +71,7 @@ export function GameHoldingPanel({
   const [targetPicker, setTargetPicker] = useState<TargetPickerFor>(null);
   const [meeples, setMeeples] = useState<HoldingTarget[]>([]);
   const [units, setUnits] = useState<HoldingTarget[]>([]);
-  const [memberPicker, setMemberPicker] = useState<MemberPickerFor>(null);
+  const [memberPickerOpen, setMemberPickerOpen] = useState(false);
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [externalNameOpen, setExternalNameOpen] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -102,7 +98,7 @@ export function GameHoldingPanel({
     setTargetPicker(null);
     setGiveMode(null);
     setReceiveOpen(false);
-    setMemberPicker(null);
+    setMemberPickerOpen(false);
     setExternalNameOpen(false);
   }
 
@@ -116,9 +112,9 @@ export function GameHoldingPanel({
     }
   }
 
-  async function openMemberPicker(target: MemberPickerFor) {
+  async function openMemberPicker() {
     closePickers();
-    setMemberPicker(target);
+    setMemberPickerOpen(true);
     if (members.length === 0) setMembers(await scanListMembers());
   }
 
@@ -227,9 +223,9 @@ export function GameHoldingPanel({
             size="sm"
             variant="outline"
             disabled={pending}
-            onClick={() => openMemberPicker("lend-to-external")}
+            onClick={() => openMemberPicker()}
           >
-            An extern ausgeben
+            An Vereinsmitglied ausgeben
           </Button>
         )}
 
@@ -290,35 +286,6 @@ export function GameHoldingPanel({
             </Button>
           </>
         )}
-
-        {isWithOther &&
-          !holding?.confirmedAt &&
-          holding?.origin !== "RETURN" &&
-          canManageGames && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pending}
-              onClick={() =>
-                perform(() => confirmHoldingForGamesManager(holding!.id))
-              }
-            >
-              Für {holding?.vereinsmitgliedName} bestätigen
-            </Button>
-          )}
-
-        {holding?.vereinsmitgliedId &&
-          !holding.verfuegbar &&
-          canManageGames && (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={pending}
-              onClick={() => openMemberPicker("rebook")}
-            >
-              Umbuchen
-            </Button>
-          )}
 
         {(holding?.unitId || holding?.vereinsmitgliedId) && (
           <Button
@@ -388,21 +355,17 @@ export function GameHoldingPanel({
         </PickerBox>
       )}
 
-      {memberPicker && (
+      {memberPickerOpen && (
         <PickerBox
           title="Vereinsmitglied auswählen"
-          onCancel={() => setMemberPicker(null)}
+          onCancel={() => setMemberPickerOpen(false)}
         >
           <MemberCombobox
             options={members}
             value={null}
             onValueChange={(memberId) => {
               if (!memberId) return;
-              perform(() =>
-                memberPicker === "lend-to-external"
-                  ? scanLendToExternalMember(game.id, memberId)
-                  : scanRebookToMember(game.id, memberId),
-              );
+              void perform(() => scanLendToMember(game.id, memberId));
             }}
           />
         </PickerBox>

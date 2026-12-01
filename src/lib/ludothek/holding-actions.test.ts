@@ -90,9 +90,7 @@ const {
   scanGetGameContext,
   scanGiveToMeeple,
   scanListMeeples,
-  scanRelocateGame,
   scanResolveCode,
-  scanReturnToUnit,
 } = await import("./holding-actions");
 
 const SELF = { id: "meeple-self", anonymizedAt: null };
@@ -211,8 +209,6 @@ describe("Vier-Augen-Prinzip: ein ausgetretenes Mitglied bucht nichts (#537)", (
       "scanGiveToMeeple",
       () => scanGiveToMeeple("game-1", "meeple-other", "loan"),
     ],
-    ["scanReturnToUnit", () => scanReturnToUnit("game-1", "unit-1")],
-    ["scanRelocateGame", () => scanRelocateGame("game-1", "unit-2")],
     ["scanEinlagernUnit", () => scanEinlagernUnit("unit-1", {})],
     ["scanResolveCode", () => scanResolveCode("inv-1")],
   ])("rejects %s", async (_name, call) => {
@@ -270,27 +266,6 @@ describe("giving actions of an active meeple", () => {
       recordedByMeepleId: "meeple-self",
       isSelf: false,
       viaTargetQrScan: false,
-    });
-  });
-
-  it("returns someone else's loan into a unit — no ownership check", async () => {
-    const result = await scanReturnToUnit("game-1", "unit-1");
-
-    expect(result).toEqual({ success: true, value: { id: "holding-new" } });
-    expect(returnGameMock).toHaveBeenCalledWith({
-      gameCopyId: "game-1",
-      toUnitId: "unit-1",
-      recordedByMeepleId: "meeple-self",
-    });
-  });
-
-  it("relocates a game", async () => {
-    await scanRelocateGame("game-1", "unit-2");
-
-    expect(relocateGameMock).toHaveBeenCalledWith({
-      gameCopyId: "game-1",
-      toUnitId: "unit-2",
-      recordedByMeepleId: "meeple-self",
     });
   });
 

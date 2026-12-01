@@ -2,7 +2,7 @@
 
 import { useImperativeHandle, useState, type ReactNode, type Ref } from "react";
 import { Button } from "@/components/ui/button";
-import { PruefbogenPanel } from "@/components/feature/scan/pruefbogen-panel";
+import { PruefbogenPanel } from "@/components/widgets/game-copy-check/pruefbogen-panel";
 import { ScanSeriesLog } from "@/components/feature/scan/scan-series-log";
 import {
   gameBooking,
