@@ -294,15 +294,19 @@ describe("loadBestandExportTable (#905)", () => {
     });
   });
 
-  it("loads the title counters only when a statistic column is selected", async () => {
+  it("loads the title counters only when a counter column is selected", async () => {
     buildRowsMock.mockResolvedValue([adminRow()]);
     prismaMock.boardGame.findMany.mockResolvedValue([
       {
         id: "game-1",
         loanCount: 12,
         lastLoanedAt: null,
-        loansByWeekday: [0, 3, 0, 0, 0, 0, 5],
-        _count: { copies: 2, wantToPlayMarks: 4, explainerGames: 1 },
+        _count: {
+          copies: 2,
+          wantToPlayMarks: 4,
+          explainerGames: 1,
+          privateCollectionEntries: 7,
+        },
       },
     ] as never);
 
@@ -311,14 +315,9 @@ describe("loadBestandExportTable (#905)", () => {
 
     const table = await loadBestandExportTable(
       config({
-        columns: [
-          "loanCount",
-          "loansMonday",
-          "loansSaturday",
-          "titleCopyCount",
-        ],
+        columns: ["loanCount", "titleCopyCount", "privateCopyCount"],
       }),
     );
-    expect(cellTexts(table)).toEqual([["12", "3", "5", "2"]]);
+    expect(cellTexts(table)).toEqual([["12", "2", "7"]]);
   });
 });

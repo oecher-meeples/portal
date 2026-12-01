@@ -87,16 +87,10 @@ export const EXPORT_COLUMNS = [
   def("languageDependence", "Sprachabhängigkeit", "titel"),
   def("traits", "Eigenschaften", "titel"),
   def("notes", "Titel-Notiz", "titel"),
+  def("privateCopyCount", "Anzahl private Exemplare", "titel", "number"),
 
   def("loanCount", "Ausleihen gesamt", "statistik", "number"),
   def("lastLoanedAt", "Letzte Ausleihe", "statistik", "date"),
-  def("loansMonday", "Ausleihen montags", "statistik", "number"),
-  def("loansTuesday", "Ausleihen dienstags", "statistik", "number"),
-  def("loansWednesday", "Ausleihen mittwochs", "statistik", "number"),
-  def("loansThursday", "Ausleihen donnerstags", "statistik", "number"),
-  def("loansFriday", "Ausleihen freitags", "statistik", "number"),
-  def("loansSaturday", "Ausleihen samstags", "statistik", "number"),
-  def("loansSunday", "Ausleihen sonntags", "statistik", "number"),
   def("titleCopyCount", "Exemplare im Verein", "statistik", "number"),
   def(
     "wantToPlayCount",
@@ -113,11 +107,14 @@ export const EXPORT_COLUMN_BY_KEY = new Map<ExportColumnKey, ColumnDef>(
   EXPORT_COLUMNS.map((column) => [column.key, column]),
 );
 
-/** Schlüssel der Statistik-Spalten — nur dann braucht der Export die Zähler
- * der Titel. */
-export const EXPORT_STATISTIC_KEYS: ExportColumnKey[] = EXPORT_COLUMNS.filter(
-  (column) => column.group === "statistik",
-).map((column) => column.key);
+/** Spalten, die Zähler des Titels brauchen (Statistik, private Exemplare) —
+ * nur dann lädt der Export sie. */
+export const EXPORT_TITLE_COUNTER_KEYS: ExportColumnKey[] = [
+  ...EXPORT_COLUMNS.filter((column) => column.group === "statistik").map(
+    (column) => column.key,
+  ),
+  "privateCopyCount",
+];
 
 /** Standardauswahl, zugleich die Reihenfolge des Bestands-Exports (#899). */
 export const DEFAULT_EXPORT_COLUMNS: ExportColumnKey[] = [

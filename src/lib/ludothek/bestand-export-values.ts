@@ -36,11 +36,11 @@ export type CopyExportDetail = {
 export type TitleExportStats = {
   loanCount: number;
   lastLoanedAt: Date | null;
-  /** Index 0 = Sonntag … 6 = Samstag (Europe/Berlin). */
-  loansByWeekday: number[];
   copyCount: number;
   wantToPlayCount: number;
   explainerCount: number;
+  /** Private Sammlungseinträge dieses Titels (Mitglieder, nicht Verein). */
+  privateCopyCount: number;
 };
 
 export type ExportContext = {
@@ -78,9 +78,6 @@ function players(min: number | null, max: number | null): ExportCell {
     return text(String(min ?? max));
   return text(`${min}–${max}`);
 }
-
-const weekday = (index: number) => (ctx: ExportContext) =>
-  num(ctx.stats.loansByWeekday[index]);
 
 /** Je Spalte: wie der Wert eines Exemplars aussieht. Eine Spalte, ein Eintrag. */
 export const EXPORT_VALUES: Record<
@@ -142,6 +139,7 @@ export const EXPORT_VALUES: Record<
   traits: ({ row }) =>
     list(row.traits.map((trait) => BOARD_GAME_TRAIT_FALLBACK_LABELS[trait])),
   notes: ({ row }) => text(row.notes),
+  privateCopyCount: ({ stats }) => num(stats.privateCopyCount),
   // Mit Inventarnummer direkt das Exemplar (wie der QR-Code), sonst der Titel.
   portalLink: ({ row }) =>
     text(
@@ -153,13 +151,6 @@ export const EXPORT_VALUES: Record<
 
   loanCount: ({ stats }) => num(stats.loanCount),
   lastLoanedAt: ({ stats }) => date(stats.lastLoanedAt),
-  loansMonday: weekday(1),
-  loansTuesday: weekday(2),
-  loansWednesday: weekday(3),
-  loansThursday: weekday(4),
-  loansFriday: weekday(5),
-  loansSaturday: weekday(6),
-  loansSunday: weekday(0),
   titleCopyCount: ({ stats }) => num(stats.copyCount),
   wantToPlayCount: ({ stats }) => num(stats.wantToPlayCount),
   explainerCount: ({ stats }) => num(stats.explainerCount),

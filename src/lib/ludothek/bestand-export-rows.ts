@@ -1,7 +1,7 @@
 import { buildAdminBoardGameRows } from "@/lib/ludothek/admin-bestand-rows";
 import { bestandExportWhere } from "@/lib/ludothek/admin-bestand-filters";
 import {
-  EXPORT_STATISTIC_KEYS,
+  EXPORT_TITLE_COUNTER_KEYS,
   type BestandExportConfig,
   type ExportColumnKey,
   type ExportZustand,
@@ -38,10 +38,10 @@ const EMPTY_DETAIL: CopyExportDetail = {
 const EMPTY_STATS: TitleExportStats = {
   loanCount: 0,
   lastLoanedAt: null,
-  loansByWeekday: [],
   copyCount: 0,
   wantToPlayCount: 0,
   explainerCount: 0,
+  privateCopyCount: 0,
 };
 
 type CopyLookup = {
@@ -110,12 +110,12 @@ async function loadTitleStats(titleIds: string[]) {
       id: true,
       loanCount: true,
       lastLoanedAt: true,
-      loansByWeekday: true,
       _count: {
         select: {
           copies: { where: { archivedAt: null } },
           wantToPlayMarks: true,
           explainerGames: true,
+          privateCollectionEntries: true,
         },
       },
     },
@@ -126,10 +126,10 @@ async function loadTitleStats(titleIds: string[]) {
       {
         loanCount: title.loanCount,
         lastLoanedAt: title.lastLoanedAt,
-        loansByWeekday: title.loansByWeekday,
         copyCount: title._count.copies,
         wantToPlayCount: title._count.wantToPlayMarks,
         explainerCount: title._count.explainerGames,
+        privateCopyCount: title._count.privateCollectionEntries,
       },
     ]),
   );
@@ -207,7 +207,7 @@ export async function loadBestandExportTable(
   const rows = allRows.filter((row) => matchesZustand(row.zustand));
 
   const needsStats = config.columns.some((key) =>
-    EXPORT_STATISTIC_KEYS.includes(key),
+    EXPORT_TITLE_COUNTER_KEYS.includes(key),
   );
   const titleIds = [...new Set(rows.map((row) => row.boardGameId))];
   const [details, matchesStandort, stats] = await Promise.all([
