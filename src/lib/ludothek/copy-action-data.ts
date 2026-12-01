@@ -42,7 +42,7 @@ export async function loadCopyActionData(
 
   const where = { id: { in: gameCopyIds } };
   const [games, rows] = await Promise.all([
-    buildLudothekGames({ where }),
+    buildLudothekGames({ where, seesRealNames: canManageGames }),
     prisma.gameCopy.findMany({
       where,
       select: {

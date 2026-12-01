@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/utils/prisma";
 import { formatDateTime } from "@/lib/utils/format";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { externalNameFromNote, holderName } from "@/lib/ludothek/holder-name";
 import { anonymisedMeepleDisplayName } from "@/lib/members/anonymised-display-name";
 import {
   loadCheckHistories,
@@ -43,6 +43,12 @@ export const EMPTY_COPY_HISTORY: CopyHistory = {
   checks: null,
 };
 
+/** Notiz in Klammern hinter dem Halter — nur für `games:manage` (#854). */
+function withNote(name: string, note: string | null) {
+  const text = externalNameFromNote(note);
+  return text ? `${name} (${text})` : name;
+}
+
 async function loadHoldingHistory(gameCopyId: string, canManageGames: boolean) {
   // Eine Abfrage pro Exemplar, damit das Limit pro Exemplar greift; die
   // 16. Zeile verrät nur, dass es ältere gibt.
@@ -72,7 +78,10 @@ async function loadHoldingHistory(gameCopyId: string, canManageGames: boolean) {
       id: holding.id,
       origin: ORIGIN_LABELS[holding.origin] ?? holding.origin,
       target: holding.vereinsmitglied
-        ? memberDisplayName(holding.vereinsmitglied)
+        ? withNote(
+            holderName(holding.vereinsmitglied, canManageGames),
+            canManageGames ? holding.note : null,
+          )
         : (holding.unit?.label ?? holding.unit?.code ?? "—"),
       startedAt: formatDateTime(holding.startedAt),
       endedAt: holding.endedAt ? formatDateTime(holding.endedAt) : null,

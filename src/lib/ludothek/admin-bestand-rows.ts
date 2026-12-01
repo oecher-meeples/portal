@@ -31,7 +31,7 @@ import {
   toGameCopyAcquisition,
   type GameCopyAcquisition,
 } from "@/lib/ludothek/game-copy-acquisition-read";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { holderName } from "@/lib/ludothek/holder-name";
 import {
   meepleEmail,
   toContactDialogMeeple,
@@ -172,7 +172,7 @@ export async function buildAdminBoardGameRows({
         copy,
         holding,
         responsibleName: holding.vereinsmitglied
-          ? memberDisplayName(holding.vereinsmitglied)
+          ? holderName(holding.vereinsmitglied, seesRealNames)
           : "Vereinsmitglied",
         unitChain: "",
         contactMeepleId: holding.vereinsmitglied?.meeple?.id ?? null,

@@ -12,6 +12,7 @@ import { getRateLimitAlerts } from "@/lib/auth/rate-limit-alerts";
 import { getRecentAdminLogins } from "@/lib/auth/login-log";
 import { listOpenPendingChanges } from "@/lib/members/pending-changes";
 import { findEventPlanningStatuses } from "@/lib/events/planning-status";
+import { countOpenAnonymousLoans } from "@/lib/ludothek/anonymous-loans";
 import { countUnconfirmedHoldings } from "@/lib/ludothek/unconfirmed-holdings-queue";
 import { PendingChangeKind } from "@prisma/client";
 import { AdminDashboardView } from "@/components/feature/admin-dashboard/admin-dashboard-view";
@@ -49,6 +50,7 @@ export default async function AdminDashboardPage() {
     openPendingChanges,
     unconfirmedHoldings,
     eventPlanning,
+    anonymousLoans,
   ] = await Promise.all([
     prisma.meeple.findMany({
       select: {
@@ -96,6 +98,7 @@ export default async function AdminDashboardPage() {
       : Promise.resolve([]),
     canManageGames ? countUnconfirmedHoldings() : Promise.resolve(0),
     canManageEvents ? findEventPlanningStatuses() : Promise.resolve(null),
+    canManageGames ? countOpenAnonymousLoans() : Promise.resolve(0),
   ]);
 
   const activeMembers = meeples.filter(
@@ -136,6 +139,7 @@ export default async function AdminDashboardPage() {
         ibanChanges: canReadBank ? ibanChanges : null,
         stammdatenChanges: canManageMembers ? stammdatenChanges : null,
         unconfirmedHoldings: canManageGames ? unconfirmedHoldings : null,
+        anonymousLoans: canManageGames ? anonymousLoans : null,
       }}
       blobStorageUsage={blobStorageUsage}
       neonStorageUsage={neonStorageUsage}

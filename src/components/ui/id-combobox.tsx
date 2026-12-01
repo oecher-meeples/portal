@@ -26,6 +26,7 @@ export function IdCombobox({
   onValueChange,
   placeholder,
   initialInput,
+  onInputChange,
 }: {
   options: IdOption[];
   value: string | null;
@@ -33,6 +34,8 @@ export function IdCombobox({
   placeholder?: string;
   /** Vorbelegter Suchtext ohne Auswahl (z. B. ein Name, den es zu finden gilt). */
   initialInput?: string;
+  /** Meldet den getippten Suchtext. */
+  onInputChange?: (text: string) => void;
 }) {
   const selectedLabel =
     options.find((option) => option.id === value)?.label ?? null;
@@ -47,7 +50,10 @@ export function IdCombobox({
       items={options.map((option) => option.label)}
       value={selectedLabel}
       inputValue={inputValue}
-      onInputValueChange={setInputValue}
+      onInputValueChange={(text) => {
+        setInputValue(text);
+        onInputChange?.(text);
+      }}
       onValueChange={(label) => {
         const selected = options.find((option) => option.label === label);
         onValueChange(selected?.id ?? null);

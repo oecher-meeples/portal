@@ -10,8 +10,8 @@ import { StatusPill } from "@/components/ui/status-pill";
 import { EventVisibilityPill } from "@/components/entities/event-visibility-pill";
 import type { EventPlanningStatus } from "@/lib/events/planning-status";
 import { PageHeading } from "@/components/ui/page-heading";
-import { Card, CardTitle } from "@/components/ui/card";
-import { StatTile } from "@/components/ui/stat-tile";
+import { Card, CardTitle, cardVariants } from "@/components/ui/card";
+import { StatTile, StatValue } from "@/components/ui/stat-tile";
 import { QuickActionCard } from "@/components/ui/quick-action-card";
 import { BlobStorageUsageCard } from "@/components/entities/blob-storage-usage-card";
 import { NeonStorageUsageCard } from "@/components/entities/neon-storage-usage-card";
@@ -57,6 +57,8 @@ export type OpenRequestCounts = {
   ibanChanges: number | null;
   stammdatenChanges: number | null;
   unconfirmedHoldings: number | null;
+  /** Offene Buchungen mit Notiz beim Sammelkonto (#854). */
+  anonymousLoans: number | null;
 };
 
 export function AdminDashboardView({
@@ -159,6 +161,18 @@ export function AdminDashboardView({
             value={openRequestCounts.unconfirmedHoldings}
             href="/admin/bestand/unbestaetigt"
           />
+        )}
+        {Boolean(openRequestCounts.anonymousLoans) && (
+          <Link
+            href="/admin/bestand/ausleihen"
+            className={cardVariants({ variant: "warning" })}
+          >
+            <span className="flex items-center gap-2 text-xs font-medium tracking-wider uppercase">
+              <AlertTriangle className="size-4" aria-hidden />
+              Handlungsbedarf: Anonymer Meeple
+            </span>
+            <StatValue>{openRequestCounts.anonymousLoans}</StatValue>
+          </Link>
         )}
         {blobStorageUsage && <BlobStorageUsageCard usage={blobStorageUsage} />}
         {neonStorageUsage && <NeonStorageUsageCard usage={neonStorageUsage} />}
