@@ -11,7 +11,7 @@ import {
 } from "@/lib/ludothek/bestand-csv-format";
 import { formatValueCents } from "@/lib/ludothek/game-copy-acquisition";
 import { isLoanHolding } from "@/lib/ludothek/holding-settlement";
-import { formatDatePlain } from "@/lib/utils/format";
+import { formatDate } from "@/lib/utils/format";
 import { prisma } from "@/lib/utils/prisma";
 
 export type BestandCsvScope = "filtered" | "all" | "all-with-deinventarised";
@@ -26,6 +26,7 @@ async function loadExportDetails(copyIds: string[]) {
     where: { id: { in: copyIds } },
     select: {
       id: true,
+      lastCheckedAt: true,
       checks: {
         orderBy: { checkedAt: "desc" },
         take: 1,
@@ -51,6 +52,7 @@ async function loadExportDetails(copyIds: string[]) {
       return [
         copy.id,
         {
+          lastCheckedAt: copy.lastCheckedAt,
           lastCheckNote: copy.checks[0]?.note ?? null,
           loanedAt: open && isLoanHolding(open) ? open.startedAt : null,
           lastStoredAt: lastStored?.startedAt ?? null,
@@ -68,14 +70,16 @@ async function toCsvRows(rows: AdminBoardGameRow[]): Promise<BestandCsvRow[]> {
     return {
       inventoryNumber: row.inventoryNumber,
       title: row.title,
-      lastCheckedAt: row.lastCheckedAt,
+      lastCheckedAt: detail?.lastCheckedAt
+        ? formatDate(detail.lastCheckedAt)
+        : null,
       lastCheckNote: detail?.lastCheckNote ?? null,
       location: row.locationChain,
       loanedBy: loanedAt ? row.responsibleName : null,
-      loanedAt: loanedAt ? formatDatePlain(loanedAt) : null,
+      loanedAt: loanedAt ? formatDate(loanedAt) : null,
       value: row.valueCents == null ? null : formatValueCents(row.valueCents),
       lastStoredAt: detail?.lastStoredAt
-        ? formatDatePlain(detail.lastStoredAt)
+        ? formatDate(detail.lastStoredAt)
         : null,
     };
   });

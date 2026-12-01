@@ -25,14 +25,6 @@ export const INVITE_STATUS_LABELS: Record<InviteStatus, string> = {
   widerrufen: "Widerrufen",
 };
 
-export function formatDate(iso: string) {
-  return new Intl.DateTimeFormat("de-DE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  }).format(new Date(iso));
-}
-
 export function formatDateShort(iso: string) {
   return new Intl.DateTimeFormat("de-DE", {
     day: "2-digit",
@@ -63,6 +55,11 @@ const DAY_MONTH_YEAR = new Intl.DateTimeFormat("de-DE", {
 });
 
 type DateInput = string | number | Date;
+
+/** "03.09.2026" (TT.MM.JJJJ) */
+export function formatDate(value: DateInput) {
+  return DAY_MONTH_YEAR.format(new Date(value));
+}
 
 /** "01.02.26, 14:30" */
 export function formatDateTime(value: DateInput) {

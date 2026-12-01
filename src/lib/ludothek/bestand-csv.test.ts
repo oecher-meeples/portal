@@ -35,6 +35,7 @@ function adminRow(overrides: Record<string, unknown> = {}) {
 function copyDetails(overrides: Record<string, unknown> = {}) {
   return {
     id: "copy-1",
+    lastCheckedAt: new Date("2026-10-01T12:00:00Z"),
     checks: [{ note: "Eine Karte fehlt" }],
     holdings: [],
     ...overrides,
@@ -102,7 +103,7 @@ describe("exportBestandCsv row details (#899)", () => {
     const result = await exportBestandCsv("all");
 
     expect(result.csv?.split("\r\n")[1]).toBe(
-      `42;Wingspan;01.10.2026;Eine Karte fehlt;bei Anna → Regal 2;Anna Muster;20.11.2026;${formatValueCents(4999)};3.9.2026`,
+      `42;Wingspan;01.10.2026;Eine Karte fehlt;bei Anna → Regal 2;Anna Muster;20.11.2026;${formatValueCents(4999)};03.09.2026`,
     );
   });
 
@@ -116,6 +117,7 @@ describe("exportBestandCsv row details (#899)", () => {
     ]);
     prismaMock.gameCopy.findMany.mockResolvedValue([
       copyDetails({
+        lastCheckedAt: null,
         checks: [],
         holdings: [
           {
