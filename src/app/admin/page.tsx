@@ -8,14 +8,20 @@ import { UNSORTIERT_CODE } from "@/lib/inventory/codes";
 import { countActiveEvents } from "@/lib/members/dashboard";
 import { getBlobStorageUsage } from "@/lib/admin/blob-storage";
 import { getNeonStorageUsage } from "@/lib/admin/neon-storage";
-import { getRateLimitAlerts } from "@/lib/auth/rate-limit-alerts";
+import { getActiveLoginLocks } from "@/lib/auth/rate-limit-alerts";
+import { buildActionCards } from "@/lib/admin/action-cards";
 import { getRecentAdminLogins } from "@/lib/auth/login-log";
 import { listOpenPendingChanges } from "@/lib/members/pending-changes";
 import { findEventPlanningStatuses } from "@/lib/events/planning-status";
 import { countOpenDisputes } from "@/lib/ludothek/holding-disputes";
-import { countOpenAnonymousLoans } from "@/lib/ludothek/anonymous-loans";
-import { countUnconfirmedHoldings } from "@/lib/ludothek/unconfirmed-holdings-queue";
-import { PendingChangeKind } from "@prisma/client";
+import {
+  countOpenAnonymousLoans,
+  findOldestAnonymousLoanStart,
+} from "@/lib/ludothek/anonymous-loans";
+import {
+  countUnconfirmedHoldings,
+  findOldestUnconfirmedStart,
+} from "@/lib/ludothek/unconfirmed-holdings-queue";
 import { AdminDashboardView } from "@/components/feature/admin-dashboard/admin-dashboard-view";
 
 export default async function AdminDashboardPage() {
@@ -46,13 +52,15 @@ export default async function AdminDashboardPage() {
     events,
     blobStorageUsage,
     neonStorageUsage,
-    rateLimitAlerts,
+    loginLocks,
     recentAdminLogins,
     openPendingChanges,
     unconfirmedHoldings,
     eventPlanning,
     anonymousLoans,
     openDisputes,
+    oldestUnconfirmed,
+    oldestAnonymous,
   ] = await Promise.all([
     prisma.meeple.findMany({
       select: {
@@ -93,7 +101,8 @@ export default async function AdminDashboardPage() {
     // Gleiche Fehler-Toleranz wie Blob-Storage (#240) — die Karte
     // entfällt einfach, statt das Dashboard zu blockieren.
     getNeonStorageUsage().catch(() => null),
-    getRateLimitAlerts(),
+    // #858: Namen und Sperren nur mit `members:manage` laden.
+    canManageMembers ? getActiveLoginLocks() : Promise.resolve([]),
     canViewLoginHistory ? getRecentAdminLogins() : Promise.resolve([]),
     canReadBank || canManageMembers
       ? listOpenPendingChanges()
@@ -102,6 +111,8 @@ export default async function AdminDashboardPage() {
     canManageEvents ? findEventPlanningStatuses() : Promise.resolve(null),
     canManageGames ? countOpenAnonymousLoans() : Promise.resolve(0),
     canManageGames ? countOpenDisputes() : Promise.resolve(0),
+    canManageGames ? findOldestUnconfirmedStart() : Promise.resolve(null),
+    canManageGames ? findOldestAnonymousLoanStart() : Promise.resolve(null),
   ]);
 
   const activeMembers = meeples.filter(
@@ -117,14 +128,16 @@ export default async function AdminDashboardPage() {
   const unregisteredGames = games.filter(
     (g) => g.holdings[0]?.unit?.code === UNSORTIERT_CODE,
   ).length;
-  const ibanChanges = openPendingChanges.filter(
-    (change) => change.kind === PendingChangeKind.IBAN,
-  ).length;
-  const stammdatenChanges = openPendingChanges.filter(
-    (change) =>
-      change.kind === PendingChangeKind.MEMBER_STAMMDATEN ||
-      change.kind === PendingChangeKind.MEMBER_EMAIL,
-  ).length;
+  const { actionCards, coveredAreas } = buildActionCards({
+    pendingChanges: openPendingChanges,
+    canReadBank,
+    canManageMembers,
+    canManageGames,
+    openChecks: uncheckedGames,
+    unconfirmed: { count: unconfirmedHoldings, since: oldestUnconfirmed },
+    anonymous: { count: anonymousLoans, since: oldestAnonymous },
+    openDisputes,
+  });
 
   return (
     <AdminDashboardView
@@ -138,16 +151,11 @@ export default async function AdminDashboardPage() {
         activeEvents: countActiveEvents(events),
       }}
       eventPlanning={eventPlanning}
-      openRequestCounts={{
-        ibanChanges: canReadBank ? ibanChanges : null,
-        stammdatenChanges: canManageMembers ? stammdatenChanges : null,
-        unconfirmedHoldings: canManageGames ? unconfirmedHoldings : null,
-        anonymousLoans: canManageGames ? anonymousLoans : null,
-        openDisputes: canManageGames ? openDisputes : null,
-      }}
+      actionCards={actionCards}
+      coveredAreas={coveredAreas}
       blobStorageUsage={blobStorageUsage}
       neonStorageUsage={neonStorageUsage}
-      rateLimitAlerts={rateLimitAlerts}
+      loginLocks={loginLocks}
       recentAdminLogins={canViewLoginHistory ? recentAdminLogins : null}
     />
   );

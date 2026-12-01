@@ -1,5 +1,6 @@
 "use client";
 
+import { IbanRevealError } from "@/components/entities/iban-reveal-error";
 import { useState } from "react";
 import { Copy } from "lucide-react";
 import { CopyButton } from "@/components/ui/copy-button";
@@ -118,7 +119,7 @@ export function AdminBankView({
         </p>
       </div>
 
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      <IbanRevealError message={error} />
 
       <Table>
         <TableHeader>

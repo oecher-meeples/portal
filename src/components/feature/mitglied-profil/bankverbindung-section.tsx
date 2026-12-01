@@ -1,5 +1,6 @@
 "use client";
 
+import { IbanRevealError } from "@/components/entities/iban-reveal-error";
 import { useState } from "react";
 import { Copy, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -176,7 +177,7 @@ export function BankverbindungSection({
           </div>
         </dl>
       )}
-      {revealError && <p className="text-destructive text-sm">{revealError}</p>}
+      <IbanRevealError message={revealError} />
 
       {!canEdit && ownPendingChange && (
         <OwnPendingChangeNotice requestedAt={ownPendingChange.requestedAt} />

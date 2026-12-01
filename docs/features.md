@@ -112,6 +112,7 @@
   - Spiel bei anderer Person → "Erhalten" (als Ausleihe oder zur Weitergabe)
   - eigener unbestätigter Aufenthalt → "Bestätigen"
 - Unbestätigte Buchungen lassen sich unter „Offene Vorgänge“ ablehnen; der Spielewart klärt auf `/admin/bestand/klaerung` (#856)
+- Admin-Dashboard: Bereich „Handlungsbedarf“ (Warning/Danger; Grenzen in `lib/admin/action-needed.ts`) über „Info“; Login-Sperren nur mit `members:manage`, das IBAN-Abruf-Limit sieht nur die betroffene Person (#858)
 - Namensregel: echte Halternamen nur mit `games:manage`, sonst Display-Name bzw. "Anonymer Meeple" (#854)
 - `/admin/bestand/ausleihen`: Buchungen beim Sammelkonto je Notiz gruppiert, mit "Gebucht von" und "Zuweisen" an ein Vereinsmitglied; `/admin` zeigt dafür eine Warn-Karte
   - Einheiten-QR → Inhalt anzeigen, Spiel einlagern, Einheit umlagern

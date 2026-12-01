@@ -1,5 +1,6 @@
 "use client";
 
+import { IbanRevealError } from "@/components/entities/iban-reveal-error";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { revealMemberIban } from "@/lib/members/iban-reveal-actions";
@@ -61,7 +62,7 @@ export function MeepleBankDetailsSection({
           </Button>
         )}
       </div>
-      {error && <p className="text-destructive text-xs">{error}</p>}
+      <IbanRevealError message={error} />
     </div>
   );
 }
