@@ -5,7 +5,8 @@ import { Pencil } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
-import { updateBoardGame } from "@/lib/ludothek/board-games";
+import { TitleConflictPanel } from "@/components/widgets/board-game/title-conflict-panel";
+import { useTitleConflicts } from "@/components/widgets/board-game/use-title-conflicts";
 import { previewBggImport } from "@/lib/ludothek/board-games-bgg-import";
 import { parseBggId } from "@/lib/ludothek/bgg-id";
 import { compareBoardGameWithBgg } from "@/lib/ludothek/board-game-bgg-compare";
@@ -68,6 +69,12 @@ export function EditBoardGameTitleDialog({
     setForm((prev) => ({ ...prev, ...patch }));
   }
 
+  const titleConflicts = useTitleConflicts({
+    boardGameId: game.boardGameId,
+    form,
+    onChange: patchForm,
+  });
+
   function resetCompare() {
     setBggCompareData(null);
     setCompareError(null);
@@ -106,17 +113,14 @@ export function EditBoardGameTitleDialog({
    * mit gelöschter EAN; abgebrochen, bleibt der Fehler stehen (Formular
    * offen zur Korrektur). */
   async function handleUpdate() {
-    const result = await updateBoardGame(
-      game.boardGameId,
-      boardGameFormToTitleInput(form),
-    );
+    const result = await titleConflicts.save(boardGameFormToTitleInput(form));
     if (
       result &&
       "invalidEan" in result &&
       result.invalidEan &&
       window.confirm(`${result.error}\n\nEAN löschen und speichern?`)
     ) {
-      return updateBoardGame(game.boardGameId, {
+      return titleConflicts.save({
         ...boardGameFormToTitleInput(form),
         eans: onlyValidEans(form.eans),
       });
@@ -145,11 +149,16 @@ export function EditBoardGameTitleDialog({
       description="Stammdaten korrigieren, u. a. das automatisch übernommene Erklärvideo."
       contentClassName="sm:max-w-4xl"
       submitLabel="Speichern"
-      canSubmit={form.title.trim().length > 0 && contributorsValid}
+      canSubmit={
+        form.title.trim().length > 0 &&
+        contributorsValid &&
+        !titleConflicts.conflict
+      }
       action={handleUpdate}
       onReset={() => {
         setForm(toFormValues(game));
         resetCompare();
+        titleConflicts.reset();
       }}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
@@ -174,7 +183,13 @@ export function EditBoardGameTitleDialog({
           <p className="text-destructive text-sm">{compareError}</p>
         )}
 
-        {bggCompareData && compareStatus ? (
+        {titleConflicts.conflict ? (
+          <TitleConflictPanel
+            key={`${titleConflicts.conflict.field}-${titleConflicts.conflict.value}`}
+            conflict={titleConflicts.conflict}
+            onResolve={titleConflicts.resolve}
+          />
+        ) : bggCompareData && compareStatus ? (
           <BggComparePanel
             bggData={bggCompareData}
             form={form}

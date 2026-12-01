@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/ui/action-dialog";
-import { updateBoardGame } from "@/lib/ludothek/board-games";
+import { TitleConflictPanel } from "@/components/widgets/board-game/title-conflict-panel";
+import { useTitleConflicts } from "@/components/widgets/board-game/use-title-conflicts";
 import { updateGameCopy } from "@/lib/ludothek/game-copies";
 import { EditBoardGameTitle } from "@/components/widgets/board-game/edit-board-game-title";
 import { EditBoardGameExemplar } from "@/components/widgets/board-game/edit-board-game-exemplar";
@@ -30,15 +31,22 @@ export function EditBoardGameDialog({ game }: { game: EditableBoardGame }) {
     setForm((prev) => ({ ...prev, ...patch }));
   }
 
+  const titleConflicts = useTitleConflicts({
+    boardGameId: game.boardGameId,
+    form,
+    onChange: patchForm,
+  });
+
+  /** Nacheinander: ohne gespeicherten Titel bleibt auch das Exemplar unverändert. */
   async function save() {
-    const [titleResult, copyResult] = await Promise.all([
-      updateBoardGame(game.boardGameId, boardGameFormToTitleInput(form)),
-      updateGameCopy(game.id, {
-        condition: form.condition || undefined,
-        ruleBookLanguages: form.ruleBookLanguages,
-      }),
-    ]);
-    return "error" in titleResult ? titleResult : copyResult;
+    const titleResult = await titleConflicts.save(
+      boardGameFormToTitleInput(form),
+    );
+    if ("error" in titleResult) return titleResult;
+    return updateGameCopy(game.id, {
+      condition: form.condition || undefined,
+      ruleBookLanguages: form.ruleBookLanguages,
+    });
   }
 
   return (
@@ -53,21 +61,34 @@ export function EditBoardGameDialog({ game }: { game: EditableBoardGame }) {
       description="Alle Stammdaten korrigieren, u. a. das automatisch übernommene Erklärvideo."
       contentClassName="sm:max-w-lg"
       submitLabel="Speichern"
-      canSubmit={Boolean(form.title.trim())}
+      canSubmit={Boolean(form.title.trim()) && !titleConflicts.conflict}
       action={save}
-      onReset={() => setForm(boardGameToFormValues(game))}
+      onReset={() => {
+        setForm(boardGameToFormValues(game));
+        titleConflicts.reset();
+      }}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
-        <EditBoardGameTitle
-          idPrefix={`edit-${game.id}`}
-          values={form}
-          onChange={patchForm}
-        />
-        <EditBoardGameExemplar
-          idPrefix={`edit-${game.id}`}
-          values={form}
-          onChange={patchForm}
-        />
+        {titleConflicts.conflict ? (
+          <TitleConflictPanel
+            key={`${titleConflicts.conflict.field}-${titleConflicts.conflict.value}`}
+            conflict={titleConflicts.conflict}
+            onResolve={titleConflicts.resolve}
+          />
+        ) : (
+          <>
+            <EditBoardGameTitle
+              idPrefix={`edit-${game.id}`}
+              values={form}
+              onChange={patchForm}
+            />
+            <EditBoardGameExemplar
+              idPrefix={`edit-${game.id}`}
+              values={form}
+              onChange={patchForm}
+            />
+          </>
+        )}
       </div>
     </ActionDialog>
   );
