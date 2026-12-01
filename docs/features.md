@@ -176,6 +176,8 @@
 - EAN-Feld mit Prüfsummen-Validierung; mehrfach vergebene EAN ist erlaubt und erzeugt nur einen Hinweis
 - Filter "ungeprüft", "Mangel", "nicht erfasst"; deinventarisierte Spiele standardmäßig ausgefiltert, per Umschalter einblendbar
 - Deinventarisierungs-Dialog: Grund angeben, Bestätigung mit Hinweis "Aufenthalts-Historie und Standort bleiben erhalten"
+- **Titel zusammenführen** (#890): „Zusammenführen mit …“ im Exemplar-Menü der Bestandsliste, auf der Seite „Korrekturen“ und bei einer BGG-ID-/EAN-Kollision im Titel-Editor. Es bleibt der Titel mit mehr Exemplaren mit Inventarnummer (bei Gleichstand der Ausgangstitel); leere Felder werden übernommen, abweichende Werte entscheidet der Spielewart. Alle Verweise (Exemplare, Sammlungseinträge, Leihen, Erklärer, Versionen, EANs …) wandern mit, der andere Titel wird gelöscht.
+- **Korrekturen** (`/admin/bestand/korrekturen`, `games:manage`, #893): nur Titel im Vereinsbestand (mindestens ein nicht archiviertes Exemplar), davon die ohne EAN, ohne Bild oder mit nicht archiviertem Vereinsexemplar ohne Version; durchsuchbar (Haupt- und Sekundärtitel), nach dem Fehlenden filterbar, je Eintrag „Zusammenführen mit …“. Eine fehlende BGG-ID ist kein Kriterium.
 
 ### 3.4a Aufbewahrungseinheiten-Verwaltung
 - Tabelle aller Kartons und Regale (Code, Art, Label, Standort-Kette, Verwahrer, Anzahl Spiele)

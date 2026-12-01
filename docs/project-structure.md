@@ -153,6 +153,7 @@ Design-System-Bausteine (shadcn-Stil auf Base-UI) plus fachfreie Bausteine mit V
 | `use-focus-mode.ts` | Fachfreier Fokusmodus-Kanal: setzt `data-focus-mode` am `<html>` (nur `< md`, Reset bei Unmount/Breakpoint-Wechsel); Header, MobileNav und App-Shell reagieren per `focus-mode:`-Variante (`globals.css`), #587 |
 | `use-infinite-scroll.ts` | Generischer Infinite-Scroll-Hook: `{ items, initialCount, step } → { visibleItems, sentinelRef }`, `IntersectionObserver`-Wiring. Mit `onLoadMore`/`cursor`/`hasMore` echtes Server-Nachladen (News #470, Ludothek #461). Im Test: `stubIntersectionObserver()` aus `lib/__mocks__/intersection-observer.ts` |
 | `explained.tsx` | `Explained` — Erklärung zu einem Button: Tooltip am Desktop, Longpress auf Touch-Geräten (bucht dabei nichts, #853) |
+| `compare-rows-panel.tsx` | `CompareRowsPanel` — feldweiser Abgleich `links ← / → rechts` (BGG-Abgleich, Titel zusammenführen) |
 | `image-preview-dialog.tsx` | `ImagePreviewDialog` — große Bildvorschau, bei mehreren Bildern mit Pfeilen (Marktplatz, `ZoomableThumbnail`) |
 | `zoomable-thumbnail.tsx` | `ZoomableThumbnail` — quadratisches Vorschaubild mit Vergrößerungsklick (unbestätigte Übergaben, offene Vorgänge im Dashboard) |
 | `card-corner-overlay.tsx` | `CardCornerOverlay` — positioniert Kinder absolut in einer Kartenecke (`top-left`/`top-right`, `z-10`); von `GameCard`, `ContentListRow` genutzt |

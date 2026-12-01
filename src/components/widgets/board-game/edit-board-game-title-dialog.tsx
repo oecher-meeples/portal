@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
 import { TitleConflictPanel } from "@/components/widgets/board-game/title-conflict-panel";
 import { useTitleConflicts } from "@/components/widgets/board-game/use-title-conflicts";
+import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { previewBggImport } from "@/lib/ludothek/board-games-bgg-import";
 import { parseBggId } from "@/lib/ludothek/bgg-id";
 import { compareBoardGameWithBgg } from "@/lib/ludothek/board-game-bgg-compare";
@@ -65,6 +66,9 @@ export function EditBoardGameTitleDialog({
   const [compareError, setCompareError] = useState<string | null>(null);
   const [contributorsValid, setContributorsValid] = useState(true);
   const [decidedTitles, setDecidedTitles] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  /** Titel, mit dem nach einer Kollision zusammengeführt wird (#892). */
+  const [mergeWithId, setMergeWithId] = useState<string | null>(null);
 
   function patchForm(patch: Partial<BoardGameFormValues>) {
     setForm((prev) => ({ ...prev, ...patch }));
@@ -133,6 +137,14 @@ export function EditBoardGameTitleDialog({
     return result;
   }
 
+  function reset() {
+    setForm(toFormValues(game));
+    resetCompare();
+    titleConflicts.reset();
+    setDecidedTitles([]);
+    setMergeWithId(null);
+  }
+
   return (
     <ActionDialog
       trigger={
@@ -160,12 +172,9 @@ export function EditBoardGameTitleDialog({
         !titleConflicts.conflict
       }
       action={handleUpdate}
-      onReset={() => {
-        setForm(toFormValues(game));
-        resetCompare();
-        titleConflicts.reset();
-        setDecidedTitles([]);
-      }}
+      open={open}
+      onOpenChange={setOpen}
+      onReset={reset}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -194,6 +203,7 @@ export function EditBoardGameTitleDialog({
             key={`${titleConflicts.conflict.field}-${titleConflicts.conflict.value}`}
             conflict={titleConflicts.conflict}
             onResolve={titleConflicts.resolve}
+            onMerge={() => setMergeWithId(titleConflicts.conflict!.owner.id)}
           />
         ) : bggCompareData && compareStatus ? (
           <BggComparePanel
@@ -218,6 +228,20 @@ export function EditBoardGameTitleDialog({
           />
         )}
       </div>
+      {mergeWithId && (
+        <MergeBoardGameDialog
+          boardGameId={game.boardGameId}
+          boardGameTitle={form.title || game.title}
+          otherId={mergeWithId}
+          open
+          onOpenChange={(next) => !next && setMergeWithId(null)}
+          // Der bearbeitete Titel kann gelöscht sein: Dialog schließen.
+          onMerged={() => {
+            setOpen(false);
+            reset();
+          }}
+        />
+      )}
     </ActionDialog>
   );
 }

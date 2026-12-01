@@ -63,7 +63,7 @@ describe("Nav: Themengruppen in Administration (#802)", () => {
       "Admin-Dashboard",
       "Inhalte: News & Blog, Benachrichtigungen",
       "Verein: Mitglieder & Einladungen, Beitragseinzug",
-      "Ludothek: Bestand & Inventur, Ausleihen",
+      "Ludothek: Bestand & Inventur, Ausleihen, Korrekturen",
       "Events: Events & Schichten, Bring & Buy Kasse",
       "Einstellungen",
     ]);
@@ -72,7 +72,7 @@ describe("Nav: Themengruppen in Administration (#802)", () => {
   it("zeigt dem Spielewart nur die Gruppe Ludothek (plus Einstellungen, die games:manage freischaltet)", () => {
     expect(entriesFor(["games:manage"])).toEqual([
       "Admin-Dashboard",
-      "Ludothek: Bestand & Inventur, Ausleihen",
+      "Ludothek: Bestand & Inventur, Ausleihen, Korrekturen",
       "Einstellungen",
     ]);
   });

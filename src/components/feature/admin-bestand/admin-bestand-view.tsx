@@ -27,6 +27,7 @@ import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-bo
 import { BulkImportBoardGamesDialog } from "@/components/widgets/board-game/bulk-import-board-games-dialog";
 import { EditBoardGameDialog } from "@/components/widgets/board-game/edit-board-game-dialog";
 import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-menu";
+import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { matchesAdminBestandSearch } from "@/components/feature/admin-bestand/admin-bestand-search";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
 import { AdminBestandCsvExportDialog } from "@/components/feature/admin-bestand/admin-bestand-csv-export-dialog";
@@ -64,6 +65,11 @@ export function AdminBestandView({
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
+  /** Titel, für den „Zusammenführen mit …“ offen ist (#892). */
+  const [mergeTitle, setMergeTitle] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [quickFilter, setQuickFilter] = useState<QuickFilter>(
     defaultQuickFilter ?? "all",
   );
@@ -291,6 +297,16 @@ export function AdminBestandView({
                             copyIds={[game.id]}
                             boardGameId={game.boardGameId}
                             boardGameTitle={game.title}
+                            titleActions={[
+                              {
+                                label: "Zusammenführen mit …",
+                                onSelect: () =>
+                                  setMergeTitle({
+                                    id: game.boardGameId,
+                                    title: game.title,
+                                  }),
+                              },
+                            ]}
                           />
                         </div>
                       )}
@@ -320,6 +336,15 @@ export function AdminBestandView({
           totalItems={filtered.length}
         />
       </Card>
+      {mergeTitle && (
+        <MergeBoardGameDialog
+          key={mergeTitle.id}
+          boardGameId={mergeTitle.id}
+          boardGameTitle={mergeTitle.title}
+          open
+          onOpenChange={(open) => !open && setMergeTitle(null)}
+        />
+      )}
     </PageContainer>
   );
 }

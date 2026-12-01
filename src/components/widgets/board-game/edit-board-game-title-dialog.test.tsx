@@ -9,7 +9,14 @@ import { BoardGameKind } from "@prisma/client";
 import { EditBoardGameTitleDialog } from "@/components/widgets/board-game/edit-board-game-title-dialog";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+
+const previewMergeMock = vi.fn();
+vi.mock("@/lib/ludothek/board-game-merge", () => ({
+  previewBoardGameMerge: (...args: unknown[]) => previewMergeMock(...args),
+  mergeBoardGames: vi.fn(),
+  listMergeTitleOptions: vi.fn(),
 }));
 
 const updateBoardGameMock = vi.fn();
@@ -246,6 +253,27 @@ describe("EditBoardGameTitleDialog — Kollision der BGG-ID", () => {
         },
       ],
     );
+  });
+
+  it("offers to merge both titles and previews the merge (#892)", async () => {
+    previewMergeMock.mockResolvedValue({ error: "Vorschau nicht möglich." });
+    const user = userEvent.setup();
+    await saveIntoCollision(user);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Dasselbe Spiel? Titel zusammenführen",
+      }),
+    );
+
+    expect(previewMergeMock).toHaveBeenCalledWith("title-1", "title-2");
+    expect(
+      await screen.findByText("Vorschau nicht möglich."),
+    ).toBeInTheDocument();
+
+    // Der zweite, nie abgerufene Speichern-Wert darf nicht in den nächsten
+    // Test durchsickern.
+    updateBoardGameMock.mockReset();
   });
 
   it("corrects the edited title's value when the owner wins", async () => {

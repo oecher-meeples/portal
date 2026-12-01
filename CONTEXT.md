@@ -109,6 +109,10 @@ _Avoid_: Als alleiniges Kriterium für „ist Erweiterung" heranziehen; 1:1-Kard
 Eine Diff-Ansicht, die die aktuellen BGG-Daten eines Titels neben die eigenen stellt. BGG ist dabei **kein automatischer Sieger bei Abweichungen** — nur Vorschlag, feldweise und manuell durch den Admin zu übernehmen. Deckt sich mit dem Prinzip bei **Erweiterung** (siehe unten): eine manuelle Korrektur ist immer maßgeblich, eine BGG-Ableitung nie automatisch bindend.
 _Avoid_: BGG als vorrangige/automatisch gewinnende Quelle
 
+**Titel zusammenführen** (#890/#891):
+Zwei Datensätze desselben Spiels werden zu einem. Welcher bleibt, ist nicht frei wählbar: der Titel mit mehr Exemplaren mit Inventarnummer (archivierte zählen mit), bei Gleichstand der, von dem aus zusammengeführt wird. Er behält ID und Slug, der andere wird gelöscht, ohne Weiterleitung. Alle Verweise (Exemplare, Sammlungseinträge, Leihen, Erklärer, Versionen, EANs …) wandern mit; bei Doppelungen gilt je Verweisart eine feste Regel (`lib/ludothek/board-game-merge-relations.ts`). Leere Felder füllt der andere Titel, zwei abweichende Werte entscheidet der User.
+_Avoid_: Dublette löschen und Exemplare von Hand umbuchen; „Gewinner" frei wählen lassen
+
 **Tag** (Mechanik / Kategorie):
 Eine BGG-Mechanik (z. B. „Worker Placement“) oder BGG-Kategorie (z. B. „Party Game“) als eigener Datensatz mit BGG-ID, über alle Titel hinweg geteilt. Der BGG-Name bleibt unverändert; angezeigt, gefiltert und im Editor ausgewählt wird der pflegbare deutsche **Anzeigename** („Arbeitereinsatz“), ohne ihn der BGG-Name. Regeln, die auf einen Tag reagieren (z. B. Regal-Kategorien), prüfen den BGG-Namen, nie den Anzeigenamen.
 _Avoid_: Mechaniken/Kategorien als freie Strings am Titel; den Anzeigenamen als Schlüssel verwenden

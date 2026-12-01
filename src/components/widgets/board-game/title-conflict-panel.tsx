@@ -21,7 +21,9 @@ function inventoryText({ copyCount, inventoryNumbers }: TitleConflictParty) {
   return `Inv.-Nr. ${inventoryNumbers.join(", ")}`;
 }
 
-function PartyCard({
+/** Ein Titel als Karte mit Bild, Name und Inventarnummern — auch im
+ * Zusammenführen-Dialog (#892). Ohne `onPick` ohne Button. */
+export function PartyCard({
   heading,
   party,
   buttonLabel,
@@ -29,8 +31,8 @@ function PartyCard({
 }: {
   heading: string;
   party: TitleConflictParty;
-  buttonLabel: string;
-  onPick: () => void;
+  buttonLabel?: string;
+  onPick?: () => void;
 }) {
   return (
     <div className="bg-background flex flex-col items-center gap-2 rounded-md border p-3 text-center">
@@ -45,16 +47,18 @@ function PartyCard({
       />
       <p className="text-sm font-medium break-words">{party.title}</p>
       <p className="text-muted-foreground text-xs">{inventoryText(party)}</p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label={`${heading}: ${buttonLabel}`}
-        onClick={onPick}
-        className="mt-auto h-auto py-1.5 whitespace-normal"
-      >
-        {buttonLabel}
-      </Button>
+      {onPick && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          aria-label={`${heading}: ${buttonLabel}`}
+          onClick={onPick}
+          className="mt-auto h-auto py-1.5 whitespace-normal"
+        >
+          {buttonLabel}
+        </Button>
+      )}
     </div>
   );
 }
@@ -66,9 +70,12 @@ function PartyCard({
 export function TitleConflictPanel({
   conflict,
   onResolve,
+  onMerge,
 }: {
   conflict: TitleConflict;
   onResolve: (winner: TitleConflictWinner, replacement: string | null) => void;
+  /** Dritter Weg (#892): beide Titel sind dasselbe Spiel → zusammenführen. */
+  onMerge?: () => void;
 }) {
   const [winner, setWinner] = useState<TitleConflictWinner | null>(null);
   const [correction, setCorrection] = useState("");
@@ -92,6 +99,17 @@ export function TitleConflictPanel({
         auf „Speichern“ klickst.
       </p>
 
+      {winner === null && onMerge && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onMerge}
+          className="h-auto self-start py-1.5 whitespace-normal"
+        >
+          Dasselbe Spiel? Titel zusammenführen
+        </Button>
+      )}
       {winner === null ? (
         <div className="grid grid-cols-2 gap-2">
           <PartyCard
