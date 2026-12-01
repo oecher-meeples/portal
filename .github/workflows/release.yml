@@ -33,6 +33,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -58,11 +59,26 @@ jobs:
           if [ "$SHA" = "$(git rev-parse origin/release)" ]; then
             echo "::error::release steht bereits auf $SHA."; exit 1
           fi
-          CONCLUSION=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs" \
-            --jq '[.check_runs[] | select(.name=="verify")] | sort_by(.completed_at) | last | .conclusion')
-          if [ "$CONCLUSION" != "success" ]; then
-            echo "::error::verify auf $SHA ist '$CONCLUSION', nicht 'success'."; exit 1
-          fi
+          # verify läuft nach dem Merge ca. 5-7 Min. Statt sofort abzubrechen,
+          # auf das Ende warten (max. 20 Min). Ein beendeter, nicht grüner
+          # Lauf bricht sofort ab.
+          DEADLINE=$((SECONDS + 1200))
+          while true; do
+            RESULT=$(gh api "repos/${{ github.repository }}/commits/$SHA/check-runs" \
+              --jq '[.check_runs[] | select(.name=="verify")] | sort_by(.started_at) | last | "\(.status // "missing") \(.conclusion // "")"')
+            RESULT=${RESULT:-"missing "}
+            STATUS=${RESULT%% *}
+            CONCLUSION=${RESULT#* }
+            if [ "$STATUS" = "completed" ]; then
+              if [ "$CONCLUSION" = "success" ]; then break; fi
+              echo "::error::verify auf $SHA ist '$CONCLUSION', nicht 'success'."; exit 1
+            fi
+            if [ "$SECONDS" -ge "$DEADLINE" ]; then
+              echo "::error::verify auf $SHA ist nach 20 Min noch '$STATUS'."; exit 1
+            fi
+            echo "verify auf $SHA: '$STATUS' - warte 20 s ..."
+            sleep 20
+          done
           echo "sha=$SHA" >> "$GITHUB_OUTPUT"
 
       - name: Nächste Version berechnen
