@@ -60,8 +60,8 @@ export function ActionNeededSection({
           <button
             type="button"
             className={cn(
-              cardVariants({ size: "sm" }),
-              "w-full flex-row items-center gap-2 border-emerald-500/50 bg-emerald-500/10 text-left text-sm font-medium",
+              cardVariants({ size: "sm", variant: "success" }),
+              "w-full flex-row items-center gap-2 text-left text-sm font-medium",
             )}
           >
             <CircleCheck className="size-5 text-emerald-600" aria-hidden />

@@ -9,6 +9,7 @@ import { CardCornerOverlay } from "@/components/ui/card-corner-overlay";
 import { formatDate } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 
 export function ContentListRow({
   item,
@@ -28,6 +29,7 @@ export function ContentListRow({
         item.internal && "border-l-primary border-l-4",
       )}
     >
+      {clickable && <CardClickAffordance />}
       {clickable && (
         <Link href={`/news/${item.slug}`} className="absolute inset-0 z-0">
           <span className="sr-only">{item.title} lesen</span>

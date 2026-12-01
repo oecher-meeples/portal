@@ -125,6 +125,7 @@ export function AdminBestandView({
           label="Unbestätigt"
           value={unconfirmedCount}
           href="/admin/bestand/unbestaetigt"
+          urgency={unconfirmedCount > 0 ? "warning" : "success"}
         />
         {valueSummary && (
           <StatTile
