@@ -7,6 +7,7 @@ import {
   GameDeinventarisedError,
   HoldingConflictError,
 } from "@/lib/ludothek/errors";
+import type { HandoverMode } from "@/lib/ludothek/handover-mode";
 
 /**
  * Buchungs-Weiche der Scanner-Serien (#537, Epic #536): welche Domänen-
@@ -45,7 +46,14 @@ type CopyFacts = {
 };
 
 export type ReceiveDecision =
-  "borrow" | "handover" | "take-over-return" | "confirm" | "already-mine";
+  | "borrow"
+  | "from-unit"
+  | "handover"
+  | "take-back"
+  | "take-over-return"
+  | "confirm"
+  | "override"
+  | "already-mine";
 
 export type TransferDecision =
   | "return-to-unit"
@@ -82,18 +90,31 @@ function requireBookableHolding(copy: CopyFacts): HoldingFacts {
   return copy.holding;
 }
 
-/** Modus „Erhalten": das Exemplar soll danach bestätigt bei mir liegen. */
+/** Modus „Erhalten" (#852): das Exemplar soll danach bestätigt bei mir
+ * liegen — als Ausleihe oder nur zur Weitergabe. */
 export function decideReceive(
   copy: CopyFacts,
   actor: { memberId: string },
+  mode: HandoverMode,
 ): ReceiveDecision {
   const holding = requireBookableHolding(copy);
-  if (holding.unitId) return "borrow";
-  if (holding.vereinsmitgliedId !== actor.memberId) return "handover";
-  // `confirmHolding` wirft bei RETURN — mir zum Einlagern zurückgegeben,
-  // jetzt übernehme ich es als Ausleihe.
-  if (holding.origin === HoldingOrigin.RETURN) return "take-over-return";
-  return holding.confirmedAt ? "already-mine" : "confirm";
+  // Aus einer Einheit ist es immer eine Ausleihe — „Zur Weitergabe" setzt
+  // eine abgebende Person voraus.
+  if (holding.unitId) return mode === "loan" ? "borrow" : "from-unit";
+  if (holding.vereinsmitgliedId !== actor.memberId) {
+    return mode === "loan" ? "handover" : "take-back";
+  }
+  const heldAs: HandoverMode =
+    holding.origin === HoldingOrigin.LOAN ||
+    holding.origin === HoldingOrigin.HANDOVER
+      ? "loan"
+      : "pass";
+  // Unbestätigt: meine Wahl überschreibt die der abgebenden Person.
+  if (!holding.confirmedAt) return heldAs === mode ? "confirm" : "override";
+  // Bestätigt zur Weitergabe und jetzt doch ausleihen → zusätzliche Buchung.
+  return heldAs === "pass" && mode === "loan"
+    ? "take-over-return"
+    : "already-mine";
 }
 
 const IN_UNIT_CANNOT_HAND_OVER =

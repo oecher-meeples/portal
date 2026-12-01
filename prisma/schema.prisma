@@ -1469,6 +1469,9 @@ model GameHolding {
   confirmedAt        DateTime?
   recordedByMeepleId String
   note               String?
+  /// Wann diese Ausleihe in die Zähler eingegangen ist (ADR-0019) — leer,
+  /// solange nicht gezählt, und immer leer, wenn es keine Ausleihe ist.
+  loanCountedAt      DateTime?
 
   gameCopy        GameCopy     @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
   unit            StorageUnit? @relation(fields: [unitId], references: [id], onDelete: Restrict)

@@ -9,13 +9,16 @@ export type UnconfirmedHoldingRow = {
   startedAt: Date;
 };
 
+/** Beide Arten (#852): Weitergaben mit und ohne Ausleihe. */
+const UNCONFIRMED_ORIGINS = ["LOAN", "HANDOVER", "RETURN"] as const;
+
 /** Für die StatTile auf `/admin/bestand` (analog `countActiveMeepleHoldings()`). */
 export async function countUnconfirmedHoldings(): Promise<number> {
   return prisma.gameHolding.count({
     where: {
       endedAt: null,
       confirmedAt: null,
-      origin: "HANDOVER",
+      origin: { in: [...UNCONFIRMED_ORIGINS] },
       vereinsmitgliedId: { not: null },
     },
   });
@@ -23,10 +26,7 @@ export async function countUnconfirmedHoldings(): Promise<number> {
 
 /**
  * Offene, unbestätigte Übergaben für die Spielewart-Antrags-Queue auf
- * `/admin/bestand/unbestaetigt` (#290) — nur HANDOVER-Herkunft: eine RETURN
- * wird nicht per Klick bestätigt, sondern durch Einlagern in eine Einheit
- * (siehe `confirmHoldingAsGamesManager()`), würde hier also nur einen
- * wirkungslosen Button zeigen.
+ * `/admin/bestand/unbestaetigt` (#290, seit #852 beide Arten).
  */
 export async function getUnconfirmedHoldingsQueue(): Promise<
   UnconfirmedHoldingRow[]
@@ -35,7 +35,7 @@ export async function getUnconfirmedHoldingsQueue(): Promise<
     where: {
       endedAt: null,
       confirmedAt: null,
-      origin: "HANDOVER",
+      origin: { in: [...UNCONFIRMED_ORIGINS] },
       vereinsmitgliedId: { not: null },
     },
     orderBy: { startedAt: "asc" },

@@ -6,7 +6,6 @@ import { ensureMeeple } from "@/lib/members/meeples";
 import { memberDisplayName } from "@/lib/members/member-display-name";
 import { borrowGame, HoldingConflictError } from "@/lib/ludothek/holdings";
 import {
-  confirmExternalReturn,
   handOverToExternal,
   rebookHoldingToMember,
 } from "@/lib/ludothek/holdings-external";
@@ -17,7 +16,6 @@ import {
 import { getMembershipState } from "@/lib/members/membership-state";
 import {
   requireActingMeeple,
-  requireOwnMember,
   toResultAndRevalidate,
 } from "@/lib/ludothek/holding-actions-shared";
 
@@ -91,19 +89,6 @@ export async function scanRebookToMember(
       recordedByMeepleId: actor.id,
     }),
   );
-}
-
-/** "Ich habe das Spiel erhalten" für eine Rückgabe von extern (#333c/d). */
-export async function scanConfirmExternalReturn(holdingId: string) {
-  const { member } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() => {
-    const own = requireOwnMember(member);
-    return confirmExternalReturn({
-      holdingId,
-      confirmingVereinsmitgliedId: own.id,
-    });
-  });
 }
 
 export type MemberOption = { id: string; displayName: string };
