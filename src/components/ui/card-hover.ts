@@ -11,6 +11,9 @@
  * `SettingsCardButton`), inzwischen von jeder klickbaren Karte im Projekt
  * genutzt (#393) — deshalb hier im fachfreien `ui/`-Layer statt in
  * `feature/admin-settings/`, das laut CLAUDE.md kein anderes
- * `feature/`-Verzeichnis importieren darf. */
+ * `feature/`-Verzeichnis importieren darf.
+ *
+ * Jede Karte mit dieser Klasse rendert zusätzlich `<CardClickAffordance />`
+ * (#876). */
 export const CARD_HOVER_CLASS =
   "relative transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-lg hover:shadow-primary/10";

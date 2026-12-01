@@ -18,6 +18,10 @@ import { BggRatingBadge } from "@/components/entities/bgg-rating-badge";
 import { playersAndDuration } from "@/lib/ludothek/format";
 import type { GameZustand } from "@/lib/ludothek/holdings";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import {
+  CardClickAffordance,
+  ClippedCardBody,
+} from "@/components/ui/card-click-affordance";
 import { cn } from "@/lib/utils/cn";
 
 export function GameCard({
@@ -44,60 +48,67 @@ export function GameCard({
   return (
     <Link
       href={`/ludothek/${game.boardGameSlug}`}
-      className={cn(cardVariants({ size: "flush" }), "group", CARD_HOVER_CLASS)}
+      className={cn(
+        cardVariants({ size: "flush" }),
+        "group overflow-visible",
+        CARD_HOVER_CLASS,
+      )}
     >
-      <CardCornerOverlay corner="top-right">
-        <div className="flex flex-col items-end gap-1.5">
-          {actions}
-          <BggRatingBadge averageRating={game.averageRating} />
-        </div>
-      </CardCornerOverlay>
-      {isExpansion && <RibbonCorner>Erweiterung</RibbonCorner>}
-      {/* < sm: 1-spaltiges Grid macht das Cover sonst sehr groß (volle
+      <ClippedCardBody>
+        <CardCornerOverlay corner="top-right">
+          <div className="flex flex-col items-end gap-1.5">
+            {actions}
+            <BggRatingBadge averageRating={game.averageRating} />
+          </div>
+        </CardCornerOverlay>
+        {isExpansion && <RibbonCorner>Erweiterung</RibbonCorner>}
+        {/* < sm: 1-spaltiges Grid macht das Cover sonst sehr groß (volle
           Kartenbreite) — etwas kürzeres Seitenverhältnis verkleinert es
           dort; ab sm (2+ Spalten, schmalere Karten) wieder aspect-video. */}
-      <GameCoverMedia
-        imageUrl={game.imageUrl}
-        title={game.title}
-        aspect="aspect-[2/1] sm:aspect-video"
-      />
-      <div className="flex flex-1 flex-col gap-1.5 p-4">
-        <h3 className="group-hover:brand-underline font-serif text-lg leading-snug font-semibold">
-          {game.title}
-          <EditionFlag languages={game.editionLanguages} className="ml-1.5" />
-          <CopyCountSuffix copyCount={game.copyCount} />
-        </h3>
-        <p className="text-muted-foreground text-sm">
-          {playersAndDuration(game)}
-        </p>
-        <GameContributorSummary
-          publisher={game.publisher}
-          illustrator={game.illustrator}
+        <GameCoverMedia
+          imageUrl={game.imageUrl}
+          title={game.title}
+          aspect="aspect-[2/1] sm:aspect-video"
         />
-        {expansionCount > 0 && (
-          <p className="text-muted-foreground flex items-center gap-1 text-sm">
-            <Layers className="size-4" />
-            {expansionCount}{" "}
-            {expansionCount === 1 ? "Erweiterung" : "Erweiterungen"}
+        <div className="flex flex-1 flex-col gap-1.5 p-4">
+          <h3 className="group-hover:brand-underline font-serif text-lg leading-snug font-semibold">
+            {game.title}
+            <EditionFlag languages={game.editionLanguages} className="ml-1.5" />
+            <CopyCountSuffix copyCount={game.copyCount} />
+          </h3>
+          <p className="text-muted-foreground text-sm">
+            {playersAndDuration(game)}
           </p>
-        )}
-        <div className="mt-auto flex flex-wrap items-center gap-1.5">
-          {zustand && (
-            <GameZustandPill
-              zustand={zustand}
-              count={game.zustandCount}
-              total={game.copyCount}
-            />
+          <GameContributorSummary
+            publisher={game.publisher}
+            illustrator={game.illustrator}
+          />
+          {expansionCount > 0 && (
+            <p className="text-muted-foreground flex items-center gap-1 text-sm">
+              <Layers className="size-4" />
+              {expansionCount}{" "}
+              {expansionCount === 1 ? "Erweiterung" : "Erweiterungen"}
+            </p>
           )}
-          <LanguageIndependentPill
-            languageDependence={game.languageDependence}
-          />
-          <BoardGameTraitsDisplay
-            traits={game.traits}
-            textsByTrait={traitTexts ?? {}}
-          />
+          <div className="mt-auto flex flex-wrap items-center gap-1.5">
+            {zustand && (
+              <GameZustandPill
+                zustand={zustand}
+                count={game.zustandCount}
+                total={game.copyCount}
+              />
+            )}
+            <LanguageIndependentPill
+              languageDependence={game.languageDependence}
+            />
+            <BoardGameTraitsDisplay
+              traits={game.traits}
+              textsByTrait={traitTexts ?? {}}
+            />
+          </div>
         </div>
-      </div>
+      </ClippedCardBody>
+      <CardClickAffordance />
     </Link>
   );
 }

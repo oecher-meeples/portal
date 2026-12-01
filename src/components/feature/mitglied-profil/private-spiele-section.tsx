@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 import { Card, CardTitle } from "@/components/ui/card";
 
 /** Private-Spiele-Bereich für **andere** Meeple, die dieses Profil öffnen
@@ -27,6 +28,7 @@ export function PrivateSpieleSection({ meepleId }: { meepleId: string }) {
           In der Ludothek ansehen
           <ExternalLink className="size-4" />
         </span>
+        <CardClickAffordance />
       </Card>
     </Link>
   );

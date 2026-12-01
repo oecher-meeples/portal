@@ -1,9 +1,10 @@
 import type * as React from "react";
-import { CircleAlert, TriangleAlert } from "lucide-react";
+import { CircleAlert, CircleCheck, TriangleAlert } from "lucide-react";
 import { Card, cardVariants } from "@/components/ui/card";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 
 /** Große Kennzahl einer Kachel (#581): auf `< sm` max. 26 px statt
  * `text-3xl`, ab `sm` unverändert. */
@@ -19,28 +20,39 @@ export function StatValue({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-export type TileUrgency = "warning" | "danger";
+export type TileUrgency = "warning" | "danger" | "success";
+
+const URGENCY_STYLES = {
+  warning: {
+    Icon: TriangleAlert,
+    iconClass: "text-amber-600",
+    srText: "Handlungsbedarf",
+    variant: "warning",
+  },
+  danger: {
+    Icon: CircleAlert,
+    iconClass: "text-destructive",
+    srText: "Dringend",
+    variant: "destructive",
+  },
+  success: {
+    Icon: CircleCheck,
+    iconClass: "text-emerald-600",
+    srText: "Alles erledigt",
+    variant: "success",
+  },
+} as const;
 
 /** Dringlichkeit als Symbol mit Text für Screenreader — nie nur Farbe. */
 export function UrgencyIcon({ urgency }: { urgency: TileUrgency }) {
-  const Icon = urgency === "danger" ? CircleAlert : TriangleAlert;
+  const { Icon, iconClass, srText } = URGENCY_STYLES[urgency];
   return (
     <span className="inline-flex">
-      <Icon
-        className={cn(
-          "size-4",
-          urgency === "danger" ? "text-destructive" : "text-amber-600",
-        )}
-        aria-hidden
-      />
-      <span className="sr-only">
-        {urgency === "danger" ? "Dringend" : "Handlungsbedarf"}
-      </span>
+      <Icon className={cn("size-4", iconClass)} aria-hidden />
+      <span className="sr-only">{srText}</span>
     </span>
   );
 }
-
-const URGENCY_VARIANT = { warning: "warning", danger: "destructive" } as const;
 
 function StatTileContent({
   urgency,
@@ -81,7 +93,7 @@ export function StatTile({
   /** Handlungsbedarf (#858): Rahmen und Symbol je Stufe. */
   urgency?: TileUrgency;
 }) {
-  const variant = urgency ? URGENCY_VARIANT[urgency] : "default";
+  const variant = urgency ? URGENCY_STYLES[urgency].variant : "default";
   if (href) {
     return (
       <Link
@@ -98,6 +110,7 @@ export function StatTile({
           hint={hint}
           urgency={urgency}
         />
+        <CardClickAffordance />
       </Link>
     );
   }

@@ -6,6 +6,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ActionButton } from "@/components/ui/action-button";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 import { StopRowNavigation } from "@/components/ui/stop-row-navigation";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -107,6 +108,7 @@ export function PrivateCollectionCard({
           : undefined
       }
     >
+      {clickable && <CardClickAffordance />}
       <CardTitle>Meine privaten Spiele</CardTitle>
       <div className="mt-4">
         <p className="text-muted-foreground text-xs font-medium tracking-wider uppercase">

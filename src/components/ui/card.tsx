@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils/cn";
  * Innenabstand, deren Kinder ihr eigenes Padding mitbringen (z. B.
  * `divide-y`-Listen, Tabellen), `variant="warning"` für Hinweise mit
  * Handlungsbedarf (gelb, #857), `variant="destructive"` für
- * Warn-/Gefahren-Cards (roter Rand, deckender Hintergrund).
+ * Warn-/Gefahren-Cards (roter Rand, deckender Hintergrund),
+ * `variant="success"` für „alles erledigt“ (grün, #876).
  *
  * Abstände zwischen den Kindern regelt `gap-3`; wer eine andere Lücke
  * braucht, überschreibt per `className` (z. B. `gap-4`).
@@ -31,6 +32,7 @@ const cardVariants = cva(
         default: "",
         warning: "border-amber-500/50 bg-amber-500/10",
         destructive: "border-destructive/50",
+        success: "border-emerald-500/50 bg-emerald-500/10",
       },
       /** Zentrierte Kachel (Icon + Label), z. B. Schnellzugriff. */
       layout: {
