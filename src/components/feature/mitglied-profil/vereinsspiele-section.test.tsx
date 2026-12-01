@@ -24,6 +24,9 @@ afterEach(() => {
 
 describe("VereinsspieleSection (#383)", () => {
   const HOLDING = {
+    holdingId: "holding-1",
+    note: null,
+    recordedBy: null,
     gameCopyId: "copy-1",
     boardGameId: "bg-1",
     boardGameTitle: "Ark Nova",

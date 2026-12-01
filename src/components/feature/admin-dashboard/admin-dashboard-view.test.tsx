@@ -27,6 +27,7 @@ describe("AdminDashboardView — Stat-Tiles für offene Anträge (#440)", () => 
           ibanChanges: 2,
           stammdatenChanges: 3,
           unconfirmedHoldings: 4,
+          anonymousLoans: null,
         }}
         blobStorageUsage={null}
         neonStorageUsage={null}
@@ -51,6 +52,7 @@ describe("AdminDashboardView — Stat-Tiles für offene Anträge (#440)", () => 
           ibanChanges: null,
           stammdatenChanges: 3,
           unconfirmedHoldings: null,
+          anonymousLoans: null,
         }}
         blobStorageUsage={null}
         neonStorageUsage={null}
@@ -79,6 +81,7 @@ describe("AdminDashboardView — Stat-Tiles für offene Anträge (#440)", () => 
           ibanChanges: 0,
           stammdatenChanges: null,
           unconfirmedHoldings: null,
+          anonymousLoans: null,
         }}
         blobStorageUsage={null}
         neonStorageUsage={null}
@@ -98,6 +101,7 @@ describe("AdminDashboardView — Event-Planungs-Cards (#681)", () => {
       ibanChanges: null,
       stammdatenChanges: null,
       unconfirmedHoldings: null,
+      anonymousLoans: null,
     },
     blobStorageUsage: null,
     neonStorageUsage: null,

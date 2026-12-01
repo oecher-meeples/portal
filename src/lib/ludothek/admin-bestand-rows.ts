@@ -172,7 +172,8 @@ export async function buildAdminBoardGameRows({
         copy,
         holding,
         responsibleName: holding.vereinsmitglied
-          ? holderName(holding.vereinsmitglied, seesRealNames)
+          ? // Bestandsseite und Export sind `games:manage` (#854).
+            holderName(holding.vereinsmitglied, true)
           : "Vereinsmitglied",
         unitChain: "",
         contactMeepleId: holding.vereinsmitglied?.meeple?.id ?? null,

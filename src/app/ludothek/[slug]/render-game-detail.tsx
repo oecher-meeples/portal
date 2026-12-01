@@ -61,7 +61,10 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   // title can have several physical copies (same boardGameSlug) — the
   // header/description render from the first copy, `copies` carries every
   // one of them for the exemplar table/card (#121/#122).
-  let copies = await buildLudothekGames({ where: { boardGame: { slug } } });
+  let copies = await buildLudothekGames({
+    where: { boardGame: { slug } },
+    seesRealNames: canManageGames,
+  });
 
   // Privatbesitz-Titel bekommen dieselbe Detailseite wie Vereinsspiele
   // (#255-Folge) — nur intern erreichbar, unabhängig vom "Auch Privatbesitz
@@ -205,6 +208,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     linkedRefIds.length > 0
       ? await buildLudothekGames({
           where: { boardGameId: { in: linkedRefIds } },
+          seesRealNames: canManageGames,
         })
       : [];
   const relatedLocationChains = Object.fromEntries(
