@@ -6,7 +6,9 @@ import {
   requireActionPermission,
 } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { holderName } from "@/lib/ludothek/holder-name";
+import { getCurrentUser } from "@/lib/auth/server";
+import { hasPermissionInCurrentView } from "@/lib/auth/session";
 import { getMembershipState } from "@/lib/members/membership-state";
 import {
   borrowGame,
@@ -125,6 +127,10 @@ export async function scanGetGameContext(
   gameCopyId: string,
 ): Promise<ScannedGameContext | null> {
   const { member } = await requireActingMeeple();
+  const user = await getCurrentUser();
+  const seesRealNames = user
+    ? await hasPermissionInCurrentView(user.id, "games:manage")
+    : false;
 
   const [copy, holding] = await Promise.all([
     prisma.gameCopy.findUnique({
@@ -168,7 +174,7 @@ export async function scanGetGameContext(
           unitLabel: holding.unit?.label ?? null,
           vereinsmitgliedId: holding.vereinsmitgliedId,
           vereinsmitgliedName: holding.vereinsmitglied
-            ? memberDisplayName(holding.vereinsmitglied)
+            ? holderName(holding.vereinsmitglied, seesRealNames)
             : null,
           verfuegbar: Boolean(holding.vereinsmitglied?.meeple?.neonAuthUserId),
         }

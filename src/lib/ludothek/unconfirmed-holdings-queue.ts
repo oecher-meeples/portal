@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/utils/prisma";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { holderName } from "@/lib/ludothek/holder-name";
 
 export type UnconfirmedHoldingRow = {
   id: string;
@@ -59,7 +59,8 @@ export async function getUnconfirmedHoldingsQueue(): Promise<
     id: holding.id,
     boardGameSlug: holding.gameCopy.boardGame.slug,
     gameTitle: holding.gameCopy.boardGame.title,
-    recipientName: memberDisplayName(holding.vereinsmitglied!),
+    // Queue des Spielewarts (`games:manage`): echte Namen (#854).
+    recipientName: holderName(holding.vereinsmitglied!, true),
     startedAt: holding.startedAt,
   }));
 }

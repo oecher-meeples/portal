@@ -85,7 +85,11 @@ export async function loadFilteredLudothekGames({
   internal,
   filters,
   currentEvent,
-}: Pick<LudothekBrowseContext, "internal" | "filters" | "currentEvent">) {
+  canManageGames,
+}: Pick<
+  LudothekBrowseContext,
+  "internal" | "filters" | "currentEvent" | "canManageGames"
+>) {
   const [
     clubGames,
     privateGames,
@@ -94,7 +98,8 @@ export async function loadFilteredLudothekGames({
     openLoanCopyIds,
     unitFilter,
   ] = await Promise.all([
-    buildLudothekGames(),
+    // #854: echte Halternamen nur für den Spielewart.
+    buildLudothekGames({ seesRealNames: canManageGames }),
     // Nur mit "Auch Privatbesitz anzeigen" — nie für Gäste (#255-Folge).
     internal && filters.showPrivateCollection
       ? buildPrivateLudothekGames()

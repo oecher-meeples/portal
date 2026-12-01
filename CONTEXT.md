@@ -140,6 +140,8 @@ _Avoid_: Leiher, Halter, Mieter
 **Verantwortliche:r**:
 Oberbegriff für die Person, bei der ein Spiel gerade liegt — Ausleiher bei direkter Ausleihe, sonst der Verwahrer der Einheit über die Kette Spiel → Karton → Regal → Vereinsmitglied. Wird abgeleitet, nie gespeichert, und kann fehlen (Einheit ohne Verwahrer). Hat das haltende Vereinsmitglied ein `Meeple`, gilt das Spiel für andere Meeples als **ausgeliehen, verfügbar** (Kontakt über das Meeple-Profil sichtbar); hat es keins, als **ausgeliehen, nicht verfügbar** (kein Kontakt für andere Meeples — nur der Spielewart sieht die Vereinsmitglied-Adresse/-Telefonnummer, berechtigtes Interesse des Vereins an seinem Eigentum).
 Für Vereinsmitglieder **ohne Portal-Zugang** gibt es vier Wege, wie ein Aufenthalt bei ihnen entsteht/endet: Spielewart gibt direkt an sie aus ("An extern ausgeben"), ein Meeple meldet eine Weitergabe an sie per Freitext-Name (landet vorübergehend beim Sammelkonto **Anonymer Meeple**, siehe dort, bis der Spielewart zuordnet), oder ein Meeple/Spielewart nimmt ein Spiel von ihnen an („Erhalten“, sofort bestätigt).
+
+**Namensregel für Halter** (#854): Spiele werden an Vereinsmitglieder verliehen. Den echten Namen eines Halters sieht nur `games:manage`, alle anderen den Display-Namen des verknüpften Meeple, ohne Meeple-Datensatz „Anonymer Meeple“ (`lib/ludothek/holder-name.ts`, serverseitig angewendet). Auf das Sammelkonto wird nur mit dem Namen der externen Person gebucht; diese Notiz sieht nur `games:manage`. Der Spielewart **weist** solche Buchungen auf `/admin/bestand/ausleihen` einem Vereinsmitglied **zu**: derselbe Aufenthalt wird korrigiert, die Ausleihe bleibt einmal gezählt.
 _Avoid_: Besitzer, Eigentümer
 
 **Vollständigkeitsprüfung**:

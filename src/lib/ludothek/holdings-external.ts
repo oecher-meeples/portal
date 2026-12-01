@@ -2,6 +2,7 @@ import { HoldingOrigin } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { HoldingConflictError } from "@/lib/ludothek/errors";
 import { closeAndOpen, requireOpenHolding } from "@/lib/ludothek/holdings";
+import { EXTERNAL_NOTE_PREFIX } from "@/lib/ludothek/holder-name";
 import { meepleManagesGames } from "@/lib/ludothek/holding-settlement";
 
 /**
@@ -65,7 +66,7 @@ export async function handOverToExternal({
       origin: HoldingOrigin.HANDOVER,
       recordedByMeepleId,
       confirmedAt: new Date(),
-      note: `An extern weitergegeben: ${trimmedName}`,
+      note: `${EXTERNAL_NOTE_PREFIX}${trimmedName}`,
     });
   });
 }

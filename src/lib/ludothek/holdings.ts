@@ -11,6 +11,7 @@ import {
   endHolding,
   isLoanHolding,
   markLoanForCheck,
+  requireNoteForAnonymous,
 } from "@/lib/ludothek/holding-settlement";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
 import {
@@ -99,6 +100,9 @@ export async function closeAndOpen(
     note?: string | null;
   },
 ) {
+  if ("vereinsmitgliedId" in target) {
+    await requireNoteForAnonymous(tx, target.vereinsmitgliedId, note);
+  }
   const now = new Date();
   await endHolding(tx, previous, recordedByMeepleId, now);
 

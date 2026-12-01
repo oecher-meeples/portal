@@ -4,7 +4,12 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { formatLocationChain } from "@/lib/ludothek/holdings-lookup";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { externalNameFromNote, holderName } from "@/lib/ludothek/holder-name";
+import { findAnonymerMeepleMember } from "@/lib/ludothek/anonymer-meeple";
+import {
+  findContactPeople,
+  type ContactPerson,
+} from "@/lib/members/recorded-by";
 
 /**
  * One physical copy currently at a Vereinsmitglied, for
@@ -13,6 +18,11 @@ import { memberDisplayName } from "@/lib/members/member-display-name";
  * definition), so unlike `admin-bestand-rows.ts` there is no unit chain to walk.
  */
 export type ActiveMeepleHolding = {
+  holdingId: string;
+  /** Notiz der Buchung — nur in den Ansichten des Spielewarts gefüllt. */
+  note: string | null;
+  /** Wer gebucht hat, samt Kontaktdaten (#854). */
+  recordedBy: ContactPerson | null;
   gameCopyId: string;
   boardGameId: string;
   boardGameTitle: string;
@@ -33,6 +43,11 @@ export type ActiveMeepleHolding = {
  * Portal-Konto; Adresse/Telefon are always carried here — the caller decides
  * whether to render them, gated behind `games:manage`. */
 export type MeepleWithActiveHoldings = {
+  /** Gesetzt beim Sammelkonto: ein Eintrag je Notiz, `searchName` ist der
+   * Name daraus (leer ohne Notiz). */
+  anonymous: { note: string | null; searchName: string } | null;
+  /** Eindeutig je Eintrag — das Sammelkonto hat mehrere. */
+  entryKey: string;
   vereinsmitgliedId: string;
   memberName: string;
   /** `null` ohne verknüpftes Meeple-Konto (z. B. MiniMeeple) — `ContactDialog`
@@ -66,6 +81,9 @@ export async function getActiveHoldingsByMeeple(): Promise<
     where: { vereinsmitgliedId: { not: null }, endedAt: null },
     orderBy: { startedAt: "asc" },
     select: {
+      id: true,
+      note: true,
+      recordedByMeepleId: true,
       gameCopyId: true,
       startedAt: true,
       confirmedAt: true,
@@ -101,13 +119,28 @@ export async function getActiveHoldingsByMeeple(): Promise<
     },
   });
 
+  const [anonymousMember, recorders] = await Promise.all([
+    findAnonymerMeepleMember(),
+    findContactPeople(holdings.map((holding) => holding.recordedByMeepleId)),
+  ]);
+
   const byMember = new Map<string, MeepleWithActiveHoldings>();
   for (const holding of holdings) {
     const member = holding.vereinsmitglied;
     if (!member) continue;
 
-    const name = memberDisplayName(member);
-    const entry = byMember.get(member.id) ?? {
+    // Diese Ansicht ist `games:manage` vorbehalten: echte Namen.
+    const name = holderName(member, true);
+    // #854: beim Sammelkonto je Notiz ein Eintrag; Groß-/Kleinschreibung
+    // und Leerzeichen am Rand zählen nicht.
+    const isAnonymous = member.id === anonymousMember?.id;
+    const searchName = externalNameFromNote(holding.note);
+    const entryKey = isAnonymous
+      ? `${member.id}:${searchName.toLowerCase()}`
+      : member.id;
+    const entry = byMember.get(entryKey) ?? {
+      anonymous: isAnonymous ? { note: holding.note, searchName } : null,
+      entryKey,
       vereinsmitgliedId: member.id,
       memberName: name,
       meepleId: member.meeple?.id ?? null,
@@ -123,6 +156,9 @@ export async function getActiveHoldingsByMeeple(): Promise<
       holdings: [],
     };
     entry.holdings.push({
+      holdingId: holding.id,
+      note: holding.note,
+      recordedBy: recorders.get(holding.recordedByMeepleId) ?? null,
       gameCopyId: holding.gameCopyId,
       boardGameId: holding.gameCopy.boardGame.id,
       boardGameTitle: holding.gameCopy.boardGame.title,
@@ -137,7 +173,7 @@ export async function getActiveHoldingsByMeeple(): Promise<
       inventoryNumber: holding.gameCopy.inventoryNumber,
       isUnconfirmed: !holding.confirmedAt,
     });
-    byMember.set(member.id, entry);
+    byMember.set(entryKey, entry);
   }
 
   return [...byMember.values()].sort((a, b) =>
@@ -163,6 +199,7 @@ export async function getActiveHoldingsForMember(
     where: { vereinsmitgliedId: memberId, endedAt: null },
     orderBy: { startedAt: "asc" },
     select: {
+      id: true,
       gameCopyId: true,
       startedAt: true,
       confirmedAt: true,
@@ -178,6 +215,10 @@ export async function getActiveHoldingsForMember(
   });
 
   return holdings.map((holding) => ({
+    holdingId: holding.id,
+    // Die Profilseite zeigt weder Notiz noch Buchende.
+    note: null,
+    recordedBy: null,
     gameCopyId: holding.gameCopyId,
     boardGameId: holding.gameCopy.boardGame.id,
     boardGameTitle: holding.gameCopy.boardGame.title,

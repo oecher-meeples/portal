@@ -111,6 +111,8 @@
   - eigenes ausgeliehenes Spiel → Weitergeben / Einlagern
   - Spiel bei anderer Person → "Erhalten" (als Ausleihe oder zur Weitergabe)
   - eigener unbestätigter Aufenthalt → "Bestätigen"
+- Namensregel: echte Halternamen nur mit `games:manage`, sonst Display-Name bzw. "Anonymer Meeple" (#854)
+- `/admin/bestand/ausleihen`: Buchungen beim Sammelkonto je Notiz gruppiert, mit "Gebucht von" und "Zuweisen" an ein Vereinsmitglied; `/admin` zeigt dafür eine Warn-Karte
   - Einheiten-QR → Inhalt anzeigen, Spiel einlagern, Einheit umlagern
   - unbekannter Code → "nicht im Bestand", bei `games:manage` mit Anlage-Link (EAN vorbefüllt)
   - mehrere EAN-Treffer → Auswahlliste (die EAN kennzeichnet das Produkt, nicht das Spiel)

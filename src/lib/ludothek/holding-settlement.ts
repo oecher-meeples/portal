@@ -1,6 +1,8 @@
 import { HoldingOrigin, type GameHolding } from "@prisma/client";
 import type { DbClient } from "@/lib/utils/prisma";
 import { recordLoan } from "@/lib/ludothek/loan-counters";
+import { HoldingConflictError } from "@/lib/ludothek/errors";
+import { ANONYMER_MEEPLE_NAME } from "@/lib/ludothek/anonymer-meeple-name";
 
 /**
  * Die eine Stelle für Bestätigung und Ausleih-Zählung eines Aufenthalts
@@ -82,6 +84,36 @@ export async function markLoanForCheck(tx: DbClient, gameCopyId: string) {
     where: { id: gameCopyId },
     data: { needsCompletenessCheck: true },
   });
+}
+
+/**
+ * Keine Buchung auf das Sammelkonto ohne Notiz (#854) — sonst könnte der
+ * Spielewart sie niemandem mehr zuordnen.
+ */
+export async function requireNoteForAnonymous(
+  tx: DbClient,
+  memberId: string,
+  note: string | null | undefined,
+) {
+  if (note?.trim()) return;
+  const member = await tx.member.findUnique({
+    where: { id: memberId },
+    select: {
+      meeple: {
+        select: { displayName: true, neonAuthUserId: true, anonymizedAt: true },
+      },
+    },
+  });
+  const meeple = member?.meeple;
+  if (
+    meeple?.displayName === ANONYMER_MEEPLE_NAME &&
+    !meeple.neonAuthUserId &&
+    !meeple.anonymizedAt
+  ) {
+    throw new HoldingConflictError(
+      "Auf das Sammelkonto kann nur mit dem Namen der externen Person gebucht werden.",
+    );
+  }
 }
 
 /** Bestätigt einen offenen Aufenthalt und zählt ihn, falls es eine Ausleihe ist. */

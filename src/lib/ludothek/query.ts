@@ -28,7 +28,7 @@ import {
 import { getExplainerCountsForGames } from "@/lib/explainer/queries";
 import { getBoardGameIdsWithOpenLfgPosts } from "@/lib/content/lfg";
 import type { LudothekGame } from "@/lib/ludothek/browser";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { holderName } from "@/lib/ludothek/holder-name";
 
 /**
  * Everything the Ludothek browser and detail page need, in one bulk query —
@@ -42,7 +42,12 @@ import { memberDisplayName } from "@/lib/members/member-display-name";
  */
 export async function buildLudothekGames({
   where,
-}: { where?: Prisma.GameCopyWhereInput } = {}): Promise<LudothekGame[]> {
+  seesRealNames = false,
+}: {
+  where?: Prisma.GameCopyWhereInput;
+  /** Echte Namen der Halter (#854) — nur mit `games:manage` auf `true`. */
+  seesRealNames?: boolean;
+} = {}): Promise<LudothekGame[]> {
   const [copies, units] = await Promise.all([
     prisma.gameCopy.findMany({
       where: { ...where, ...IN_STOCK_COPY_WHERE },
@@ -152,7 +157,7 @@ export async function buildLudothekGames({
 
     if (holding.vereinsmitgliedId) {
       const responsibleName = holding.vereinsmitglied
-        ? memberDisplayName(holding.vereinsmitglied)
+        ? holderName(holding.vereinsmitglied, seesRealNames)
         : "Vereinsmitglied";
       const responsibleMeeple = holding.vereinsmitglied?.meeple;
       return {
