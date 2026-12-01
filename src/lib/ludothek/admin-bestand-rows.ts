@@ -182,6 +182,7 @@ export async function buildAdminBoardGameRows({
           : "Vereinsmitglied",
         unitChain: "",
         contactMeepleId: holding.vereinsmitglied?.meeple?.id ?? null,
+        keeperMeepleId: null,
       };
     }
     if (!holding?.unitId) {
@@ -191,6 +192,7 @@ export async function buildAdminBoardGameRows({
         responsibleName: null,
         unitChain: "",
         contactMeepleId: null,
+        keeperMeepleId: null,
       };
     }
     const { unitChain, keeperMeepleId } = walkUnitChain(
@@ -205,6 +207,7 @@ export async function buildAdminBoardGameRows({
         : null,
       unitChain,
       contactMeepleId: keeperMeepleId,
+      keeperMeepleId,
     };
   });
 
@@ -227,7 +230,15 @@ export async function buildAdminBoardGameRows({
           shareAddress: true,
           profilePictureUrl: true,
           profilePictureVisibility: true,
-          member: { select: { email: true, slug: true } },
+          displayName: true,
+          member: {
+            select: {
+              email: true,
+              slug: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
         },
       })
     : [];
@@ -241,8 +252,29 @@ export async function buildAdminBoardGameRows({
     ]),
   );
 
+  // Bestandsseite und Export sind `games:manage` (#854) — auch der Verwahrer
+  // einer Einheit erscheint mit echtem Namen statt Meeple-Nickname (#899).
+  const keeperRealNameById = new Map(
+    contactMeeples.flatMap((m) =>
+      m.member
+        ? [
+            [
+              m.id,
+              holderName(
+                { ...m.member, meeple: { displayName: m.displayName } },
+                true,
+              ),
+            ] as const,
+          ]
+        : [],
+    ),
+  );
+
   return resolved.map(
-    ({ copy, holding, responsibleName, unitChain, contactMeepleId }) => {
+    ({ copy, holding, unitChain, contactMeepleId, keeperMeepleId, ...r }) => {
+      const responsibleName =
+        (keeperMeepleId && keeperRealNameById.get(keeperMeepleId)) ||
+        r.responsibleName;
       const zustand = holding
         ? zustandFromHoldingAndUnit(
             holding,
