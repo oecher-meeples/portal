@@ -180,13 +180,7 @@ export function AdminBestandView({
           {canManageGames && (
             <>
               <AdminBestandCsvExportDialog
-                filteredRows={filtered.map((game) => ({
-                  title: game.title,
-                  eans: game.eans,
-                  status: game.status,
-                  zustand: game.zustand,
-                  locationChain: game.locationChain,
-                }))}
+                filteredCopyIds={filtered.map((game) => game.id)}
               />
               <GameCopyQrExportButton
                 label="QR-Codes (gefiltert)"

@@ -6,7 +6,6 @@ import { ActionDialog } from "@/components/ui/action-dialog";
 import { downloadCsv } from "@/lib/utils/csv";
 import {
   exportBestandCsv,
-  type BestandCsvRow,
   type BestandCsvScope,
 } from "@/lib/ludothek/bestand-csv";
 
@@ -20,16 +19,16 @@ const SCOPE_OPTIONS: { value: BestandCsvScope; label: string }[] = [
 ];
 
 export function AdminBestandCsvExportDialog({
-  filteredRows,
+  filteredCopyIds,
 }: {
-  filteredRows: BestandCsvRow[];
+  filteredCopyIds: string[];
 }) {
   const [scope, setScope] = useState<BestandCsvScope>("filtered");
 
   async function handleExport() {
     const result = await exportBestandCsv(
       scope,
-      scope === "filtered" ? filteredRows : undefined,
+      scope === "filtered" ? filteredCopyIds : undefined,
     );
     if ("error" in result) return result;
 
@@ -41,7 +40,7 @@ export function AdminBestandCsvExportDialog({
     <ActionDialog
       trigger={<Button variant="outline">CSV-Export</Button>}
       title="Bestand als CSV exportieren"
-      description="Titel, EAN, Status, Zustand und Standort-Kette pro physischem Exemplar."
+      description="Inventarnummer, Spielename, letzte Prüfung samt Bemerkung, aktueller Ort, Ausleihe, Wert und letzte Einlagerung pro physischem Exemplar."
       submitLabel="Export starten"
       pendingLabel="Erzeuge CSV …"
       action={handleExport}

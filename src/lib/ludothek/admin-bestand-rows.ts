@@ -31,7 +31,7 @@ import {
   toGameCopyAcquisition,
   type GameCopyAcquisition,
 } from "@/lib/ludothek/game-copy-acquisition-read";
-import { holderName } from "@/lib/ludothek/holder-name";
+import { holderName, holderNameWithNickname } from "@/lib/ludothek/holder-name";
 import {
   meepleEmail,
   toContactDialogMeeple,
@@ -118,13 +118,21 @@ export type AdminBoardGameRow = GameCopyAcquisition & {
 export async function buildAdminBoardGameRows({
   showDeinventarised = false,
   filter = null,
+  copyIds,
+  nameWithNickname = false,
 }: {
   showDeinventarised?: boolean;
   filter?: AdminBestandFilter;
+  /** Nur diese Exemplare — für den Export der gefilterten Ansicht (#899). */
+  copyIds?: string[];
+  /** Halter als „Vorname Nachname (Nickname)“ statt nur mit echtem Namen bzw.
+   * Meeple-Nickname des Verwahrers — nur für den CSV-Export (#899). */
+  nameWithNickname?: boolean;
 } = {}): Promise<AdminBoardGameRow[]> {
+  const where = gameCopyAdminWhere({ showDeinventarised, filter });
   const [copies, units] = await Promise.all([
     prisma.gameCopy.findMany({
-      where: gameCopyAdminWhere({ showDeinventarised, filter }),
+      where: copyIds ? { AND: [where, { id: { in: copyIds } }] } : where,
       orderBy: { boardGame: { title: "asc" } },
       include: {
         version: VERSION_DISPLAY_SELECT,
@@ -174,10 +182,13 @@ export async function buildAdminBoardGameRows({
         holding,
         responsibleName: holding.vereinsmitglied
           ? // Bestandsseite und Export sind `games:manage` (#854).
-            holderName(holding.vereinsmitglied, true)
+            nameWithNickname
+            ? holderNameWithNickname(holding.vereinsmitglied)
+            : holderName(holding.vereinsmitglied, true)
           : "Vereinsmitglied",
         unitChain: "",
         contactMeepleId: holding.vereinsmitglied?.meeple?.id ?? null,
+        keeperMeepleId: null,
       };
     }
     if (!holding?.unitId) {
@@ -187,6 +198,7 @@ export async function buildAdminBoardGameRows({
         responsibleName: null,
         unitChain: "",
         contactMeepleId: null,
+        keeperMeepleId: null,
       };
     }
     const { unitChain, keeperMeepleId } = walkUnitChain(
@@ -201,6 +213,7 @@ export async function buildAdminBoardGameRows({
         : null,
       unitChain,
       contactMeepleId: keeperMeepleId,
+      keeperMeepleId,
     };
   });
 
@@ -223,7 +236,15 @@ export async function buildAdminBoardGameRows({
           shareAddress: true,
           profilePictureUrl: true,
           profilePictureVisibility: true,
-          member: { select: { email: true, slug: true } },
+          displayName: true,
+          member: {
+            select: {
+              email: true,
+              slug: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
         },
       })
     : [];
@@ -237,8 +258,30 @@ export async function buildAdminBoardGameRows({
     ]),
   );
 
+  // Nur Export (#899): auch der Verwahrer einer Einheit mit Mitgliedsnamen.
+  const keeperNameWithNicknameById = new Map(
+    nameWithNickname
+      ? contactMeeples.flatMap((m) =>
+          m.member
+            ? [
+                [
+                  m.id,
+                  holderNameWithNickname({
+                    ...m.member,
+                    meeple: { displayName: m.displayName },
+                  }),
+                ] as const,
+              ]
+            : [],
+        )
+      : [],
+  );
+
   return resolved.map(
-    ({ copy, holding, responsibleName, unitChain, contactMeepleId }) => {
+    ({ copy, holding, unitChain, contactMeepleId, keeperMeepleId, ...r }) => {
+      const responsibleName =
+        (keeperMeepleId && keeperNameWithNicknameById.get(keeperMeepleId)) ||
+        r.responsibleName;
       const zustand = holding
         ? zustandFromHoldingAndUnit(
             holding,

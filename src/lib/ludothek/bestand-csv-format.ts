@@ -1,25 +1,33 @@
 import { escapeCsvField } from "@/lib/utils/csv";
 
-/** The only columns the Bestands-Export ever contains (#198). */
+/** The only columns the Bestands-Export ever contains (#198, Format #899). */
 export const BESTAND_CSV_COLUMNS = [
-  "Titel",
-  "EAN",
-  "Status",
-  "Zustand",
-  "Standort-Kette",
+  "Inventarnummer",
+  "Spielename",
+  "Datum letzte Prüfung",
+  "Letzte Bemerkung der Prüfung",
+  "Aktueller Ort",
+  "Ausgeliehen von",
+  "Ausgeliehen am",
+  "Wert des Exemplars",
+  "Letzte Einlagerung",
 ] as const;
 
-/** One row shaped for the CSV export — a subset of `AdminBoardGameRow`. */
+/** One row shaped for the CSV export — already formatted text, `null` = leer. */
 export type BestandCsvRow = {
+  inventoryNumber: number | null;
   title: string;
-  eans: string[];
-  status: string;
-  zustand: string;
-  locationChain: string;
+  lastCheckedAt: string | null;
+  lastCheckNote: string | null;
+  location: string;
+  loanedBy: string | null;
+  loanedAt: string | null;
+  value: string | null;
+  lastStoredAt: string | null;
 };
 
-function csvCell(value: string | number) {
-  return escapeCsvField(value, ";");
+function csvCell(value: string | number | null) {
+  return escapeCsvField(value ?? "", ";");
 }
 
 /**
@@ -29,7 +37,17 @@ function csvCell(value: string | number) {
  */
 export function buildBestandCsv(rows: BestandCsvRow[]): string {
   const lines = rows.map((row) =>
-    [row.title, row.eans.join("; "), row.status, row.zustand, row.locationChain]
+    [
+      row.inventoryNumber,
+      row.title,
+      row.lastCheckedAt,
+      row.lastCheckNote,
+      row.location,
+      row.loanedBy,
+      row.loanedAt,
+      row.value,
+      row.lastStoredAt,
+    ]
       .map(csvCell)
       .join(";"),
   );
