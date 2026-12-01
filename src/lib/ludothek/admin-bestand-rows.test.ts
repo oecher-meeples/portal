@@ -72,18 +72,30 @@ beforeEach(() => {
 });
 
 describe("buildAdminBoardGameRows: Namen (#854, #899)", () => {
-  it("shows a unit keeper with the real member name, not the Meeple nickname", async () => {
+  it("shows a unit keeper with the real member name plus nickname", async () => {
+    prismaMock.gameCopy.findMany.mockResolvedValue([
+      copy({ unitId: "unit-1", unit: { code: "R2" } }),
+    ] as never);
+
+    const [row] = await buildAdminBoardGameRows({ nameWithNickname: true });
+
+    expect(row?.responsibleName).toBe("Anna Muster (Würfelkönigin)");
+    expect(row?.locationChain).toBe(
+      "bei Anna Muster (Würfelkönigin) → Regal 2",
+    );
+  });
+
+  it("keeps the Meeple nickname for a unit keeper by default (Ansicht)", async () => {
     prismaMock.gameCopy.findMany.mockResolvedValue([
       copy({ unitId: "unit-1", unit: { code: "R2" } }),
     ] as never);
 
     const [row] = await buildAdminBoardGameRows();
 
-    expect(row?.responsibleName).toBe("Anna Muster");
-    expect(row?.locationChain).toBe("bei Anna Muster → Regal 2");
+    expect(row?.locationChain).toBe("bei Würfelkönigin → Regal 2");
   });
 
-  it("shows a directly holding member with the real name", async () => {
+  it("shows a directly holding member with the real name plus nickname", async () => {
     prismaMock.gameCopy.findMany.mockResolvedValue([
       copy({
         vereinsmitgliedId: "m-1",
@@ -97,9 +109,9 @@ describe("buildAdminBoardGameRows: Namen (#854, #899)", () => {
       }),
     ] as never);
 
-    const [row] = await buildAdminBoardGameRows();
+    const [row] = await buildAdminBoardGameRows({ nameWithNickname: true });
 
-    expect(row?.locationChain).toBe("bei Ben Beispiel");
+    expect(row?.locationChain).toBe("bei Ben Beispiel (Benni)");
   });
 
   it("restricts the query to the given copy ids", async () => {

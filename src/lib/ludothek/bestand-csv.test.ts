@@ -71,6 +71,7 @@ describe("exportBestandCsv scope: filtered", () => {
     expect(buildAdminBoardGameRowsMock).toHaveBeenCalledWith({
       showDeinventarised: true,
       copyIds: ["copy-1", "copy-2"],
+      nameWithNickname: true,
     });
     expect(result).toMatchObject({ filename: "bestand-gefiltert.csv" });
   });
@@ -147,6 +148,7 @@ describe("exportBestandCsv scope: all", () => {
 
     expect(buildAdminBoardGameRowsMock).toHaveBeenCalledWith({
       showDeinventarised: false,
+      nameWithNickname: true,
     });
     expect(result).toMatchObject({ filename: "bestand-vollstaendig.csv" });
   });
@@ -160,6 +162,7 @@ describe("exportBestandCsv scope: all-with-deinventarised", () => {
 
     expect(buildAdminBoardGameRowsMock).toHaveBeenCalledWith({
       showDeinventarised: true,
+      nameWithNickname: true,
     });
     expect(result).toMatchObject({
       filename: "bestand-mit-deinventarisierten.csv",

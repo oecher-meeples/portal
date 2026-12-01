@@ -103,6 +103,7 @@ export async function exportBestandCsv(
     const rows = await buildAdminBoardGameRows({
       showDeinventarised: true,
       copyIds: filteredCopyIds ?? [],
+      nameWithNickname: true,
     });
     return {
       success: true as const,
@@ -112,7 +113,10 @@ export async function exportBestandCsv(
   }
 
   const showDeinventarised = scope === "all-with-deinventarised";
-  const rows = await buildAdminBoardGameRows({ showDeinventarised });
+  const rows = await buildAdminBoardGameRows({
+    showDeinventarised,
+    nameWithNickname: true,
+  });
 
   return {
     success: true as const,

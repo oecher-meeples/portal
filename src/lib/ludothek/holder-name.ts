@@ -1,4 +1,8 @@
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import {
+  memberDisplayName,
+  memberFullName,
+  nameWithNickname,
+} from "@/lib/members/member-display-name";
 import { ANONYMER_MEEPLE_NAME } from "@/lib/ludothek/anonymer-meeple-name";
 
 /**
@@ -14,6 +18,20 @@ export function holderName(
 ): string {
   if (seesRealNames) return memberDisplayName(member);
   return member.meeple?.displayName ?? ANONYMER_MEEPLE_NAME;
+}
+
+/**
+ * Ansicht des Spielewarts (`games:manage`): „Vorname Nachname (Nickname)“ —
+ * er sieht den echten Namen und erkennt zugleich den Meeple (#899). Fällt
+ * ohne Namensfelder wie `memberDisplayName` zurück.
+ */
+export function holderNameWithNickname(
+  member: Parameters<typeof memberDisplayName>[0],
+): string {
+  return (
+    nameWithNickname(memberFullName(member), member.meeple?.displayName) ||
+    memberDisplayName(member)
+  );
 }
 
 /** So beginnt die Notiz einer Weitergabe an extern (`handOverToExternal`). */
