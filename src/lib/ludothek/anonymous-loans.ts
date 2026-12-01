@@ -14,17 +14,31 @@ import { getMembershipState } from "@/lib/members/membership-state";
  * Buchungskorrektur.
  */
 
+async function openAnonymousWhere() {
+  const anonymous = await findAnonymerMeepleMember();
+  return anonymous
+    ? {
+        vereinsmitgliedId: anonymous.id,
+        endedAt: null,
+        note: { not: null },
+      }
+    : null;
+}
+
 /** Offene Aufenthalte beim Sammelkonto, die eine Notiz tragen. */
 export async function countOpenAnonymousLoans(): Promise<number> {
-  const anonymous = await findAnonymerMeepleMember();
-  if (!anonymous) return 0;
-  return prisma.gameHolding.count({
-    where: {
-      vereinsmitgliedId: anonymous.id,
-      endedAt: null,
-      note: { not: null },
-    },
+  const where = await openAnonymousWhere();
+  return where ? prisma.gameHolding.count({ where }) : 0;
+}
+
+export async function findOldestAnonymousLoanStart(): Promise<Date | null> {
+  const where = await openAnonymousWhere();
+  if (!where) return null;
+  const oldest = await prisma.gameHolding.aggregate({
+    where,
+    _min: { startedAt: true },
   });
+  return oldest._min.startedAt;
 }
 
 export type AssignableMember = { id: string; label: string };

@@ -1,5 +1,6 @@
 "use server";
 
+import { isOwnLoginEmail, OWN_LOCK_MESSAGE } from "@/lib/auth/own-lock";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import {
@@ -36,11 +37,18 @@ export async function getMeepleLoginRateLimitStatus(
 }
 
 export async function resetMeepleLoginRateLimit(meepleId: string) {
-  await requireActionPermission("members:manage");
+  const actor = await requireActionPermission("members:manage");
 
   const key = await loginKeyForMeeple(meepleId);
   if (!key)
     return { error: "Für dieses Mitglied ist keine E-Mail hinterlegt." };
+  // #858: niemand gibt die eigene Sperre frei.
+  if (
+    actor.meeple.id === meepleId ||
+    isOwnLoginEmail(actor.user.email, key.slice("login:email:".length))
+  ) {
+    return { error: OWN_LOCK_MESSAGE };
+  }
   await adminResetLoginBackoff(key);
   return { success: true as const };
 }

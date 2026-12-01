@@ -5,7 +5,8 @@ import { checkAndRecordCountLimit } from "@/lib/utils/rate-limit";
 import {
   IBAN_REVEAL_MAX_CALLS,
   IBAN_REVEAL_WINDOW_SECONDS,
-} from "@/lib/auth/rate-limit-alerts";
+  ibanLimitMessage,
+} from "@/lib/members/iban-limit";
 
 /** Retention agreed in docs/adr/0003. */
 export const BANK_LOG_RETENTION_MONTHS = 24;
@@ -61,8 +62,7 @@ export async function revealMeepleIban(
   );
   if (!limit.allowed) {
     return {
-      error:
-        "Zu viele IBAN-Abrufe in kurzer Zeit. Bitte versuche es später erneut.",
+      error: ibanLimitMessage(limit.retryAfterSeconds),
     };
   }
 
@@ -102,8 +102,7 @@ export async function revealPendingIbanChange(
   );
   if (!limit.allowed) {
     return {
-      error:
-        "Zu viele IBAN-Abrufe in kurzer Zeit. Bitte versuche es später erneut.",
+      error: ibanLimitMessage(limit.retryAfterSeconds),
     };
   }
 

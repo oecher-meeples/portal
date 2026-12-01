@@ -33,6 +33,15 @@ export async function countUnconfirmedHoldings(): Promise<number> {
   return prisma.gameHolding.count({ where: UNCONFIRMED_WHERE });
 }
 
+/** Beginn der ältesten offenen Übergabe — für die Dringlichkeit (#858). */
+export async function findOldestUnconfirmedStart(): Promise<Date | null> {
+  const oldest = await prisma.gameHolding.aggregate({
+    where: UNCONFIRMED_WHERE,
+    _min: { startedAt: true },
+  });
+  return oldest._min.startedAt;
+}
+
 /**
  * Offene, unbestätigte Übergaben für die Spielewart-Antrags-Queue auf
  * `/admin/bestand/unbestaetigt` (#290, seit #852 beide Arten). Die Seite ist
