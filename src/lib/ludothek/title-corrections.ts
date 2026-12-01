@@ -11,17 +11,21 @@ export type TitleCorrectionRow = {
 };
 
 /** Vereinsexemplar = nicht archiviert, ohne weiteren Statusfilter (#893). */
-const UNVERSIONED_COPY_WHERE = { versionId: null, archivedAt: null };
+const CLUB_COPY_WHERE = { archivedAt: null };
+const UNVERSIONED_COPY_WHERE = { ...CLUB_COPY_WHERE, versionId: null };
 
 /**
- * Unvollständig gepflegte Titel für die Seite „Korrekturen“ (#893): ohne EAN,
- * ohne Bild oder mit mindestens einem Vereinsexemplar ohne Version.
+ * Unvollständig gepflegte Titel für die Seite „Korrekturen“ (#893): nur Titel
+ * im Vereinsbestand (mindestens ein Vereinsexemplar) — rein private Titel
+ * bleiben außen vor. Davon die ohne EAN, ohne Bild oder mit mindestens einem
+ * Vereinsexemplar ohne Version.
  */
 export async function listTitlesNeedingCorrection(): Promise<
   TitleCorrectionRow[]
 > {
   const titles = await prisma.boardGame.findMany({
     where: {
+      copies: { some: CLUB_COPY_WHERE },
       OR: [
         { eans: { none: {} } },
         { imageUrl: null },

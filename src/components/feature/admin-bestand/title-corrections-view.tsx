@@ -56,7 +56,7 @@ export function TitleCorrectionsView({ rows }: { rows: TitleCorrectionRow[] }) {
       <PageHeading
         eyebrow="Bestandsverwaltung"
         title="Korrekturen"
-        description="Titel ohne EAN, ohne Bild oder mit Vereinsexemplaren ohne Version. Dubletten lassen sich hier direkt zusammenführen."
+        description="Titel im Vereinsbestand ohne EAN, ohne Bild oder mit Exemplaren ohne Version. Dubletten lassen sich hier direkt zusammenführen."
       />
 
       {rows.length === 0 ? (

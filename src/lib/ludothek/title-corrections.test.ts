@@ -19,13 +19,14 @@ function row(
 }
 
 describe("listTitlesNeedingCorrection (#893)", () => {
-  it("queries each criterion on its own — no BGG-ID criterion, archived copies excluded", async () => {
+  it("only lists club titles and queries each criterion on its own — no BGG-ID criterion, archived copies excluded", async () => {
     prismaMock.boardGame.findMany.mockResolvedValue([]);
 
     await listTitlesNeedingCorrection();
 
     const where = prismaMock.boardGame.findMany.mock.calls[0]![0]!.where;
     expect(where).toEqual({
+      copies: { some: { archivedAt: null } },
       OR: [
         { eans: { none: {} } },
         { imageUrl: null },
