@@ -7,7 +7,8 @@ import { cn } from "@/lib/utils/cn";
  * Einheitliche Card des Portals (Portalstil: `rounded-lg`, `border`, `p-5`).
  * `size="sm"` für kompakte Fälle (`p-4`), `size="flush"` für Hüllen ohne
  * Innenabstand, deren Kinder ihr eigenes Padding mitbringen (z. B.
- * `divide-y`-Listen, Tabellen), `variant="destructive"` für
+ * `divide-y`-Listen, Tabellen), `variant="warning"` für Hinweise mit
+ * Handlungsbedarf (gelb, #857), `variant="destructive"` für
  * Warn-/Gefahren-Cards (roter Rand, deckender Hintergrund).
  *
  * Abstände zwischen den Kindern regelt `gap-3`; wer eine andere Lücke
@@ -28,6 +29,7 @@ const cardVariants = cva(
       },
       variant: {
         default: "",
+        warning: "border-amber-500/50 bg-amber-500/10",
         destructive: "border-destructive/50",
       },
       /** Zentrierte Kachel (Icon + Label), z. B. Schnellzugriff. */
