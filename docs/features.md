@@ -109,7 +109,8 @@
 - Erst scannen, dann werden **nur die möglichen Vorgänge** angeboten:
   - Spiel in einer Einheit → Ausleihen / Umlagern / Prüfen
   - eigenes ausgeliehenes Spiel → Weitergeben / Einlagern
-  - Spiel bei anderer Person → "Ich habe es erhalten" / "Ich nehme es zur Rückgabe an"
+  - Spiel bei anderer Person → "Erhalten" (als Ausleihe oder zur Weitergabe)
+  - eigener unbestätigter Aufenthalt → "Bestätigen"
   - Einheiten-QR → Inhalt anzeigen, Spiel einlagern, Einheit umlagern
   - unbekannter Code → "nicht im Bestand", bei `games:manage` mit Anlage-Link (EAN vorbefüllt)
   - mehrere EAN-Treffer → Auswahlliste (die EAN kennzeichnet das Produkt, nicht das Spiel)
