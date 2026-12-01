@@ -196,7 +196,7 @@ export async function scanGetGameContext(
   };
 }
 
-/** Target list for the "Weitergeben"/"An Person zurückgeben"-Picker — Meeples
+/** Target list for the "Weitergeben"-Picker — Meeples
  * mit Portal-Konto. Das Sammelkonto "Anonymer Meeple" ist bewusst ausgeschlossen:
  * dorthin führt ausschließlich `scanHandOverToExternal()` (#333b), nicht diese
  * generische Auswahl. */

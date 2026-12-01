@@ -8,6 +8,11 @@ import {
   toCopyChoices,
   type CopyChoice,
 } from "@/lib/ludothek/scanner-modes";
+import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
+import {
+  RECEIVE_MODE_DESCRIPTIONS,
+  type HandoverMode,
+} from "@/lib/ludothek/handover-mode";
 import {
   ScanSeriesLog,
   UnitBulkDialog,
@@ -31,14 +36,32 @@ export function ReceiveSeries({ ref }: { ref: Ref<ScanModeHandle> }) {
   const [unitPrompt, setUnitPrompt] = useState<
     (UnitBulkPrompt & { games: CopyChoice[] }) | null
   >(null);
+  // #852: einmal vor dem ersten Scan gewählt, ohne Vorauswahl; eine Änderung
+  // gilt ab dem nächsten Scan.
+  const [mode, setMode] = useState<HandoverMode | null>(null);
   const series = useScanSeries({
     mode: "receive",
-    book: async (game) =>
-      resultBooking(game, await scanReceiveGame(game.id), ({ outcome }) => ({
-        label: RECEIVE_OUTCOME_LABELS[outcome],
-        tone: outcome === "already-mine" ? "info" : "success",
-        counts: outcome === "already-mine" ? 0 : 1,
-      })),
+    book: async (game) => {
+      if (!mode) {
+        return {
+          tone: "info",
+          text: "Erst „Zum Ausleihen“ oder „Zur Weitergabe“ wählen.",
+        };
+      }
+      return resultBooking(
+        game,
+        await scanReceiveGame(game.id, mode),
+        ({ outcome }) => {
+          const unchanged =
+            outcome === "already-mine" || outcome === "from-unit";
+          return {
+            label: RECEIVE_OUTCOME_LABELS[outcome],
+            tone: unchanged ? "info" : "success",
+            counts: unchanged ? 0 : 1,
+          };
+        },
+      );
+    },
     onOtherScan: (resolved) => {
       if (resolved.kind === "unit") {
         if (resolved.contents.length === 0) {
@@ -73,6 +96,11 @@ export function ReceiveSeries({ ref }: { ref: Ref<ScanModeHandle> }) {
         Scanne nacheinander alle Spiele, die du bekommst. Jedes wird sofort
         bestätigt auf dich gebucht.
       </p>
+      <HandoverModeChoice
+        value={mode}
+        onChange={setMode}
+        descriptions={RECEIVE_MODE_DESCRIPTIONS}
+      />
       <UnitBulkDialog
         unit={unitPrompt}
         verb="erhalten"

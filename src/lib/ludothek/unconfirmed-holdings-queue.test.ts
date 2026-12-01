@@ -7,7 +7,7 @@ const { countUnconfirmedHoldings, getUnconfirmedHoldingsQueue } =
   await import("./unconfirmed-holdings-queue");
 
 describe("countUnconfirmedHoldings (#290)", () => {
-  it("counts only open, unconfirmed HANDOVER holdings to a Member", async () => {
+  it("counts open, unconfirmed holdings of both kinds to a Member", async () => {
     prismaMock.gameHolding.count.mockResolvedValue(3);
 
     expect(await countUnconfirmedHoldings()).toBe(3);
@@ -15,7 +15,7 @@ describe("countUnconfirmedHoldings (#290)", () => {
       where: {
         endedAt: null,
         confirmedAt: null,
-        origin: "HANDOVER",
+        origin: { in: ["LOAN", "HANDOVER", "RETURN"] },
         vereinsmitgliedId: { not: null },
       },
     });
@@ -55,7 +55,7 @@ describe("getUnconfirmedHoldingsQueue (#290)", () => {
         where: {
           endedAt: null,
           confirmedAt: null,
-          origin: "HANDOVER",
+          origin: { in: ["LOAN", "HANDOVER", "RETURN"] },
           vereinsmitgliedId: { not: null },
         },
       }),

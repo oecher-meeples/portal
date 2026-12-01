@@ -8,6 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ActionButton } from "@/components/ui/action-button";
+import { StopRowNavigation } from "@/components/ui/stop-row-navigation";
+import { scanConfirmHolding } from "@/lib/ludothek/holding-actions";
 import { GameZustandPill } from "@/components/entities/game-zustand-pill";
 import { LocationChainCell } from "@/components/entities/location-chain-cell";
 import { AddGameCopyDialog } from "@/components/widgets/board-game/add-game-copy-dialog";
@@ -53,6 +56,11 @@ export type GameCopyRow = {
   /** Whether the current session holds this copy — gates "Weitergeben" in
    * its actions menu (#128). */
   isMine: boolean;
+  /** Siehe `CopyActionSubject.isPassOnly` (#852). */
+  isPassOnly?: boolean;
+  /** Mein noch unbestätigter Aufenthalt — dann steht „Bestätigen" unter
+   * „Standort/Kontakt" (#852). */
+  ownUnconfirmedHoldingId?: string | null;
   /** This copy's own aufenthalts-/kontroll-history — merged into the accordion below its row (#121/#122, #599). */
   history: CopyHistory;
   /** True for a Meeple's privately imported title (#255-Folge) — no echtes
@@ -76,6 +84,8 @@ function actionsMenuCopy(copy: GameCopyRow) {
     versionId: copy.versionId,
     ...copy.acquisition,
     isMine: copy.isMine,
+    isUnconfirmed: copy.isUnconfirmed,
+    isPassOnly: copy.isPassOnly,
   };
 }
 
@@ -94,6 +104,32 @@ function AcquiredOnText({ acquisition }: { acquisition: GameCopyAcquisition }) {
     <>
       {acquisition.acquiredOn ? formatAcquiredOn(acquisition.acquiredOn) : "—"}
     </>
+  );
+}
+
+/** Standort samt „Bestätigen" für meinen unbestätigten Aufenthalt (#852). */
+function CopyLocation({ copy }: { copy: GameCopyRow }) {
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <LocationChainCell
+        responsibleName={copy.responsibleName}
+        responsibleContactMeeple={copy.responsibleContactMeeple}
+        unitChain={copy.unitChain}
+        isUnconfirmed={copy.isUnconfirmed}
+      />
+      {copy.ownUnconfirmedHoldingId && (
+        <StopRowNavigation>
+          <ActionButton
+            refresh
+            size="sm"
+            variant="outline"
+            action={scanConfirmHolding.bind(null, copy.ownUnconfirmedHoldingId)}
+          >
+            Bestätigen
+          </ActionButton>
+        </StopRowNavigation>
+      )}
+    </div>
   );
 }
 
@@ -205,12 +241,7 @@ export function GameCopiesSection({
                   <GameZustandPill zustand={copy.zustand} />
                 </TableCell>
                 <TableCell>
-                  <LocationChainCell
-                    responsibleName={copy.responsibleName}
-                    responsibleContactMeeple={copy.responsibleContactMeeple}
-                    unitChain={copy.unitChain}
-                    isUnconfirmed={copy.isUnconfirmed}
-                  />
+                  <CopyLocation copy={copy} />
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
                   <PublisherLines publisher={copy.publisher} />
@@ -271,12 +302,7 @@ export function GameCopiesSection({
                 <GameZustandPill zustand={copy.zustand} className="w-fit" />
               </CopyDetail>
               <CopyDetail label="Standort/Kontakt">
-                <LocationChainCell
-                  responsibleName={copy.responsibleName}
-                  responsibleContactMeeple={copy.responsibleContactMeeple}
-                  unitChain={copy.unitChain}
-                  isUnconfirmed={copy.isUnconfirmed}
-                />
+                <CopyLocation copy={copy} />
               </CopyDetail>
               <CopyDetail label="Verlag">
                 <PublisherLines publisher={copy.publisher} />

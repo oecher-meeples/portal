@@ -104,16 +104,17 @@ describe("summariseMemberHoldings", () => {
 
     const summary = summariseMemberHoldings(MEEPLE, MEMBER, holdings, []);
 
-    expect(summary.unconfirmedHandovers.map((h) => h.id)).toEqual(["handover"]);
-    expect(summary.unconfirmedReturns.map((h) => h.id)).toEqual(["return"]);
+    expect(summary.unconfirmedHoldings.map((h) => h.id)).toEqual([
+      "handover",
+      "return",
+    ]);
   });
 
   it("returns an empty summary for a meeple with nothing, without throwing", () => {
     expect(summariseMemberHoldings(MEEPLE, MEMBER, [], [])).toEqual({
       ownLoans: [],
       ownUnitContents: [],
-      unconfirmedHandovers: [],
-      unconfirmedReturns: [],
+      unconfirmedHoldings: [],
     });
   });
 });

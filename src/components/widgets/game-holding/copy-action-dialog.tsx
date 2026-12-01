@@ -5,9 +5,9 @@ import type { RuleBookLanguage } from "@prisma/client";
 import { DeinventoriseBoardGameDialog } from "@/components/widgets/board-game/deinventorise-board-game-dialog";
 import { EditBoardGameExemplarDialog } from "@/components/widgets/board-game/edit-board-game-exemplar-dialog";
 import {
-  AcceptReturnDialog,
   BorrowGameDialog,
   GiveToMeepleDialog,
+  ReceiveGameDialog,
   RelocateGameDialog,
 } from "@/components/widgets/game-holding/holding-mini-dialogs";
 import {
@@ -34,6 +34,9 @@ export type GameActionsCopy = {
    * "Weitergeben" for the non-ambiguous case (#128). Omitted callers keep
    * showing it unconditionally, matching the previous behaviour. */
   isMine?: boolean;
+  /** Siehe `CopyActionSubject` (#852). */
+  isUnconfirmed?: boolean;
+  isPassOnly?: boolean;
 };
 
 /** Aktionen mit eigenem Dialog — „Prüfung anfordern" läuft ohne Dialog. */
@@ -52,7 +55,7 @@ const AUFENTHALT_DIALOGS: Partial<
 > = {
   borrow: BorrowGameDialog,
   give: GiveToMeepleDialog,
-  return: AcceptReturnDialog,
+  receive: ReceiveGameDialog,
   relocate: RelocateGameDialog,
 };
 

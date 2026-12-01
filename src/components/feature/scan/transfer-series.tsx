@@ -3,7 +3,11 @@
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { IdCombobox } from "@/components/ui/id-combobox";
-import { PillToggle } from "@/components/ui/pill-toggle";
+import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
+import {
+  GIVE_MODE_DESCRIPTIONS,
+  type HandoverMode,
+} from "@/lib/ludothek/handover-mode";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/field";
@@ -44,13 +48,7 @@ type MeepleTarget = {
 /** #540: Weitergabe an das Sammelkonto „Anonymer Meeple" mit Namen. */
 type ExternalTarget = { kind: "external"; externalName: string };
 type Target = UnitTarget | MeepleTarget | ExternalTarget;
-type Intent = "handover" | "return";
 type UnitOption = { id: string; code: string; label: string };
-
-const INTENT_OPTIONS = [
-  { value: "handover" as const, label: "Weitergeben" },
-  { value: "return" as const, label: "Zurückgeben" },
-];
 
 function toUnitTarget(unit: UnitOption): UnitTarget {
   return { kind: "unit", unitId: unit.id, code: unit.code, label: unit.label };
@@ -71,13 +69,16 @@ function sameTarget(a: Target, b: Target) {
   );
 }
 
-function toScannerTarget(target: Target, intent: Intent): ScannerTarget {
+function toScannerTarget(
+  target: Target,
+  mode: HandoverMode | null,
+): ScannerTarget {
   if (target.kind === "unit") return { kind: "unit", unitId: target.unitId };
   if (target.kind === "external") return target;
   return {
     kind: "meeple",
     meepleId: target.meepleId,
-    intent,
+    intent: mode === "pass" ? "return" : "handover",
     viaTargetQrScan: target.viaTargetQrScan,
   };
 }
@@ -101,7 +102,8 @@ export function TransferSeries({
   initialUnitId?: string | null;
 }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const [intent, setIntent] = useState<Intent>("handover");
+  // #852: bei einer Person als Ziel Pflicht, ohne Vorauswahl.
+  const [handoverMode, setHandoverMode] = useState<HandoverMode | null>(null);
   const [pendingTarget, setPendingTarget] = useState<Target | null>(null);
   /** Inhalt einer gescannten Einheit, solange die Rückfrage offen ist —
    * „Alle Spiele übergeben" bucht genau diese an das aktuelle Ziel. */
@@ -114,12 +116,15 @@ export function TransferSeries({
 
   const series = useScanSeries({
     mode: "transfer",
-    target: target ? toScannerTarget(target, intent) : null,
+    target: target ? toScannerTarget(target, handoverMode) : null,
     book: async (game) => {
       if (!target) return info("Erst Ziel scannen oder wählen.");
+      if (target.kind === "meeple" && !handoverMode) {
+        return info("Erst „Zum Ausleihen“ oder „Zur Weitergabe“ wählen.");
+      }
       const result = await scanTransferGame(
         game.id,
-        toScannerTarget(target, intent),
+        toScannerTarget(target, handoverMode),
       );
       return resultBooking(game, result, ({ outcome, confirmed }) => {
         const verb = TRANSFER_OUTCOME_LABELS[outcome];
@@ -322,10 +327,10 @@ export function TransferSeries({
       </div>
 
       {target?.kind === "meeple" && (
-        <PillToggle
-          options={INTENT_OPTIONS}
-          value={intent}
-          onChange={setIntent}
+        <HandoverModeChoice
+          value={handoverMode}
+          onChange={setHandoverMode}
+          descriptions={GIVE_MODE_DESCRIPTIONS}
         />
       )}
 

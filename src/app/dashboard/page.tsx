@@ -98,11 +98,7 @@ export default async function DashboardPage() {
       internalNews={internalNews}
       ownLoansCount={summary.ownLoans.length}
       ownUnitContentsCount={summary.ownUnitContents.length}
-      unconfirmedHandovers={summary.unconfirmedHandovers.map((h) => ({
-        id: h.id,
-        gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
-      }))}
-      unconfirmedReturns={summary.unconfirmedReturns.map((h) => ({
+      unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => ({
         id: h.id,
         gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
       }))}

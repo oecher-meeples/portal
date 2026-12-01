@@ -48,7 +48,12 @@ describe("closeAndOpen loan counters (#602)", () => {
       openHolding({ unitId: UNIT_ID }) as never,
     );
     prismaMock.gameHolding.create.mockResolvedValue(
-      openHolding({ vereinsmitgliedId: MEMBER_A, origin: "LOAN" }) as never,
+      openHolding({
+        id: "holding-2",
+        vereinsmitgliedId: MEMBER_A,
+        origin: "LOAN",
+        confirmedAt: new Date(),
+      }) as never,
     );
     await borrowGame({
       gameCopyId: GAME_ID,
@@ -64,7 +69,11 @@ describe("closeAndOpen loan counters (#602)", () => {
 
     prismaMock.boardGame.update.mockClear();
     prismaMock.gameHolding.findFirst.mockResolvedValue(
-      openHolding({ vereinsmitgliedId: MEMBER_A, origin: "LOAN" }) as never,
+      openHolding({
+        vereinsmitgliedId: MEMBER_A,
+        origin: "LOAN",
+        loanCountedAt: new Date(),
+      }) as never,
     );
     prismaMock.gameHolding.create.mockResolvedValue(
       openHolding({ unitId: UNIT_ID, origin: "RETURN" }) as never,

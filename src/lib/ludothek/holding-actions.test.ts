@@ -84,8 +84,6 @@ vi.mock("@/lib/ludothek/holdings", async () => {
 
 const {
   confirmHoldingForGamesManager,
-  scanAcceptHandover,
-  scanAcceptReturn,
   scanBorrowGame,
   scanConfirmHolding,
   scanEinlagernUnit,
@@ -187,14 +185,7 @@ describe("confirmHoldingForGamesManager (#290)", () => {
   });
 });
 
-describe("scanAcceptHandover / scanConfirmHolding (annehmen)", () => {
-  it("blocks a resigned meeple from accepting a handover", async () => {
-    getMembershipStateMock.mockReturnValue("ausgetreten");
-
-    await expect(scanAcceptHandover("game-1")).rejects.toThrow(RedirectError);
-    expect(handOverGameMock).not.toHaveBeenCalled();
-  });
-
+describe("scanConfirmHolding (annehmen)", () => {
   it("blocks a resigned meeple from confirming a holding", async () => {
     getMembershipStateMock.mockReturnValue("ausgetreten");
 
@@ -202,13 +193,6 @@ describe("scanAcceptHandover / scanConfirmHolding (annehmen)", () => {
       RedirectError,
     );
     expect(confirmHoldingMock).not.toHaveBeenCalled();
-  });
-
-  it("blocks a resigned meeple from accepting a return", async () => {
-    getMembershipStateMock.mockReturnValue("ausgetreten");
-
-    await expect(scanAcceptReturn("game-1")).rejects.toThrow(RedirectError);
-    expect(returnGameMock).not.toHaveBeenCalled();
   });
 
   it("scanConfirmHolding confirms using the acting Meeple's own Member id", async () => {
@@ -223,7 +207,10 @@ describe("scanAcceptHandover / scanConfirmHolding (annehmen)", () => {
 
 describe("Vier-Augen-Prinzip: ein ausgetretenes Mitglied bucht nichts (#537)", () => {
   it.each([
-    ["scanGiveToMeeple", () => scanGiveToMeeple("game-1", "meeple-other")],
+    [
+      "scanGiveToMeeple",
+      () => scanGiveToMeeple("game-1", "meeple-other", "loan"),
+    ],
     ["scanReturnToUnit", () => scanReturnToUnit("game-1", "unit-1")],
     ["scanRelocateGame", () => scanRelocateGame("game-1", "unit-2")],
     ["scanEinlagernUnit", () => scanEinlagernUnit("unit-1", {})],
@@ -255,7 +242,7 @@ describe("Vier-Augen-Prinzip: ein ausgetretenes Mitglied bucht nichts (#537)", (
         ),
     );
 
-    const result = await scanGiveToMeeple("game-1", "meeple-other");
+    const result = await scanGiveToMeeple("game-1", "meeple-other", "loan");
 
     expect(result).toEqual({
       error:
@@ -274,7 +261,7 @@ describe("giving actions of an active meeple", () => {
         ),
     );
 
-    const result = await scanGiveToMeeple("game-1", "meeple-other");
+    const result = await scanGiveToMeeple("game-1", "meeple-other", "loan");
 
     expect(result).toEqual({ success: true, value: { id: "holding-new" } });
     expect(handOverGameMock).toHaveBeenCalledWith({

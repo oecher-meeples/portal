@@ -12,11 +12,9 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
 
-const scanBorrowGameMock = vi.fn().mockResolvedValue({ success: true });
-const scanAcceptReturnMock = vi.fn().mockResolvedValue({ success: true });
+const scanReceiveGameMock = vi.fn().mockResolvedValue({ success: true });
 const scanGiveToMeepleMock = vi.fn().mockResolvedValue({ success: true });
 const scanRelocateGameMock = vi.fn().mockResolvedValue({ success: true });
-const scanReturnToMeepleMock = vi.fn().mockResolvedValue({ success: true });
 const scanListMeeplesMock = vi.fn().mockResolvedValue([
   { id: "meeple-1", displayName: "Lea Demo" },
   { id: "meeple-2", displayName: "Max Demo" },
@@ -27,13 +25,14 @@ const scanListUnitsMock = vi.fn().mockResolvedValue([
 ]);
 
 vi.mock("@/lib/ludothek/holding-actions", () => ({
-  scanBorrowGame: (...args: unknown[]) => scanBorrowGameMock(...args),
-  scanAcceptReturn: (...args: unknown[]) => scanAcceptReturnMock(...args),
   scanGiveToMeeple: (...args: unknown[]) => scanGiveToMeepleMock(...args),
   scanRelocateGame: (...args: unknown[]) => scanRelocateGameMock(...args),
-  scanReturnToMeeple: (...args: unknown[]) => scanReturnToMeepleMock(...args),
   scanListMeeples: () => scanListMeeplesMock(),
   scanListUnits: () => scanListUnitsMock(),
+}));
+
+vi.mock("@/lib/ludothek/scanner-actions", () => ({
+  scanReceiveGame: (...args: unknown[]) => scanReceiveGameMock(...args),
 }));
 
 // Combobox als natives Select: hält die Auswahl-Tests schlicht, das echte
@@ -69,7 +68,7 @@ vi.mock("@/components/ui/scan-search-dialog", () => ({
 
 const {
   BorrowGameDialog,
-  AcceptReturnDialog,
+  ReceiveGameDialog,
   GiveToMeepleDialog,
   RelocateGameDialog,
 } = await import("./holding-mini-dialogs");
@@ -80,119 +79,48 @@ afterEach(() => {
 });
 
 describe("BorrowGameDialog", () => {
-  it("calls scanBorrowGame on submit", async () => {
+  it("books the loan on submit", async () => {
     render(<BorrowGameDialog gameCopyId="copy-1" />);
 
     fireEvent.click(screen.getByRole("button", { name: "Ausleihen" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Ausleihen" }));
 
-    expect(scanBorrowGameMock).toHaveBeenCalledWith("copy-1");
+    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", "loan");
   });
 });
 
-describe("AcceptReturnDialog", () => {
-  it("calls scanAcceptReturn on submit for the default 'an mich' mode", async () => {
-    render(<AcceptReturnDialog gameCopyId="copy-1" />);
+const choose = (dialog: HTMLElement, option: RegExp) =>
+  fireEvent.click(within(dialog).getByRole("radio", { name: option }));
 
-    fireEvent.click(screen.getByRole("button", { name: "Rückgabe" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Annehmen" }));
+describe("ReceiveGameDialog (#852)", () => {
+  async function open() {
+    render(<ReceiveGameDialog gameCopyId="copy-1" />);
+    fireEvent.click(screen.getByRole("button", { name: "Erhalten" }));
+    return screen.findByRole("dialog");
+  }
 
-    expect(scanAcceptReturnMock).toHaveBeenCalledWith("copy-1");
-  });
+  it("preselects nothing and cannot be submitted without a choice", async () => {
+    const dialog = await open();
 
-  it("submits the manually selected person via scanReturnToMeeple", async () => {
-    render(<AcceptReturnDialog gameCopyId="copy-1" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Rückgabe" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "An Person" }));
-    fireEvent.change(await within(dialog).findByRole("combobox"), {
-      target: { value: "meeple-2" },
-    });
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "An Person übergeben" }),
-    );
-
-    expect(scanReturnToMeepleMock).toHaveBeenCalledWith(
-      "copy-1",
-      "meeple-2",
-      false,
-    );
-  });
-
-  it("resolves a simulated scan against the meeple list and submits the match", async () => {
-    nextScannedText = "Max Demo";
-    render(<AcceptReturnDialog gameCopyId="copy-1" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Rückgabe" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "An Person" }));
-    await within(dialog).findByRole("combobox");
-    fireEvent.click(within(dialog).getByText("simulate-scan"));
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "An Person übergeben" }),
-    );
-
-    expect(scanReturnToMeepleMock).toHaveBeenCalledWith(
-      "copy-1",
-      "meeple-2",
-      false,
-    );
-  });
-
-  // #465: ein gescannter persönlicher QR-Code matcht per Id, nicht per
-  // Freitext, und markiert die Auswahl als "via QR" für Sofort-Bestätigung.
-  it("resolves a scanned personal QR code by id and marks it as via-QR", async () => {
-    nextScannedText = "OM-MEEPLE-meeple-2";
-    render(<AcceptReturnDialog gameCopyId="copy-1" />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Rückgabe" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "An Person" }));
-    await within(dialog).findByRole("combobox");
-    fireEvent.click(within(dialog).getByText("simulate-scan"));
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "An Person übergeben" }),
-    );
-
-    expect(scanReturnToMeepleMock).toHaveBeenCalledWith(
-      "copy-1",
-      "meeple-2",
-      true,
-    );
-  });
-
-  // #443: der Betrachter hält das Exemplar bereits selbst — "An mich" ist
-  // dann sinnlos und wird unterdrückt, der Dialog startet direkt im
-  // "An Person"-Flow.
-  it("hides the 'an mich'-tab and starts in person-mode when hideSelfMode is set", async () => {
-    render(<AcceptReturnDialog gameCopyId="copy-1" hideSelfMode />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Rückgabe" }));
-    const dialog = await screen.findByRole("dialog");
-
+    for (const radio of within(dialog).getAllByRole("radio")) {
+      expect(radio).not.toBeChecked();
+    }
     expect(
-      within(dialog).queryByRole("button", { name: "An mich" }),
-    ).not.toBeInTheDocument();
-    expect(
-      within(dialog).queryByRole("button", { name: "An Person" }),
-    ).not.toBeInTheDocument();
+      within(dialog).getByRole("button", { name: "Erhalten" }),
+    ).toBeDisabled();
+  });
 
-    fireEvent.change(await within(dialog).findByRole("combobox"), {
-      target: { value: "meeple-2" },
-    });
-    fireEvent.click(
-      within(dialog).getByRole("button", { name: "An Person übergeben" }),
-    );
+  it.each([
+    [/Zum Ausleihen/, "loan"],
+    [/Zur Weitergabe/, "pass"],
+  ])("books %s", async (option, mode) => {
+    const dialog = await open();
 
-    expect(scanReturnToMeepleMock).toHaveBeenCalledWith(
-      "copy-1",
-      "meeple-2",
-      false,
-    );
-    expect(scanAcceptReturnMock).not.toHaveBeenCalled();
+    choose(dialog, option);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Erhalten" }));
+
+    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", mode);
   });
 });
 
@@ -205,6 +133,7 @@ describe("GiveToMeepleDialog", () => {
     fireEvent.change(within(dialog).getByRole("combobox"), {
       target: { value: "meeple-2" },
     });
+    choose(dialog, /Zum Ausleihen/);
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Weitergeben" }),
     );
@@ -212,6 +141,7 @@ describe("GiveToMeepleDialog", () => {
     expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
       "copy-1",
       "meeple-2",
+      "loan",
       false,
     );
   });
@@ -224,6 +154,7 @@ describe("GiveToMeepleDialog", () => {
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByRole("combobox");
     fireEvent.click(within(dialog).getByText("simulate-scan"));
+    choose(dialog, /Zum Ausleihen/);
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Weitergeben" }),
     );
@@ -231,11 +162,12 @@ describe("GiveToMeepleDialog", () => {
     expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
       "copy-1",
       "meeple-2",
+      "loan",
       false,
     );
   });
 
-  // #465: siehe AcceptReturnDialog oben.
+  // #465: der persönliche QR-Code matcht per Id.
   it("resolves a scanned personal QR code by id and marks it as via-QR", async () => {
     nextScannedText = "OM-MEEPLE-meeple-2";
     render(<GiveToMeepleDialog gameCopyId="copy-1" />);
@@ -244,6 +176,7 @@ describe("GiveToMeepleDialog", () => {
     const dialog = await screen.findByRole("dialog");
     await within(dialog).findByRole("combobox");
     fireEvent.click(within(dialog).getByText("simulate-scan"));
+    choose(dialog, /Zum Ausleihen/);
     fireEvent.click(
       within(dialog).getByRole("button", { name: "Weitergeben" }),
     );
@@ -251,6 +184,7 @@ describe("GiveToMeepleDialog", () => {
     expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
       "copy-1",
       "meeple-2",
+      "loan",
       true,
     );
   });

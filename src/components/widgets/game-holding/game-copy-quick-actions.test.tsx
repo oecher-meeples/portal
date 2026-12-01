@@ -79,14 +79,14 @@ describe("GameCopyQuickActions (#548)", () => {
       screen.getByRole("button", { name: "Umlagern" }),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Rückgabe" }),
+      screen.queryByRole("button", { name: "Erhalten" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Weitergeben" }),
     ).not.toBeInTheDocument();
   });
 
-  it("offers Weitergeben and Rückgabe to the member holding the copy", () => {
+  it("offers Weitergeben, but no Erhalten, to the member holding the copy", () => {
     renderBar({
       copy: copy({ zustand: "ausgeliehen-verfuegbar", isMine: true }),
     });
@@ -95,8 +95,8 @@ describe("GameCopyQuickActions (#548)", () => {
       screen.getByRole("button", { name: "Weitergeben" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Rückgabe" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: "Erhalten" }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Ausleihen" }),
     ).not.toBeInTheDocument();

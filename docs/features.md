@@ -100,7 +100,7 @@
 - Sprachabhängigkeit (BGGs 5-stufiges Poll-Modell, als Vorschlag beim Import übernommen) und je Exemplar die Regelheft-Sprache(n) (DE/EN/Sonstige, Mehrfachauswahl, #188)
 - Intern zusätzlich: **Standort-Kette** (Spiel → Karton → Regal → Verwahrer), Verantwortliche:r, Zustand, letzte Prüfung
 - Intern: **Aufenthalts-Historie** (Vorgang, Ziel, Zeitraum, erfasst von; unbestätigte Aufenthalte mit Herkunftshinweis)
-- Aktionen: "Ausleihen", "Zurückgeben", "Weitergeben", "Ich habe dieses Spiel erhalten" — je nach aktuellem Aufenthalt
+- Aktionen: "Ausleihen", "Erhalten", "Weitergeben" — je nach aktuellem Aufenthalt. Geht ein Spiel an eine Person, wird „Zum Ausleihen“ oder „Zur Weitergabe“ gewählt (#852)
 - Liste der "Erklärbären" mit Erfahrungsstufe (Phase 6)
 - Keine Reservierung und keine Leihfrist
 
@@ -108,7 +108,7 @@
 - Kamera-Viewfinder-Overlay mit Scan-Rahmen, dazu **immer** ein manuelles Eingabefeld
 - Erst scannen, dann werden **nur die möglichen Vorgänge** angeboten:
   - Spiel in einer Einheit → Ausleihen / Umlagern / Prüfen
-  - eigenes ausgeliehenes Spiel → Zurückgeben / Weitergeben
+  - eigenes ausgeliehenes Spiel → Weitergeben / Einlagern
   - Spiel bei anderer Person → "Ich habe es erhalten" / "Ich nehme es zur Rückgabe an"
   - Einheiten-QR → Inhalt anzeigen, Spiel einlagern, Einheit umlagern
   - unbekannter Code → "nicht im Bestand", bei `games:manage` mit Anlage-Link (EAN vorbefüllt)

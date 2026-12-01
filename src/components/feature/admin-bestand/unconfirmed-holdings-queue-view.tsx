@@ -23,7 +23,7 @@ export function UnconfirmedHoldingsQueueView({
       <PageHeading
         eyebrow="Bestandsverwaltung"
         title="Unbestätigte Übergaben"
-        description="Offene Weitergaben, die die empfangende Person noch nicht bestätigt hat — als Spielewart kannst du sie direkt freigeben."
+        description="Offene Weitergaben, mit und ohne Ausleihe, die die empfangende Person noch nicht bestätigt hat — als Spielewart kannst du sie direkt freigeben."
       />
 
       {rows.length === 0 ? (

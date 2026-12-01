@@ -11,7 +11,7 @@ import type { GameZustand } from "@/lib/ludothek/holdings-lookup";
 export type CopyActionKey =
   | "borrow"
   | "give"
-  | "return"
+  | "receive"
   | "relocate"
   | "completeness-check"
   | "condition"
@@ -20,7 +20,7 @@ export type CopyActionKey =
 export const COPY_ACTION_LABELS: Record<CopyActionKey, string> = {
   borrow: "Ausleihen",
   give: "Weitergeben",
-  return: "Rückgabe",
+  receive: "Erhalten",
   relocate: "Umlagern",
   "completeness-check": "Prüfung anfordern",
   condition: "Exemplar bearbeiten",
@@ -31,7 +31,7 @@ export const COPY_ACTION_LABELS: Record<CopyActionKey, string> = {
 export const AUFENTHALT_ACTIONS = [
   "borrow",
   "give",
-  "return",
+  "receive",
   "relocate",
 ] as const satisfies readonly CopyActionKey[];
 
@@ -47,6 +47,10 @@ export type CopyActionSubject = {
   /** Ob die aktuelle Session das Exemplar gerade hält (#128). Fehlt der
    * Wert, gilt das bisherige Verhalten: nicht einschränken. */
   isMine?: boolean;
+  /** Der offene Aufenthalt bei einer Person ist noch unbestätigt. */
+  isUnconfirmed?: boolean;
+  /** Liegt nur „zur Weitergabe" bei der Person, ohne Ausleihe (#852). */
+  isPassOnly?: boolean;
 };
 
 export type CopyActionContext = { canManageGames: boolean };
@@ -73,8 +77,16 @@ export function isCopyActionAvailable(
   if (copy.zustand === "privat") return false;
 
   switch (action) {
+    // #852: auch wenn das Spiel schon bestätigt „zur Weitergabe" bei mir
+    // liegt — dann als zusätzliche Buchung.
     case "borrow":
-      return isBorrowable(copy.zustand);
+      return (
+        isBorrowable(copy.zustand) ||
+        (isHeldByPerson(copy.zustand) &&
+          copy.isMine === true &&
+          copy.isPassOnly === true &&
+          copy.isUnconfirmed !== true)
+      );
     // Umlagern geht von einer Einheit aus (`relocateGame`) — auch ein
     // Exemplar in Wartung lässt sich umlagern, ein verliehenes nicht.
     case "relocate":
@@ -86,8 +98,13 @@ export function isCopyActionAvailable(
         isHeldByPerson(copy.zustand) &&
         (canManageGames || (copy.isMine ?? true))
       );
-    case "return":
-      return isHeldByPerson(copy.zustand);
+    // #852: bekommen kann ich nur, was nicht schon bestätigt bei mir liegt;
+    // einen unbestätigten Eintrag darf ich mit meiner Wahl überschreiben.
+    case "receive":
+      return (
+        isHeldByPerson(copy.zustand) &&
+        (copy.isMine !== true || copy.isUnconfirmed === true)
+      );
     case "completeness-check":
     case "condition":
     case "deinventorise":

@@ -40,8 +40,8 @@ type DashboardViewProps = {
   internalNews: Awaited<ReturnType<typeof getInternalContent>>;
   ownLoansCount: number;
   ownUnitContentsCount: number;
-  unconfirmedHandovers: PendingHolding[];
-  unconfirmedReturns: PendingHolding[];
+  /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
+  unconfirmedHoldings: PendingHolding[];
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
   totalOpenLfgCount: number;
@@ -79,8 +79,7 @@ export function DashboardView({
   internalNews,
   ownLoansCount,
   ownUnitContentsCount,
-  unconfirmedHandovers,
-  unconfirmedReturns,
+  unconfirmedHoldings,
   ownOpenLfgCount,
   upcomingShiftCount,
   totalOpenLfgCount,
@@ -93,8 +92,7 @@ export function DashboardView({
   wantedExplainerGamesCount,
   unconfirmedShiftCount,
 }: DashboardViewProps) {
-  const openProcessCount =
-    unconfirmedHandovers.length + unconfirmedReturns.length;
+  const openProcessCount = unconfirmedHoldings.length;
 
   return (
     <PageContainer className="gap-6">
@@ -166,7 +164,7 @@ export function DashboardView({
           }
         >
           <ul className="flex flex-col divide-y">
-            {unconfirmedHandovers.map((holding) => (
+            {unconfirmedHoldings.map((holding) => (
               <li
                 key={holding.id}
                 className="flex items-center justify-between gap-3 py-2.5"
@@ -179,17 +177,6 @@ export function DashboardView({
                 >
                   Bestätigen
                 </ActionButton>
-              </li>
-            ))}
-            {unconfirmedReturns.map((holding) => (
-              <li
-                key={holding.id}
-                className="flex items-center justify-between gap-3 py-2.5"
-              >
-                <span>{holding.gameTitle} — Rückgabe: jetzt einlagern</span>
-                <Link href="/scan" className="link-brand text-sm">
-                  Zum Scan →
-                </Link>
               </li>
             ))}
           </ul>
