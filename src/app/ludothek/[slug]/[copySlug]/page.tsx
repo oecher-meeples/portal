@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import {
   copyDetailPath,
   formatShortIdSlug,
-  parseShortId,
+  parseCopySlug,
 } from "@/lib/short-id/short-id";
 import { findCopyByInventoryNumber } from "@/lib/short-id/resolve";
 import { renderGameDetail } from "../render-game-detail";
@@ -21,7 +21,7 @@ export default async function GameCopyDetailPage({
 }) {
   const { slug, copySlug } = await params;
 
-  const shortId = parseShortId(copySlug);
+  const shortId = parseCopySlug(copySlug);
   const copy =
     shortId?.kind === "inv"
       ? await findCopyByInventoryNumber(shortId.id)
@@ -30,7 +30,7 @@ export default async function GameCopyDetailPage({
     redirect(`/ludothek/${slug}`);
   }
 
-  // Auch `INV-7` → `inv-7`: eine kanonische URL je Exemplar.
+  // Auch `INV-7` und `7` (#869) → `inv-7`: eine kanonische URL je Exemplar.
   if (copy.boardGameSlug !== slug || copySlug !== formatShortIdSlug(shortId)) {
     redirect(copyDetailPath(copy.boardGameSlug, shortId.id));
   }

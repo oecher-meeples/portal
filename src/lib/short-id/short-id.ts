@@ -131,6 +131,12 @@ export function parseShortId(raw: string): ShortId | null {
   }
 }
 
+/** Exemplar-Segment der Detailseiten-URL: Short-ID oder nur die
+ * Inventarnummer (`/ludothek/<slug>/3`, #869). */
+export function parseCopySlug(copySlug: string): ShortId | null {
+  return parseShortId(/^\d+$/.test(copySlug) ? `inv-${copySlug}` : copySlug);
+}
+
 /** `box-0001` → `OM-BOX-0001` (Format aus `lib/inventory/codes.ts`). */
 export function unitCodeFromShortId(shortId: UnitShortId): string {
   return `OM-${UNIT_KIND_BY_PREFIX[shortId.kind]}-${shortId.id}`;
