@@ -1,4 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { prismaMock } from "@/lib/__mocks__/prisma";
+import { formatValueCents } from "./game-copy-acquisition";
+
+vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
 const requireGamesManagePermissionMock = vi.fn();
 
@@ -15,10 +19,33 @@ vi.mock("@/lib/auth/action-guards", async () =>
 
 const { exportBestandCsv } = await import("./bestand-csv");
 
+function adminRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "copy-1",
+    inventoryNumber: 42,
+    title: "Wingspan",
+    lastCheckedAt: "01.10.2026",
+    locationChain: "bei Anna → Regal 2",
+    responsibleName: "Anna Muster",
+    valueCents: 4999,
+    ...overrides,
+  };
+}
+
+function copyDetails(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "copy-1",
+    checks: [{ note: "Eine Karte fehlt" }],
+    holdings: [],
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   requireGamesManagePermissionMock.mockReset();
   buildAdminBoardGameRowsMock.mockReset();
   requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
+  prismaMock.gameCopy.findMany.mockResolvedValue([]);
 });
 
 describe("exportBestandCsv without games:manage permission", () => {
@@ -35,21 +62,77 @@ describe("exportBestandCsv without games:manage permission", () => {
 });
 
 describe("exportBestandCsv scope: filtered", () => {
-  it("uses the client-supplied rows without re-querying", async () => {
-    const result = await exportBestandCsv("filtered", [
-      {
-        title: "Wingspan",
-        eans: ["1234567890123"],
-        status: "ACTIVE",
-        zustand: "gut",
-        locationChain: "Regal 2",
-      },
-    ]);
+  it("re-queries exactly the given copies, deinventarised included", async () => {
+    buildAdminBoardGameRowsMock.mockResolvedValue([]);
 
-    expect(buildAdminBoardGameRowsMock).not.toHaveBeenCalled();
+    const result = await exportBestandCsv("filtered", ["copy-1", "copy-2"]);
+
+    expect(buildAdminBoardGameRowsMock).toHaveBeenCalledWith({
+      showDeinventarised: true,
+      copyIds: ["copy-1", "copy-2"],
+    });
     expect(result).toMatchObject({ filename: "bestand-gefiltert.csv" });
+  });
+});
+
+describe("exportBestandCsv row details (#899)", () => {
+  it("fills loan columns for an open loan and the last storage date", async () => {
+    buildAdminBoardGameRowsMock.mockResolvedValue([adminRow()]);
+    prismaMock.gameCopy.findMany.mockResolvedValue([
+      copyDetails({
+        holdings: [
+          {
+            endedAt: null,
+            unitId: null,
+            vereinsmitgliedId: "m-1",
+            origin: "LOAN",
+            startedAt: new Date("2026-11-20T12:00:00Z"),
+          },
+          {
+            endedAt: new Date("2026-11-20T12:00:00Z"),
+            unitId: "unit-1",
+            vereinsmitgliedId: null,
+            origin: "RETURN",
+            startedAt: new Date("2026-09-03T12:00:00Z"),
+          },
+        ],
+      }),
+    ] as never);
+
+    const result = await exportBestandCsv("all");
+
     expect(result.csv?.split("\r\n")[1]).toBe(
-      "Wingspan;1234567890123;ACTIVE;gut;Regal 2",
+      `42;Wingspan;01.10.2026;Eine Karte fehlt;bei Anna → Regal 2;Anna Muster;20.11.2026;${formatValueCents(4999)};3.9.2026`,
+    );
+  });
+
+  it("leaves loan columns empty when a person only holds it for passing on", async () => {
+    buildAdminBoardGameRowsMock.mockResolvedValue([
+      adminRow({
+        valueCents: null,
+        inventoryNumber: null,
+        lastCheckedAt: null,
+      }),
+    ]);
+    prismaMock.gameCopy.findMany.mockResolvedValue([
+      copyDetails({
+        checks: [],
+        holdings: [
+          {
+            endedAt: null,
+            unitId: null,
+            vereinsmitgliedId: "m-1",
+            origin: "RETURN",
+            startedAt: new Date("2026-11-20T12:00:00Z"),
+          },
+        ],
+      }),
+    ] as never);
+
+    const result = await exportBestandCsv("all");
+
+    expect(result.csv?.split("\r\n")[1]).toBe(
+      ";Wingspan;;;bei Anna → Regal 2;;;;",
     );
   });
 });

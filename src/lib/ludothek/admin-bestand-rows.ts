@@ -118,13 +118,17 @@ export type AdminBoardGameRow = GameCopyAcquisition & {
 export async function buildAdminBoardGameRows({
   showDeinventarised = false,
   filter = null,
+  copyIds,
 }: {
   showDeinventarised?: boolean;
   filter?: AdminBestandFilter;
+  /** Nur diese Exemplare — für den Export der gefilterten Ansicht (#899). */
+  copyIds?: string[];
 } = {}): Promise<AdminBoardGameRow[]> {
+  const where = gameCopyAdminWhere({ showDeinventarised, filter });
   const [copies, units] = await Promise.all([
     prisma.gameCopy.findMany({
-      where: gameCopyAdminWhere({ showDeinventarised, filter }),
+      where: copyIds ? { AND: [where, { id: { in: copyIds } }] } : where,
       orderBy: { boardGame: { title: "asc" } },
       include: {
         version: VERSION_DISPLAY_SELECT,

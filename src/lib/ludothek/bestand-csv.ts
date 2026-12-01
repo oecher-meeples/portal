@@ -1,25 +1,94 @@
 "use server";
 
 import { findActionActor } from "@/lib/auth/action-guards";
-import { buildAdminBoardGameRows } from "@/lib/ludothek/admin-bestand-rows";
+import {
+  buildAdminBoardGameRows,
+  type AdminBoardGameRow,
+} from "@/lib/ludothek/admin-bestand-rows";
 import {
   buildBestandCsv,
   type BestandCsvRow,
 } from "@/lib/ludothek/bestand-csv-format";
-
-export type { BestandCsvRow } from "@/lib/ludothek/bestand-csv-format";
+import { formatValueCents } from "@/lib/ludothek/game-copy-acquisition";
+import { isLoanHolding } from "@/lib/ludothek/holding-settlement";
+import { formatDatePlain } from "@/lib/utils/format";
+import { prisma } from "@/lib/utils/prisma";
 
 export type BestandCsvScope = "filtered" | "all" | "all-with-deinventarised";
 
 /**
- * "filtered" reuses the rows already visible in the browser's own `filtered`
- * memo — no re-query, exports exactly what's on screen. "all" and
- * "all-with-deinventarised" re-fetch server-side so the export isn't capped
- * by whatever page of results the browser happens to hold.
+ * Was `AdminBoardGameRow` nicht schon trägt (#899): neueste Prüfnotiz, die
+ * offene Ausleihe und die letzte Einlagerung — in einer Query für alle
+ * exportierten Exemplare statt einer pro Zeile.
+ */
+async function loadExportDetails(copyIds: string[]) {
+  const copies = await prisma.gameCopy.findMany({
+    where: { id: { in: copyIds } },
+    select: {
+      id: true,
+      checks: {
+        orderBy: { checkedAt: "desc" },
+        take: 1,
+        select: { note: true },
+      },
+      holdings: {
+        where: { OR: [{ endedAt: null }, { unitId: { not: null } }] },
+        orderBy: { startedAt: "desc" },
+        select: {
+          endedAt: true,
+          unitId: true,
+          vereinsmitgliedId: true,
+          origin: true,
+          startedAt: true,
+        },
+      },
+    },
+  });
+  return new Map(
+    copies.map((copy) => {
+      const open = copy.holdings.find((h) => h.endedAt === null);
+      const lastStored = copy.holdings.find((h) => h.unitId !== null);
+      return [
+        copy.id,
+        {
+          lastCheckNote: copy.checks[0]?.note ?? null,
+          loanedAt: open && isLoanHolding(open) ? open.startedAt : null,
+          lastStoredAt: lastStored?.startedAt ?? null,
+        },
+      ];
+    }),
+  );
+}
+
+async function toCsvRows(rows: AdminBoardGameRow[]): Promise<BestandCsvRow[]> {
+  const details = await loadExportDetails(rows.map((row) => row.id));
+  return rows.map((row) => {
+    const detail = details.get(row.id);
+    const loanedAt = detail?.loanedAt ?? null;
+    return {
+      inventoryNumber: row.inventoryNumber,
+      title: row.title,
+      lastCheckedAt: row.lastCheckedAt,
+      lastCheckNote: detail?.lastCheckNote ?? null,
+      location: row.locationChain,
+      loanedBy: loanedAt ? row.responsibleName : null,
+      loanedAt: loanedAt ? formatDatePlain(loanedAt) : null,
+      value: row.valueCents == null ? null : formatValueCents(row.valueCents),
+      lastStoredAt: detail?.lastStoredAt
+        ? formatDatePlain(detail.lastStoredAt)
+        : null,
+    };
+  });
+}
+
+/**
+ * "filtered" exportiert genau die Exemplare, die der Browser gerade zeigt
+ * (`filteredCopyIds`), lädt deren Daten aber serverseitig neu (#899). "all"
+ * und "all-with-deinventarised" laden den ganzen Bestand.
  */
 export async function exportBestandCsv(
   scope: BestandCsvScope,
-  filteredRows?: BestandCsvRow[],
+  filteredCopyIds?: string[],
 ) {
   const actor = (await findActionActor("games:manage"))?.user;
   if (!actor) {
@@ -27,10 +96,14 @@ export async function exportBestandCsv(
   }
 
   if (scope === "filtered") {
+    const rows = await buildAdminBoardGameRows({
+      showDeinventarised: true,
+      copyIds: filteredCopyIds ?? [],
+    });
     return {
       success: true as const,
       filename: "bestand-gefiltert.csv",
-      csv: buildBestandCsv(filteredRows ?? []),
+      csv: buildBestandCsv(await toCsvRows(rows)),
     };
   }
 
@@ -42,6 +115,6 @@ export async function exportBestandCsv(
     filename: showDeinventarised
       ? "bestand-mit-deinventarisierten.csv"
       : "bestand-vollstaendig.csv",
-    csv: buildBestandCsv(rows),
+    csv: buildBestandCsv(await toCsvRows(rows)),
   };
 }
