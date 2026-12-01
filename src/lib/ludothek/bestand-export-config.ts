@@ -55,6 +55,7 @@ export const EXPORT_COLUMNS = [
   def("archivedAt", "Deinventarisiert am", "exemplar", "date"),
   def("archivedReason", "Deinventarisierungsgrund", "exemplar"),
   def("createdAt", "Erfasst am", "exemplar", "date"),
+  def("portalLink", "Link zur Portalseite", "exemplar"),
 
   def("location", "Aktueller Ort", "standort"),
   def("responsible", "Verantwortliche Person", "standort"),
@@ -86,7 +87,6 @@ export const EXPORT_COLUMNS = [
   def("languageDependence", "Sprachabhängigkeit", "titel"),
   def("traits", "Eigenschaften", "titel"),
   def("notes", "Titel-Notiz", "titel"),
-  def("portalLink", "Link zur Portalseite", "titel"),
 
   def("loanCount", "Ausleihen gesamt", "statistik", "number"),
   def("lastLoanedAt", "Letzte Ausleihe", "statistik", "date"),

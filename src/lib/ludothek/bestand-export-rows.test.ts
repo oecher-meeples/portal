@@ -152,6 +152,22 @@ describe("loadBestandExportTable (#905)", () => {
     expect(cellTexts(table)).toEqual([["Wingspan", "", "42"]]);
   });
 
+  it("links the exact copy by inventory number, the title without one", async () => {
+    buildRowsMock.mockResolvedValue([
+      adminRow(),
+      adminRow({ id: "copy-2", inventoryNumber: null }),
+    ]);
+
+    const table = await loadBestandExportTable(
+      config({ columns: ["portalLink"] }),
+    );
+
+    expect(cellTexts(table)).toEqual([
+      ["/ludothek/wingspan/inv-42"],
+      ["/ludothek/wingspan"],
+    ]);
+  });
+
   it("keeps 'ausgeliehen' for both loan states and drops the rest", async () => {
     buildRowsMock.mockResolvedValue([
       adminRow({ id: "a", title: "A", zustand: "ausgeliehen-verfuegbar" }),

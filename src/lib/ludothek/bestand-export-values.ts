@@ -15,6 +15,7 @@ import {
   LANGUAGE_DEPENDENCE_LABELS,
   RULE_BOOK_LANGUAGE_LABELS,
 } from "@/lib/ludothek/language-dependence";
+import { copyDetailPath } from "@/lib/short-id/short-id";
 import { ZUSTAND_LABELS } from "@/lib/ludothek/zustand-labels";
 import { formatDate } from "@/lib/utils/format";
 import { siteUrl } from "@/lib/utils/site-url";
@@ -141,7 +142,14 @@ export const EXPORT_VALUES: Record<
   traits: ({ row }) =>
     list(row.traits.map((trait) => BOARD_GAME_TRAIT_FALLBACK_LABELS[trait])),
   notes: ({ row }) => text(row.notes),
-  portalLink: ({ row }) => text(`${siteUrl()}/ludothek/${row.boardGameSlug}`),
+  // Mit Inventarnummer direkt das Exemplar (wie der QR-Code), sonst der Titel.
+  portalLink: ({ row }) =>
+    text(
+      siteUrl() +
+        (row.inventoryNumber == null
+          ? `/ludothek/${row.boardGameSlug}`
+          : copyDetailPath(row.boardGameSlug, row.inventoryNumber)),
+    ),
 
   loanCount: ({ stats }) => num(stats.loanCount),
   lastLoanedAt: ({ stats }) => date(stats.lastLoanedAt),
