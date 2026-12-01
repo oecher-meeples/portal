@@ -2,6 +2,8 @@
 
 import { useImperativeHandle, useState, type ReactNode, type Ref } from "react";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import { SCAN_ACTION_DESCRIPTIONS } from "@/lib/ludothek/scanner-modes";
 import { PruefbogenPanel } from "@/components/widgets/game-copy-check/pruefbogen-panel";
 import { ScanSeriesLog } from "@/components/feature/scan/scan-series-log";
 import {
@@ -127,18 +129,19 @@ export function CheckSeries({ ref }: { ref: Ref<ScanModeHandle> }) {
             Kontrolle
           </p>
           {unitList.marked.map((game) => (
-            <Button
-              key={game.id}
-              variant="outline"
-              size="sm"
-              className="w-fit"
-              onClick={() => setOpen(game)}
-            >
-              {game.title}
-              {game.inventoryNumber
-                ? ` · Inv.-Nr. ${game.inventoryNumber}`
-                : ""}
-            </Button>
+            <Explained key={game.id} text={SCAN_ACTION_DESCRIPTIONS.pickCheck}>
+              <Button
+                variant="outline"
+                size="sm"
+                className="w-fit"
+                onClick={() => setOpen(game)}
+              >
+                {game.title}
+                {game.inventoryNumber
+                  ? ` · Inv.-Nr. ${game.inventoryNumber}`
+                  : ""}
+              </Button>
+            </Explained>
           ))}
         </div>
       )}

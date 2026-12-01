@@ -9,14 +9,22 @@ function Tooltip({
   children,
   delay = 200,
   side = "top",
+  open,
+  onOpenChange,
 }: {
   content: ReactNode;
   children: ReactElement;
   delay?: number;
   side?: "top" | "right" | "bottom" | "left";
+  /** Beide oder keins — z. B. um sie per Longpress zu öffnen (`explained.tsx`). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   return (
-    <TooltipPrimitive.Root>
+    <TooltipPrimitive.Root
+      open={open}
+      onOpenChange={onOpenChange ? (next) => onOpenChange(next) : undefined}
+    >
       <TooltipPrimitive.Trigger delay={delay} render={children} />
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Positioner

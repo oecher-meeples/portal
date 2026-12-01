@@ -36,25 +36,29 @@ export const COPY_ACTION_LABELS: Record<CopyActionKey, string> = {
 };
 
 /** Wirkung und Folge je Aktion — Tooltip am Desktop, Text unter dem
- * Menüeintrag auf dem Handy. */
+ * Menüeintrag auf dem Handy, Erklärung in `/scan` (#853). Jede sagt, ob eine
+ * Ausleihe entsteht und für wen. */
 export const COPY_ACTION_DESCRIPTIONS: Record<CopyActionKey, string> = {
-  borrow:
-    "Du leihst das Spiel aus. Sofort bestätigt, zählt als deine Ausleihe.",
+  borrow: "Du leihst das Spiel aus. Es zählt als deine Ausleihe.",
   "lend-member":
-    "Ausgabe aus dem Bestand. Zählt als Ausleihe des Mitglieds, sofort bestätigt.",
-  give: "An eine Person, mit oder ohne Ausleihe. Bis zu ihrer Bestätigung offen.",
+    "Ausgabe aus dem Bestand an ein Vereinsmitglied. Es zählt als dessen Ausleihe.",
+  give: "Du gibst das Spiel an eine Person. Du wählst, ob sie es ausleiht.",
   "give-external":
-    "An eine Person ohne Portal. Ausleihe auf dem Sammelkonto, der Name wird notiert.",
-  receive:
-    "Du bekommst das Spiel, mit oder ohne Ausleihe. Dein Erhalt ist damit bestätigt.",
+    "An eine Person ohne Portal. Die Ausleihe läuft auf das Sammelkonto, der Name wird notiert.",
+  receive: "Du bekommst das Spiel. Du wählst, ob du es ausleihst.",
   store:
-    "Zurück in eine Einheit. Damit ist die Rückgabe abgeschlossen, keine Ausleihe.",
-  relocate: "Wechsel in eine andere Einheit. Keine Ausleihe.",
-  "check-request": "Markiert das Exemplar zur Prüfung auf Vollständigkeit.",
-  "check-record": "Prüfung ist offen: Prüfbogen ausfüllen.",
+    "Das Spiel kommt in eine Einheit, damit ist die Rückgabe abgeschlossen. Keine Ausleihe.",
+  relocate: "Das Spiel wechselt die Einheit. Keine Ausleihe.",
+  "check-request":
+    "Markiert das Exemplar zur Prüfung auf Vollständigkeit. Keine Ausleihe.",
+  "check-record": "Prüfung ist offen: Prüfbogen ausfüllen. Keine Ausleihe.",
   condition: "Zustand, Regelheft, Inventarnummer und weitere Angaben ändern.",
   deinventorise: "Nimmt das Exemplar dauerhaft aus dem Bestand.",
 };
+
+/** „Bestätigen" ist keine Menü-Aktion, braucht aber dieselbe Erklärung. */
+export const CONFIRM_HOLDING_DESCRIPTION =
+  "Bestätigt den bestehenden Aufenthalt unverändert. Keine neue Ausleihe.";
 
 /** Aufenthalts- und Prüf-Aktionen — für Meeples mit `ludothek:borrow`
  * (`lend-member` nur mit `games:manage`). */
