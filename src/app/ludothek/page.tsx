@@ -51,17 +51,14 @@ export default async function LudothekPage({
     ]);
   const firstPage = toLudothekGamesPage(filtered, { ...context, offset: 0 });
 
-  // "Meine Ausleihen"-Filter (#290): kein eigener Bestätigen-Weg hier, nur
-  // ein Hinweis zurück zum Dashboard, wo die eigentliche Aktion sitzt.
-  const showsOwnLoans =
-    currentMeeple !== null && filters.atMeepleId === currentMeeple.id;
-
   const mechanicsOptions = listDistinctMechanics(allGames);
   const categoriesOptions = listDistinctCategories(allGames);
   const maxDurationBound = findMaxDurationBound(allGames);
 
   const [hasUnconfirmedOwnHoldings, meepleOptions] = await Promise.all([
-    showsOwnLoans ? hasUnconfirmedHoldingsForMeeple(currentMeeple.id) : false,
+    // #857: unabhängig von Filtern — kein eigener Bestätigen-Weg hier, nur
+    // ein Hinweis zurück zum Dashboard, wo die eigentliche Aktion sitzt.
+    currentMeeple ? hasUnconfirmedHoldingsForMeeple(currentMeeple.id) : false,
     internal
       ? (async () => {
           const ids = [
@@ -89,7 +86,12 @@ export default async function LudothekPage({
         description="Durchstöbere den Vereinsbestand und filtere nach Spieleranzahl, Dauer oder Mechanik."
       />
       {hasUnconfirmedOwnHoldings && (
-        <p className={cn(cardVariants({ size: "sm" }), "block text-sm")}>
+        <p
+          className={cn(
+            cardVariants({ size: "sm", variant: "warning" }),
+            "block text-sm",
+          )}
+        >
           Du hast noch unbestätigte Spiele.{" "}
           <Link href="/dashboard" className="link-brand">
             Zum Dashboard

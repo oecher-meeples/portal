@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { Dice5, ScanLine, Users, Tag } from "lucide-react";
+import { Dice5, ScanLine, Users, Tag, TriangleAlert } from "lucide-react";
+import { CountAccordionCard } from "@/components/ui/count-accordion-card";
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatTile } from "@/components/ui/stat-tile";
 import {
@@ -92,6 +93,9 @@ export function DashboardView({
   wantedExplainerGamesCount,
   unconfirmedShiftCount,
 }: DashboardViewProps) {
+  const openProcessCount =
+    unconfirmedHandovers.length + unconfirmedReturns.length;
+
   return (
     <PageContainer className="gap-6">
       <PageHeading
@@ -151,6 +155,45 @@ export function DashboardView({
         <div className="bg-primary/10 rounded-md p-4 text-sm">
           Deine Mitgliedschaft ist beendet. {SETTLEMENT_HANDOVER_HINT}
         </div>
+      )}
+
+      {!isAusgetreten && openProcessCount > 0 && (
+        <CountAccordionCard
+          count={openProcessCount}
+          label="Offene Vorgänge"
+          icon={
+            <TriangleAlert className="text-destructive size-5" aria-hidden />
+          }
+        >
+          <ul className="flex flex-col divide-y">
+            {unconfirmedHandovers.map((holding) => (
+              <li
+                key={holding.id}
+                className="flex items-center justify-between gap-3 py-2.5"
+              >
+                <span>{holding.gameTitle} — Weitergabe bestätigen</span>
+                <ActionButton
+                  refresh
+                  size="sm"
+                  action={scanConfirmHolding.bind(null, holding.id)}
+                >
+                  Bestätigen
+                </ActionButton>
+              </li>
+            ))}
+            {unconfirmedReturns.map((holding) => (
+              <li
+                key={holding.id}
+                className="flex items-center justify-between gap-3 py-2.5"
+              >
+                <span>{holding.gameTitle} — Rückgabe: jetzt einlagern</span>
+                <Link href="/scan" className="link-brand text-sm">
+                  Zum Scan →
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </CountAccordionCard>
       )}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
@@ -238,41 +281,6 @@ export function DashboardView({
           </Link>
         </Card>
       </div>
-
-      {!isAusgetreten &&
-        (unconfirmedHandovers.length > 0 || unconfirmedReturns.length > 0) && (
-          <Card>
-            <CardTitle>Offene Vorgänge</CardTitle>
-            <ul className="flex flex-col divide-y">
-              {unconfirmedHandovers.map((holding) => (
-                <li
-                  key={holding.id}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <span>{holding.gameTitle} — Weitergabe bestätigen</span>
-                  <ActionButton
-                    refresh
-                    size="sm"
-                    action={scanConfirmHolding.bind(null, holding.id)}
-                  >
-                    Bestätigen
-                  </ActionButton>
-                </li>
-              ))}
-              {unconfirmedReturns.map((holding) => (
-                <li
-                  key={holding.id}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <span>{holding.gameTitle} — Rückgabe: jetzt einlagern</span>
-                  <Link href="/scan" className="link-brand text-sm">
-                    Zum Scan →
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
 
       <div className="flex flex-col gap-3">
         <h2 className="font-serif text-lg font-bold">Schnellzugriff</h2>
