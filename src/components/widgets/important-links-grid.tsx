@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { CoverMedia } from "@/components/ui/cover-media";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 import { ICON_BADGE_CLASS } from "@/components/ui/icon-badge";
 import { cn } from "@/lib/utils/cn";
 
@@ -54,6 +55,7 @@ export function ImportantLinksGrid({ items }: { items: LinkGridItem[] }) {
               />
             )}
             <span className={LINK_TILE_LABEL_CLASS}>{item.label}</span>
+            <CardClickAffordance />
           </>
         );
         const className = cn(

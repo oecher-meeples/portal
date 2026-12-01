@@ -1,7 +1,7 @@
 "use client";
 
 import { Card, cardVariants } from "@/components/ui/card";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";
 import { ChevronDown, Search } from "lucide-react";
@@ -21,20 +21,52 @@ import type {
   ActiveMeepleHolding,
   MeepleWithActiveHoldings,
 } from "@/lib/ludothek/holdings-by-meeple";
+import type { AssignableMember } from "@/lib/ludothek/anonymous-loans";
+import { ContactPersonLine } from "@/components/entities/contact-person";
+import { AnonymousLoanGroup } from "@/components/feature/admin-bestand/anonymous-loan-group";
 
-/** Ein person-gehaltenes Exemplar ist per Definition "ausgeliehen" — kein
- * Standort-Baum wie bei `admin-bestand-rows.ts` zu walken. */
-function actionsMenuCopy(holding: ActiveMeepleHolding, verfuegbar: boolean) {
-  return {
-    id: holding.gameCopyId,
-    zustand: verfuegbar
-      ? ("ausgeliehen-verfuegbar" as const)
-      : ("ausgeliehen-nicht-verfuegbar" as const),
-    locationChain: holding.locationChain,
-    condition: holding.condition,
-    ruleBookLanguages: holding.ruleBookLanguages,
-    inventoryNumber: holding.inventoryNumber,
-  };
+/** Eine Buchung; `checkbox` nur beim Sammelkonto (#854). */
+function HoldingRow({
+  holding,
+  checkbox,
+}: {
+  holding: ActiveMeepleHolding;
+  checkbox?: ReactNode;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-2 py-2 text-sm">
+      <span className="flex min-w-0 items-center gap-2">
+        {checkbox}
+        <Link
+          href={`/ludothek/${holding.boardGameSlug}`}
+          className="hover:underline"
+        >
+          {holding.boardGameTitle}
+        </Link>
+        {holding.isUnconfirmed && (
+          <StatusPill label="unbestätigt" tone="warning" />
+        )}
+      </span>
+      <span className="flex items-center gap-2">
+        <span className="flex flex-col items-end">
+          <span className="text-muted-foreground text-xs">
+            seit {formatDatePlain(holding.startedAt)}
+          </span>
+          {holding.recordedBy && (
+            <ContactPersonLine
+              label="Gebucht von"
+              person={holding.recordedBy}
+            />
+          )}
+        </span>
+        <GameActionsMenu
+          copyIds={[holding.gameCopyId]}
+          boardGameId={holding.boardGameId}
+          boardGameTitle={holding.boardGameTitle}
+        />
+      </span>
+    </li>
+  );
 }
 
 /** Private Kontaktdaten eines Vereinsmitglieds — nur für `games:manage`
@@ -52,9 +84,12 @@ function memberAddress(meeple: MeepleWithActiveHoldings) {
 export function BorrowedGamesByMeepleView({
   meeples,
   canManageGames,
+  assignableMembers,
 }: {
   meeples: MeepleWithActiveHoldings[];
   canManageGames: boolean;
+  /** Ziele für die Zuweisung beim Sammelkonto (#854). */
+  assignableMembers: AssignableMember[];
 }) {
   const [search, setSearch] = useState("");
 
@@ -96,19 +131,14 @@ export function BorrowedGamesByMeepleView({
           key={search}
           className={cardVariants({ size: "flush" })}
           defaultValue={
-            search.trim()
-              ? filtered.map((meeple) => meeple.vereinsmitgliedId)
-              : []
+            search.trim() ? filtered.map((meeple) => meeple.entryKey) : []
           }
           multiple
         >
           {filtered.map((meeple) => {
             const { address, phone } = memberAddress(meeple);
             return (
-              <AccordionItem
-                key={meeple.vereinsmitgliedId}
-                value={meeple.vereinsmitgliedId}
-              >
+              <AccordionItem key={meeple.entryKey} value={meeple.entryKey}>
                 {/* Eigener Header statt des gemeinsamen `AccordionTrigger`
                  * (der den kompletten Inhalt in einen `<button>` packt):
                  * `ContactDialog` braucht selbst einen `<button>`-Trigger,
@@ -129,6 +159,11 @@ export function BorrowedGamesByMeepleView({
                   ) : (
                     <span className="font-medium">{meeple.memberName}</span>
                   )}
+                  {meeple.anonymous && (
+                    <span className="text-muted-foreground text-xs">
+                      {meeple.anonymous.searchName || "ohne Notiz"}
+                    </span>
+                  )}
                   <AccordionPrimitive.Trigger className="group flex flex-1 items-center justify-between gap-2 py-1 text-left font-medium transition-colors hover:underline">
                     <span className="flex items-center gap-2">
                       {!meeple.verfuegbar && (
@@ -147,39 +182,26 @@ export function BorrowedGamesByMeepleView({
                       {phone}
                     </p>
                   )}
-                  <ul className="flex flex-col divide-y">
-                    {meeple.holdings.map((holding) => (
-                      <li
-                        key={holding.gameCopyId}
-                        className="flex items-center justify-between gap-2 py-2 text-sm"
-                      >
-                        <span className="flex items-center gap-1.5">
-                          <Link
-                            href={`/ludothek/${holding.boardGameSlug}`}
-                            className="hover:underline"
-                          >
-                            {holding.boardGameTitle}
-                          </Link>
-                          {holding.isUnconfirmed && (
-                            <StatusPill label="unbestätigt" tone="warning" />
-                          )}
-                        </span>
-                        <span className="flex items-center gap-2">
-                          <span className="text-muted-foreground text-xs">
-                            seit {formatDatePlain(holding.startedAt)}
-                          </span>
-                          <GameActionsMenu
-                            copies={[
-                              actionsMenuCopy(holding, meeple.verfuegbar),
-                            ]}
-                            boardGameId={holding.boardGameId}
-                            boardGameTitle={holding.boardGameTitle}
-                            canManageGames={canManageGames}
-                          />
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
+                  {meeple.anonymous ? (
+                    <AnonymousLoanGroup
+                      searchName={meeple.anonymous.searchName}
+                      holdings={meeple.holdings}
+                      members={assignableMembers}
+                      renderHolding={(holding, checkbox) => (
+                        <HoldingRow
+                          key={holding.holdingId}
+                          holding={holding}
+                          checkbox={checkbox}
+                        />
+                      )}
+                    />
+                  ) : (
+                    <ul className="flex flex-col divide-y">
+                      {meeple.holdings.map((holding) => (
+                        <HoldingRow key={holding.holdingId} holding={holding} />
+                      ))}
+                    </ul>
+                  )}
                 </AccordionPanel>
               </AccordionItem>
             );

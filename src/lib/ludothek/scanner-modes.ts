@@ -28,6 +28,38 @@ export const SCANNER_PAGE_MODE_LABELS: Record<ScannerPageMode, string> = {
   kontrollieren: "Kontrollieren",
 };
 
+/** Erklärung je Modus (#853): wann eine Ausleihe entsteht. */
+export const SCANNER_PAGE_MODE_DESCRIPTIONS: Record<ScannerPageMode, string> = {
+  einzel:
+    "Ein Spiel oder eine Einheit scannen und die Aktion wählen. Ob eine Ausleihe entsteht, steht an jeder Aktion.",
+  erhalten:
+    "Spiele nacheinander annehmen. Aus einer Einheit ist es deine Ausleihe, von einer Person entscheidet deine Wahl.",
+  uebergeben:
+    "Erst Ziel, dann Spiele. An eine Person entscheidet die Wahl, an extern ist es eine Ausleihe, in eine Einheit keine.",
+  markieren:
+    "Spiele zur Prüfung auf Vollständigkeit markieren. Keine Ausleihe.",
+  kontrollieren: "Prüfbogen für gescannte Spiele ausfüllen. Keine Ausleihe.",
+};
+
+/** Weitere Buttons der Scanner-Seite, die etwas buchen oder umstellen. */
+export const SCAN_ACTION_DESCRIPTIONS = {
+  fillUnit:
+    "Wechselt in „Übergeben“ mit dieser Einheit als Ziel. Einlagern ist keine Ausleihe.",
+  transferAll:
+    "Bucht alle Spiele der gescannten Einheit an das aktuelle Ziel. Ob es Ausleihen sind, hängt vom Ziel und deiner Wahl ab.",
+  switchTarget: "Ab jetzt gilt das neue Ziel. Es wird noch nichts gebucht.",
+  changeTarget: "Verwirft das Ziel. Es wird nichts gebucht.",
+  pickTarget:
+    "Ziel aus Listen wählen statt scannen. Es wird noch nichts gebucht.",
+  nestUnit: "Stellt die gescannte Einheit in die Ziel-Einheit. Keine Ausleihe.",
+  external:
+    "Folgende Spiele gehen an die genannte externe Person. Die Ausleihe läuft auf das Sammelkonto.",
+  checkComplete: "Speichert die Kontrolle als vollständig. Keine Ausleihe.",
+  checkDefect:
+    "Mangel erfassen. Nur „Nicht spielbar“ setzt das Spiel in Wartung. Keine Ausleihe.",
+  pickCheck: "Öffnet den Prüfbogen für dieses Spiel. Keine Ausleihe.",
+} as const;
+
 const GAMES_MANAGE_ONLY: ReadonlySet<ScannerPageMode> = new Set([
   "markieren",
   "kontrollieren",
@@ -83,9 +115,13 @@ export function spieleCount(count: number) {
 /** Log-Text je Ergebnis im Modus „Erhalten". */
 export const RECEIVE_OUTCOME_LABELS: Record<ReceiveDecision, string> = {
   borrow: "ausgeliehen",
-  handover: "übernommen",
+  "from-unit":
+    "nicht gebucht — liegt in einer Einheit, dort gibt es nur Ausleihen",
+  handover: "ausgeliehen",
+  "take-back": "zur Weitergabe übernommen",
   "take-over-return": "als Ausleihe übernommen",
   confirm: "bestätigt",
+  override: "mit deiner Wahl bestätigt",
   "already-mine": "hast du schon",
 };
 

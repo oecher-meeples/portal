@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
-import { Dice5, ScanLine, Users, Tag } from "lucide-react";
+import { Dice5, ScanLine, Users, Tag, TriangleAlert } from "lucide-react";
+import { CountAccordionCard } from "@/components/ui/count-accordion-card";
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatTile } from "@/components/ui/stat-tile";
 import {
@@ -16,10 +17,13 @@ import type { requireMember } from "@/lib/auth/session";
 import type { getInternalContent } from "@/lib/content/content";
 import type { listImportantLinks } from "@/lib/links/links";
 import { ActionButton } from "@/components/ui/action-button";
+import { RejectHoldingDialog } from "@/components/widgets/game-holding/reject-holding-dialog";
 import { scanConfirmHolding } from "@/lib/ludothek/holding-actions";
 import { ImportantLinksGrid } from "@/components/widgets/important-links-grid";
 import { ImportantLinksEditor } from "@/components/feature/dashboard/important-links-editor";
 import { PageContainer } from "@/components/ui/page-container";
+import { ZoomableThumbnail } from "@/components/ui/zoomable-thumbnail";
+import { GamePageLinkButton } from "@/components/entities/game-page-link-button";
 
 const QUICK_LINKS = [
   { href: "/ludothek", label: "Ludothek", icon: Dice5 },
@@ -28,10 +32,14 @@ const QUICK_LINKS = [
   { href: "/markt", label: "Marktplatz", icon: Tag },
 ];
 
-export type PendingHolding = {
+type ProcessGame = {
   id: string;
   gameTitle: string;
+  boardGameSlug: string;
+  imageUrl: string | null;
 };
+
+export type PendingHolding = ProcessGame;
 
 type DashboardViewProps = {
   user: Awaited<ReturnType<typeof requireMember>>["user"];
@@ -39,8 +47,10 @@ type DashboardViewProps = {
   internalNews: Awaited<ReturnType<typeof getInternalContent>>;
   ownLoansCount: number;
   ownUnitContentsCount: number;
-  unconfirmedHandovers: PendingHolding[];
-  unconfirmedReturns: PendingHolding[];
+  /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
+  unconfirmedHoldings: PendingHolding[];
+  /** Abgelehnte Buchungen, deren Spiel zurück bei mir liegt (#856). */
+  disputes: (ProcessGame & { rejectedByName: string })[];
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
   totalOpenLfgCount: number;
@@ -60,6 +70,32 @@ type DashboardViewProps = {
   unconfirmedShiftCount: number;
 };
 
+/** Zeile eines offenen Vorgangs: Spielevorschau, Link zur Detailseite (#870),
+ * Text und optional die Aktionen. */
+function ProcessRow({
+  game,
+  children,
+  actions,
+}: {
+  game: ProcessGame;
+  children: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+      <div className="flex min-w-0 items-center gap-3">
+        <ZoomableThumbnail imageUrl={game.imageUrl} title={game.gameTitle} />
+        <span>{children}</span>
+        <GamePageLinkButton
+          boardGameSlug={game.boardGameSlug}
+          gameTitle={game.gameTitle}
+        />
+      </div>
+      {actions && <span className="flex shrink-0 gap-2">{actions}</span>}
+    </li>
+  );
+}
+
 /** Hinweis-Karte oben im Dashboard, die direkt zur passenden Seite führt. */
 function NoticeLink({ href, children }: { href: string; children: ReactNode }) {
   return (
@@ -78,8 +114,8 @@ export function DashboardView({
   internalNews,
   ownLoansCount,
   ownUnitContentsCount,
-  unconfirmedHandovers,
-  unconfirmedReturns,
+  unconfirmedHoldings,
+  disputes,
   ownOpenLfgCount,
   upcomingShiftCount,
   totalOpenLfgCount,
@@ -92,6 +128,8 @@ export function DashboardView({
   wantedExplainerGamesCount,
   unconfirmedShiftCount,
 }: DashboardViewProps) {
+  const openProcessCount = unconfirmedHoldings.length + disputes.length;
+
   return (
     <PageContainer className="gap-6">
       <PageHeading
@@ -151,6 +189,48 @@ export function DashboardView({
         <div className="bg-primary/10 rounded-md p-4 text-sm">
           Deine Mitgliedschaft ist beendet. {SETTLEMENT_HANDOVER_HINT}
         </div>
+      )}
+
+      {!isAusgetreten && openProcessCount > 0 && (
+        <CountAccordionCard
+          count={openProcessCount}
+          label="Offene Vorgänge"
+          icon={
+            <TriangleAlert className="text-destructive size-5" aria-hidden />
+          }
+        >
+          <ul className="flex flex-col divide-y">
+            {unconfirmedHoldings.map((holding) => (
+              <ProcessRow
+                key={holding.id}
+                game={holding}
+                actions={
+                  <>
+                    <RejectHoldingDialog
+                      holdingId={holding.id}
+                      gameTitle={holding.gameTitle}
+                    />
+                    <ActionButton
+                      refresh
+                      size="sm"
+                      action={scanConfirmHolding.bind(null, holding.id)}
+                    >
+                      Bestätigen
+                    </ActionButton>
+                  </>
+                }
+              >
+                {holding.gameTitle} — Weitergabe bestätigen
+              </ProcessRow>
+            ))}
+            {disputes.map((dispute) => (
+              <ProcessRow key={dispute.id} game={dispute}>
+                {dispute.gameTitle} — {dispute.rejectedByName} hat den Erhalt
+                abgelehnt. Verbleib ungeklärt, der Spielewart kümmert sich.
+              </ProcessRow>
+            ))}
+          </ul>
+        </CountAccordionCard>
       )}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
@@ -238,41 +318,6 @@ export function DashboardView({
           </Link>
         </Card>
       </div>
-
-      {!isAusgetreten &&
-        (unconfirmedHandovers.length > 0 || unconfirmedReturns.length > 0) && (
-          <Card>
-            <CardTitle>Offene Vorgänge</CardTitle>
-            <ul className="flex flex-col divide-y">
-              {unconfirmedHandovers.map((holding) => (
-                <li
-                  key={holding.id}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <span>{holding.gameTitle} — Weitergabe bestätigen</span>
-                  <ActionButton
-                    refresh
-                    size="sm"
-                    action={scanConfirmHolding.bind(null, holding.id)}
-                  >
-                    Bestätigen
-                  </ActionButton>
-                </li>
-              ))}
-              {unconfirmedReturns.map((holding) => (
-                <li
-                  key={holding.id}
-                  className="flex items-center justify-between gap-3 py-2.5"
-                >
-                  <span>{holding.gameTitle} — Rückgabe: jetzt einlagern</span>
-                  <Link href="/scan" className="link-brand text-sm">
-                    Zum Scan →
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
 
       <div className="flex flex-col gap-3">
         <h2 className="font-serif text-lg font-bold">Schnellzugriff</h2>

@@ -40,23 +40,18 @@ vi.mock("@/lib/ludothek/holding-actions", () => ({
     { id: "unit-1", code: "OM-BOX-0001", label: "Kiste A" },
   ],
   scanGiveToMeeple: (...args: unknown[]) => scanGiveToMeepleMock(...args),
-  scanReturnToMeeple: vi.fn(),
-  scanAcceptHandover: vi.fn(),
-  scanAcceptReturn: vi.fn(),
   scanBorrowGame: vi.fn(),
   scanConfirmHolding: vi.fn(),
-  confirmHoldingForGamesManager: vi.fn(),
 }));
 vi.mock("@/lib/ludothek/holding-actions-external", () => ({
-  scanConfirmExternalReturn: vi.fn(),
   scanHandOverToExternal: (...args: unknown[]) =>
     scanHandOverToExternalMock(...args),
-  scanLendToExternalMember: vi.fn(),
+  scanLendToMember: vi.fn(),
   scanListMembers: async () => [],
-  scanRebookToMember: vi.fn(),
 }));
 vi.mock("@/lib/ludothek/scanner-actions", () => ({
   scanTransferGame: (...args: unknown[]) => scanTransferGameMock(...args),
+  scanReceiveGame: vi.fn(),
 }));
 
 const { GameHoldingPanel } = await import("./game-holding-panel");
@@ -73,13 +68,19 @@ describe("GameHoldingPanel — Ziel-Scan löst sofort aus (#573)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Weitergeben" }));
     await screen.findByText("Weitergeben an");
+    fireEvent.click(screen.getByRole("radio", { name: /Zum Ausleihen/ }));
     await waitFor(() =>
       expect(screen.getByRole("combobox")).toBeInTheDocument(),
     );
     fireEvent.click(screen.getByText("simulate-scan"));
 
     await waitFor(() =>
-      expect(scanGiveToMeepleMock).toHaveBeenCalledWith("copy-1", "m-2", true),
+      expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
+        "copy-1",
+        "m-2",
+        "loan",
+        true,
+      ),
     );
   });
 

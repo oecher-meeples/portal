@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * `scanGiveToMeeple`/`scanReturnToMeeple`-Tests, ausgelagert aus
+ * `scanGiveToMeeple`-Tests, ausgelagert aus
  * `holding-actions.test.ts` (400-Zeilen-Grenze, analog
  * `actions-excerpt.test.ts`) — eigenes, schlankes Mock-Setup statt das der
  * Haupt-Testdatei zu importieren. Schwerpunkt #465 (`viaTargetQrScan`).
@@ -45,8 +45,7 @@ vi.mock("@/lib/ludothek/holdings", async () => {
   };
 });
 
-const { scanGiveToMeeple, scanReturnToMeeple } =
-  await import("./holding-actions");
+const { scanGiveToMeeple } = await import("./holding-actions");
 
 const SELF = { id: "meeple-self", anonymizedAt: null };
 
@@ -65,7 +64,7 @@ beforeEach(() => {
 
 describe("scanGiveToMeeple — viaTargetQrScan (#465)", () => {
   it("passes viaTargetQrScan through when the target came from their own QR code", async () => {
-    await scanGiveToMeeple("game-1", "meeple-other", true);
+    await scanGiveToMeeple("game-1", "meeple-other", "loan", true);
 
     expect(handOverGameMock).toHaveBeenCalledWith({
       gameCopyId: "game-1",
@@ -77,9 +76,9 @@ describe("scanGiveToMeeple — viaTargetQrScan (#465)", () => {
   });
 });
 
-describe("scanReturnToMeeple", () => {
-  it("records a return to a person, distinct from a handover", async () => {
-    await scanReturnToMeeple("game-1", "meeple-other");
+describe('scanGiveToMeeple — „Zur Weitergabe" (#852)', () => {
+  it("books a return to the person, not a handover", async () => {
+    await scanGiveToMeeple("game-1", "meeple-other", "pass");
 
     expect(returnGameMock).toHaveBeenCalledWith({
       gameCopyId: "game-1",
@@ -88,16 +87,5 @@ describe("scanReturnToMeeple", () => {
       viaTargetQrScan: false,
     });
     expect(handOverGameMock).not.toHaveBeenCalled();
-  });
-
-  it("passes viaTargetQrScan through when the target came from their own QR code", async () => {
-    await scanReturnToMeeple("game-1", "meeple-other", true);
-
-    expect(returnGameMock).toHaveBeenCalledWith({
-      gameCopyId: "game-1",
-      toVereinsmitgliedId: "member-other",
-      recordedByMeepleId: "meeple-self",
-      viaTargetQrScan: true,
-    });
   });
 });

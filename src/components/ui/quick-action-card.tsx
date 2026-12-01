@@ -2,6 +2,7 @@ import { cardVariants } from "@/components/ui/card";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 import { cn } from "@/lib/utils/cn";
 import { ICON_BADGE_CLASS } from "@/components/ui/icon-badge";
 
@@ -29,6 +30,7 @@ export function QuickActionCard({
       {description && (
         <span className="text-muted-foreground text-xs">{description}</span>
       )}
+      <CardClickAffordance />
     </Link>
   );
 }

@@ -1,9 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+vi.mock("@/lib/ludothek/holding-dispute-actions", () => ({
+  rejectOwnHolding: vi.fn(),
 }));
 vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanConfirmHolding: vi.fn(),
@@ -27,8 +30,8 @@ function renderView(
       internalNews={[]}
       ownLoansCount={0}
       ownUnitContentsCount={0}
-      unconfirmedHandovers={[]}
-      unconfirmedReturns={[]}
+      unconfirmedHoldings={[]}
+      disputes={[]}
       ownOpenLfgCount={0}
       upcomingShiftCount={0}
       totalOpenLfgCount={0}
@@ -83,5 +86,71 @@ describe("DashboardView — unbestätigte Schichten (#682)", () => {
     renderView(0, 0);
 
     expect(screen.queryByText(/bestätigt werden/)).not.toBeInTheDocument();
+  });
+});
+
+describe("DashboardView — Offene Vorgänge (#855)", () => {
+  function renderOpen(isAusgetreten = false, handovers = 1) {
+    return render(
+      <DashboardView
+        user={{ name: "Lea" } as never}
+        meepleId="m-1"
+        internalNews={[]}
+        ownLoansCount={0}
+        ownUnitContentsCount={0}
+        unconfirmedHoldings={Array.from({ length: handovers }, (_, i) => ({
+          id: `h-${i}`,
+          gameTitle: `Spiel ${i}`,
+          boardGameSlug: `spiel-${i}`,
+          imageUrl: null,
+        }))}
+        disputes={[]}
+        ownOpenLfgCount={0}
+        upcomingShiftCount={0}
+        totalOpenLfgCount={0}
+        activeMarketListingCount={0}
+        importantLinks={[]}
+        canManageLinks={false}
+        resignationNotice={null}
+        isAusgetreten={isAusgetreten}
+        openHelperRequestEvent={null}
+        wantedExplainerGamesCount={0}
+        unconfirmedShiftCount={0}
+      />,
+    );
+  }
+
+  it("sits closed above the stat tiles and shows the total count", () => {
+    renderOpen(false, 3);
+
+    const trigger = screen.getByRole("button", { name: /Offene Vorgänge/ });
+    expect(trigger).toHaveTextContent("3");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(
+      trigger.compareDocumentPosition(screen.getByText("Eigene Ausleihen")) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("reveals the entries when opened", () => {
+    renderOpen();
+
+    fireEvent.click(screen.getByRole("button", { name: /Offene Vorgänge/ }));
+
+    expect(screen.getByText(/Spiel 0/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Spiel 0 in der Ludothek öffnen" }),
+    ).toHaveAttribute("href", "/ludothek/spiel-0");
+  });
+
+  it.each([
+    ["nothing is open", false, 0],
+    ["the member has left", true, 1],
+  ])("is hidden when %s", (_label, isAusgetreten, handovers) => {
+    renderOpen(isAusgetreten, handovers);
+
+    expect(
+      screen.queryByRole("button", { name: /Offene Vorgänge/ }),
+    ).not.toBeInTheDocument();
   });
 });

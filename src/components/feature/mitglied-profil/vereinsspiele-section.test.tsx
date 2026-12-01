@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { VereinsspieleSection } from "@/components/feature/mitglied-profil/vereinsspiele-section";
 
-const acceptReturnDialogMock = vi.fn();
+const receiveDialogMock = vi.fn();
 const giveToMeepleDialogMock = vi.fn();
 
 vi.mock("@/components/widgets/game-holding/holding-mini-dialogs", () => ({
@@ -11,9 +11,9 @@ vi.mock("@/components/widgets/game-holding/holding-mini-dialogs", () => ({
     giveToMeepleDialogMock(props);
     return <button>Weitergeben</button>;
   },
-  AcceptReturnDialog: (props: { hideSelfMode?: boolean }) => {
-    acceptReturnDialogMock(props);
-    return <button>Rückgabe</button>;
+  ReceiveGameDialog: (props: { triggerVariant?: string }) => {
+    receiveDialogMock(props);
+    return <button>Erhalten</button>;
   },
 }));
 
@@ -24,6 +24,9 @@ afterEach(() => {
 
 describe("VereinsspieleSection (#383)", () => {
   const HOLDING = {
+    holdingId: "holding-1",
+    note: null,
+    recordedBy: null,
     gameCopyId: "copy-1",
     boardGameId: "bg-1",
     boardGameTitle: "Ark Nova",
@@ -51,27 +54,26 @@ describe("VereinsspieleSection (#383)", () => {
 
     expect(screen.getByText("Ark Nova")).toBeInTheDocument();
     expect(screen.getByText("Weitergeben")).toBeInTheDocument();
-    expect(screen.getByText("Rückgabe")).toBeInTheDocument();
+    expect(screen.getByText("Erhalten")).toBeInTheDocument();
   });
 
-  it("keeps the 'An mich'-Tab for a viewer other than the holder (#443)", () => {
-    render(
-      <VereinsspieleSection holdings={[HOLDING]} viewerIsSubject={false} />,
-    );
-
-    expect(acceptReturnDialogMock).toHaveBeenCalledWith(
-      expect.objectContaining({ hideSelfMode: false }),
-    );
-  });
-
-  it("suppresses the 'An mich'-Tab when the viewer is the holder (#443)", () => {
+  it("offers no Erhalten on my own confirmed copy (#852)", () => {
     render(
       <VereinsspieleSection holdings={[HOLDING]} viewerIsSubject={true} />,
     );
 
-    expect(acceptReturnDialogMock).toHaveBeenCalledWith(
-      expect.objectContaining({ hideSelfMode: true }),
+    expect(screen.queryByText("Erhalten")).not.toBeInTheDocument();
+  });
+
+  it("offers Erhalten on my own unconfirmed copy (#852)", () => {
+    render(
+      <VereinsspieleSection
+        holdings={[{ ...HOLDING, isUnconfirmed: true }]}
+        viewerIsSubject={true}
+      />,
     );
+
+    expect(screen.getByText("Erhalten")).toBeInTheDocument();
   });
 
   // #455: freistehend im Profil braucht der Trigger sichtbare Button-Optik
@@ -81,7 +83,7 @@ describe("VereinsspieleSection (#383)", () => {
       <VereinsspieleSection holdings={[HOLDING]} viewerIsSubject={false} />,
     );
 
-    expect(acceptReturnDialogMock).toHaveBeenCalledWith(
+    expect(receiveDialogMock).toHaveBeenCalledWith(
       expect.objectContaining({ triggerVariant: "outline" }),
     );
     expect(giveToMeepleDialogMock).toHaveBeenCalledWith(

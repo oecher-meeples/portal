@@ -15,8 +15,8 @@ vi.mock("@/components/widgets/board-game/edit-board-game-title-dialog", () => ({
   EditBoardGameTitleDialog: () => null,
 }));
 vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
-  GameActionsMenu: ({ copies }: { copies: { id: string }[] }) => (
-    <p>Aktionen ({copies.length} Exemplare)</p>
+  GameActionsMenu: ({ copyIds }: { copyIds: string[] }) => (
+    <p>Aktionen ({copyIds.length} Exemplare)</p>
   ),
 }));
 

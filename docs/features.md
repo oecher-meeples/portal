@@ -100,7 +100,7 @@
 - Sprachabhängigkeit (BGGs 5-stufiges Poll-Modell, als Vorschlag beim Import übernommen) und je Exemplar die Regelheft-Sprache(n) (DE/EN/Sonstige, Mehrfachauswahl, #188)
 - Intern zusätzlich: **Standort-Kette** (Spiel → Karton → Regal → Verwahrer), Verantwortliche:r, Zustand, letzte Prüfung
 - Intern: **Aufenthalts-Historie** (Vorgang, Ziel, Zeitraum, erfasst von; unbestätigte Aufenthalte mit Herkunftshinweis)
-- Aktionen: "Ausleihen", "Zurückgeben", "Weitergeben", "Ich habe dieses Spiel erhalten" — je nach aktuellem Aufenthalt
+- Aktionen stehen im ⋮-Menü und in den Quick-Actions (`/ludothek/<spiel>/inv-<n>`), das Exemplar-Akkordeon zeigt nur die Historie. Regel und Beschreibungen: `lib/ludothek/copy-actions.ts`. "Ausleihen", "Erhalten", "Weitergeben", "An extern weitergegeben", "Einlagern"/"Umlagern", "Prüfung anfordern"/"Kontrolle eintragen", mit `games:manage` auch "An Vereinsmitglied ausgeben" — je nach aktuellem Aufenthalt. Geht ein Spiel an eine Person, wird „Zum Ausleihen“ oder „Zur Weitergabe“ gewählt (#852)
 - Liste der "Erklärbären" mit Erfahrungsstufe (Phase 6)
 - Keine Reservierung und keine Leihfrist
 
@@ -108,8 +108,13 @@
 - Kamera-Viewfinder-Overlay mit Scan-Rahmen, dazu **immer** ein manuelles Eingabefeld
 - Erst scannen, dann werden **nur die möglichen Vorgänge** angeboten:
   - Spiel in einer Einheit → Ausleihen / Umlagern / Prüfen
-  - eigenes ausgeliehenes Spiel → Zurückgeben / Weitergeben
-  - Spiel bei anderer Person → "Ich habe es erhalten" / "Ich nehme es zur Rückgabe an"
+  - eigenes ausgeliehenes Spiel → Weitergeben / Einlagern
+  - Spiel bei anderer Person → "Erhalten" (als Ausleihe oder zur Weitergabe)
+  - eigener unbestätigter Aufenthalt → "Bestätigen"
+- Unbestätigte Buchungen lassen sich unter „Offene Vorgänge“ ablehnen; der Spielewart klärt auf `/admin/bestand/klaerung` (#856)
+- Admin-Dashboard: Bereich „Handlungsbedarf“ (Warning/Danger; Grenzen in `lib/admin/action-needed.ts`) über „Info“; Login-Sperren nur mit `members:manage`, das IBAN-Abruf-Limit sieht nur die betroffene Person (#858)
+- Namensregel: echte Halternamen nur mit `games:manage`, sonst Display-Name bzw. "Anonymer Meeple" (#854)
+- `/admin/bestand/ausleihen`: Buchungen beim Sammelkonto je Notiz gruppiert, mit "Gebucht von" und "Zuweisen" an ein Vereinsmitglied; `/admin` zeigt dafür eine Warn-Karte
   - Einheiten-QR → Inhalt anzeigen, Spiel einlagern, Einheit umlagern
   - unbekannter Code → "nicht im Bestand", bei `games:manage` mit Anlage-Link (EAN vorbefüllt)
   - mehrere EAN-Treffer → Auswahlliste (die EAN kennzeichnet das Produkt, nicht das Spiel)
@@ -171,6 +176,8 @@
 - EAN-Feld mit Prüfsummen-Validierung; mehrfach vergebene EAN ist erlaubt und erzeugt nur einen Hinweis
 - Filter "ungeprüft", "Mangel", "nicht erfasst"; deinventarisierte Spiele standardmäßig ausgefiltert, per Umschalter einblendbar
 - Deinventarisierungs-Dialog: Grund angeben, Bestätigung mit Hinweis "Aufenthalts-Historie und Standort bleiben erhalten"
+- **Titel zusammenführen** (#890): „Zusammenführen mit …“ im Exemplar-Menü der Bestandsliste, auf der Seite „Korrekturen“ und bei einer BGG-ID-/EAN-Kollision im Titel-Editor. Es bleibt der Titel mit mehr Exemplaren mit Inventarnummer (bei Gleichstand der Ausgangstitel); leere Felder werden übernommen, abweichende Werte entscheidet der Spielewart. Alle Verweise (Exemplare, Sammlungseinträge, Leihen, Erklärer, Versionen, EANs …) wandern mit, der andere Titel wird gelöscht.
+- **Korrekturen** (`/admin/bestand/korrekturen`, `games:manage`, #893): nur Titel im Vereinsbestand (mindestens ein nicht archiviertes Exemplar), davon die ohne EAN, ohne Bild oder mit nicht archiviertem Vereinsexemplar ohne Version; durchsuchbar (Haupt- und Sekundärtitel), nach dem Fehlenden filterbar, je Eintrag „Zusammenführen mit …“. Eine fehlende BGG-ID ist kein Kriterium.
 
 ### 3.4a Aufbewahrungseinheiten-Verwaltung
 - Tabelle aller Kartons und Regale (Code, Art, Label, Standort-Kette, Verwahrer, Anzahl Spiele)

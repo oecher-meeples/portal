@@ -98,6 +98,14 @@ export async function anonymiseMeepleStufe1(
       where: { recordedByMeepleId: meepleId },
       data: { note: null },
     });
+    await tx.gameHoldingDispute.updateMany({
+      where: { rejectedByMeepleId: meepleId },
+      data: { reason: null },
+    });
+    await tx.gameHoldingDispute.updateMany({
+      where: { resolvedByMeepleId: meepleId },
+      data: { resolutionNote: null },
+    });
     await tx.storageUnitMove.updateMany({
       where: { recordedByMeepleId: meepleId },
       data: { locationNote: null },

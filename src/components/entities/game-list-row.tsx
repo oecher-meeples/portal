@@ -21,6 +21,7 @@ import type { GameZustand } from "@/lib/ludothek/holdings";
 import { cn } from "@/lib/utils/cn";
 import { truncateText } from "@/lib/utils/truncate";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 
 /** Collapsed description length — full text only shows on hover/tap. */
 const DESCRIPTION_PREVIEW_LENGTH = 200;
@@ -174,6 +175,7 @@ export function GameListRow({
           )}
         </div>
       )}
+      <CardClickAffordance />
     </Link>
   );
 }

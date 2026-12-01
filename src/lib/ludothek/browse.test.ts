@@ -160,6 +160,7 @@ describe("loadFilteredLudothekGames (#461)", () => {
     ]);
 
     const { allGames, filtered } = await loadFilteredLudothekGames({
+      canManageGames: false,
       internal: true,
       filters: { search: "brass" },
       currentEvent: null,
@@ -180,6 +181,7 @@ describe("loadFilteredLudothekGames (#461)", () => {
     );
 
     const { filtered } = await loadFilteredLudothekGames({
+      canManageGames: false,
       internal: false,
       filters: { hasExplainer: true },
       currentEvent: { id: "event-1" } as never,
@@ -191,6 +193,7 @@ describe("loadFilteredLudothekGames (#461)", () => {
 
 describe("loadFilteredLudothekGames — Event-Filter (#727)", () => {
   const input = {
+    canManageGames: false,
     internal: false,
     filters: {},
     currentEvent: { id: "event-1" } as never,

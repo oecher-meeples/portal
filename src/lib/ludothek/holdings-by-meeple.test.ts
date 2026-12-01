@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
+vi.mock("@/lib/members/recorded-by", () => ({
+  findContactPeople: async () => new Map(),
+}));
 
 const { getActiveHoldingsByMeeple, getActiveHoldingsForMember } =
   await import("./holdings-by-meeple");
@@ -27,6 +30,9 @@ function member(overrides: Partial<Record<string, unknown>> = {}) {
 
 function holding(overrides: Partial<Record<string, unknown>> = {}) {
   return {
+    id: "holding-1",
+    note: null,
+    recordedByMeepleId: "meeple-booker",
     gameCopyId: "copy-1",
     startedAt: new Date("2026-08-01"),
     confirmedAt: new Date("2026-08-01"),
@@ -72,6 +78,8 @@ describe("getActiveHoldingsByMeeple", () => {
 
     expect(result).toEqual([
       {
+        anonymous: null,
+        entryKey: "member-1",
         vereinsmitgliedId: "member-1",
         memberName: "Anna",
         meepleId: "meeple-anna",
@@ -84,6 +92,9 @@ describe("getActiveHoldingsByMeeple", () => {
         phone: null,
         holdings: [
           {
+            holdingId: "holding-1",
+            note: null,
+            recordedBy: null,
             gameCopyId: "copy-1",
             boardGameId: "bg-ark-nova",
             boardGameTitle: "Ark Nova",
@@ -96,6 +107,9 @@ describe("getActiveHoldingsByMeeple", () => {
             isUnconfirmed: false,
           },
           {
+            holdingId: "holding-1",
+            note: null,
+            recordedBy: null,
             gameCopyId: "copy-2",
             boardGameId: "bg-wingspan",
             boardGameTitle: "Wingspan",
@@ -177,6 +191,7 @@ describe("getActiveHoldingsForMember (#383)", () => {
   it("scopes the query to a single member and its open holdings", async () => {
     prismaMock.gameHolding.findMany.mockResolvedValue([
       {
+        id: "holding-1",
         gameCopyId: "copy-1",
         startedAt: new Date("2026-08-01"),
         confirmedAt: new Date("2026-08-01"),
@@ -198,6 +213,9 @@ describe("getActiveHoldingsForMember (#383)", () => {
     );
     expect(result).toEqual([
       {
+        holdingId: "holding-1",
+        note: null,
+        recordedBy: null,
         gameCopyId: "copy-1",
         boardGameId: "bg-ark-nova",
         boardGameTitle: "Ark Nova",
@@ -216,5 +234,43 @@ describe("getActiveHoldingsForMember (#383)", () => {
     prismaMock.gameHolding.findMany.mockResolvedValue([]);
 
     expect(await getActiveHoldingsForMember("member-1")).toEqual([]);
+  });
+});
+
+describe("Sammelkonto „Anonymer Meeple“ (#854)", () => {
+  const anonymous = () =>
+    member({
+      id: "member-anon",
+      email: null,
+      meeple: {
+        id: "meeple-anon",
+        displayName: "Anonymer Meeple",
+        neonAuthUserId: null,
+      },
+    });
+  const booked = (id: string, note: string | null) =>
+    holding({ id, gameCopyId: id, note, vereinsmitglied: anonymous() });
+
+  it("makes one entry per note, ignoring case and outer spaces", async () => {
+    prismaMock.member.findFirst.mockResolvedValue({
+      id: "member-anon",
+    } as never);
+    prismaMock.gameHolding.findMany.mockResolvedValue([
+      booked("h-1", "An extern weitergegeben: Tommy"),
+      booked("h-2", "An extern weitergegeben: tommy "),
+      booked("h-3", "An extern weitergegeben: Erika"),
+      booked("h-4", null),
+    ] as never);
+
+    const entries = await getActiveHoldingsByMeeple();
+
+    expect(
+      entries
+        .map(
+          (entry) =>
+            `${entry.anonymous?.searchName.toLowerCase()}:${entry.holdings.length}`,
+        )
+        .sort(),
+    ).toEqual([":1", "erika:1", "tommy:2"]);
   });
 });

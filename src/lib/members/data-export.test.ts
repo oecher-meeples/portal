@@ -57,6 +57,7 @@ const FIND_MANY_MOCKS = [
   "gameCopyCheck",
   "gameWantToPlay",
   "gameHolding",
+  "gameHoldingDispute",
   "helperAvailability",
   "invite",
   "lfgParticipant",

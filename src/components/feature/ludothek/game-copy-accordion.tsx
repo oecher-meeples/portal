@@ -32,17 +32,15 @@ function ToggleButton({
 /** Hintergrund des per QR-Code vorausgewählten Exemplars (#548). */
 const SELECTED_CLASS = "bg-primary/5";
 
-/** Table row per exemplar, plus its own aufenthalt/history accordion below
+/** Table row per exemplar, plus its own history accordion below
  * — `children` are the static cells (Zustand, Standort, Bearbeiten). A
  * `selected` row (#548) is highlighted and starts expanded. */
 export function GameCopyTableRow({
-  gameCopyId,
   history,
   colSpan,
   selected = false,
   children,
 }: {
-  gameCopyId: string;
   history: CopyHistory;
   colSpan: number;
   selected?: boolean;
@@ -64,10 +62,7 @@ export function GameCopyTableRow({
       {open && (
         <TableRow>
           <TableCell colSpan={colSpan}>
-            <GameCopyExpandedDetails
-              gameCopyId={gameCopyId}
-              history={history}
-            />
+            <GameCopyExpandedDetails history={history} />
           </TableCell>
         </TableRow>
       )}
@@ -80,13 +75,11 @@ export function GameCopyTableRow({
  * a dedicated prop (rather than folded into `children`) so it can be grouped
  * with the expand chevron in one right-aligned cluster (#141). */
 export function GameCopyCard({
-  gameCopyId,
   history,
   actions,
   selected = false,
   children,
 }: {
-  gameCopyId: string;
   history: CopyHistory;
   actions: ReactNode;
   selected?: boolean;
@@ -109,9 +102,7 @@ export function GameCopyCard({
           <ToggleButton open={open} onClick={() => setOpen((o) => !o)} />
         </div>
       </div>
-      {open && (
-        <GameCopyExpandedDetails gameCopyId={gameCopyId} history={history} />
-      )}
+      {open && <GameCopyExpandedDetails history={history} />}
     </div>
   );
 }

@@ -6,7 +6,9 @@ import {
   requireActionPermission,
 } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { holderName } from "@/lib/ludothek/holder-name";
+import { getCurrentUser } from "@/lib/auth/server";
+import { hasPermissionInCurrentView } from "@/lib/auth/session";
 import { getMembershipState } from "@/lib/members/membership-state";
 import {
   borrowGame,
@@ -14,11 +16,11 @@ import {
   confirmHoldingAsGamesManager,
   handOverGame,
   moveStorageUnit,
-  relocateGame,
   resolveScannedCode,
   returnGame,
   type ResolvedScan,
 } from "@/lib/ludothek/holdings";
+import type { HandoverMode } from "@/lib/ludothek/handover-mode";
 import { ANONYMER_MEEPLE_NAME } from "@/lib/ludothek/anonymer-meeple";
 import {
   requireActingMeeple,
@@ -52,93 +54,30 @@ export async function scanBorrowGame(gameCopyId: string) {
   });
 }
 
-/** "Ich habe es erhalten" — die empfangende Person bestätigt die Weitergabe selbst. */
-export async function scanAcceptHandover(gameCopyId: string) {
-  const { meeple, member } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() => {
-    const own = requireOwnMember(member);
-    return handOverGame({
-      gameCopyId,
-      toVereinsmitgliedId: own.id,
-      recordedByMeepleId: meeple.id,
-      isSelf: true,
-    });
-  });
-}
-
-/** Die abgebende Person trägt die Weitergabe ein — bleibt bis zum Klick der
- * Empfängerin unbestätigt, außer das Ziel kam per persönlichem QR-Code der
- * Person selbst (#465, `viaTargetQrScan`) — dann gilt das Scannen selbst als
- * Bestätigungsnachweis. */
+/** Die abgebende Person trägt die Weitergabe ein, als Ausleihe der
+ * empfangenden Person oder nur zur Weitergabe (#852). Bleibt unbestätigt,
+ * außer das Ziel kam per persönlichem QR-Code der Person selbst (#465,
+ * `viaTargetQrScan`) oder der Spielewart bucht. */
 export async function scanGiveToMeeple(
   gameCopyId: string,
   toMeepleId: string,
+  mode: HandoverMode,
   viaTargetQrScan = false,
 ) {
   const { meeple } = await requireActingMeeple();
 
   return toResultAndRevalidate(async () => {
     const toMember = await requireMemberForMeeple(toMeepleId);
-    return handOverGame({
-      gameCopyId,
-      toVereinsmitgliedId: toMember.id,
-      recordedByMeepleId: meeple.id,
-      isSelf: false,
-      viaTargetQrScan,
-    });
-  });
-}
-
-/** "Ich nehme es zur Rückgabe an" — abgeschlossen ist die Rückgabe erst durchs Einlagern. */
-export async function scanAcceptReturn(gameCopyId: string) {
-  const { meeple, member } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() => {
-    const own = requireOwnMember(member);
-    return returnGame({
-      gameCopyId,
-      toVereinsmitgliedId: own.id,
-      recordedByMeepleId: meeple.id,
-    });
-  });
-}
-
-export async function scanReturnToUnit(gameCopyId: string, toUnitId: string) {
-  const { meeple } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() =>
-    returnGame({ gameCopyId, toUnitId, recordedByMeepleId: meeple.id }),
-  );
-}
-
-/** Rückgabe an eine Person, die das Spiel einlagern soll — keine Weitergabe.
- * Bleibt unbestätigt, außer das Ziel kam per persönlichem QR-Code der Person
- * selbst (#465, `viaTargetQrScan`). */
-export async function scanReturnToMeeple(
-  gameCopyId: string,
-  toMeepleId: string,
-  viaTargetQrScan = false,
-) {
-  const { meeple } = await requireActingMeeple();
-
-  return toResultAndRevalidate(async () => {
-    const toMember = await requireMemberForMeeple(toMeepleId);
-    return returnGame({
+    const booking = {
       gameCopyId,
       toVereinsmitgliedId: toMember.id,
       recordedByMeepleId: meeple.id,
       viaTargetQrScan,
-    });
+    };
+    return mode === "loan"
+      ? handOverGame({ ...booking, isSelf: false })
+      : returnGame(booking);
   });
-}
-
-export async function scanRelocateGame(gameCopyId: string, toUnitId: string) {
-  const { meeple } = await requireActingMeeple();
-
-  return toResultAndRevalidate(() =>
-    relocateGame({ gameCopyId, toUnitId, recordedByMeepleId: meeple.id }),
-  );
 }
 
 export async function scanConfirmHolding(holdingId: string) {
@@ -152,9 +91,7 @@ export async function scanConfirmHolding(holdingId: string) {
 
 /** "Der Spielewart ist von dieser Regel ausgenommen" (#290) — bestätigt eine
  * fremde offene Übergabe direkt, ohne die empfangende Person. Dashboard,
- * `/admin/bestand`-Antrags-Queue und `GameHoldingPanel` (dort zusätzlich zum
- * bestehenden Bestätigen-Button für die empfangende Person selbst) nutzen
- * dieselbe Action. */
+ * Genutzt von der Antrags-Queue auf `/admin/bestand/unbestaetigt`. */
 export async function confirmHoldingForGamesManager(holdingId: string) {
   const user = (await findActionActor("games:manage"))?.user;
   if (!user) return { error: "Keine Berechtigung." };
@@ -190,6 +127,10 @@ export async function scanGetGameContext(
   gameCopyId: string,
 ): Promise<ScannedGameContext | null> {
   const { member } = await requireActingMeeple();
+  const user = await getCurrentUser();
+  const seesRealNames = user
+    ? await hasPermissionInCurrentView(user.id, "games:manage")
+    : false;
 
   const [copy, holding] = await Promise.all([
     prisma.gameCopy.findUnique({
@@ -233,7 +174,7 @@ export async function scanGetGameContext(
           unitLabel: holding.unit?.label ?? null,
           vereinsmitgliedId: holding.vereinsmitgliedId,
           vereinsmitgliedName: holding.vereinsmitglied
-            ? memberDisplayName(holding.vereinsmitglied)
+            ? holderName(holding.vereinsmitglied, seesRealNames)
             : null,
           verfuegbar: Boolean(holding.vereinsmitglied?.meeple?.neonAuthUserId),
         }
@@ -242,7 +183,7 @@ export async function scanGetGameContext(
   };
 }
 
-/** Target list for the "Weitergeben"/"An Person zurückgeben"-Picker — Meeples
+/** Target list for the "Weitergeben"-Picker — Meeples
  * mit Portal-Konto. Das Sammelkonto "Anonymer Meeple" ist bewusst ausgeschlossen:
  * dorthin führt ausschließlich `scanHandOverToExternal()` (#333b), nicht diese
  * generische Auswahl. */

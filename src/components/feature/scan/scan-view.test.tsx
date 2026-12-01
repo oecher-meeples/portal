@@ -16,7 +16,7 @@ vi.mock("@/components/widgets/game-holding/game-holding-panel", () => ({
     <div>game-panel-{gameCopyId}</div>
   ),
 }));
-vi.mock("@/components/feature/scan/pruefbogen-panel", () => ({
+vi.mock("@/components/widgets/game-copy-check/pruefbogen-panel", () => ({
   PruefbogenPanel: () => null,
 }));
 
@@ -41,7 +41,7 @@ const scanPickCopyMock = vi.fn();
 vi.mock("@/lib/ludothek/scanner-actions", () => ({
   scanTransferGame: (gameCopyId: string, target: { unitId: string }) =>
     scanTransferGameMock(gameCopyId, target),
-  scanReceiveGame: (gameCopyId: string) => scanReceiveGameMock(gameCopyId),
+  scanReceiveGame: (...args: unknown[]) => scanReceiveGameMock(...args),
   scanPickCopy: (...args: unknown[]) => scanPickCopyMock(...args),
   scanValidateTarget: vi.fn(),
 }));
@@ -405,11 +405,12 @@ describe("ScanView — Moduswahl (#538)", () => {
       },
     });
 
+    fireEvent.click(screen.getByRole("radio", { name: /Zum Ausleihen/ }));
     scan("inv-7");
 
     expect(
       await screen.findByText("Catan (inv-7) – ausgeliehen"),
     ).toBeInTheDocument();
-    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1");
+    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", "loan");
   });
 });

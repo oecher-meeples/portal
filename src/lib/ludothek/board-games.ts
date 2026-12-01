@@ -9,7 +9,14 @@ import {
   rethrowEanConflict,
   replaceBoardGameEans,
 } from "@/lib/ludothek/board-game-eans";
-import { EanConflictError } from "@/lib/ludothek/errors";
+import {
+  applyOwnerChanges,
+  findTitleConflicts,
+  type OwnerChange,
+} from "@/lib/ludothek/title-conflicts";
+import { TITLE_CONFLICT_FIELD_LABELS } from "@/lib/ludothek/title-conflict-fields";
+import { UserFacingError } from "@/lib/utils/action-result";
+import { keepAsAlternateNames } from "@/lib/ludothek/keep-alternate-names";
 import {
   IN_INVENTORY_WHERE,
   isCatalogStub,
@@ -68,7 +75,8 @@ export type CreateBoardGameInput = BoardGameTitleInput & {
   acquiredOn?: Date | null;
 };
 
-/** Maps an EAN uniqueness violation (checked or raced) to a user-facing message; rethrows anything else. */
+/** Maps an EAN uniqueness violation (checked or raced) and other deliberate
+ * rejections to their message; rethrows anything else. */
 async function eanConflictMessage(
   error: unknown,
   eans: readonly string[],
@@ -77,19 +85,16 @@ async function eanConflictMessage(
   try {
     await rethrowEanConflict(error, eans, excludeBoardGameId);
   } catch (mapped) {
-    if (mapped instanceof EanConflictError) return mapped.message;
+    if (mapped instanceof UserFacingError) return mapped.message;
     throw mapped;
   }
   throw error;
 }
 
-/** Every title touched by an expansion assignment, revalidated via its own route. */
-async function revalidateAssignmentPaths(
-  baseGameId: string,
-  expansionId: string,
-) {
+/** Revalidates the Ludothek and each title's own route. */
+async function revalidateTitlePaths(boardGameIds: string[]) {
   const games = await prisma.boardGame.findMany({
-    where: { id: { in: [baseGameId, expansionId] } },
+    where: { id: { in: boardGameIds } },
     select: { slug: true },
   });
 
@@ -198,7 +203,13 @@ export async function createBoardGame(input: CreateBoardGameInput) {
   };
 }
 
-export async function updateBoardGame(id: string, input: BoardGameTitleInput) {
+/** `ownerChanges`: entschiedene Kollisionen, bei denen der bisherige Besitzer
+ * den Wert verliert. Offene Kollisionen kommen als `conflicts` zurück. */
+export async function updateBoardGame(
+  id: string,
+  input: BoardGameTitleInput,
+  ownerChanges: OwnerChange[] = [],
+) {
   const user = (await findActionActor("games:manage"))?.user;
   if (!user) {
     return { error: "Keine Berechtigung." };
@@ -213,9 +224,23 @@ export async function updateBoardGame(id: string, input: BoardGameTitleInput) {
   }
 
   const eans = normaliseAndValidateEans(input.eans).eans;
+  const conflicts = await findTitleConflicts(
+    id,
+    { bggId: input.bggId, eans },
+    ownerChanges,
+  );
+  if (conflicts.length > 0) {
+    const [{ field, value, owner }] = conflicts;
+    return {
+      error: `Die ${TITLE_CONFLICT_FIELD_LABELS[field]} ${value} gehört bereits zum Titel „${owner.title}“.`,
+      conflicts,
+    };
+  }
+
   let game;
   try {
     game = await prisma.$transaction(async (tx) => {
+      await applyOwnerChanges(tx, ownerChanges);
       const updated = await tx.boardGame.update({
         where: { id },
         data: { title: input.title, ...toBoardGameTitleData(input) },
@@ -229,6 +254,10 @@ export async function updateBoardGame(id: string, input: BoardGameTitleInput) {
         categories: input.categories ?? [],
       });
       await replaceBoardGameEans(tx, id, eans);
+      await keepAsAlternateNames(tx, id, input.keepAsAlternateNames ?? [], [
+        input.title,
+        input.secondaryTitle,
+      ]);
       return updated;
     });
   } catch (error) {
@@ -238,6 +267,9 @@ export async function updateBoardGame(id: string, input: BoardGameTitleInput) {
   revalidatePath("/ludothek");
   revalidatePath(`/ludothek/${game.slug}`);
   revalidatePath("/admin/bestand");
+  if (ownerChanges.length > 0) {
+    await revalidateTitlePaths(ownerChanges.map((change) => change.ownerId));
+  }
   return { success: true as const };
 }
 
@@ -363,7 +395,7 @@ export async function assignExpansion(baseGameId: string, expansionId: string) {
     data: { kind: BoardGameKind.BOARDGAME_EXPANSION },
   });
 
-  await revalidateAssignmentPaths(baseGameId, expansionId);
+  await revalidateTitlePaths([baseGameId, expansionId]);
   return { success: true as const };
 }
 
@@ -403,6 +435,6 @@ export async function removeExpansionAssignment(
     where: { baseGameId, expansionId },
   });
 
-  await revalidateAssignmentPaths(baseGameId, expansionId);
+  await revalidateTitlePaths([baseGameId, expansionId]);
   return { success: true as const };
 }

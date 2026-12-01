@@ -28,7 +28,7 @@ import {
 import { getExplainerCountsForGames } from "@/lib/explainer/queries";
 import { getBoardGameIdsWithOpenLfgPosts } from "@/lib/content/lfg";
 import type { LudothekGame } from "@/lib/ludothek/browser";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import { holderName } from "@/lib/ludothek/holder-name";
 
 /**
  * Everything the Ludothek browser and detail page need, in one bulk query —
@@ -42,7 +42,12 @@ import { memberDisplayName } from "@/lib/members/member-display-name";
  */
 export async function buildLudothekGames({
   where,
-}: { where?: Prisma.GameCopyWhereInput } = {}): Promise<LudothekGame[]> {
+  seesRealNames = false,
+}: {
+  where?: Prisma.GameCopyWhereInput;
+  /** Echte Namen der Halter (#854) — nur mit `games:manage` auf `true`. */
+  seesRealNames?: boolean;
+} = {}): Promise<LudothekGame[]> {
   const [copies, units] = await Promise.all([
     prisma.gameCopy.findMany({
       where: { ...where, ...IN_STOCK_COPY_WHERE },
@@ -71,6 +76,10 @@ export async function buildLudothekGames({
               },
             },
           },
+        },
+        disputes: {
+          where: { resolvedAt: null },
+          select: { rejectedBy: { select: { displayName: true } } },
         },
         holdings: {
           where: { endedAt: null },
@@ -119,6 +128,11 @@ export async function buildLudothekGames({
   return copies.map((copy) => {
     const boardGame = copy.boardGame;
     const holding = copy.holdings[0] ?? null;
+    const dispute = copy.disputes?.[0] ?? null;
+    // „Ungeklärt" nennt neben dem Halter, wer abgelehnt hat (#856).
+    const disputeNote = dispute
+      ? `abgelehnt von ${dispute.rejectedBy.displayName}`
+      : "";
     const base = {
       id: copy.id,
       ...boardGameDisplayFields(boardGame),
@@ -152,7 +166,7 @@ export async function buildLudothekGames({
 
     if (holding.vereinsmitgliedId) {
       const responsibleName = holding.vereinsmitglied
-        ? memberDisplayName(holding.vereinsmitglied)
+        ? holderName(holding.vereinsmitglied, seesRealNames)
         : "Vereinsmitglied";
       const responsibleMeeple = holding.vereinsmitglied?.meeple;
       return {
@@ -162,6 +176,7 @@ export async function buildLudothekGames({
           null,
           copy.status,
           holding.vereinsmitglied,
+          Boolean(dispute),
         ),
         isLoanedOut: isLoanHolding(holding),
         // Nur ein erreichbares (verfügbares) Vereinsmitglied hat eine
@@ -179,8 +194,11 @@ export async function buildLudothekGames({
         // #456: nach einer Weitergabe unbestätigt, bis die empfangende
         // Person die Übernahme aktiv bestätigt.
         isUnconfirmed: !holding.confirmedAt,
-        unitChain: "",
-        locationChain: formatLocationChain({ responsibleName, unitChain: "" }),
+        unitChain: disputeNote,
+        locationChain: formatLocationChain({
+          responsibleName,
+          unitChain: disputeNote,
+        }),
       };
     }
 
@@ -196,7 +214,13 @@ export async function buildLudothekGames({
       : null;
     return {
       ...base,
-      zustand: zustandFromHoldingAndUnit(holding, holding.unit, copy.status),
+      zustand: zustandFromHoldingAndUnit(
+        holding,
+        holding.unit,
+        copy.status,
+        null,
+        Boolean(dispute),
+      ),
       isLoanedOut: false,
       responsibleMeepleId: keeperMeepleId,
       responsibleName,

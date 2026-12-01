@@ -1,3 +1,4 @@
+import { listDisputesReturnedTo } from "@/lib/ludothek/holding-disputes-read";
 import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { getInternalContent } from "@/lib/content/content";
@@ -38,7 +39,11 @@ export default async function DashboardPage() {
     prisma.gameHolding.findMany({
       where: { endedAt: null },
       include: {
-        gameCopy: { include: { boardGame: { select: { title: true } } } },
+        gameCopy: {
+          include: {
+            boardGame: { select: { title: true, slug: true, imageUrl: true } },
+          },
+        },
       },
     }),
     prisma.storageUnit.findMany({
@@ -69,8 +74,8 @@ export default async function DashboardPage() {
     shiftBookings,
   );
 
-  const gameTitleByHoldingId = new Map(
-    holdings.map((h) => [h.id, h.gameCopy.boardGame.title]),
+  const boardGameByHoldingId = new Map(
+    holdings.map((h) => [h.id, h.gameCopy.boardGame]),
   );
   const summary = summariseMemberHoldings(
     meeple.id,
@@ -84,6 +89,7 @@ export default async function DashboardPage() {
     member?.membershipEndsAt ?? null,
     summary.ownLoans.length + summary.ownUnitContents.length,
   );
+  const disputes = member ? await listDisputesReturnedTo(member.id) : [];
   const resignationNoticeView = resignationNotice
     ? {
         endsAt: formatDatePlain(resignationNotice.endsAt),
@@ -98,14 +104,16 @@ export default async function DashboardPage() {
       internalNews={internalNews}
       ownLoansCount={summary.ownLoans.length}
       ownUnitContentsCount={summary.ownUnitContents.length}
-      unconfirmedHandovers={summary.unconfirmedHandovers.map((h) => ({
-        id: h.id,
-        gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
-      }))}
-      unconfirmedReturns={summary.unconfirmedReturns.map((h) => ({
-        id: h.id,
-        gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
-      }))}
+      unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => {
+        const boardGame = boardGameByHoldingId.get(h.id)!;
+        return {
+          id: h.id,
+          gameTitle: boardGame.title,
+          boardGameSlug: boardGame.slug,
+          imageUrl: boardGame.imageUrl,
+        };
+      })}
+      disputes={disputes}
       ownOpenLfgCount={ownOpenLfgCount}
       upcomingShiftCount={upcomingShiftCount}
       totalOpenLfgCount={totalOpenLfgCount}

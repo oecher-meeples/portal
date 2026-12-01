@@ -1,12 +1,8 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { GameCopyExpandedDetails } from "@/components/feature/ludothek/game-copy-expanded-details";
 import type { CopyHistory } from "@/lib/ludothek/copy-history";
-
-vi.mock("@/components/widgets/game-holding/game-holding-panel", () => ({
-  GameHoldingPanel: () => <p>Aufenthalt-Aktionen</p>,
-}));
 
 afterEach(() => {
   cleanup();
@@ -36,7 +32,7 @@ function checks(count: number) {
 }
 
 function renderDetails(history: CopyHistory) {
-  render(<GameCopyExpandedDetails gameCopyId="copy-1" history={history} />);
+  render(<GameCopyExpandedDetails history={history} />);
 }
 
 describe("GameCopyExpandedDetails (#599)", () => {

@@ -51,16 +51,23 @@ export async function assertEansAvailable(
   if (owner) throw new EanConflictError(owner.ean, owner.boardGame.title);
 }
 
+/** Nur eine Unique-Verletzung der EAN-Tabelle ist ein EAN-Konflikt — nicht jedes
+ * P2002 (z. B. `BoardGame.bggId`). */
+function isEanUniqueViolation(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002" &&
+    error.meta?.modelName === "BoardGameEan"
+  );
+}
+
 /** Race condition: the DB unique constraint beat `assertEansAvailable` — surface the same error. */
 export async function rethrowEanConflict(
   error: unknown,
   eans: readonly string[],
   excludeBoardGameId?: string,
 ): Promise<never> {
-  if (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === "P2002"
-  ) {
+  if (isEanUniqueViolation(error)) {
     await assertEansAvailable(eans, excludeBoardGameId);
     throw new EanConflictError(eans[0] ?? "");
   }

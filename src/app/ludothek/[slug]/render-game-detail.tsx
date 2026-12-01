@@ -32,6 +32,7 @@ import {
   loadCopyHistories,
 } from "@/lib/ludothek/copy-history";
 import { GameCopyQuickActions } from "@/components/widgets/game-holding/game-copy-quick-actions";
+import { findOwnUnconfirmedHoldings } from "@/lib/ludothek/own-holdings";
 import { findGameCopyAcquisitions } from "@/lib/ludothek/game-copy-acquisition-read";
 
 /**
@@ -60,7 +61,10 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   // title can have several physical copies (same boardGameSlug) — the
   // header/description render from the first copy, `copies` carries every
   // one of them for the exemplar table/card (#121/#122).
-  let copies = await buildLudothekGames({ where: { boardGame: { slug } } });
+  let copies = await buildLudothekGames({
+    where: { boardGame: { slug } },
+    seesRealNames: canManageGames,
+  });
 
   // Privatbesitz-Titel bekommen dieselbe Detailseite wie Vereinsspiele
   // (#255-Folge) — nur intern erreichbar, unabhängig vom "Auch Privatbesitz
@@ -98,7 +102,6 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
               inventoryNumber={selected.inventoryNumber}
               boardGameId={game.boardGameId}
               boardGameTitle={game.title}
-              canManageGames={false}
             />
           )
         }
@@ -150,6 +153,12 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     ]),
   );
   const currentMeeple = await getCurrentMeeple();
+  const ownUnconfirmed = currentMeeple
+    ? await findOwnUnconfirmedHoldings(
+        copies.map((copy) => copy.id),
+        currentMeeple.id,
+      )
+    : new Map<string, string>();
   const eventLoanAction = eventLoanTitleAction(
     await loadEventLoanButtonState({
       copies,
@@ -182,10 +191,8 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     condition: copy.condition,
     ruleBookLanguages: copy.ruleBookLanguages,
     inventoryNumber: copy.inventoryNumber,
-    versionId: copy.versionId ?? null,
     publisher: copy.publisher,
-    isMine:
-      currentMeeple !== null && copy.responsibleMeepleId === currentMeeple.id,
+    ownUnconfirmedHoldingId: ownUnconfirmed.get(copy.id) ?? null,
     history: historyByCopyId.get(copy.id) ?? EMPTY_COPY_HISTORY,
     isPrivate: copy.isPrivate,
     acquisition: acquisitionByCopyId.get(copy.id) ?? null,
@@ -201,6 +208,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     linkedRefIds.length > 0
       ? await buildLudothekGames({
           where: { boardGameId: { in: linkedRefIds } },
+          seesRealNames: canManageGames,
         })
       : [];
   const relatedLocationChains = Object.fromEntries(
@@ -363,22 +371,9 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
         selected?.inventoryNumber != null && (
           <GameCopyQuickActions
             inventoryNumber={selected.inventoryNumber}
-            copy={{
-              id: selected.id,
-              zustand: selected.zustand,
-              locationChain: selected.locationChain,
-              condition: selected.condition,
-              ruleBookLanguages: selected.ruleBookLanguages,
-              inventoryNumber: selected.inventoryNumber,
-              versionId: selected.versionId ?? null,
-              ...acquisitionByCopyId.get(selected.id),
-              isMine:
-                currentMeeple !== null &&
-                selected.responsibleMeepleId === currentMeeple.id,
-            }}
+            copyId={selected.id}
             boardGameId={game.boardGameId}
             boardGameTitle={game.title}
-            canManageGames={canManageGames}
           />
         )
       }

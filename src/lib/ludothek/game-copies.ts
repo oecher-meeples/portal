@@ -320,14 +320,17 @@ export async function deinventoriseGameCopy(
  * markiertes Exemplar (Scanner-Modus „Kontrolle anfordern", #563:
  * Hinweis statt Fehler). */
 export async function requestCompletenessCheck(id: string) {
-  const user = (await findActionActor("games:manage"))?.user;
+  const user = (await findActionActor("ludothek:borrow"))?.user;
   if (!user) {
     return { error: "Keine Berechtigung." };
   }
 
   const copy = await prisma.gameCopy.findUnique({
     where: { id },
-    select: { needsCompletenessCheck: true },
+    select: {
+      needsCompletenessCheck: true,
+      boardGame: { select: { slug: true } },
+    },
   });
   if (copy?.needsCompletenessCheck) {
     return { success: true as const, alreadyMarked: true };
@@ -340,6 +343,7 @@ export async function requestCompletenessCheck(id: string) {
 
   revalidatePath("/ludothek");
   revalidatePath("/admin/bestand");
+  if (copy?.boardGame) revalidatePath(`/ludothek/${copy.boardGame.slug}`);
   return { success: true as const, alreadyMarked: false };
 }
 

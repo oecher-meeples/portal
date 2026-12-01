@@ -408,6 +408,8 @@ model Meeple {
   movedUnitsAsKeeper          StorageUnitMove[]            @relation("StorageUnitMoveKeeper")
   recordedHoldings            GameHolding[]                @relation("GameHoldingRecorder")
   gameCopyChecks              GameCopyCheck[]              @relation("GameCopyCheckChecker")
+  rejectedDisputes            GameHoldingDispute[]         @relation("GameDisputeRejecter")
+  resolvedDisputes            GameHoldingDispute[]         @relation("GameDisputeResolver")
   lfgPosts                    LfgPost[]                    @relation("LfgPostCreator")
   lfgParticipations           LfgParticipant[]             @relation("LfgParticipantMeeple")
   lfgGuestsAdded              LfgParticipant[]             @relation("LfgParticipantAddedBy")
@@ -1272,6 +1274,7 @@ model GameCopy {
   version    BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
   holdings   GameHolding[]
   checks     GameCopyCheck[]
+  disputes   GameHoldingDispute[]
   eventLoans EventLoan[]
 
   @@index([boardGameId])
@@ -1469,6 +1472,9 @@ model GameHolding {
   confirmedAt        DateTime?
   recordedByMeepleId String
   note               String?
+  /// Wann diese Ausleihe in die Zähler eingegangen ist (ADR-0019) — leer,
+  /// solange nicht gezählt, und immer leer, wenn es keine Ausleihe ist.
+  loanCountedAt      DateTime?
 
   gameCopy        GameCopy     @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
   unit            StorageUnit? @relation(fields: [unitId], references: [id], onDelete: Restrict)
@@ -1478,6 +1484,7 @@ model GameHolding {
   // fällt weg, exakt wie bei `Post.author` in `anonymisation.ts`.
   vereinsmitglied Member?      @relation("GameHoldingMember", fields: [vereinsmitgliedId], references: [id], onDelete: SetNull)
   recordedBy      Meeple       @relation("GameHoldingRecorder", fields: [recordedByMeepleId], references: [id], onDelete: Cascade)
+  dispute         GameHoldingDispute?
 
   @@index([gameCopyId, endedAt])
   @@index([unitId])
@@ -2035,4 +2042,35 @@ model EventLoan {
   @@index([gameCopyId])
   @@index([privateEntryId])
   @@map("event_loans")
+}
+
+/// Wie ein Klärungsfall abgeschlossen wurde (#856).
+enum GameDisputeResolution {
+  ASSIGNED
+  STORED
+  DEINVENTARISED
+}
+
+/// Abgelehnte Buchung (#856): eigene Tabelle statt meist leerer Spalten an
+/// `GameHolding`. Solange `resolvedAt` leer ist, ist das Exemplar „ungeklärt".
+model GameHoldingDispute {
+  id                 String                 @id @default(cuid())
+  /// Der abgelehnte Aufenthalt.
+  holdingId          String                 @unique
+  gameCopyId         String
+  rejectedByMeepleId String
+  rejectedAt         DateTime               @default(now())
+  reason             String?
+  resolvedAt         DateTime?
+  resolvedByMeepleId String?
+  resolution         GameDisputeResolution?
+  resolutionNote     String?
+
+  holding    GameHolding @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+  gameCopy   GameCopy    @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
+  rejectedBy Meeple      @relation("GameDisputeRejecter", fields: [rejectedByMeepleId], references: [id], onDelete: Cascade)
+  resolvedBy Meeple?     @relation("GameDisputeResolver", fields: [resolvedByMeepleId], references: [id], onDelete: SetNull)
+
+  @@index([gameCopyId, resolvedAt])
+  @@map("game_holding_disputes")
 }

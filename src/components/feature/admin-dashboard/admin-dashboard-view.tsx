@@ -1,10 +1,5 @@
-import {
-  Tag,
-  Mail,
-  ClipboardCheck,
-  Landmark,
-  AlertTriangle,
-} from "lucide-react";
+import { Fragment } from "react";
+import { Tag, Mail, ClipboardCheck, Landmark } from "lucide-react";
 import Link from "next/link";
 import { StatusPill } from "@/components/ui/status-pill";
 import { EventVisibilityPill } from "@/components/entities/event-visibility-pill";
@@ -17,7 +12,9 @@ import { BlobStorageUsageCard } from "@/components/entities/blob-storage-usage-c
 import { NeonStorageUsageCard } from "@/components/entities/neon-storage-usage-card";
 import type { BlobStorageUsage } from "@/lib/admin/blob-storage";
 import type { NeonStorageUsage } from "@/lib/admin/neon-storage";
-import type { RateLimitAlert } from "@/lib/auth/rate-limit-alerts";
+import type { LoginLock } from "@/lib/auth/rate-limit-alerts";
+import { storageUrgency, type ActionCard } from "@/lib/admin/action-needed";
+import { ActionNeededSection } from "@/components/feature/admin-dashboard/action-needed-section";
 import { formatDateTime } from "@/lib/utils/format";
 import { PageContainer } from "@/components/ui/page-container";
 
@@ -50,37 +47,45 @@ export type AdminDashboardStats = {
   activeEvents: number;
 };
 
-/** Offene Anträge (#440, Live-Review) — je Kategorie `null`, wenn der
- * Betrachter die zugehörige Berechtigung nicht hat, sonst die Anzahl (auch
- * 0, dann trotzdem angezeigt statt die Kachel wegzulassen). */
-export type OpenRequestCounts = {
-  ibanChanges: number | null;
-  stammdatenChanges: number | null;
-  unconfirmedHoldings: number | null;
-};
-
 export function AdminDashboardView({
   stats,
   eventPlanning,
-  openRequestCounts,
+  actionCards,
+  coveredAreas,
   blobStorageUsage,
   neonStorageUsage,
-  rateLimitAlerts,
+  loginLocks,
   recentAdminLogins,
 }: {
   stats: AdminDashboardStats;
   /** Planungsstand der kommenden Events (#681) — `null` ohne `events:manage`,
    * dann wird der Bereich gar nicht erst geladen oder gerendert. */
   eventPlanning: EventPlanningStatus[] | null;
-  openRequestCounts: OpenRequestCounts;
+  /** Offene Vorgänge samt Dringlichkeit (#858), je nach Rechten. */
+  actionCards: ActionCard[];
+  coveredAreas: string[];
   blobStorageUsage: BlobStorageUsage | null;
   neonStorageUsage: NeonStorageUsage | null;
-  rateLimitAlerts: RateLimitAlert[];
+  /** Nur mit `members:manage` gefüllt. */
+  loginLocks: LoginLock[];
   /** `null`, wenn der Betrachter kein `admin:access` hat (#231) — die
    * Login-Historie ist sensibel und nicht Teil des sonstigen
    * Admin-Dashboards. */
   recentAdminLogins: AdminLoginLogEntry[] | null;
 }) {
+  const storageCards = [
+    blobStorageUsage && {
+      key: "blob",
+      urgency: storageUrgency(blobStorageUsage.percent),
+      node: <BlobStorageUsageCard usage={blobStorageUsage} />,
+    },
+    neonStorageUsage && {
+      key: "database",
+      urgency: storageUrgency(neonStorageUsage.percent),
+      node: <NeonStorageUsageCard usage={neonStorageUsage} />,
+    },
+  ].filter((card) => card !== null);
+
   return (
     <PageContainer className="gap-6">
       <PageHeading
@@ -89,79 +94,61 @@ export function AdminDashboardView({
         description="Überblick über Bestand, Ausleihen und laufende Vorgänge."
       />
 
-      {rateLimitAlerts.length > 0 && (
-        <Card variant="destructive" className="gap-2">
-          <CardTitle className="text-destructive flex items-center gap-2">
-            <AlertTriangle className="size-5" aria-hidden />
-            Rate-Limit-Warnungen
-          </CardTitle>
-          <ul className="text-muted-foreground list-inside list-disc text-sm">
-            {rateLimitAlerts.map((alert) => (
-              <li key={alert.label}>{alert.label}</li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <ActionNeededSection
+        cards={actionCards}
+        extras={storageCards.flatMap(({ key, urgency, node }) =>
+          urgency ? [{ key, urgency, node }] : [],
+        )}
+        loginLocks={loginLocks}
+        coveredAreas={coveredAreas}
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <StatTile
-          label="Aktive Mitglieder"
-          value={stats.activeMembers}
-          href="/admin/mitglieder#mitglieder"
-        />
-        <StatTile
-          label="Offene Ausleihen"
-          value={stats.openLoans}
-          href="/ludothek?ausgeliehen=1"
-        />
-        <StatTile
-          label="Offene Einladungen"
-          value={stats.openInvites}
-          href="/admin/mitglieder#einladungen"
-        />
-        <StatTile
-          label="Spiele im Bestand"
-          value={stats.gamesInStock}
-          href="/admin/bestand"
-        />
-        <StatTile
-          label="Nicht erfasst"
-          value={stats.unregisteredGames}
-          href="/admin/bestand?filter=nicht-erfasst"
-        />
-        <StatTile
-          label="Prüfungen offen"
-          value={stats.openChecks}
-          href="/admin/bestand?filter=ungeprueft"
-        />
-        <StatTile
-          label="Aktive Events"
-          value={stats.activeEvents}
-          href="/admin/events"
-        />
-        {openRequestCounts.ibanChanges !== null && (
+      <div className="flex flex-col gap-3">
+        <h2 className="font-serif text-lg font-bold">Info</h2>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <StatTile
-            label="Offene IBAN-Änderungen"
-            value={openRequestCounts.ibanChanges}
-            href="/admin/bank"
+            label="Aktive Mitglieder"
+            value={stats.activeMembers}
+            href="/admin/mitglieder#mitglieder"
           />
-        )}
-        {openRequestCounts.stammdatenChanges !== null && (
           <StatTile
-            label="Offene Stammdaten-Änderungen"
-            value={openRequestCounts.stammdatenChanges}
-            href="/admin/mitglieder"
+            label="Offene Ausleihen"
+            value={stats.openLoans}
+            href="/ludothek?ausgeliehen=1"
           />
-        )}
-        {openRequestCounts.unconfirmedHoldings !== null && (
           <StatTile
-            label="Offene Spiele-Übergaben"
-            value={openRequestCounts.unconfirmedHoldings}
-            href="/admin/bestand/unbestaetigt"
+            label="Offene Einladungen"
+            value={stats.openInvites}
+            href="/admin/mitglieder#einladungen"
           />
-        )}
-        {blobStorageUsage && <BlobStorageUsageCard usage={blobStorageUsage} />}
-        {neonStorageUsage && <NeonStorageUsageCard usage={neonStorageUsage} />}
+          <StatTile
+            label="Spiele im Bestand"
+            value={stats.gamesInStock}
+            href="/admin/bestand"
+          />
+          <StatTile
+            label="Nicht erfasst"
+            value={stats.unregisteredGames}
+            href="/admin/bestand?filter=nicht-erfasst"
+          />
+          {!actionCards.some((card) => card.key === "checks") && (
+            <StatTile
+              label="Prüfungen offen"
+              value={stats.openChecks}
+              href="/admin/bestand?filter=ungeprueft"
+            />
+          )}
+          <StatTile
+            label="Aktive Events"
+            value={stats.activeEvents}
+            href="/admin/events"
+          />
+          {/* Speicher-Limits stehen unten; knapp werdende wandern nach oben. */}
+          {storageCards.map(
+            ({ key, urgency, node }) =>
+              !urgency && <Fragment key={key}>{node}</Fragment>,
+          )}
+        </div>
       </div>
 
       {eventPlanning && eventPlanning.length > 0 && (

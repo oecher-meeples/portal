@@ -84,17 +84,13 @@ vi.mock("@/lib/ludothek/holdings", async () => {
 
 const {
   confirmHoldingForGamesManager,
-  scanAcceptHandover,
-  scanAcceptReturn,
   scanBorrowGame,
   scanConfirmHolding,
   scanEinlagernUnit,
   scanGetGameContext,
   scanGiveToMeeple,
   scanListMeeples,
-  scanRelocateGame,
   scanResolveCode,
-  scanReturnToUnit,
 } = await import("./holding-actions");
 
 const SELF = { id: "meeple-self", anonymizedAt: null };
@@ -187,14 +183,7 @@ describe("confirmHoldingForGamesManager (#290)", () => {
   });
 });
 
-describe("scanAcceptHandover / scanConfirmHolding (annehmen)", () => {
-  it("blocks a resigned meeple from accepting a handover", async () => {
-    getMembershipStateMock.mockReturnValue("ausgetreten");
-
-    await expect(scanAcceptHandover("game-1")).rejects.toThrow(RedirectError);
-    expect(handOverGameMock).not.toHaveBeenCalled();
-  });
-
+describe("scanConfirmHolding (annehmen)", () => {
   it("blocks a resigned meeple from confirming a holding", async () => {
     getMembershipStateMock.mockReturnValue("ausgetreten");
 
@@ -202,13 +191,6 @@ describe("scanAcceptHandover / scanConfirmHolding (annehmen)", () => {
       RedirectError,
     );
     expect(confirmHoldingMock).not.toHaveBeenCalled();
-  });
-
-  it("blocks a resigned meeple from accepting a return", async () => {
-    getMembershipStateMock.mockReturnValue("ausgetreten");
-
-    await expect(scanAcceptReturn("game-1")).rejects.toThrow(RedirectError);
-    expect(returnGameMock).not.toHaveBeenCalled();
   });
 
   it("scanConfirmHolding confirms using the acting Meeple's own Member id", async () => {
@@ -223,9 +205,10 @@ describe("scanAcceptHandover / scanConfirmHolding (annehmen)", () => {
 
 describe("Vier-Augen-Prinzip: ein ausgetretenes Mitglied bucht nichts (#537)", () => {
   it.each([
-    ["scanGiveToMeeple", () => scanGiveToMeeple("game-1", "meeple-other")],
-    ["scanReturnToUnit", () => scanReturnToUnit("game-1", "unit-1")],
-    ["scanRelocateGame", () => scanRelocateGame("game-1", "unit-2")],
+    [
+      "scanGiveToMeeple",
+      () => scanGiveToMeeple("game-1", "meeple-other", "loan"),
+    ],
     ["scanEinlagernUnit", () => scanEinlagernUnit("unit-1", {})],
     ["scanResolveCode", () => scanResolveCode("inv-1")],
   ])("rejects %s", async (_name, call) => {
@@ -255,7 +238,7 @@ describe("Vier-Augen-Prinzip: ein ausgetretenes Mitglied bucht nichts (#537)", (
         ),
     );
 
-    const result = await scanGiveToMeeple("game-1", "meeple-other");
+    const result = await scanGiveToMeeple("game-1", "meeple-other", "loan");
 
     expect(result).toEqual({
       error:
@@ -274,7 +257,7 @@ describe("giving actions of an active meeple", () => {
         ),
     );
 
-    const result = await scanGiveToMeeple("game-1", "meeple-other");
+    const result = await scanGiveToMeeple("game-1", "meeple-other", "loan");
 
     expect(result).toEqual({ success: true, value: { id: "holding-new" } });
     expect(handOverGameMock).toHaveBeenCalledWith({
@@ -283,27 +266,6 @@ describe("giving actions of an active meeple", () => {
       recordedByMeepleId: "meeple-self",
       isSelf: false,
       viaTargetQrScan: false,
-    });
-  });
-
-  it("returns someone else's loan into a unit — no ownership check", async () => {
-    const result = await scanReturnToUnit("game-1", "unit-1");
-
-    expect(result).toEqual({ success: true, value: { id: "holding-new" } });
-    expect(returnGameMock).toHaveBeenCalledWith({
-      gameCopyId: "game-1",
-      toUnitId: "unit-1",
-      recordedByMeepleId: "meeple-self",
-    });
-  });
-
-  it("relocates a game", async () => {
-    await scanRelocateGame("game-1", "unit-2");
-
-    expect(relocateGameMock).toHaveBeenCalledWith({
-      gameCopyId: "game-1",
-      toUnitId: "unit-2",
-      recordedByMeepleId: "meeple-self",
     });
   });
 

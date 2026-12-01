@@ -9,7 +9,14 @@ import { BoardGameKind } from "@prisma/client";
 import { EditBoardGameTitleDialog } from "@/components/widgets/board-game/edit-board-game-title-dialog";
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
+}));
+
+const previewMergeMock = vi.fn();
+vi.mock("@/lib/ludothek/board-game-merge", () => ({
+  previewBoardGameMerge: (...args: unknown[]) => previewMergeMock(...args),
+  mergeBoardGames: vi.fn(),
+  listMergeTitleOptions: vi.fn(),
 }));
 
 const updateBoardGameMock = vi.fn();
@@ -197,6 +204,101 @@ describe("EditBoardGameTitleDialog — BGG-Abgleich (#189)", () => {
   });
 });
 
+describe("EditBoardGameTitleDialog — Kollision der BGG-ID", () => {
+  const party = { imageUrl: null, copyCount: 0, inventoryNumbers: [] };
+  const COLLISION = {
+    error: "Die BGG-ID 342942 gehört bereits zum Titel „Alt“.",
+    conflicts: [
+      {
+        field: "bggId",
+        value: "342942",
+        current: { ...party, title: "Arche Nova" },
+        owner: { ...party, id: "title-2", title: "Alt" },
+      },
+    ],
+  };
+
+  async function saveIntoCollision(user: ReturnType<typeof userEvent.setup>) {
+    updateBoardGameMock
+      .mockResolvedValueOnce(COLLISION)
+      .mockResolvedValueOnce({ success: true });
+    render(<EditBoardGameTitleDialog game={GAME_WITH_BGG_ID} />);
+    await openDialog(user);
+    await user.click(screen.getByRole("button", { name: "Speichern" }));
+  }
+
+  it("takes the value from the owner when the edited title wins", async () => {
+    const user = userEvent.setup();
+    await saveIntoCollision(user);
+
+    expect(screen.getByRole("button", { name: "Speichern" })).toBeDisabled();
+    expect(screen.getAllByText("kein Exemplar")).toHaveLength(2);
+    await user.click(
+      screen.getByRole("button", {
+        name: "Wird gerade bearbeitet: Bekommt die BGG-ID",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "BGG-ID entfernen" }));
+    await user.click(screen.getByRole("button", { name: "Speichern" }));
+
+    expect(updateBoardGameMock).toHaveBeenLastCalledWith(
+      "title-1",
+      expect.objectContaining({ bggId: 342942 }),
+      [
+        {
+          ownerId: "title-2",
+          field: "bggId",
+          value: "342942",
+          replacement: null,
+        },
+      ],
+    );
+  });
+
+  it("offers to merge both titles and previews the merge (#892)", async () => {
+    previewMergeMock.mockResolvedValue({ error: "Vorschau nicht möglich." });
+    const user = userEvent.setup();
+    await saveIntoCollision(user);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Dasselbe Spiel? Titel zusammenführen",
+      }),
+    );
+
+    expect(previewMergeMock).toHaveBeenCalledWith("title-1", "title-2");
+    expect(
+      await screen.findByText("Vorschau nicht möglich."),
+    ).toBeInTheDocument();
+
+    // Der zweite, nie abgerufene Speichern-Wert darf nicht in den nächsten
+    // Test durchsickern.
+    updateBoardGameMock.mockReset();
+  });
+
+  it("corrects the edited title's value when the owner wins", async () => {
+    const user = userEvent.setup();
+    await saveIntoCollision(user);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: "Hat sie bisher: Behält die BGG-ID",
+      }),
+    );
+    await user.type(screen.getByLabelText("Richtige BGG-ID"), "447208");
+    await user.click(
+      screen.getByRole("button", { name: "Korrektur übernehmen" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Speichern" }));
+
+    expect(updateBoardGameMock).toHaveBeenLastCalledWith(
+      "title-1",
+      expect.objectContaining({ bggId: 447208 }),
+      [],
+    );
+  });
+});
+
 describe("EditBoardGameTitleDialog — ungültige EAN beim Speichern (#322)", () => {
   it("asks for confirmation and resaves without the EAN when confirmed", async () => {
     const user = userEvent.setup();
@@ -221,6 +323,7 @@ describe("EditBoardGameTitleDialog — ungültige EAN beim Speichern (#322)", ()
     expect(updateBoardGameMock).toHaveBeenLastCalledWith(
       "title-1",
       expect.objectContaining({ eans: [] }),
+      [],
     );
     confirmSpy.mockRestore();
   });

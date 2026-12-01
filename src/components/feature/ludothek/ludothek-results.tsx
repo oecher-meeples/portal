@@ -29,19 +29,9 @@ const SKELETON_CLASS = {
   compact: "h-12 w-full",
 } as const;
 
-/** Every copy folded into this title, in the shape `GameActionsMenu`'s
- * Exemplar-Auswahl-Popup needs (Plan-Schritt 12) — only meaningful once
- * `"condition" in game` narrowed the caller to the internal shape. */
-function actionsMenuCopies(game: LudothekGame & { copies: LudothekGame[] }) {
-  return game.copies.map((copy) => ({
-    id: copy.id,
-    zustand: copy.zustand,
-    locationChain: copy.locationChain,
-    condition: copy.condition,
-    ruleBookLanguages: copy.ruleBookLanguages,
-    inventoryNumber: copy.inventoryNumber,
-    versionId: copy.versionId,
-  }));
+/** Alle Exemplar-Ids dieses Titels — Auslöser ist hier das Spiel (#849). */
+function titleCopyIds(game: LudothekGame & { copies: LudothekGame[] }) {
+  return game.copies.map((copy) => copy.id);
 }
 
 /** Admin controls shared by the list and compact rows (#121/#122):
@@ -63,12 +53,11 @@ function rowActions(
        * Übersicht bleibt für sie nicht bearbeitbar (#255-Folge). */}
       {!game.isPrivate && (
         <GameActionsMenu
-          copies={actionsMenuCopies(
+          copyIds={titleCopyIds(
             game as LudothekGame & { copies: LudothekGame[] },
           )}
           boardGameId={game.boardGameId}
           boardGameTitle={game.title}
-          canManageGames
         />
       )}
     </>
@@ -217,12 +206,11 @@ export const LudothekResults = memo(function LudothekResults({
                   {"condition" in game && !game.isPrivate && (
                     <StopRowNavigation className="bg-background/90 rounded-md backdrop-blur-sm">
                       <GameActionsMenu
-                        copies={actionsMenuCopies(
+                        copyIds={titleCopyIds(
                           game as LudothekGame & { copies: LudothekGame[] },
                         )}
                         boardGameId={game.boardGameId}
                         boardGameTitle={game.title}
-                        canManageGames
                       />
                     </StopRowNavigation>
                   )}

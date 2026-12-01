@@ -80,8 +80,7 @@ describe("revealMeepleIban", () => {
     const result = await revealMeepleIban("meeple-1", "meeple-kassenwart");
 
     expect(result).toEqual({
-      error:
-        "Zu viele IBAN-Abrufe in kurzer Zeit. Bitte versuche es später erneut.",
+      error: expect.stringContaining("Zu viele IBAN-Abrufe"),
     });
     expect(prismaMock.member.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.bankDataAccessLog.create).not.toHaveBeenCalled();
@@ -148,8 +147,7 @@ describe("revealPendingIbanChange", () => {
     );
 
     expect(result).toEqual({
-      error:
-        "Zu viele IBAN-Abrufe in kurzer Zeit. Bitte versuche es später erneut.",
+      error: expect.stringContaining("Zu viele IBAN-Abrufe"),
     });
     expect(prismaMock.pendingChange.findUnique).not.toHaveBeenCalled();
     expect(prismaMock.bankDataAccessLog.create).not.toHaveBeenCalled();

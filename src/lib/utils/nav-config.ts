@@ -20,6 +20,7 @@ import {
   GraduationCap,
   CalendarClock,
   HandHeart,
+  Wrench,
   ClipboardList,
   Bell,
   type LucideIcon,
@@ -329,6 +330,15 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: "games:manage",
         subgroup: "ludothek",
         description: "Offene und vergangene Ausleihen",
+      },
+      {
+        label: "Korrekturen",
+        href: "/admin/bestand/korrekturen",
+        icon: Wrench,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Unvollständige Titel und Dubletten bereinigen",
       },
       {
         label: "Events & Schichten",

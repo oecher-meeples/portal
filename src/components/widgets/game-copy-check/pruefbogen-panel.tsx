@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import { SCAN_ACTION_DESCRIPTIONS } from "@/lib/ludothek/scanner-modes";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   confirmGameCondition,
   reportGameDefect,
-} from "@/components/feature/scan/inventory-actions";
+} from "@/lib/ludothek/game-copy-check-actions";
 import {
   GAME_ISSUE_KINDS,
   GAME_ISSUE_LABELS,
@@ -35,8 +37,14 @@ export function PruefbogenPanel({
   async function handleConfirm() {
     setBusy(true);
     setError(null);
-    await confirmGameCondition(gameCopyId, condition);
-    setBusy(false);
+    try {
+      await confirmGameCondition(gameCopyId, condition);
+    } catch {
+      setError("Die Kontrolle konnte nicht gespeichert werden.");
+      return;
+    } finally {
+      setBusy(false);
+    }
     onDone();
   }
 
@@ -62,6 +70,7 @@ export function PruefbogenPanel({
 
       {mode === "idle" && (
         <div className="flex flex-col gap-3">
+          {error && <p className="text-destructive text-sm">{error}</p>}
           <div className="flex flex-col gap-1.5">
             <label className="text-sm font-medium" htmlFor="condition">
               Zustand (optional)
@@ -74,20 +83,23 @@ export function PruefbogenPanel({
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={busy} onClick={handleConfirm}>
-              Vollständig — bestätigen
-            </Button>
-            {GAME_ISSUE_KINDS.map((kind) => (
-              <Button
-                key={kind}
-                size="sm"
-                variant="outline"
-                className="border-destructive/40 text-destructive hover:bg-destructive/10"
-                disabled={busy}
-                onClick={() => setMode(kind)}
-              >
-                {GAME_ISSUE_LABELS[kind]}
+            <Explained text={SCAN_ACTION_DESCRIPTIONS.checkComplete}>
+              <Button size="sm" disabled={busy} onClick={handleConfirm}>
+                Vollständig — bestätigen
               </Button>
+            </Explained>
+            {GAME_ISSUE_KINDS.map((kind) => (
+              <Explained key={kind} text={SCAN_ACTION_DESCRIPTIONS.checkDefect}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="border-destructive/40 text-destructive hover:bg-destructive/10"
+                  disabled={busy}
+                  onClick={() => setMode(kind)}
+                >
+                  {GAME_ISSUE_LABELS[kind]}
+                </Button>
+              </Explained>
             ))}
           </div>
         </div>

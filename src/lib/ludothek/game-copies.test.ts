@@ -390,7 +390,7 @@ describe("deinventoriseGameCopy", () => {
 });
 
 describe("requestCompletenessCheck", () => {
-  it("rejects when the user lacks the games:manage permission", async () => {
+  it("rejects without ludothek:borrow", async () => {
     getCurrentUserMock.mockResolvedValue({ id: "user-1" });
     mockPermissionKeys([]);
 
@@ -398,6 +398,16 @@ describe("requestCompletenessCheck", () => {
 
     expect(result).toEqual({ error: "Keine Berechtigung." });
     expect(prismaMock.gameCopy.update).not.toHaveBeenCalled();
+  });
+
+  it("is open to every meeple with ludothek:borrow (#850)", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys(["ludothek:borrow"]);
+
+    expect(await requestCompletenessCheck("copy-1")).toEqual({
+      success: true,
+      alreadyMarked: false,
+    });
   });
 
   it("sets the completeness-check flag", async () => {

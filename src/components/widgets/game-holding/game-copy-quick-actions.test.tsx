@@ -1,17 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { GameActionsCopy } from "./copy-action-dialog";
+import type { GameActionsCopy } from "@/lib/ludothek/copy-actions";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
-const requestCompletenessCheckMock = vi.fn().mockResolvedValue({});
-vi.mock("@/lib/ludothek/game-copies", () => ({
-  requestCompletenessCheck: (...args: unknown[]) =>
-    requestCompletenessCheckMock(...args),
-}));
-vi.mock("./copy-action-dialog", () => ({
+vi.mock("@/components/widgets/game-holding/copy-action-dialog", () => ({
   CopyActionDialog: ({
     action,
     copy,
@@ -20,9 +15,29 @@ vi.mock("./copy-action-dialog", () => ({
     copy: { id: string };
   }) => (
     <p>
-      {action}-Dialog offen für {copy.id}
+      Dialog {action} für {copy.id}
     </p>
   ),
+}));
+
+let loaded: { copy: Partial<GameActionsCopy>; canManageGames: boolean };
+const loadMock = vi.fn(async () => ({
+  context: { canBorrow: true, canManageGames: loaded.canManageGames },
+  copies: [
+    {
+      id: "copy-1",
+      zustand: "frei",
+      locationChain: "Regal A",
+      isMine: false,
+      isUnconfirmed: false,
+      isPassOnly: false,
+      needsCheck: false,
+      ...loaded.copy,
+    },
+  ],
+}));
+vi.mock("@/lib/ludothek/copy-action-data", () => ({
+  loadCopyActionData: () => loadMock(),
 }));
 
 const { GameCopyQuickActions } = await import("./game-copy-quick-actions");
@@ -32,107 +47,74 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function copy(overrides: Partial<GameActionsCopy> = {}): GameActionsCopy {
-  return {
-    id: "copy-1",
-    zustand: "frei",
-    locationChain: "Regal A › Kiste 3",
-    condition: null,
-    ruleBookLanguages: [],
-    inventoryNumber: 42,
-    ...overrides,
-  };
-}
-
-function renderBar(props: {
-  copy?: GameActionsCopy;
-  canManageGames?: boolean;
-}) {
+function renderBar(
+  copy: Partial<GameActionsCopy> = {},
+  canManageGames = false,
+  copyId: string | undefined = "copy-1",
+) {
+  loaded = { copy, canManageGames };
   render(
     <GameCopyQuickActions
-      inventoryNumber={42}
+      inventoryNumber={200}
+      copyId={copyId}
       boardGameId="game-1"
-      boardGameTitle="Arche Nova"
-      canManageGames={props.canManageGames ?? false}
-      copy={props.copy}
+      boardGameTitle="Azul"
     />,
   );
 }
 
+const button = (name: string) => screen.queryByRole("button", { name });
+const loadedBar = () => screen.findByText("Regal A");
+
 describe("GameCopyQuickActions (#548)", () => {
-  it("names the selected copy for guests, without state or actions", () => {
-    renderBar({});
+  it("names the selected copy for guests, without loading anything", () => {
+    render(
+      <GameCopyQuickActions
+        inventoryNumber={200}
+        boardGameId="game-1"
+        boardGameTitle="Azul"
+      />,
+    );
 
-    expect(screen.getByText("Exemplar inv-42")).toBeInTheDocument();
+    expect(screen.getByText("Exemplar inv-200")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Regal A/)).not.toBeInTheDocument();
+    expect(loadMock).not.toHaveBeenCalled();
   });
 
-  it("offers only the sensible actions for a free copy", () => {
-    renderBar({ copy: copy() });
+  it("offers only the sensible actions for a free copy", async () => {
+    renderBar();
+    await loadedBar();
 
-    expect(screen.getByText("Regal A › Kiste 3")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Ausleihen" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Umlagern" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Rückgabe" }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Weitergeben" }),
-    ).not.toBeInTheDocument();
+    expect(button("Ausleihen")).toBeInTheDocument();
+    expect(button("Umlagern")).toBeInTheDocument();
+    expect(button("Erhalten")).not.toBeInTheDocument();
   });
 
-  it("offers Weitergeben and Rückgabe to the member holding the copy", () => {
-    renderBar({
-      copy: copy({ zustand: "ausgeliehen-verfuegbar", isMine: true }),
-    });
+  it("switches the check button with the flag (#850)", async () => {
+    renderBar({ needsCheck: true });
+    await loadedBar();
 
-    expect(
-      screen.getByRole("button", { name: "Weitergeben" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Rückgabe" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Ausleihen" }),
-    ).not.toBeInTheDocument();
+    expect(button("Kontrolle eintragen")).toBeInTheDocument();
+    expect(button("Prüfung anfordern")).not.toBeInTheDocument();
   });
 
-  it("adds admin actions for games:manage but never Deinventarisieren", () => {
-    renderBar({ copy: copy(), canManageGames: true });
+  it("adds admin actions for games:manage but never Deinventarisieren", async () => {
+    renderBar({}, true);
+    await loadedBar();
 
-    expect(
-      screen.getByRole("button", { name: "Prüfung anfordern" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Exemplar bearbeiten" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Deinventarisieren" }),
-    ).not.toBeInTheDocument();
+    expect(button("An Vereinsmitglied ausgeben")).toBeInTheDocument();
+    expect(button("Exemplar bearbeiten")).toBeInTheDocument();
+    expect(button("Deinventarisieren")).not.toBeInTheDocument();
   });
 
   it("opens the action's dialog for this exact copy", async () => {
-    renderBar({ copy: copy() });
-
-    fireEvent.click(screen.getByRole("button", { name: "Ausleihen" }));
-
-    expect(
-      await screen.findByText("borrow-Dialog offen für copy-1"),
-    ).toBeInTheDocument();
-  });
-
-  it("requests a completeness check without a dialog", async () => {
-    renderBar({ copy: copy(), canManageGames: true });
+    renderBar();
+    await loadedBar();
 
     fireEvent.click(screen.getByRole("button", { name: "Prüfung anfordern" }));
 
-    await vi.waitFor(() =>
-      expect(requestCompletenessCheckMock).toHaveBeenCalledWith("copy-1"),
-    );
+    expect(
+      screen.getByText("Dialog check-request für copy-1"),
+    ).toBeInTheDocument();
   });
 });

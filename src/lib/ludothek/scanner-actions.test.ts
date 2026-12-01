@@ -61,6 +61,10 @@ vi.mock("@/lib/ludothek/holdings", async () => {
     confirmHolding: (...args: unknown[]) => confirmHoldingMock(...args),
   };
 });
+const receiveGameMock = vi.fn();
+vi.mock("@/lib/ludothek/holding-receive", () => ({
+  receiveGame: (...args: unknown[]) => receiveGameMock(...args),
+}));
 const handOverToExternalMock = vi.fn();
 vi.mock("@/lib/ludothek/holdings-external", () => ({
   handOverToExternal: (...args: unknown[]) => handOverToExternalMock(...args),
@@ -138,23 +142,27 @@ beforeEach(() => {
   meepleFindUniqueMock.mockResolvedValue({ id: "meeple-b", displayName: "B" });
 });
 
-describe("scanReceiveGame (Modus Erhalten)", () => {
-  it("borrows a game from a unit, immediately confirmed", async () => {
-    holdingAt({ unitId: "unit-1", origin: "INITIAL" });
+describe("scanReceiveGame (Erhalten)", () => {
+  it("books with the chosen mode for my own Member and reports the outcome", async () => {
+    holdingAt({ vereinsmitgliedId: "member-b" });
+    receiveGameMock.mockResolvedValue({
+      decision: "take-back",
+      holding: CONFIRMED,
+    });
 
-    const result = await scanReceiveGame("game-1");
+    const result = await scanReceiveGame("game-1", "pass");
 
-    expect(borrowGameMock).toHaveBeenCalledWith({
+    expect(receiveGameMock).toHaveBeenCalledWith({
       gameCopyId: "game-1",
-      vereinsmitgliedId: "member-self",
+      memberId: "member-self",
       recordedByMeepleId: "meeple-self",
-      isSelf: true,
+      mode: "pass",
     });
     expect(result).toEqual({
       success: true,
       value: {
         gameCopyId: "game-1",
-        outcome: "borrow",
+        outcome: "take-back",
         confirmed: true,
         title: "Arche Nova",
         inventoryNumber: 42,
@@ -163,69 +171,10 @@ describe("scanReceiveGame (Modus Erhalten)", () => {
     });
   });
 
-  it("takes over a game from another person as confirmed HANDOVER", async () => {
-    holdingAt({ vereinsmitgliedId: "member-gone" });
-
-    const result = await scanReceiveGame("game-1");
-
-    expect(handOverGameMock).toHaveBeenCalledWith({
-      gameCopyId: "game-1",
-      toVereinsmitgliedId: "member-self",
-      recordedByMeepleId: "meeple-self",
-      isSelf: true,
-    });
-    expect(result).toMatchObject({
-      value: { outcome: "handover", confirmed: true },
-    });
-  });
-
-  it("takes over a RETURN on me as HANDOVER instead of confirming", async () => {
-    holdingAt({
-      vereinsmitgliedId: "member-self",
-      origin: "RETURN",
-      confirmedAt: null,
-    });
-
-    const result = await scanReceiveGame("game-1");
-
-    expect(confirmHoldingMock).not.toHaveBeenCalled();
-    expect(handOverGameMock).toHaveBeenCalledWith(
-      expect.objectContaining({ toVereinsmitgliedId: "member-self" }),
-    );
-    expect(result).toMatchObject({ value: { outcome: "take-over-return" } });
-  });
-
-  it("confirms an unconfirmed handover on me", async () => {
-    holdingAt({
-      vereinsmitgliedId: "member-self",
-      origin: "HANDOVER",
-      confirmedAt: null,
-    });
-
-    await scanReceiveGame("game-1");
-
-    expect(confirmHoldingMock).toHaveBeenCalledWith({
-      holdingId: "holding-1",
-      confirmingVereinsmitgliedId: "member-self",
-    });
-  });
-
-  it("books nothing for a confirmed holding on me", async () => {
-    holdingAt({ vereinsmitgliedId: "member-self" });
-
-    const result = await scanReceiveGame("game-1");
-
-    expect(result).toMatchObject({
-      value: { outcome: "already-mine", confirmed: true },
-    });
-    expect(handOverGameMock).not.toHaveBeenCalled();
-    expect(confirmHoldingMock).not.toHaveBeenCalled();
-  });
-
   it("reports an unknown copy as error", async () => {
     gameCopyFindUniqueMock.mockResolvedValue(null);
 
-    expect(await scanReceiveGame("game-x")).toEqual({
+    expect(await scanReceiveGame("game-x", "loan")).toEqual({
       error: "Exemplar game-x nicht gefunden.",
     });
   });
@@ -444,7 +393,7 @@ describe("scanPickCopy", () => {
 
 describe("Vier-Augen-Prinzip: ausgetretener Auslöser (#537)", () => {
   it.each([
-    ["scanReceiveGame", () => scanReceiveGame("game-1")],
+    ["scanReceiveGame", () => scanReceiveGame("game-1", "loan")],
     [
       "scanTransferGame",
       () => scanTransferGame("game-1", { kind: "unit", unitId: "unit-1" }),

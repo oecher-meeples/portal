@@ -10,15 +10,17 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/components/widgets/board-game/add-game-copy-dialog", () => ({
   AddGameCopyDialog: () => <button type="button">Weiteres Exemplar</button>,
 }));
-vi.mock("@/components/widgets/game-holding/game-holding-panel", () => ({
-  GameHoldingPanel: () => <p>Aufenthalt-Aktionen</p>,
-}));
 vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
-  GameActionsMenu: ({
-    copies,
-  }: {
-    copies: { id: string; isMine?: boolean }[];
-  }) => <button type="button">Aktionen ({copies[0].id})</button>,
+  GameActionsMenu: ({ copyIds }: { copyIds: string[] }) => (
+    <button type="button">Aktionen ({copyIds[0]})</button>
+  ),
+}));
+
+vi.mock("@/lib/ludothek/scanner-actions", () => ({
+  scanReceiveGame: vi.fn(),
+}));
+vi.mock("@/lib/ludothek/holding-actions", () => ({
+  scanConfirmHolding: vi.fn(),
 }));
 
 afterEach(() => {
@@ -36,15 +38,41 @@ function copy(overrides: Partial<GameCopyRow> = {}): GameCopyRow {
     condition: null,
     ruleBookLanguages: [],
     inventoryNumber: null,
-    versionId: null,
     publisher: [],
-    isMine: false,
     history: { holdings: [], holdingsTruncated: false, checks: null },
     isPrivate: false,
     acquisition: null,
     ...overrides,
   };
 }
+
+describe("GameCopiesSection — Bestätigen unter dem Standort (#852)", () => {
+  const renderOne = (overrides: Partial<GameCopyRow>) =>
+    render(
+      <GameCopiesSection
+        copies={[copy(overrides)]}
+        boardGameId="bg-1"
+        boardGameTitle="Azul"
+        canManageGames={false}
+      />,
+    );
+
+  it("offers Bestätigen for my unconfirmed holding", () => {
+    renderOne({ ownUnconfirmedHoldingId: "holding-1" });
+
+    expect(
+      screen.getByRole("button", { name: "Bestätigen" }),
+    ).toBeInTheDocument();
+  });
+
+  it("offers nothing for a foreign or confirmed holding", () => {
+    renderOne({ isUnconfirmed: true });
+
+    expect(
+      screen.queryByRole("button", { name: "Bestätigen" }),
+    ).not.toBeInTheDocument();
+  });
+});
 
 describe("GameCopiesSection", () => {
   it("renders a card for exactly one copy", () => {
@@ -298,11 +326,11 @@ describe("GameCopiesSection", () => {
       />,
     );
 
-    expect(screen.queryByText("Aufenthalt-Aktionen")).not.toBeInTheDocument();
+    expect(screen.queryByText("Aufenthalts-Historie")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /Details/ }));
 
-    expect(screen.getByText("Aufenthalt-Aktionen")).toBeInTheDocument();
+    expect(screen.getByText("Aufenthalts-Historie")).toBeInTheDocument();
     expect(screen.getByText(/Ersterfassung → Regal A/)).toBeInTheDocument();
   });
 
