@@ -67,3 +67,22 @@ export function useHelperEntryLook(): (helperId: string) => HelperEntryLook {
 export function useHelperEntry(helperId: string): HelperEntryLook {
   return useHelperEntryLook()(helperId);
 }
+
+/** Der gezogene Helfer — gleiche Farblogik wie Pool und Kalender (#916). */
+export function HelperDragChip({
+  helperId,
+  displayName,
+}: {
+  helperId: string;
+  displayName: string;
+}) {
+  const look = useHelperEntry(helperId);
+  return (
+    <span
+      style={look.style}
+      className={`rounded px-2 py-1 text-xs font-medium shadow-lg ${look.className}`}
+    >
+      {displayName}
+    </span>
+  );
+}

@@ -8,11 +8,10 @@ import {
   type DragStartEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { PillToggle } from "@/components/ui/pill-toggle";
-import { formatWeekdayDayMonth } from "@/lib/utils/format";
+import { ShiftPlanDayPicker } from "@/components/feature/admin-events/shift-plan-day-picker";
 import {
+  HelperDragChip,
   HelperEntryProvider,
-  useHelperEntry,
 } from "@/components/feature/admin-events/helper-entry-context";
 import type {
   PlanDay,
@@ -335,18 +334,11 @@ export function ShiftPlanEditor({
         dayDate={days.find((day) => day.id === selectedDayId)?.date ?? ""}
       >
         <div className="flex flex-col gap-2">
-          <div className="bg-background sticky top-0 z-30 py-1">
-            <PillToggle
-              overflow="dropdown"
-              ariaLabel="Tag auswählen"
-              value={selectedDayId}
-              onChange={handleDayChange}
-              options={days.map((day) => ({
-                value: day.id,
-                label: formatWeekdayDayMonth(day.date),
-              }))}
-            />
-          </div>
+          <ShiftPlanDayPicker
+            days={days}
+            selectedDayId={selectedDayId}
+            onChange={handleDayChange}
+          />
           {days.map((day) => {
             // Nur der gewählte Tag wird gerendert (keine Tab-Semantik, #915).
             if (day.id !== selectedDayId) return null;
@@ -434,7 +426,7 @@ export function ShiftPlanEditor({
         </div>
         <DragOverlay>
           {activeDrag && (
-            <DragChip
+            <HelperDragChip
               helperId={activeDrag.helperId}
               displayName={activeDrag.displayName}
             />
@@ -443,24 +435,5 @@ export function ShiftPlanEditor({
         {error && <p className="text-destructive text-sm">{error}</p>}
       </HelperEntryProvider>
     </DndContext>
-  );
-}
-
-/** Der gezogene Helfer — gleiche Farblogik wie Pool und Kalender (#916). */
-function DragChip({
-  helperId,
-  displayName,
-}: {
-  helperId: string;
-  displayName: string;
-}) {
-  const look = useHelperEntry(helperId);
-  return (
-    <span
-      style={look.style}
-      className={`rounded px-2 py-1 text-xs font-medium shadow-lg ${look.className}`}
-    >
-      {displayName}
-    </span>
   );
 }
