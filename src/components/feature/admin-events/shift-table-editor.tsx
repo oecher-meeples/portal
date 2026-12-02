@@ -19,6 +19,10 @@ import type {
 import type { ShiftRow } from "@/components/feature/admin-events/shift-table-section";
 import { defaultRangeForDay } from "@/lib/events/shift-defaults";
 import { groupRowsByDay } from "@/lib/events/shift-matrix";
+import {
+  clampMinutesToBounds,
+  shiftBoundsFor,
+} from "@/lib/events/shift-bounds";
 import { formatWeekdayDate } from "@/lib/utils/format";
 import {
   MINUTES_PER_DAY,
@@ -35,24 +39,37 @@ type EditRow = {
   startMinutes: number;
   endMinutes: number;
   capacity: string;
+  /** Beim Laden auf die Öffnungszeit ±1 h gekürzt (#920) — Text der Warnung
+   * unter dem Regler, verschwindet bei der nächsten Anpassung. */
+  clampNote?: string;
 };
 
-function rowFromShift(shift: ShiftRow): EditRow {
+function rowFromShift(shift: ShiftRow, days: EventDayOption[]): EditRow {
+  const day = days.find((d) => d.id === shift.dayId);
+  const start = minutesSinceMidnight(shift.targetStartsAt);
+  // 00:00 als Ende heißt Mitternacht des Folgetags.
+  const end = minutesSinceMidnight(shift.targetEndsAt) || MINUTES_PER_DAY;
+  const { range, clamped } = day
+    ? clampMinutesToBounds([start, end], shiftBoundsFor(day))
+    : { range: [start, end] as [number, number], clamped: false };
   return {
     key: shift.id,
     id: shift.id,
     dayId: shift.dayId,
     roleId: shift.roleId,
-    startMinutes: minutesSinceMidnight(shift.targetStartsAt),
-    endMinutes: minutesSinceMidnight(shift.targetEndsAt),
+    startMinutes: range[0],
+    endMinutes: range[1],
     capacity: String(shift.capacity),
+    ...(clamped && {
+      clampNote: `Auf die Öffnungszeit gekürzt: ${formatMinutesAsTime(range[0])} – ${formatMinutesAsTime(range[1])}`,
+    }),
   };
 }
 
 /** Bearbeitung aller Schichten eines Events auf einmal, nach Tagen gruppiert
  * (#693): alle Tage sichtbar, je Tag ein „+ Schicht“-Button (Regler startet
  * mit den Öffnungszeiten des Tages), je Zeile Rolle/Ziel-Zeitraum
- * (00:00–24:00-Regler)/Stellenzahl. Der Tag einer Schicht ist nicht änderbar. Speichern diffed gegen die ursprüngliche Liste und ruft dieselben
+ * (Regler: Öffnungszeit ±1 h, #920)/Stellenzahl. Der Tag einer Schicht ist nicht änderbar. Speichern diffed gegen die ursprüngliche Liste und ruft dieselben
  * Actions wie der Schicht-Dialog auf (create/update/delete). */
 export function ShiftTableEditor({
   eventId,
@@ -69,20 +86,28 @@ export function ShiftTableEditor({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const [rows, setRows] = useState<EditRow[]>(() => shifts.map(rowFromShift));
+  const [rows, setRows] = useState<EditRow[]>(() =>
+    shifts.map((shift) => rowFromShift(shift, days)),
+  );
   const { run, pending, error } = useAction({ onSuccess: onSaved });
   const nextKey = useRef(0);
 
   function updateRow(key: string, patch: Partial<EditRow>) {
     setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, ...patch } : row)),
+      current.map((row) =>
+        row.key === key ? { ...row, clampNote: undefined, ...patch } : row,
+      ),
     );
   }
 
   function addRow(dayId: string) {
-    const [startMinutes, endMinutes] = defaultRangeForDay(
-      days.find((day) => day.id === dayId),
-    );
+    const day = days.find((d) => d.id === dayId);
+    const [startMinutes, endMinutes] = clampMinutesToBounds(
+      defaultRangeForDay(day),
+      day
+        ? shiftBoundsFor(day)
+        : { minMinutes: 0, maxMinutes: MINUTES_PER_DAY },
+    ).range;
     setRows((current) => [
       ...current,
       {
@@ -138,96 +163,107 @@ export function ShiftTableEditor({
 
   return (
     <div className="flex flex-col gap-3">
-      {groupRowsByDay(days, rows).map(({ day, rows: dayRows }) => (
-        <section
-          key={day.id}
-          aria-label={formatWeekdayDate(day.date)}
-          className="flex flex-col gap-2 rounded-lg border p-3"
-        >
-          <h3 className="text-sm font-semibold">
-            {formatWeekdayDate(day.date)}
-          </h3>
-          {dayRows.length === 0 && (
-            <p className="text-muted-foreground text-sm">
-              Noch keine Schicht angelegt.
-            </p>
-          )}
-          {dayRows.map((row) => (
-            <div
-              key={row.key}
-              className="grid grid-cols-[10rem_1fr_5rem_auto] items-center gap-3"
-            >
-              <NativeSelect
-                aria-label="Rolle"
-                size="md"
-                value={row.roleId}
-                onChange={(event) =>
-                  updateRow(row.key, { roleId: event.target.value })
-                }
+      {groupRowsByDay(days, rows).map(({ day, rows: dayRows }) => {
+        const bounds = shiftBoundsFor(day);
+        return (
+          <section
+            key={day.id}
+            aria-label={formatWeekdayDate(day.date)}
+            className="flex flex-col gap-2 rounded-lg border p-3"
+          >
+            <h3 className="text-sm font-semibold">
+              {formatWeekdayDate(day.date)}
+            </h3>
+            {dayRows.length === 0 && (
+              <p className="text-muted-foreground text-sm">
+                Noch keine Schicht angelegt.
+              </p>
+            )}
+            {dayRows.map((row) => (
+              <div
+                key={row.key}
+                className="grid grid-cols-[10rem_1fr_5rem_auto] items-center gap-3"
               >
-                {helperRoles.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.name}
-                  </option>
-                ))}
-              </NativeSelect>
-              <div className="min-w-48">
-                <RangeSlider
-                  min={0}
-                  max={MINUTES_PER_DAY}
-                  step={15}
-                  value={[row.startMinutes, row.endMinutes]}
-                  onValueChange={([startMinutes, endMinutes]) =>
-                    updateRow(row.key, { startMinutes, endMinutes })
-                  }
-                  getAriaLabel={(index) =>
-                    index === 0 ? "Ziel-Beginn" : "Ziel-Ende"
-                  }
-                />
-                <span className="text-muted-foreground text-xs">
-                  {formatMinutesAsTime(row.startMinutes)} –{" "}
-                  {formatMinutesAsTime(row.endMinutes)}
-                </span>
-              </div>
-              {helperRoles.find((role) => role.id === row.roleId)?.hasShifts ===
-              false ? (
-                <div />
-              ) : (
-                <Input
-                  aria-label="Stellenzahl"
-                  type="number"
-                  min={0}
-                  value={row.capacity}
+                <NativeSelect
+                  aria-label="Rolle"
+                  size="md"
+                  value={row.roleId}
                   onChange={(event) =>
-                    updateRow(row.key, { capacity: event.target.value })
+                    updateRow(row.key, { roleId: event.target.value })
                   }
-                />
-              )}
+                >
+                  {helperRoles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {role.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                <div className="min-w-48">
+                  <RangeSlider
+                    min={bounds.minMinutes}
+                    max={bounds.maxMinutes}
+                    step={15}
+                    value={[row.startMinutes, row.endMinutes]}
+                    onValueChange={([startMinutes, endMinutes]) =>
+                      updateRow(row.key, { startMinutes, endMinutes })
+                    }
+                    getAriaLabel={(index) =>
+                      index === 0 ? "Ziel-Beginn" : "Ziel-Ende"
+                    }
+                  />
+                  <span className="text-muted-foreground text-xs">
+                    {formatMinutesAsTime(row.startMinutes)} –{" "}
+                    {formatMinutesAsTime(row.endMinutes)}
+                  </span>
+                  {row.clampNote && (
+                    <p
+                      role="alert"
+                      className="border-destructive/40 bg-destructive/10 text-destructive mt-1 rounded border px-2 py-1 text-xs"
+                    >
+                      {row.clampNote}
+                    </p>
+                  )}
+                </div>
+                {helperRoles.find((role) => role.id === row.roleId)
+                  ?.hasShifts === false ? (
+                  <div />
+                ) : (
+                  <Input
+                    aria-label="Stellenzahl"
+                    type="number"
+                    min={0}
+                    value={row.capacity}
+                    onChange={(event) =>
+                      updateRow(row.key, { capacity: event.target.value })
+                    }
+                  />
+                )}
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon-sm"
+                  aria-label="Zeile entfernen"
+                  onClick={() => removeRow(row.key)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <div>
               <Button
                 type="button"
-                variant="destructive"
-                size="icon-sm"
-                aria-label="Zeile entfernen"
-                onClick={() => removeRow(row.key)}
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => addRow(day.id)}
               >
-                <Trash2 className="size-4" />
+                <Plus className="size-4" />
+                Schicht
               </Button>
             </div>
-          ))}
-          <div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="gap-1.5"
-              onClick={() => addRow(day.id)}
-            >
-              <Plus className="size-4" />
-              Schicht
-            </Button>
-          </div>
-        </section>
-      ))}
+          </section>
+        );
+      })}
 
       {error && <p className="text-destructive text-sm">{error}</p>}
 

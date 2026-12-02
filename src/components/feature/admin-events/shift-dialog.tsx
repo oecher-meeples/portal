@@ -11,7 +11,13 @@ import {
   createShift,
   updateShift,
 } from "@/components/feature/admin-events/shift-actions";
+import { shiftBoundsFor } from "@/lib/events/shift-bounds";
 import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
+import {
+  combineDateAndMinutes,
+  formatMinutesAsTime,
+  timeStringToMinutes,
+} from "@/lib/utils/time-of-day";
 
 export type EditableShift = {
   id: string;
@@ -37,11 +43,10 @@ export type EventDayOption = {
 };
 
 /** Kombiniert das Kalenderdatum des gewählten Tags mit einer "HH:mm"-Uhrzeit
- * zum Date, das die Action erwartet — Ziel-Beginn/-Ende sind reine
- * Uhrzeiten, das Datum kommt aus der Tag-Auswahl, nicht aus einem eigenen
- * datetime-local-Feld. */
+ * (Berliner Wanduhr, #930) zum Date, das die Action erwartet — Ziel-Beginn/-Ende
+ * sind reine Uhrzeiten, das Datum kommt aus der Tag-Auswahl. */
 function toDateTime(dateIso: string, time: string): Date {
-  return new Date(`${dateIso.slice(0, 10)}T${time}:00`);
+  return combineDateAndMinutes(dateIso, timeStringToMinutes(time));
 }
 
 export function ShiftDialog({
@@ -88,6 +93,7 @@ export function ShiftDialog({
   );
   const [capacity, setCapacity] = useState(String(shift?.capacity ?? 1));
   const selectedDay = days.find((day) => day.id === dayId);
+  const bounds = shiftBoundsFor(selectedDay ?? { date: new Date(0) });
 
   function reset() {
     setDayId(initialDayId());
@@ -175,11 +181,20 @@ export function ShiftDialog({
           ))}
         </NativeSelect>
       </Field>
+      <p className="text-muted-foreground -mt-2 text-xs">
+        Schichten liegen innerhalb der Öffnungszeit ±1 h
+        {selectedDay
+          ? ` (${formatMinutesAsTime(bounds.minMinutes)} – ${formatMinutesAsTime(bounds.maxMinutes)})`
+          : ""}
+        .
+      </p>
       <TimePicker
         id="shift-target-starts"
         label="Ziel-Beginn"
         value={targetStartsAt}
         onChange={setTargetStartsAt}
+        minTime={formatMinutesAsTime(bounds.minMinutes)}
+        maxTime={formatMinutesAsTime(bounds.maxMinutes)}
         required
       />
       <TimePicker
@@ -187,6 +202,8 @@ export function ShiftDialog({
         label="Ziel-Ende"
         value={targetEndsAt}
         onChange={setTargetEndsAt}
+        minTime={formatMinutesAsTime(bounds.minMinutes)}
+        maxTime={formatMinutesAsTime(bounds.maxMinutes)}
         required
       />
       {helperRoles.find((role) => role.id === roleId)?.hasShifts !== false && (

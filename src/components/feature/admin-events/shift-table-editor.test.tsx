@@ -94,3 +94,60 @@ describe("ShiftTableEditor", () => {
     expect(screen.queryAllByLabelText("Stellenzahl")).toHaveLength(1);
   });
 });
+
+describe("ShiftTableEditor — Öffnungszeit ±1 h (#920)", () => {
+  // Öffnungszeit 10:00–22:00 Berlin (MESZ) → erlaubt 09:00–23:00
+  const openDay = {
+    id: "d9",
+    date: "2026-10-10T00:00:00.000Z",
+    startsAt: "2026-10-10T08:00:00.000Z",
+    endsAt: "2026-10-10T20:00:00.000Z",
+  };
+  const outside = {
+    ...shifts[0],
+    id: "s9",
+    dayId: "d9",
+    dayDate: openDay.date,
+    targetStartsAt: "2026-10-10T05:00:00.000Z", // 07:00 Berlin
+    targetEndsAt: "2026-10-10T21:30:00.000Z", // 23:30 Berlin
+  };
+
+  function renderOpenDay() {
+    render(
+      <ShiftTableEditor
+        eventId="e1"
+        days={[openDay]}
+        shifts={[outside]}
+        helperRoles={roles}
+        onCancel={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+  }
+
+  it("clamps shifts outside the bounds on load and warns below the slider", () => {
+    renderOpenDay();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Auf die Öffnungszeit gekürzt: 09:00 – 23:00",
+    );
+  });
+
+  it("limits the slider to opening hours ±1 h", () => {
+    renderOpenDay();
+
+    const [from, to] = screen.getAllByRole("slider");
+    expect(from).toHaveAttribute("min", "540");
+    expect(to).toHaveAttribute("max", "1380");
+  });
+
+  it("removes the warning once the shift is adjusted", () => {
+    renderOpenDay();
+
+    fireEvent.change(screen.getAllByRole("slider")[0], {
+      target: { value: "600" },
+    });
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});

@@ -10,6 +10,11 @@ import {
   ComboboxEmpty,
 } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
+import {
+  formatMinutesAsTime,
+  minutesSinceMidnight,
+  timeStringToMinutes,
+} from "@/lib/utils/time-of-day";
 
 const STEP_MINUTES = 15;
 
@@ -29,7 +34,7 @@ const TIME_OPTIONS = buildTimeOptions(STEP_MINUTES);
  * converted into that shape, instead of every caller repeating it. */
 export function timeInputValue(iso: string | null | undefined): string {
   if (!iso) return "";
-  return new Date(iso).toTimeString().slice(0, 5);
+  return formatMinutesAsTime(minutesSinceMidnight(iso));
 }
 
 /**
@@ -48,6 +53,8 @@ export function TimePicker({
   fieldClassName,
   required,
   disabled,
+  minTime,
+  maxTime,
 }: {
   id: string;
   label: ReactNode;
@@ -57,11 +64,19 @@ export function TimePicker({
   fieldClassName?: string;
   required?: boolean;
   disabled?: boolean;
+  /** Nur Zeiten ab/bis (inklusive) anbieten, „HH:mm“ (z. B. Öffnungszeit ±1 h, #920). */
+  minTime?: string;
+  maxTime?: string;
 }) {
+  const items = TIME_OPTIONS.filter(
+    (time) =>
+      (!minTime || timeStringToMinutes(time) >= timeStringToMinutes(minTime)) &&
+      (!maxTime || timeStringToMinutes(time) <= timeStringToMinutes(maxTime)),
+  );
   return (
     <Field label={label} htmlFor={id} className={fieldClassName}>
       <Combobox
-        items={TIME_OPTIONS}
+        items={items}
         value={value || null}
         onValueChange={(next) => onChange(next ?? "")}
         disabled={disabled}
