@@ -15,6 +15,7 @@ import { findOpenHelperRequestEvent } from "@/lib/events/upcoming";
 import { countWantedGamesWithoutMyLevel } from "@/lib/explainer/game-list-queries";
 import { DashboardView } from "@/components/feature/dashboard/dashboard-view";
 import { formatDatePlain } from "@/lib/utils/format";
+import { findContactPeople } from "@/lib/members/recorded-by";
 
 export default async function DashboardPage() {
   const { user, meeple, membershipState } = await requireMember();
@@ -92,6 +93,14 @@ export default async function DashboardPage() {
     summary.ownLoans.length + summary.ownUnitContents.length,
   );
   const disputes = member ? await listDisputesReturnedTo(member.id) : [];
+  // #958: wer die offene Weitergabe gebucht hat und wann.
+  const holdingById = new Map(holdings.map((h) => [h.id, h]));
+  const bookers = await findContactPeople(
+    summary.unconfirmedHoldings.flatMap((h) => {
+      const recorder = holdingById.get(h.id)?.recordedByMeepleId;
+      return recorder ? [recorder] : [];
+    }),
+  );
   const resignationNoticeView = resignationNotice
     ? {
         endsAt: formatDatePlain(resignationNotice.endsAt),
@@ -109,8 +118,11 @@ export default async function DashboardPage() {
       ownUnitContentsCount={summary.ownUnitContents.length}
       unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => {
         const boardGame = boardGameByHoldingId.get(h.id)!;
+        const row = holdingById.get(h.id);
         return {
           id: h.id,
+          bookedBy: row ? (bookers.get(row.recordedByMeepleId) ?? null) : null,
+          bookedAt: row?.startedAt,
           gameTitle: boardGame.title,
           boardGameSlug: boardGame.slug,
           imageUrl: boardGame.imageUrl,

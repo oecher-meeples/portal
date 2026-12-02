@@ -100,7 +100,14 @@ describe("DashboardView — unbestätigte Schichten (#682)", () => {
 });
 
 describe("DashboardView — Offene Vorgänge (#855)", () => {
-  function renderOpen(isAusgetreten = false, handovers = 1) {
+  function renderOpen(
+    isAusgetreten = false,
+    handovers = 1,
+    extra: Partial<{
+      holding: object;
+      disputes: React.ComponentProps<typeof DashboardView>["disputes"];
+    }> = {},
+  ) {
     return render(
       <DashboardView
         user={{ name: "Lea" } as never}
@@ -114,8 +121,9 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
           gameTitle: `Spiel ${i}`,
           boardGameSlug: `spiel-${i}`,
           imageUrl: null,
+          ...extra.holding,
         }))}
-        disputes={[]}
+        disputes={extra.disputes ?? []}
         ownOpenLfgCount={0}
         upcomingShiftCount={0}
         wishlistLfgCount={0}
@@ -151,6 +159,50 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
     expect(
       screen.getByRole("link", { name: "Spiel 0 in der Ludothek öffnen" }),
     ).toHaveAttribute("href", "/ludothek/spiel-0");
+  });
+
+  it("names who booked a handover and when (#958)", () => {
+    renderOpen(false, 1, {
+      holding: {
+        bookedBy: { name: "Anna Beispiel", contact: null },
+        bookedAt: new Date("2026-12-02T10:15:00"),
+      },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Offene Vorgänge/ }));
+
+    expect(screen.getByText(/Gebucht von/).parentElement).toHaveTextContent(
+      "Gebucht von Anna Beispiel am 02.12.26, 10:15",
+    );
+  });
+
+  it("shows no booking line without booker data", () => {
+    renderOpen();
+
+    fireEvent.click(screen.getByRole("button", { name: /Offene Vorgänge/ }));
+
+    expect(screen.queryByText(/Gebucht von/)).not.toBeInTheDocument();
+  });
+
+  it("shows when a rejected handover was refused (#958)", () => {
+    renderOpen(false, 0, {
+      disputes: [
+        {
+          id: "d-1",
+          gameTitle: "Azul",
+          boardGameSlug: "azul",
+          imageUrl: null,
+          rejectedByName: "Ben",
+          rejectedAt: new Date("2026-12-01T18:30:00"),
+        },
+      ],
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: /Offene Vorgänge/ }));
+
+    expect(screen.getByText(/Ben hat den Erhalt/)).toHaveTextContent(
+      "Ben hat den Erhalt am 01.12.26, 18:30 abgelehnt",
+    );
   });
 
   it.each([
