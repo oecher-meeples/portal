@@ -19,8 +19,8 @@ import {
   listBookableHelpers,
   planSlotDrop,
 } from "@/lib/events/shift-drop";
-import { isRoleFullyCovered } from "@/lib/events/shift-role-coverage";
 import { formatTimePlain } from "@/lib/utils/format";
+import { ShiftPlanRoleHeaders } from "@/components/feature/admin-events/shift-plan-role-headers";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
 import { RowHeightHandle } from "@/components/feature/admin-events/row-height-handle";
@@ -197,27 +197,13 @@ export function ShiftPlanGrid({
             className="bg-muted/50 sticky top-0 z-20 border-b"
             style={{ gridRow: 1 }}
           />
-          {columns.map((group) => {
-            const fullyCovered = isRoleFullyCovered(group, shifts, bookings);
-            return (
-              <div
-                key={group.roleId}
-                title={
-                  fullyCovered
-                    ? "Voll geplant — lückenlos abgedeckt"
-                    : undefined
-                }
-                className={`sticky top-0 z-20 border-b border-l px-2 py-1.5 text-center text-xs font-semibold ${
-                  fullyCovered
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                    : "bg-muted/50"
-                }`}
-                style={{ gridColumn: `span ${group.capacity}`, gridRow: 1 }}
-              >
-                {group.roleName}
-              </div>
-            );
-          })}
+          <ShiftPlanRoleHeaders
+            day={day}
+            columns={columns}
+            shifts={shifts}
+            bookings={bookings}
+            shiftSizeMinutes={shiftSizeMinutes}
+          />
 
           {timeSlots.map((slot, rowIndex) => {
             const selected =
