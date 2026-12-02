@@ -1,3 +1,4 @@
+import { HelperPhasePill } from "@/components/entities/helper-phase-pill";
 import { ShiftPlanPdfExportButton } from "@/components/feature/admin-events/shift-plan-pdf-export-button";
 import { GuestImportDialog } from "@/components/feature/admin-events/guest-import-dialog";
 import { cardVariants } from "@/components/ui/card";
@@ -141,7 +142,10 @@ export function EventDetailView({
           className={cn(cardVariants({ size: "flush" }), "px-4")}
         >
           <AccordionTrigger className="font-serif text-lg font-bold hover:no-underline">
-            Schichten
+            <span className="flex flex-wrap items-center gap-3">
+              Schichten
+              <HelperPhasePill phase={eventHelperPhase} />
+            </span>
           </AccordionTrigger>
           <AccordionPanel>
             <ShiftTableSection
