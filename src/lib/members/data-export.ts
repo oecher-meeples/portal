@@ -10,6 +10,7 @@ export const MEEPLE_RELATED_MODELS = [
   "Meeple",
   "Member",
   "BankDataAccessLog",
+  "GameDeletionLog",
   "DeletionRequest",
   "EventLoan",
   "ExplainerAttendance",
@@ -114,6 +115,7 @@ export async function collectMeeplePersonalData(
 
   const [
     bankDataAccessLogs,
+    gameDeletionLogs,
     deletionRequests,
     explainerAttendances,
     explainerGames,
@@ -144,6 +146,11 @@ export async function collectMeeplePersonalData(
       where: {
         OR: [{ accessedByMeepleId: meepleId }, { subjectMeepleId: meepleId }],
       },
+      orderBy: { at: "desc" },
+    }),
+    // #796: Notfall-Löschungen, die dieses Meeple als Admin ausgeführt hat.
+    prisma.gameDeletionLog.findMany({
+      where: { deletedByMeepleId: meepleId },
       orderBy: { at: "desc" },
     }),
     prisma.deletionRequest.findMany({
@@ -288,6 +295,7 @@ export async function collectMeeplePersonalData(
       Meeple: meepleFields,
       Member: member,
       BankDataAccessLog: bankDataAccessLogs,
+      GameDeletionLog: gameDeletionLogs,
       DeletionRequest: deletionRequests,
       ExplainerAttendance: explainerAttendances,
       ExplainerGame: explainerGames,

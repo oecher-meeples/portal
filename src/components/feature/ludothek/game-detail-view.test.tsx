@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { BoardGameKind } from "@prisma/client";
 import type { PublicLudothekGame } from "@/lib/ludothek/browser";
 
+vi.mock("@/components/widgets/board-game/hard-delete-dialog", () => ({
+  HardDeleteDialog: () => null,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));

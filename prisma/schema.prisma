@@ -32,6 +32,12 @@ enum BankDataAccessKind {
   CSV_EXPORT
 }
 
+/// Art einer Notfall-Löschung (#796).
+enum GameDeletionKind {
+  COPY
+  TITLE
+}
+
 enum GameInventoryStatus {
   ACTIVE
   MAINTENANCE
@@ -403,6 +409,7 @@ model Meeple {
 
   bankDataAccessesMade        BankDataAccessLog[]          @relation("BankDataAccessActor")
   bankDataAccessesReceived    BankDataAccessLog[]          @relation("BankDataAccessSubject")
+  gameDeletionsMade           GameDeletionLog[]            @relation("GameDeletionActor")
   keptUnits                   StorageUnit[]                @relation("StorageUnitKeeper")
   recordedUnitMoves           StorageUnitMove[]            @relation("StorageUnitMoveRecorder")
   movedUnitsAsKeeper          StorageUnitMove[]            @relation("StorageUnitMoveKeeper")
@@ -635,6 +642,34 @@ model BankDataAccessLog {
   @@index([at])
   @@index([subjectMeepleId])
   @@map("bank_data_access_logs")
+}
+
+/// Audit-Spur der Notfall-Löschungen von Spieletiteln und Exemplaren (#796),
+/// Muster `BankDataAccessLog`: Akteur + Zeitpunkt + Art. Titel und
+/// Inventarnummer stehen als Klartext-Snapshot da, weil die gelöschte Zeile
+/// keine Referenz mehr trägt. Wird in derselben Transaktion wie die Löschung
+/// geschrieben. Der Akteur bleibt als Name erhalten, wenn sein Konto später
+/// entfällt.
+model GameDeletionLog {
+  id                String           @id @default(cuid())
+  deletedByMeepleId String?
+  deletedByName     String
+  kind              GameDeletionKind
+  /// Titel des Spiels (bei `COPY` des Titels, zu dem das Exemplar gehörte).
+  title             String
+  /// Inventarnummer des gelöschten Exemplars (nur bei `COPY`).
+  inventoryNumber   Int?
+  /// Mit gelöscht: Exemplare (nur `TITLE`), Aufenthalte, Prüfungen, Event-Ausleihen.
+  copiesCount       Int              @default(0)
+  holdingsCount     Int              @default(0)
+  checksCount       Int              @default(0)
+  eventLoansCount   Int              @default(0)
+  at                DateTime         @default(now())
+
+  deletedBy Meeple? @relation("GameDeletionActor", fields: [deletedByMeepleId], references: [id], onDelete: SetNull)
+
+  @@index([at])
+  @@map("game_deletion_logs")
 }
 
 /// Generischer Rate-Limiter-Zustand (#326) — Postgres statt eines eigenen
@@ -1272,8 +1307,8 @@ model GameCopy {
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
-  boardGame  BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
-  version    BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  boardGame  BoardGame            @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
+  version    BoardGameVersion?    @relation(fields: [versionId], references: [id], onDelete: SetNull)
   holdings   GameHolding[]
   checks     GameCopyCheck[]
   disputes   GameHoldingDispute[]
@@ -1478,14 +1513,14 @@ model GameHolding {
   /// solange nicht gezählt, und immer leer, wenn es keine Ausleihe ist.
   loanCountedAt      DateTime?
 
-  gameCopy        GameCopy     @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
-  unit            StorageUnit? @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  gameCopy        GameCopy            @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
+  unit            StorageUnit?        @relation(fields: [unitId], references: [id], onDelete: Restrict)
   // SetNull statt Restrict (Stand Paket 5): Stufe 3 der Anonymisierung (#331)
   // löscht die `Member`-Zeile 12 Monate nach Austritt hart — die Historie
   // (auch abgeschlossene Aufenthalte) bleibt lesbar, nur der Personenbezug
   // fällt weg, exakt wie bei `Post.author` in `anonymisation.ts`.
-  vereinsmitglied Member?      @relation("GameHoldingMember", fields: [vereinsmitgliedId], references: [id], onDelete: SetNull)
-  recordedBy      Meeple       @relation("GameHoldingRecorder", fields: [recordedByMeepleId], references: [id], onDelete: Cascade)
+  vereinsmitglied Member?             @relation("GameHoldingMember", fields: [vereinsmitgliedId], references: [id], onDelete: SetNull)
+  recordedBy      Meeple              @relation("GameHoldingRecorder", fields: [recordedByMeepleId], references: [id], onDelete: Cascade)
   dispute         GameHoldingDispute?
 
   @@index([gameCopyId, endedAt])

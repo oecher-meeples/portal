@@ -133,3 +133,19 @@ describe("availableCopyActions", () => {
     );
   });
 });
+
+describe("Notfall-Löschung „Exemplar löschen“ (#796)", () => {
+  const ADMIN: CopyActionContext = { ...MANAGER, canAdmin: true };
+
+  it("needs games:manage and admin:access", () => {
+    expect(actions({}, ADMIN)).toContain("delete");
+    expect(actions({}, MANAGER)).not.toContain("delete");
+    expect(actions({}, MEMBER)).not.toContain("delete");
+    expect(actions({}, { ...MEMBER, canAdmin: true })).not.toContain("delete");
+  });
+
+  it("is offered for a lent copy too, and never for private collection entries", () => {
+    expect(actions(LENT, ADMIN)).toContain("delete");
+    expect(actions({ zustand: "privat" }, ADMIN)).toEqual([]);
+  });
+});

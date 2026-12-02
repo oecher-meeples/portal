@@ -254,6 +254,13 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   const mechanicsOptions = canManageGames
     ? listDistinctMechanics(await buildLudothekGames())
     : undefined;
+  // #796: Notfall-Löschung nur mit `admin:access` zusätzlich zu `games:manage`.
+  const titleDelete =
+    canManageGames &&
+    !!user &&
+    (await hasPermissionInCurrentView(user.id, "admin:access"))
+      ? { id: game.boardGameId, title: game.title }
+      : undefined;
   const titleEdit = canManageGames
     ? {
         boardGameId: game.boardGameId,
@@ -354,6 +361,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
       explainer={{ entries: explainerEntries, myLevel }}
       expansionAssignment={expansionAssignment}
       titleEdit={titleEdit}
+      titleDelete={titleDelete}
       mechanicsOptions={mechanicsOptions}
       relatedLocationChains={relatedLocationChains}
       copies={copyRows}

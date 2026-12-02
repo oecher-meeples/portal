@@ -27,6 +27,7 @@ import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-bo
 import { BulkImportBoardGamesDialog } from "@/components/widgets/board-game/bulk-import-board-games-dialog";
 import { EditBoardGameDialog } from "@/components/widgets/board-game/edit-board-game-dialog";
 import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-menu";
+import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { matchesAdminBestandSearch } from "@/components/feature/admin-bestand/admin-bestand-search";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
@@ -47,6 +48,7 @@ export function AdminBestandView({
   defaultEan,
   defaultQuickFilter,
   canManageGames,
+  canAdmin = false,
   activeLoanCount = 0,
   unconfirmedCount = 0,
   valueSummary,
@@ -57,6 +59,8 @@ export function AdminBestandView({
   /** Deep-link from the Admin-Dashboard-Karten (#224-Folge), z. B. `?filter=nicht-erfasst`. */
   defaultQuickFilter?: Exclude<QuickFilter, "all">;
   canManageGames: boolean;
+  /** `admin:access` — Voraussetzung für „Titel löschen“ (#796). */
+  canAdmin?: boolean;
   activeLoanCount?: number;
   /** Offene, unbestätigte Übergaben (#290) — Link zur Antrags-Queue. */
   unconfirmedCount?: number;
@@ -67,6 +71,11 @@ export function AdminBestandView({
   const [search, setSearch] = useState("");
   /** Titel, für den „Zusammenführen mit …“ offen ist (#892). */
   const [mergeTitle, setMergeTitle] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  /** Titel, für den die Notfall-Löschung offen ist (#796). */
+  const [deleteTitle, setDeleteTitle] = useState<{
     id: string;
     title: string;
   } | null>(null);
@@ -298,6 +307,19 @@ export function AdminBestandView({
                                     title: game.title,
                                   }),
                               },
+                              ...(canAdmin
+                                ? [
+                                    {
+                                      label: "Titel löschen",
+                                      destructive: true,
+                                      onSelect: () =>
+                                        setDeleteTitle({
+                                          id: game.boardGameId,
+                                          title: game.title,
+                                        }),
+                                    },
+                                  ]
+                                : []),
                             ]}
                           />
                         </div>
@@ -335,6 +357,16 @@ export function AdminBestandView({
           boardGameTitle={mergeTitle.title}
           open
           onOpenChange={(open) => !open && setMergeTitle(null)}
+        />
+      )}
+      {deleteTitle && (
+        <HardDeleteDialog
+          key={deleteTitle.id}
+          kind="title"
+          id={deleteTitle.id}
+          title={deleteTitle.title}
+          open
+          onOpenChange={(open) => !open && setDeleteTitle(null)}
         />
       )}
     </PageContainer>

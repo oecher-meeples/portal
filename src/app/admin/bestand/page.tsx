@@ -29,6 +29,10 @@ export default async function AdminBestandPage({
   const canManageGames = user
     ? await hasPermissionInCurrentView(user.id, "games:manage")
     : false;
+  // #796: „Titel löschen“ (Notfall-Werkzeug) nur für Admins.
+  const canAdmin = user
+    ? await hasPermissionInCurrentView(user.id, "admin:access")
+    : false;
 
   const [rows, activeLoanCount, unconfirmedCount, valueSummary] =
     await Promise.all([
@@ -45,6 +49,7 @@ export default async function AdminBestandPage({
       defaultEan={ean}
       defaultQuickFilter={defaultQuickFilter}
       canManageGames={canManageGames}
+      canAdmin={canAdmin}
       activeLoanCount={activeLoanCount}
       unconfirmedCount={unconfirmedCount}
       valueSummary={valueSummary}
