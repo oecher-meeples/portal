@@ -16,6 +16,9 @@ export type PlanShift = {
   roleId: string;
   roleName: string;
   capacity: number;
+  /** Zielwert einer Rolle ohne Schichtplanung (`capacity = 0`, #913) — zählt
+   * für den Besetzungsgrad als Platzzahl (#922). */
+  targetValue?: number;
   /** The container's own target period (#153) — a fresh assignment
    * defaults to this window; the resize handles (#160) narrow it. */
   targetStartsAt: string;

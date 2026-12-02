@@ -1,6 +1,12 @@
 "use client";
 
-import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { ChevronDown, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +23,8 @@ export type PillOption<T extends string> = {
   label: string;
   value: T;
   icon?: LucideIcon;
+  /** Zusatz hinter dem Label, z. B. eine Status-Pille (#922). */
+  trailing?: ReactNode;
   /** Erklärung per Tooltip bzw. Longpress (#853). */
   description?: string;
 };
@@ -129,6 +137,7 @@ function PillGroup<T extends string>({
           >
             {option.icon && <option.icon className="size-3.5 shrink-0" />}
             {option.label}
+            {option.trailing}
           </button>
         );
         return option.description ? (
@@ -186,6 +195,7 @@ function OverflowPillToggle<T extends string>(props: GroupProps<T>) {
                 aria-label={ariaLabel}
               >
                 {active?.label ?? "Auswählen"}
+                {active?.trailing}
                 <ChevronDown className="size-4" />
               </Button>
             }
@@ -198,6 +208,7 @@ function OverflowPillToggle<T extends string>(props: GroupProps<T>) {
               {options.map((option) => (
                 <DropdownMenuRadioItem key={option.value} value={option.value}>
                   {option.label}
+                  {option.trailing}
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
