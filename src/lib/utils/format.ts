@@ -91,6 +91,50 @@ export function formatWeekdayDate(value: DateInput) {
   return `${WEEKDAY_LONG.format(date)}, den ${DAY_MONTH_YEAR.format(date)}`;
 }
 
+const WEEKDAY_LONG_UTC = new Intl.DateTimeFormat("de-DE", {
+  weekday: "long",
+  timeZone: "UTC",
+});
+const DAY_MONTH_UTC = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: "UTC",
+});
+
+/** "Freitag, den 04.12." — Tageskürzel ohne Jahr (Tag-Auswahl im
+ * Admin-Schichtplan #915, Event-Kopf im Helferplan #931). Event-Tage sind
+ * reine Datumswerte (UTC-Mitternacht, #150) und werden deshalb in UTC
+ * formatiert — unabhängig von Server- und Browser-Zeitzone. */
+export function formatWeekdayDayMonth(value: DateInput) {
+  const date = new Date(value);
+  return `${WEEKDAY_LONG_UTC.format(date)}, den ${DAY_MONTH_UTC.format(date)}`;
+}
+
+/** "Freitag, den 04.12. +2 Tage" — Datumsbereich eines Events (#931): Start-
+ * tag und Anzahl der weiteren Tage, ohne Uhrzeit. Eintägig oder ohne Ende:
+ * nur das Datum. */
+export function formatEventDateRange(
+  startsAt: DateInput,
+  endsAt: DateInput | null,
+) {
+  const start = new Date(startsAt);
+  const label = formatWeekdayDayMonth(start);
+  if (!endsAt) return label;
+  const end = new Date(endsAt);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const extraDays = Math.round(
+    (Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()) -
+      Date.UTC(
+        start.getUTCFullYear(),
+        start.getUTCMonth(),
+        start.getUTCDate(),
+      )) /
+      dayMs,
+  );
+  if (extraDays <= 0) return label;
+  return `${label} +${extraDays} ${extraDays === 1 ? "Tag" : "Tage"}`;
+}
+
 /** "Donnerstag 27.08, 18:00 – 22:00" — Helferplan: zugewiesene Schicht,
  * Beginn und Ende liegen immer am selben Tag. */
 export function formatWeekdayDateTimeRange(

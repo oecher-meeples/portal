@@ -3,6 +3,8 @@ import {
   formatBytes,
   formatDate,
   formatDateShort,
+  formatEventDateRange,
+  formatWeekdayDayMonth,
   formatTimeRange,
   formatWeekdayDate,
   formatWeekdayDateTimeRange,
@@ -57,5 +59,33 @@ describe("formatBytes", () => {
 
   it("formats gigabytes with one decimal", () => {
     expect(formatBytes(5 * 1024 * 1024 * 1024)).toBe("5 GB");
+  });
+});
+
+describe("formatWeekdayDayMonth (#915, #931)", () => {
+  it("formats an event day as weekday plus day.month without year", () => {
+    expect(formatWeekdayDayMonth("2026-12-04T00:00:00.000Z")).toBe(
+      "Freitag, den 04.12.",
+    );
+  });
+});
+
+describe("formatEventDateRange (#931)", () => {
+  const start = "2026-12-04T00:00:00.000Z";
+
+  it("appends the number of further days, independent of the end time", () => {
+    expect(formatEventDateRange(start, "2026-12-06T23:59:59.999Z")).toBe(
+      "Freitag, den 04.12. +2 Tage",
+    );
+    expect(formatEventDateRange(start, "2026-12-05T23:59:59.999Z")).toBe(
+      "Freitag, den 04.12. +1 Tag",
+    );
+  });
+
+  it("shows only the date for a single day or without end", () => {
+    expect(formatEventDateRange(start, "2026-12-04T23:59:59.999Z")).toBe(
+      "Freitag, den 04.12.",
+    );
+    expect(formatEventDateRange(start, null)).toBe("Freitag, den 04.12.");
   });
 });

@@ -108,6 +108,8 @@ export default async function HelferPage() {
     forEvent.push({
       id: day.id,
       date: day.date.toISOString(),
+      opensAt: day.startsAt?.toISOString() ?? null,
+      closesAt: day.endsAt?.toISOString() ?? null,
       minMinutes: bounds ? minutesSinceMidnight(bounds.start.toISOString()) : 0,
       // 00:00 als Ende heißt Mitternacht des Folgetags, nicht Tagesbeginn.
       maxMinutes: bounds

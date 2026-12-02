@@ -47,7 +47,7 @@ import {
 } from "@/lib/events/helfer-days";
 import {
   formatDate,
-  formatDateMedium,
+  formatEventDateRange,
   formatWeekdayDateTimeRange,
 } from "@/lib/utils/format";
 
@@ -136,12 +136,7 @@ export function HelferView({
                         {event.title}
                       </span>
                       <span className="text-muted-foreground text-xs">
-                        {event.endsAt
-                          ? formatWeekdayDateTimeRange(
-                              event.startsAt,
-                              event.endsAt,
-                            )
-                          : formatDateMedium(event.startsAt)}
+                        {formatEventDateRange(event.startsAt, event.endsAt)}
                         {event.location ? ` · ${event.location}` : ""}
                       </span>
                     </span>

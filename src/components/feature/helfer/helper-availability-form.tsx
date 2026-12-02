@@ -12,7 +12,7 @@ import {
 } from "@/components/feature/helfer/availability-actions";
 import { AVAILABILITY_COMMENT_MAX_LENGTH } from "@/lib/events/helper-availability-comment";
 import { isAvailabilityTooShort } from "@/lib/events/helfer-days";
-import { formatWeekdayDate } from "@/lib/utils/format";
+import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 import {
   combineDateAndMinutes,
   formatMinutesAsTime,
@@ -24,6 +24,9 @@ export type HelperRoleOption = { id: string; name: string };
 export type EventDayOption = {
   id: string;
   date: string;
+  /** Öffnungszeit des Tages (#811), `null` ohne Angabe. */
+  opensAt: string | null;
+  closesAt: string | null;
   /** Verfügbarkeit nur innerhalb der Schichtzeiten des Tages meldbar (#674),
    * in Minuten seit Mitternacht. */
   minMinutes: number;
@@ -95,7 +98,15 @@ export function HelperAvailabilityForm({
 
   return (
     <div className="grid grid-cols-[12rem_1fr_1fr_auto] items-center gap-4 border-b py-3 last:border-b-0">
-      <span className="text-sm font-medium">{formatWeekdayDate(day.date)}</span>
+      <span className="flex flex-col text-sm font-medium">
+        {formatWeekdayDate(day.date)}
+        {day.opensAt && day.closesAt && (
+          <span className="text-muted-foreground text-xs font-normal">
+            Geöffnet {formatTimePlain(day.opensAt)} –{" "}
+            {formatTimePlain(day.closesAt)}
+          </span>
+        )}
+      </span>
       <div className="flex flex-col gap-1">
         <RangeSlider
           min={day.minMinutes}
@@ -107,7 +118,8 @@ export function HelperAvailabilityForm({
           getAriaLabel={(index) => (index === 0 ? "Von" : "Bis")}
         />
         <span className="text-muted-foreground text-xs">
-          {formatMinutesAsTime(range[0])} – {formatMinutesAsTime(range[1])}
+          Verfügbar {formatMinutesAsTime(range[0])} –{" "}
+          {formatMinutesAsTime(range[1])}
         </span>
         {isAvailabilityTooShort(range) && (
           <span
