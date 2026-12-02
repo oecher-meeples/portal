@@ -8,6 +8,7 @@ import {
   type DragStartEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
+import { computeDayFill } from "@/lib/events/shift-day-fill";
 import { ShiftPlanDayPicker } from "@/components/feature/admin-events/shift-plan-day-picker";
 import {
   HelperDragChip,
@@ -338,6 +339,15 @@ export function ShiftPlanEditor({
             days={days}
             selectedDayId={selectedDayId}
             onChange={handleDayChange}
+            fillByDayId={Object.fromEntries(
+              days.map((day) => [
+                day.id,
+                computeDayFill(
+                  shifts.filter((shift) => shift.dayId === day.id),
+                  bookings[day.id] ?? [],
+                ),
+              ]),
+            )}
           />
           {days.map((day) => {
             // Nur der gewählte Tag wird gerendert (keine Tab-Semantik, #915).

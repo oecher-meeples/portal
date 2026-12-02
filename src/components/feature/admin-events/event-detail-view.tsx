@@ -87,6 +87,7 @@ export function EventDetailView({
     roleId: shift.roleId,
     roleName: shift.roleName,
     capacity: shift.capacity,
+    targetValue: shift.capacity === 0 ? shift.storedCapacity : undefined,
     targetStartsAt: shift.targetStartsAt,
     targetEndsAt: shift.targetEndsAt,
   }));
