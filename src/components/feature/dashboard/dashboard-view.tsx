@@ -3,14 +3,11 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Dice5, ScanLine, Users, Tag, TriangleAlert } from "lucide-react";
 import { CountAccordionCard } from "@/components/ui/count-accordion-card";
+import { MyGamesCard } from "@/components/feature/dashboard/my-games-card";
+import type { OwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-collection-dialog-data";
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatTile } from "@/components/ui/stat-tile";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { formatDateShort } from "@/lib/utils/format";
 import { SETTLEMENT_HANDOVER_HINT } from "@/lib/members/membership-state";
 import type { requireMember } from "@/lib/auth/session";
@@ -45,6 +42,8 @@ type DashboardViewProps = {
   user: Awaited<ReturnType<typeof requireMember>>["user"];
   meepleId: string;
   internalNews: Awaited<ReturnType<typeof getInternalContent>>;
+  /** Eigene private Spiele samt Dialog-Daten (#927). */
+  privateCollection: OwnPrivateCollectionDialogData;
   ownLoansCount: number;
   ownUnitContentsCount: number;
   /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
@@ -53,8 +52,7 @@ type DashboardViewProps = {
   disputes: (ProcessGame & { rejectedByName: string })[];
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
-  totalOpenLfgCount: number;
-  activeMarketListingCount: number;
+  wishlistLfgCount: number;
   importantLinks: Awaited<ReturnType<typeof listImportantLinks>>;
   /** Admin mit `links:manage` in der aktuellen Ansicht — Abschnitt bleibt
    * dann immer sichtbar und wird inline editierbar (Pivot #110). */
@@ -112,14 +110,14 @@ export function DashboardView({
   user,
   meepleId,
   internalNews,
+  privateCollection,
   ownLoansCount,
   ownUnitContentsCount,
   unconfirmedHoldings,
   disputes,
   ownOpenLfgCount,
   upcomingShiftCount,
-  totalOpenLfgCount,
-  activeMarketListingCount,
+  wishlistLfgCount,
   importantLinks,
   canManageLinks,
   resignationNotice,
@@ -191,132 +189,115 @@ export function DashboardView({
         </div>
       )}
 
-      {!isAusgetreten && openProcessCount > 0 && (
-        <CountAccordionCard
-          count={openProcessCount}
-          label="Offene Vorgänge"
-          icon={
-            <TriangleAlert className="text-destructive size-5" aria-hidden />
-          }
-        >
-          <ul className="flex flex-col divide-y">
-            {unconfirmedHoldings.map((holding) => (
-              <ProcessRow
-                key={holding.id}
-                game={holding}
-                actions={
-                  <>
-                    <RejectHoldingDialog
-                      holdingId={holding.id}
-                      gameTitle={holding.gameTitle}
-                    />
-                    <ActionButton
-                      refresh
-                      size="sm"
-                      action={scanConfirmHolding.bind(null, holding.id)}
-                    >
-                      Bestätigen
-                    </ActionButton>
-                  </>
-                }
-              >
-                {holding.gameTitle} — Weitergabe bestätigen
-              </ProcessRow>
-            ))}
-            {disputes.map((dispute) => (
-              <ProcessRow key={dispute.id} game={dispute}>
-                {dispute.gameTitle} — {dispute.rejectedByName} hat den Erhalt
-                abgelehnt. Verbleib ungeklärt, der Spielewart kümmert sich.
-              </ProcessRow>
-            ))}
-          </ul>
-        </CountAccordionCard>
-      )}
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <StatTile
-          href={`/ludothek?bei=${meepleId}&ausgeliehen=1`}
-          label="Eigene Ausleihen"
-          value={ownLoansCount}
-          hint="Spiele"
-        />
-        <StatTile
-          href={`/ludothek?bei=${meepleId}`}
-          label="In meinen Kartons"
-          value={ownUnitContentsCount}
-          hint="Spiele"
-        />
-        <StatTile
-          href="/lfg"
-          label="Offene Gesuche"
-          value={ownOpenLfgCount}
-          hint="von dir"
-        />
-        <StatTile
-          href="/helfer"
-          label="Anstehende Schichten"
-          value={upcomingShiftCount}
-          hint="eigene Zusagen"
-        />
-      </div>
-
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <StatTile
-          href="/lfg"
-          label="Offene Gesuche"
-          value={totalOpenLfgCount}
-          hint="im Verein"
-        />
-        <StatTile
-          href="/markt"
-          label="Marktplatz-Angebote"
-          value={activeMarketListingCount}
-          hint="aktiv"
-        />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardTitle>Interner Newsroom</CardTitle>
-          <ul className="flex flex-col divide-y">
-            {internalNews.map((item) => (
-              <li
-                key={item.slug}
-                className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-              >
-                <div>
-                  <p className="font-medium">{item.title}</p>
-                  <p className="text-muted-foreground text-sm">
-                    {item.excerpt}
-                  </p>
-                </div>
-                <span className="bg-muted shrink-0 rounded px-2 py-1 font-mono text-xs">
-                  {formatDateShort(item.date)}
-                </span>
-              </li>
-            ))}
-            {internalNews.length === 0 && (
-              <li className="text-muted-foreground py-3 text-sm">
-                Keine internen Beiträge.
-              </li>
-            )}
-          </ul>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Interner Kalender</CardTitle>
-            <CardDescription>
-              Öffentliche und interne Termine an einem Ort.
-            </CardDescription>
-          </CardHeader>
-          {/* #209: /dashboard/kalender entfernt (News-Konsolidierung) — /news
-           * deckt Öffentlich+Intern bereits über die "Nur interne
-           * anzeigen"-Checkbox ab. */}
-          <Link href="/news" className="link-brand w-fit text-sm">
-            Zum Vereinskalender →
-          </Link>
-        </Card>
+      {/* Rechter Bereich steht im DOM zuerst: unter md erscheint „Offene
+          Vorgänge“ damit oben (#957). */}
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <div className="flex flex-col gap-4 md:order-2">
+          {!isAusgetreten && openProcessCount > 0 && (
+            <CountAccordionCard
+              count={openProcessCount}
+              label="Offene Vorgänge"
+              icon={
+                <TriangleAlert
+                  className="text-destructive size-5"
+                  aria-hidden
+                />
+              }
+            >
+              <ul className="flex flex-col divide-y">
+                {unconfirmedHoldings.map((holding) => (
+                  <ProcessRow
+                    key={holding.id}
+                    game={holding}
+                    actions={
+                      <>
+                        <RejectHoldingDialog
+                          holdingId={holding.id}
+                          gameTitle={holding.gameTitle}
+                        />
+                        <ActionButton
+                          refresh
+                          size="sm"
+                          action={scanConfirmHolding.bind(null, holding.id)}
+                        >
+                          Bestätigen
+                        </ActionButton>
+                      </>
+                    }
+                  >
+                    {holding.gameTitle} — Weitergabe bestätigen
+                  </ProcessRow>
+                ))}
+                {disputes.map((dispute) => (
+                  <ProcessRow key={dispute.id} game={dispute}>
+                    {dispute.gameTitle} — {dispute.rejectedByName} hat den
+                    Erhalt abgelehnt. Verbleib ungeklärt, der Spielewart kümmert
+                    sich.
+                  </ProcessRow>
+                ))}
+              </ul>
+            </CountAccordionCard>
+          )}
+          {/* Ohne veröffentlichte interne Beiträge gibt es nichts zu zeigen (#925). */}
+          {internalNews.length > 0 && (
+            <Card>
+              <CardTitle>Interner Newsroom</CardTitle>
+              <ul className="flex flex-col divide-y">
+                {internalNews.map((item) => (
+                  <li
+                    key={item.slug}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div>
+                      <p className="font-medium">{item.title}</p>
+                      <p className="text-muted-foreground text-sm">
+                        {item.excerpt}
+                      </p>
+                    </div>
+                    <span className="bg-muted shrink-0 rounded px-2 py-1 font-mono text-xs">
+                      {formatDateShort(item.date)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+        <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-3 md:order-1 md:grid-cols-2 xl:grid-cols-3">
+          <MyGamesCard className="col-span-2" data={privateCollection} />
+          <StatTile
+            href={`/ludothek?bei=${meepleId}&ausgeliehen=1`}
+            label="Eigene Ausleihen"
+            value={ownLoansCount}
+            hint="Spiele"
+          />
+          <StatTile
+            href={`/ludothek?bei=${meepleId}`}
+            label="In meinen Kartons"
+            value={ownUnitContentsCount}
+            hint="Spiele"
+          />
+          <StatTile
+            href="/lfg"
+            label="Offene Gesuche"
+            value={ownOpenLfgCount}
+            hint="von dir"
+          />
+          <StatTile
+            href="/helfer"
+            label="Anstehende Schichten"
+            value={upcomingShiftCount}
+            hint="eigene Zusagen"
+          />
+          {wishlistLfgCount > 0 && (
+            <StatTile
+              href="/lfg"
+              label="Gesuche zu deiner Wunschliste"
+              value={wishlistLfgCount}
+              hint="mit freiem Platz"
+            />
+          )}
+        </div>
       </div>
 
       <div className="flex flex-col gap-3">

@@ -10,6 +10,7 @@ const {
   getLfgParticipantDisplayName,
   getOpenLfgPostsForBoardGame,
   getBoardGameIdsWithOpenLfgPosts,
+  countOpenLfgPostsOnWantToPlay,
   matchesLfgTimeframeFilter,
   parseLfgSearchParams,
 } = await import("./lfg");
@@ -305,5 +306,42 @@ describe("parseLfgSearchParams", () => {
     expect(
       parseLfgSearchParams({ status: "geschlossen", zeitraum: "irgendwann" }),
     ).toEqual({ boardGameId: undefined, status: undefined, zeitraum: undefined });
+  });
+});
+
+describe("countOpenLfgPostsOnWantToPlay (#926)", () => {
+  const now = new Date("2026-06-01T12:00:00Z");
+
+  it("queries open future posts on the wishlist, excluding own and joined", async () => {
+    prismaMock.lfgPost.findMany.mockResolvedValue([] as never);
+
+    await countOpenLfgPostsOnWantToPlay("me", now);
+
+    expect(prismaMock.lfgPost.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          closedAt: null,
+          plannedAt: { gt: now },
+          createdByMeepleId: { not: "me" },
+          boardGame: { wantToPlayMarks: { some: { meepleId: "me" } } },
+          participants: { none: { meepleId: "me" } },
+        },
+      }),
+    );
+  });
+
+  it("counts only posts with a free slot", async () => {
+    prismaMock.lfgPost.findMany.mockResolvedValue([
+      { maxParticipants: 4, _count: { participants: 3 } },
+      { maxParticipants: 4, _count: { participants: 4 } },
+      { maxParticipants: 2, _count: { participants: 1 } },
+    ] as never);
+
+    expect(await countOpenLfgPostsOnWantToPlay("me", now)).toBe(2);
+  });
+
+  it("returns 0 without candidates", async () => {
+    prismaMock.lfgPost.findMany.mockResolvedValue([] as never);
+    expect(await countOpenLfgPostsOnWantToPlay("me", now)).toBe(0);
   });
 });

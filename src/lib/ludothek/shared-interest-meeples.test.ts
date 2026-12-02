@@ -3,8 +3,7 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { findSharedCollectionMeeples } =
-  await import("./shared-collection-meeples");
+const { findSharedInterestMeeples } = await import("./shared-interest-meeples");
 
 function row(id: string, displayName: string) {
   return {
@@ -23,14 +22,14 @@ beforeEach(() => {
   prismaMock.gameWantToPlay.findMany.mockResolvedValue([]);
 });
 
-describe("findSharedCollectionMeeples (#637)", () => {
+describe("findSharedInterestMeeples (#637)", () => {
   it("liest Want to Play nur aus game_want_to_play, ohne Freigabe-Filter", async () => {
     prismaMock.gameWantToPlay.findMany.mockResolvedValue([
       row("m2", "Zoe"),
       row("m1", "Anna"),
     ] as never);
 
-    const result = await findSharedCollectionMeeples("game-1", "wantToPlay");
+    const result = await findSharedInterestMeeples("game-1", "wantToPlay");
 
     expect(prismaMock.gameWantToPlay.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -50,7 +49,7 @@ describe("findSharedCollectionMeeples (#637)", () => {
       row("m1", "Anna"),
     ] as never);
 
-    const result = await findSharedCollectionMeeples("game-1", "forTrade");
+    const result = await findSharedInterestMeeples("game-1", "forTrade");
 
     expect(prismaMock.privateGameCollectionEntry.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -69,7 +68,7 @@ describe("findSharedCollectionMeeples (#637)", () => {
 describe("findWantToPlayCatalogTitle (#637)", () => {
   it("sucht nur Titel mit Want-to-Play-Eintrag eines nicht anonymisierten Meeples", async () => {
     const { findWantToPlayCatalogTitle } =
-      await import("./shared-collection-meeples");
+      await import("./shared-interest-meeples");
     prismaMock.boardGame.findFirst.mockResolvedValue(null);
 
     expect(await findWantToPlayCatalogTitle("wunschspiel")).toBeNull();

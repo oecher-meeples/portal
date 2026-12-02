@@ -2,7 +2,9 @@ import { listDisputesReturnedTo } from "@/lib/ludothek/holding-disputes-read";
 import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { getInternalContent } from "@/lib/content/content";
+import { countOpenLfgPostsOnWantToPlay } from "@/lib/content/lfg";
 import { listImportantLinks } from "@/lib/links/links";
+import { loadOwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-collection-dialog-data";
 import {
   buildResignationNotice,
   countUpcomingShiftBookings,
@@ -24,12 +26,12 @@ export default async function DashboardPage() {
     units,
     ownOpenLfgCount,
     shiftBookings,
-    totalOpenLfgCount,
-    activeMarketListingCount,
+    wishlistLfgCount,
     importantLinks,
     openHelperRequestEvent,
     wantedExplainerGamesCount,
     unconfirmedShiftCount,
+    privateCollection,
   ] = await Promise.all([
     prisma.member.findUnique({
       where: { meepleId: meeple.id },
@@ -56,12 +58,12 @@ export default async function DashboardPage() {
       where: { meepleId: meeple.id },
       select: { meepleId: true, shift: { select: { targetEndsAt: true } } },
     }),
-    prisma.lfgPost.count({ where: { closedAt: null } }),
-    prisma.marketListing.count(),
+    countOpenLfgPostsOnWantToPlay(meeple.id),
     listImportantLinks(),
     findOpenHelperRequestEvent(),
     countWantedGamesWithoutMyLevel(meeple.id),
     countUnconfirmedOwnBookings(meeple.id),
+    loadOwnPrivateCollectionDialogData(meeple.id),
   ]);
 
   const canManageLinks = await hasPermissionInCurrentView(
@@ -102,6 +104,7 @@ export default async function DashboardPage() {
       user={user}
       meepleId={meeple.id}
       internalNews={internalNews}
+      privateCollection={privateCollection}
       ownLoansCount={summary.ownLoans.length}
       ownUnitContentsCount={summary.ownUnitContents.length}
       unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => {
@@ -116,8 +119,7 @@ export default async function DashboardPage() {
       disputes={disputes}
       ownOpenLfgCount={ownOpenLfgCount}
       upcomingShiftCount={upcomingShiftCount}
-      totalOpenLfgCount={totalOpenLfgCount}
-      activeMarketListingCount={activeMarketListingCount}
+      wishlistLfgCount={wishlistLfgCount}
       importantLinks={importantLinks}
       canManageLinks={canManageLinks}
       resignationNotice={resignationNoticeView}

@@ -2,8 +2,7 @@
 
 import { Card, CardTitle } from "@/components/ui/card";
 import { StatValue } from "@/components/ui/stat-tile";
-import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { ActionButton } from "@/components/ui/action-button";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
 import { CardClickAffordance } from "@/components/ui/card-click-affordance";
@@ -20,7 +19,10 @@ import {
   setPrivateCollectionShareAction,
   setPrivateCollectionVisibleAction,
 } from "@/components/widgets/private-collection/private-collection-actions";
-import { PrivateCollectionDialog } from "@/components/widgets/private-collection/private-collection-dialog";
+import {
+  PrivateCollectionDialogHost,
+  usePrivateCollectionDialog,
+} from "@/components/widgets/private-collection/private-collection-dialog-host";
 import {
   ImportJobStatus,
   isImportActive,
@@ -73,20 +75,7 @@ export function PrivateCollectionCard({
    * Queue, die Karte zeigt nur den Zustand. */
   latestImportJob?: ImportJobSummary | null;
 }) {
-  const [open, setOpen] = useState(false);
-  const router = useRouter();
-  // Bearbeitungen im Dialog werden dort lokal nachgeführt; die Serverdaten
-  // (Zähler auf der Karte) laden wir erst beim Schließen neu — ein Refresh bei
-  // offenem Dialog ließ dessen Schließen-Button ausfallen.
-  const dirtyRef = useRef(false);
-
-  function handleOpenChange(next: boolean) {
-    setOpen(next);
-    if (!next && dirtyRef.current) {
-      dirtyRef.current = false;
-      router.refresh();
-    }
-  }
+  const { openDialog, dialogProps } = usePrivateCollectionDialog();
   const importActive = isImportActive(latestImportJob);
 
   const clickable = entries.length > 0;
@@ -96,13 +85,13 @@ export function PrivateCollectionCard({
       className={cn("block", clickable && CARD_HOVER_CLASS)}
       role={clickable ? "button" : undefined}
       tabIndex={clickable ? 0 : undefined}
-      onClick={clickable ? () => setOpen(true) : undefined}
+      onClick={clickable ? openDialog : undefined}
       onKeyDown={
         clickable
           ? (event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                setOpen(true);
+                openDialog();
               }
             }
           : undefined
@@ -173,25 +162,10 @@ export function PrivateCollectionCard({
         </div>
       )}
 
-      {/* StopRowNavigation: die Karte selbst ist klickbar (setOpen(true)) —
-          DialogContent rendert zwar per Portal außerhalb der Karte im DOM,
-          bleibt im React-Baum aber ihr Kind, ein Klick darin bubbelt also
-          trotzdem zur Karte hoch. Ohne diesen Stop setzte der Klick auf das
-          X den Dialog per Base UI zu, die Karte im selben Tick aber sofort
-          wieder auf offen — nur Esc (kein Klick-Bubbling) schloss ihn
-          tatsächlich. */}
-      <StopRowNavigation>
-        <PrivateCollectionDialog
-          open={open}
-          onOpenChange={handleOpenChange}
-          onChanged={() => {
-            dirtyRef.current = true;
-          }}
-          entries={entries}
-          nextEvent={nextEvent}
-          ownOffers={ownOffers}
-        />
-      </StopRowNavigation>
+      <PrivateCollectionDialogHost
+        dialogProps={dialogProps}
+        data={{ entries, nextEvent, ownOffers }}
+      />
     </Card>
   );
 }
