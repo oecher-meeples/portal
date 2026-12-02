@@ -7,9 +7,9 @@ vi.mock("next/navigation", () => ({ notFound: () => notFoundMock() }));
 
 const findTitleMock = vi.fn();
 const findMeeplesMock = vi.fn();
-vi.mock("@/lib/ludothek/shared-collection-meeples", () => ({
+vi.mock("@/lib/ludothek/shared-interest-meeples", () => ({
   findWantToPlayCatalogTitle: (...args: unknown[]) => findTitleMock(...args),
-  findSharedCollectionMeeples: (...args: unknown[]) => findMeeplesMock(...args),
+  findSharedInterestMeeples: (...args: unknown[]) => findMeeplesMock(...args),
 }));
 vi.mock("@/lib/members/meeples", () => ({
   getCurrentMeeple: () => Promise.resolve({ id: "m1" }),

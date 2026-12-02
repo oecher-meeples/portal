@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/accordion";
 import { StatusPill } from "@/components/ui/status-pill";
 import { ZoomableThumbnail } from "@/components/ui/zoomable-thumbnail";
-import { SharedMeeplesGrid } from "@/components/widgets/want-to-play/shared-collection-meeples-card";
+import { SharedInterestMeeplesGrid } from "@/components/widgets/want-to-play/shared-interest-meeples-card";
 import { WantToPlayButton } from "@/components/widgets/want-to-play/want-to-play-button";
 import {
   CreateLfgDialog,
@@ -81,7 +81,7 @@ export function WantedTitleCard({
           </div>
           <AccordionPanel>
             <div className="mt-3 flex flex-col gap-3">
-              <div>
+              <div className="flex justify-center">
                 <CreateLfgDialog
                   boardGameOptions={boardGameOptions}
                   viewerAddress={viewerAddress}
@@ -89,7 +89,7 @@ export function WantedTitleCard({
                   defaultBoardGameId={item.boardGameId}
                 />
               </div>
-              <SharedMeeplesGrid meeples={item.meeples} />
+              <SharedInterestMeeplesGrid meeples={item.meeples} />
             </div>
           </AccordionPanel>
         </AccordionItem>

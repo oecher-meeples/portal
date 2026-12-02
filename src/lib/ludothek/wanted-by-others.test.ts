@@ -13,8 +13,8 @@ const { getOpenIds, findMeeples } = vi.hoisted(() => ({
 vi.mock("@/lib/content/lfg", () => ({
   getBoardGameIdsWithOpenLfgPosts: getOpenIds,
 }));
-vi.mock("@/lib/ludothek/shared-collection-meeples", () => ({
-  findSharedCollectionMeeples: findMeeples,
+vi.mock("@/lib/ludothek/shared-interest-meeples", () => ({
+  findSharedInterestMeeples: findMeeples,
 }));
 
 const { listWantedByOthers } = await import("@/lib/ludothek/wanted-by-others");

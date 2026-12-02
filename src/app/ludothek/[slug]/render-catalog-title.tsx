@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { getCurrentMeeple } from "@/lib/members/meeples";
 import {
-  findSharedCollectionMeeples,
+  findSharedInterestMeeples,
   findWantToPlayCatalogTitle,
-} from "@/lib/ludothek/shared-collection-meeples";
+} from "@/lib/ludothek/shared-interest-meeples";
 import { CatalogTitleView } from "@/components/feature/ludothek/catalog-title-view";
 import { WantToPlayButton } from "@/components/widgets/want-to-play/want-to-play-button";
 
@@ -17,7 +17,7 @@ export async function renderCatalogTitle(slug: string, internal: boolean) {
   if (!title) notFound();
 
   const [wantToPlay, currentMeeple] = await Promise.all([
-    findSharedCollectionMeeples(title.id, "wantToPlay"),
+    findSharedInterestMeeples(title.id, "wantToPlay"),
     getCurrentMeeple(),
   ]);
   const marked = wantToPlay.some(

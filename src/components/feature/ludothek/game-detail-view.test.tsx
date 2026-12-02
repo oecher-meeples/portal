@@ -12,9 +12,9 @@ vi.mock("@/components/widgets/game-holding/game-holding-panel", () => ({
   GameHoldingPanel: () => null,
 }));
 vi.mock(
-  "@/components/widgets/want-to-play/shared-collection-meeples-card",
+  "@/components/widgets/want-to-play/shared-interest-meeples-card",
   () => ({
-    SharedCollectionMeeplesCard: () => null,
+    SharedInterestMeeplesCard: () => null,
   }),
 );
 vi.mock("@/components/feature/ludothek/explainer-game-panel", () => ({

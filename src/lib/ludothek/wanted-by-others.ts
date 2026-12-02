@@ -5,9 +5,9 @@ import {
   type WantedParams,
 } from "@/lib/ludothek/wanted-by-others-params";
 import {
-  findSharedCollectionMeeples,
-  type SharedCollectionMeeple,
-} from "@/lib/ludothek/shared-collection-meeples";
+  findSharedInterestMeeples,
+  type SharedInterestMeeple,
+} from "@/lib/ludothek/shared-interest-meeples";
 
 export type WantedByOthersItem = {
   boardGameId: string;
@@ -23,7 +23,7 @@ export type WantedByOthersItem = {
   /** Der Betrachter hat den Titel selbst auf seiner Liste. */
   markedByViewer: boolean;
   hasOpenLfg: boolean;
-  meeples: SharedCollectionMeeple[];
+  meeples: SharedInterestMeeple[];
 };
 
 export type WantedByOthersPage = {
@@ -82,7 +82,7 @@ function compareRows(a: SortRow, b: SortRow, { sort, dir }: WantedParams) {
 
 /** Titel auf den Want-to-Play-Listen **anderer** Meeples (#929, #637). Der
  * eigene Eintrag zählt nie mit, anonymisierte Meeples ebenso wenig; Want to
- * Play braucht keine weitere Freigabe (siehe `shared-collection-meeples.ts`).
+ * Play braucht keine weitere Freigabe (siehe `shared-interest-meeples.ts`).
  *
  * Sortierung und Filter laufen serverseitig über schlanke Kennzahlen je Titel
  * (eine Zeile pro Titel, keine Personen); Personen werden nur für die
@@ -181,7 +181,7 @@ export async function listWantedByOthers(
     }),
     getBoardGameIdsWithOpenLfgPosts(pageIds),
     Promise.all(
-      pageIds.map((id) => findSharedCollectionMeeples(id, "wantToPlay")),
+      pageIds.map((id) => findSharedInterestMeeples(id, "wantToPlay")),
     ),
   ]);
   const marked = new Set(marks.map((mark) => mark.boardGameId));

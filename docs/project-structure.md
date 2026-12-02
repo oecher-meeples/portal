@@ -212,7 +212,7 @@ widgets/
 │   ├── event-loan-candidate-picker.tsx    Exemplar-Auswahl (Verein #Nr / Eigentümer · pinv-Nr)
 │   └── event-loan-issue-dialogs.tsx       Dialog + Picker zu einem `useEventLoanIssue`
 ├── want-to-play/
-│   ├── shared-collection-meeples-card.tsx  „(X) Meeple möchten das spielen“ (Akkordeon) + `SharedMeeplesGrid` (Avatar + Kontakt-Dialog) — Spieledetailseite (`feature/ludothek`) und LFG-Tab „Das möchten andere spielen“ (`feature/lfg`, #929)
+│   ├── shared-interest-meeples-card.tsx  „(X) Meeple möchten das spielen“ (Akkordeon) + `SharedInterestMeeplesGrid` (Avatar + Kontakt-Dialog) — Spieledetailseite (`feature/ludothek`) und LFG-Tab „Das möchten andere spielen“ (`feature/lfg`, #929)
 │   ├── want-to-play-button.tsx             „Ich will das auch spielen“ bzw. kompakt „+“/„−“ mit `<Explained>`
 │   └── want-to-play-actions.ts             `setWantToPlayMarkAction` (revalidiert `/ludothek` und `/lfg`)
 ├── private-collection/
