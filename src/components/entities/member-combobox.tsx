@@ -17,9 +17,8 @@ export type { MemberOption };
  * Kombobox-Grundgerüst (Suche/Filter/Popup) ist gleich, das ist in
  * `components/ui/id-combobox` geteilt, nicht hier zu duplizieren.
  *
- * Gesucht wird über „Vorname Nachname (Nickname)“ (#878); die Zeile zeigt den
- * echten Namen, den abweichenden Meeple-Anzeigenamen in Grau und bei Login die
- * Kennzeichnung „Mit Portalzugang“.
+ * Gesucht wird über „Vorname Nachname (Nickname)“ (#878); die Zeile zeigt genau
+ * diesen Text und bei Login die Kennzeichnung „Mit Portalzugang“.
  */
 export function MemberCombobox({
   options,
@@ -48,14 +47,14 @@ export function MemberCombobox({
         if (!member) return null;
         return (
           <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span>{member.displayName}</span>
-            {member.nickname && (
-              <span className="text-muted-foreground text-xs">
-                {member.nickname}
-              </span>
-            )}
+            <span>{memberSearchLabel(member)}</span>
             {member.hasAccount && (
-              <StatusPill label="Mit Portalzugang" tone="info" />
+              // Deckend, damit die Pille auch auf dem gelben Hover lesbar ist.
+              <StatusPill
+                label="Mit Portalzugang"
+                tone="info"
+                className="bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+              />
             )}
           </span>
         );

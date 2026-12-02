@@ -40,8 +40,9 @@ describe("MemberCombobox (#878)", () => {
 
     await user.click(screen.getByRole("combobox"));
 
-    expect(await screen.findByText("Erika Musterfrau")).toBeInTheDocument();
-    expect(screen.getByText("Würfelkönigin")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Erika Musterfrau (Würfelkönigin)"),
+    ).toBeInTheDocument();
     expect(screen.getAllByText("Mit Portalzugang")).toHaveLength(1);
     expect(screen.getByText("Max Mustermann")).toBeInTheDocument();
   });
