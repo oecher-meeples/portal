@@ -1,3 +1,4 @@
+import { LocationLink } from "@/components/ui/location-link";
 import Link from "next/link";
 import { Pencil, Share2 } from "lucide-react";
 import { ContentTypeBadge } from "@/components/entities/content-type-badge";
@@ -65,8 +66,12 @@ export async function PostDetailView({ item, canEdit }: PostDetailViewProps) {
       <p className="text-muted-foreground text-sm">
         {formatDate(item.date)}
         {item.author && <> · {item.author}</>}
-        {item.location && <> · {item.location}</>}
       </p>
+      {item.location && (
+        <div className="text-sm">
+          <LocationLink location={item.location} />
+        </div>
+      )}
       {item.type === "umfrage" && (
         <SurveyDeadlineBanner deadline={item.surveyDeadline} />
       )}

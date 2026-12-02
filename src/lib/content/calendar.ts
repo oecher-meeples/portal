@@ -10,6 +10,7 @@ import { findCalendarUpcomingEvents } from "@/lib/events/upcoming";
 import { formatDateRange } from "@/lib/utils/format";
 import {
   icsDescriptionToMarkdown,
+  keepLineBreaks,
   markdownToExcerpt,
 } from "@/lib/content/ics-description";
 import { isEventVisible } from "@/lib/events/visibility";
@@ -107,7 +108,7 @@ export function parseCalendarEvents(
         type: "termin" as const,
         title: toText(event.summary) ?? "Termin",
         excerpt: markdownToExcerpt(body),
-        body,
+        body: keepLineBreaks(body),
         date: formatEventDate(event),
         location: toText(event.location),
         // Kalendertermine haben keine eigene Seite, solange kein Termin-

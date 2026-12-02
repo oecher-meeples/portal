@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import type { ContentItem } from "@/lib/content/content-types";
 import { CoverMedia } from "@/components/ui/cover-media";
+import { LinkifiedText } from "@/components/ui/linkified-text";
+import { LocationLink } from "@/components/ui/location-link";
 import { ContentTypeBadge } from "@/components/entities/content-type-badge";
 import { InternalOnlyBadge } from "@/components/entities/internal-only-badge";
 import { CardCornerOverlay } from "@/components/ui/card-corner-overlay";
@@ -70,17 +72,24 @@ export function ContentListRow({
         <span className="bg-muted text-muted-foreground col-span-2 row-start-3 justify-self-start rounded px-2 py-0.5 font-mono text-xs sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:self-center sm:justify-self-end">
           {formatDate(item.date)}
         </span>
-        <CardTitle
-          as="h3"
-          className={cn(
-            "col-span-2 row-start-2 font-semibold wrap-break-word",
-            clickable && "group-hover:brand-underline",
+        <div className="col-span-2 row-start-2 flex min-w-0 flex-col gap-1">
+          <CardTitle
+            as="h3"
+            className={cn(
+              "font-semibold wrap-break-word",
+              clickable && "group-hover:brand-underline",
+            )}
+          >
+            {item.title}
+          </CardTitle>
+          {item.location && (
+            <div className="text-sm">
+              <LocationLink location={item.location} />
+            </div>
           )}
-        >
-          {item.title}
-        </CardTitle>
-        <p className="text-muted-foreground col-span-2 row-start-4 text-sm wrap-break-word sm:row-start-3">
-          {item.excerpt}
+        </div>
+        <p className="text-muted-foreground col-span-2 row-start-4 text-sm wrap-break-word whitespace-pre-line sm:row-start-3">
+          <LinkifiedText text={item.excerpt} />
         </p>
       </div>
     </div>

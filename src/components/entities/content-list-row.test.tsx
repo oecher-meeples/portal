@@ -30,3 +30,46 @@ describe("ContentListRow — Titelbild (#912)", () => {
     expect(container.querySelector(".aspect-square")).not.toBeNull();
   });
 });
+describe("ContentListRow — Ort unter dem Titel (#1007)", () => {
+  it("links the location to Google Maps and keeps the excerpt's line breaks", () => {
+    const { container } = render(
+      <ContentListRow
+        item={{
+          ...item,
+          type: "termin",
+          placeholder: true,
+          location: "Vereinsheim Aachen",
+          excerpt: "eins\nzwei",
+        }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", {
+        name: "Vereinsheim Aachen in Google Maps öffnen",
+      }),
+    ).toBeInTheDocument();
+    expect(container.querySelector("p")).toHaveClass("whitespace-pre-line");
+  });
+});
+
+describe("ContentListRow — Links im Auszug (#1007)", () => {
+  it("renders an address in the excerpt as a link, also on info cards", () => {
+    render(
+      <ContentListRow
+        item={{
+          ...item,
+          type: "termin",
+          placeholder: true,
+          excerpt: "Infos: https://example.org/info.",
+        }}
+      />,
+    );
+
+    const link = screen.getByRole("link", {
+      name: "https://example.org/info",
+    });
+    expect(link).toHaveAttribute("href", "https://example.org/info");
+    expect(link).toHaveClass("pointer-events-auto");
+  });
+});
