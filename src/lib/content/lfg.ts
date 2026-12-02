@@ -162,3 +162,29 @@ export async function getBoardGameIdsWithOpenLfgPosts(
       .filter((id): id is string => id !== null),
   );
 }
+
+/** Dashboard-Kachel „Gesuche zu deiner Wunschliste“ (#926): offene, zukünftige
+ * Gesuche mit freiem Platz zu einem Spiel auf der eigenen Liste „Das möchte
+ * ich spielen“ (`GameWantToPlay`, #637). Nicht gezählt: eigene Gesuche, Gesuche
+ * mit mir als Teilnehmer, Gesuche ohne Termin oder ohne `boardGameId`
+ * (Freitext-Titel lassen sich nicht abgleichen). */
+export async function countOpenLfgPostsOnWantToPlay(
+  meepleId: string,
+  now: Date = new Date(),
+): Promise<number> {
+  const posts = await prisma.lfgPost.findMany({
+    where: {
+      closedAt: null,
+      plannedAt: { gt: now },
+      createdByMeepleId: { not: meepleId },
+      boardGame: { wantToPlayMarks: { some: { meepleId } } },
+      participants: { none: { meepleId } },
+    },
+    select: {
+      maxParticipants: true,
+      _count: { select: { participants: true } },
+    },
+  });
+  return posts.filter((post) => post._count.participants < post.maxParticipants)
+    .length;
+}

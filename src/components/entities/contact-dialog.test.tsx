@@ -175,7 +175,9 @@ describe("ContactDialog — meepleId-Prop (Selbstlade-Pfad)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lea Demo" }));
 
     expect(
-      await screen.findByText("Keine Kontaktmöglichkeiten hinterlegt."),
+      await screen.findByText(
+        "Keine Kontaktdaten freigegeben. Sprich den Meeple das nächste Mal einfach an.",
+      ),
     ).toBeInTheDocument();
   });
 

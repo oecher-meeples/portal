@@ -1,14 +1,14 @@
 import type { ProfilePictureVisibility } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 
-export type SharedCollectionMeeple = {
+export type SharedInterestMeeple = {
   meepleId: string;
   name: string;
   profilePictureUrl: string | null;
   profilePictureVisibility: ProfilePictureVisibility;
 };
 
-export type SharedCollectionFlag = "wantToPlay" | "forTrade";
+export type SharedInterestFlag = "wantToPlay" | "forTrade";
 
 const MEEPLE_SELECT = {
   id: true,
@@ -24,7 +24,7 @@ type MeepleRow = {
   profilePictureVisibility: ProfilePictureVisibility;
 };
 
-function toSharedMeeples(meeples: MeepleRow[]): SharedCollectionMeeple[] {
+function toSharedMeeples(meeples: MeepleRow[]): SharedInterestMeeple[] {
   const byId = new Map(meeples.map((meeple) => [meeple.id, meeple]));
   return [...byId.values()]
     .map((meeple) => ({
@@ -43,10 +43,10 @@ function toSharedMeeples(meeples: MeepleRow[]): SharedCollectionMeeple[] {
  * Freigabe. Anonymisierte Meeple bleiben außen vor. Nur für eingeloggte
  * Meeple aufrufen.
  */
-export async function findSharedCollectionMeeples(
+export async function findSharedInterestMeeples(
   boardGameId: string,
-  flag: SharedCollectionFlag,
-): Promise<SharedCollectionMeeple[]> {
+  flag: SharedInterestFlag,
+): Promise<SharedInterestMeeple[]> {
   const rows =
     flag === "wantToPlay"
       ? await prisma.gameWantToPlay.findMany({

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils/cn";
 
@@ -10,11 +11,14 @@ export function FilterPill({
   href,
   active,
   className,
+  icon,
 }: {
   label: string;
   href: string;
   active: boolean;
   className?: string;
+  /** Symbol hinter dem Label, z. B. Sortierrichtung. */
+  icon?: ReactNode;
 }) {
   return (
     <Link
@@ -28,6 +32,7 @@ export function FilterPill({
       )}
     >
       {label}
+      {icon}
     </Link>
   );
 }

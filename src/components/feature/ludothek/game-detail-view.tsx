@@ -48,8 +48,8 @@ import {
 import type { PublicLudothekGame } from "@/lib/ludothek/browser";
 import type { ExplainerEntry } from "@/lib/explainer/queries";
 import type { OpenLfgPostForBoardGame } from "@/lib/content/lfg";
-import type { SharedCollectionMeeple } from "@/lib/ludothek/shared-collection-meeples";
-import { SharedCollectionMeeplesCard } from "@/components/feature/ludothek/shared-collection-meeples-card";
+import type { SharedInterestMeeple } from "@/lib/ludothek/shared-interest-meeples";
+import { SharedInterestMeeplesCard } from "@/components/widgets/want-to-play/shared-interest-meeples-card";
 import type { GuestCopyAvailability } from "@/lib/events/guest-area";
 import { GuestAvailabilityLine } from "@/components/feature/ludothek/guest-availability-line";
 import { buildYoutubeRulesSearchUrl } from "@/lib/utils/youtube";
@@ -106,11 +106,11 @@ export function GameDetailView({
   /** Only set for members (LFG is a members-only feature) — omitted entirely when empty (#34). */
   openLfgPosts?: OpenLfgPostForBoardGame[];
   /** Only set for logged-in Meeple (#632-Folge) — wer den Titel spielen möchte. */
-  wantToPlay?: SharedCollectionMeeple[];
+  wantToPlay?: SharedInterestMeeple[];
   /** Button „Ich will das auch spielen", vom Aufrufer komponiert. */
   wantToPlayAction?: ReactNode;
   /** Dito für „For Trade" — wer den Titel zum Handel anbietet. */
-  forTrade?: SharedCollectionMeeple[];
+  forTrade?: SharedInterestMeeple[];
   /** Fully rendered "Spielergesuch eröffnen" dialog+trigger plus its „⋯"-menu
    * entry (#586), composed by the page — only passed for logged-in Meeples.
    * Kept as a prop instead of an import so this feature stays isolated from
@@ -372,7 +372,7 @@ export function GameDetailView({
         {openLfgPosts && <OpenLfgPostsCard posts={openLfgPosts} />}
 
         {wantToPlay && (
-          <SharedCollectionMeeplesCard
+          <SharedInterestMeeplesCard
             meeples={wantToPlay}
             action={wantToPlayAction}
             showWhenEmpty
@@ -381,7 +381,7 @@ export function GameDetailView({
           />
         )}
         {forTrade && (
-          <SharedCollectionMeeplesCard
+          <SharedInterestMeeplesCard
             meeples={forTrade}
             singularLabel="Meeple bietet dieses Spiel zum Handel an"
             pluralLabel="Meeple bieten dieses Spiel zum Handel an"

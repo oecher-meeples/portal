@@ -6,8 +6,8 @@ import { CardCornerOverlay } from "@/components/ui/card-corner-overlay";
 import { BggLinkButton } from "@/components/entities/bgg-link-button";
 import { BggRatingBadge } from "@/components/entities/bgg-rating-badge";
 import { GameCoverMedia } from "@/components/entities/game-cover-media";
-import { SharedCollectionMeeplesCard } from "@/components/feature/ludothek/shared-collection-meeples-card";
-import type { SharedCollectionMeeple } from "@/lib/ludothek/shared-collection-meeples";
+import { SharedInterestMeeplesCard } from "@/components/widgets/want-to-play/shared-interest-meeples-card";
+import type { SharedInterestMeeple } from "@/lib/ludothek/shared-interest-meeples";
 
 /**
  * Abgespeckte Detailseite für einen Katalogtitel ohne Vereins- oder
@@ -28,7 +28,7 @@ export function CatalogTitleView({
   yearPublished: number | null;
   averageRating: number | null;
   bggId: number | null;
-  wantToPlay: SharedCollectionMeeple[];
+  wantToPlay: SharedInterestMeeple[];
   wantToPlayAction?: ReactNode;
 }) {
   const bggUrl = bggGameUrl(bggId);
@@ -50,7 +50,7 @@ export function CatalogTitleView({
           </div>
           {bggUrl && <BggLinkButton href={bggUrl} />}
         </div>
-        <SharedCollectionMeeplesCard
+        <SharedInterestMeeplesCard
           meeples={wantToPlay}
           action={wantToPlayAction}
           showWhenEmpty

@@ -19,8 +19,8 @@ import { findExpansionAssignmentOptions } from "@/lib/ludothek/board-games";
 import { toContactDialogMeeple, meepleEmail } from "@/lib/members/contact";
 import { getExplainersForGame } from "@/lib/explainer/queries";
 import { getOpenLfgPostsForBoardGame } from "@/lib/content/lfg";
-import { findSharedCollectionMeeples } from "@/lib/ludothek/shared-collection-meeples";
-import { WantToPlayButton } from "@/components/feature/ludothek/want-to-play-button";
+import { findSharedInterestMeeples } from "@/lib/ludothek/shared-interest-meeples";
+import { WantToPlayButton } from "@/components/widgets/want-to-play/want-to-play-button";
 import { findCurrentEvent } from "@/lib/events/upcoming";
 import { loadEventLoanButtonState } from "@/lib/events/event-loan-detail";
 import { eventLoanTitleAction } from "@/components/feature/ludothek/event-loan-title-actions";
@@ -222,8 +222,8 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     await Promise.all([
       getExplainersForGame(game.boardGameId),
       getOpenLfgPostsForBoardGame(game.boardGameId),
-      findSharedCollectionMeeples(game.boardGameId, "wantToPlay"),
-      findSharedCollectionMeeples(game.boardGameId, "forTrade"),
+      findSharedInterestMeeples(game.boardGameId, "wantToPlay"),
+      findSharedInterestMeeples(game.boardGameId, "forTrade"),
     ]);
   // Wer in der Liste steht (manuell oder per BGG-Import), kann sich wieder
   // austragen; alle anderen können sich eintragen.

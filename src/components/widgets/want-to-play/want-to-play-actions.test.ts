@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const { revalidatePath } = vi.hoisted(() => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("@/lib/members/meeples", () => ({
   requireMeeple: async () => ({ id: "meeple-1" }),
 }));
@@ -23,6 +24,7 @@ describe("setWantToPlayMarkAction (#632-Folge)", () => {
       create: { meepleId: "meeple-1", boardGameId: "game-1" },
       update: {},
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/lfg");
   });
 
   it("removes the mark again", async () => {
