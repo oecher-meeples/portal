@@ -11,6 +11,11 @@ import {
   createShift,
   updateShift,
 } from "@/components/feature/admin-events/shift-actions";
+import {
+  DEFAULT_LIST_ROLE_TARGET,
+  adjustCapacityForRole,
+  listRoleTargetOf,
+} from "@/lib/events/shift-capacity";
 import { shiftBoundsFor } from "@/lib/events/shift-bounds";
 import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 import {
@@ -27,6 +32,8 @@ export type EditableShift = {
   targetStartsAt: string;
   targetEndsAt: string;
   capacity: number;
+  /** Gespeicherte `capacity` — bei Rollen ohne Schichtplanung der Zielwert (#913). */
+  storedCapacity?: number;
 };
 
 /** `hasShifts = false`: Rolle ohne Schichtplanung — keine Stellenzahl (#827). */
@@ -45,6 +52,22 @@ export type EventDayOption = {
 /** Kombiniert das Kalenderdatum des gewählten Tags mit einer "HH:mm"-Uhrzeit
  * (Berliner Wanduhr, #930) zum Date, das die Action erwartet — Ziel-Beginn/-Ende
  * sind reine Uhrzeiten, das Datum kommt aus der Tag-Auswahl. */
+/** Stellenzahl bzw. (Rollen ohne Schichtplanung) Zielwert zum Vorbelegen. */
+function initialCapacity(
+  shift: EditableShift | undefined,
+  helperRoles: HelperRoleOption[],
+): string {
+  const role = helperRoles.find(
+    (r) => r.id === (shift?.roleId ?? helperRoles[0]?.id),
+  );
+  if (role?.hasShifts === false) {
+    return String(
+      listRoleTargetOf(shift?.storedCapacity ?? 0) ?? DEFAULT_LIST_ROLE_TARGET,
+    );
+  }
+  return String(shift?.capacity ?? 1);
+}
+
 function toDateTime(dateIso: string, time: string): Date {
   return combineDateAndMinutes(dateIso, timeStringToMinutes(time));
 }
@@ -91,7 +114,11 @@ export function ShiftDialog({
   const [targetEndsAt, setTargetEndsAt] = useState(
     shift ? timeInputValue(shift.targetEndsAt) : (defaultEndTime ?? ""),
   );
-  const [capacity, setCapacity] = useState(String(shift?.capacity ?? 1));
+  const [capacity, setCapacity] = useState(() =>
+    initialCapacity(shift, helperRoles),
+  );
+  const isListRole =
+    helperRoles.find((role) => role.id === roleId)?.hasShifts === false;
   const selectedDay = days.find((day) => day.id === dayId);
   const bounds = shiftBoundsFor(selectedDay ?? { date: new Date(0) });
 
@@ -104,7 +131,7 @@ export function ShiftDialog({
     setTargetEndsAt(
       shift ? timeInputValue(shift.targetEndsAt) : (defaultEndTime ?? ""),
     );
-    setCapacity(String(shift?.capacity ?? 1));
+    setCapacity(initialCapacity(shift, helperRoles));
   }
 
   return (
@@ -172,7 +199,12 @@ export function ShiftDialog({
           id="shift-role"
           size="md"
           value={roleId}
-          onChange={(event) => setRoleId(event.target.value)}
+          onChange={(event) => {
+            setRoleId(event.target.value);
+            setCapacity((current) =>
+              adjustCapacityForRole(current, event.target.value, helperRoles),
+            );
+          }}
         >
           {helperRoles.map((role) => (
             <option key={role.id} value={role.id}>
@@ -206,18 +238,20 @@ export function ShiftDialog({
         maxTime={formatMinutesAsTime(bounds.maxMinutes)}
         required
       />
-      {helperRoles.find((role) => role.id === roleId)?.hasShifts !== false && (
-        <TextField
-          id="shift-capacity"
-          label="Stellenzahl"
-          type="number"
-          min={0}
-          hint="0 = unbegrenzt (Rollen ohne Schichtplanung)"
-          value={capacity}
-          onChange={(event) => setCapacity(event.target.value)}
-          required
-        />
-      )}
+      <TextField
+        id="shift-capacity"
+        label={isListRole ? "Zielwert" : "Stellenzahl"}
+        type="number"
+        min={isListRole ? 1 : 0}
+        hint={
+          isListRole
+            ? "Rein visuell: ab diesem Wert wird die Zeile in der Schichtenübersicht grün. Begrenzt keine Buchungen."
+            : undefined
+        }
+        value={capacity}
+        onChange={(event) => setCapacity(event.target.value)}
+        required
+      />
     </ActionDialog>
   );
 }

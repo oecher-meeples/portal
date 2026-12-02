@@ -17,6 +17,11 @@ import type {
   HelperRoleOption,
 } from "@/components/feature/admin-events/shift-dialog";
 import type { ShiftRow } from "@/components/feature/admin-events/shift-table-section";
+import {
+  DEFAULT_LIST_ROLE_TARGET,
+  adjustCapacityForRole,
+  listRoleTargetOf,
+} from "@/lib/events/shift-capacity";
 import { defaultRangeForDay } from "@/lib/events/shift-defaults";
 import { groupRowsByDay } from "@/lib/events/shift-matrix";
 import {
@@ -44,7 +49,25 @@ type EditRow = {
   clampNote?: string;
 };
 
-function rowFromShift(shift: ShiftRow, days: EventDayOption[]): EditRow {
+/** Stellenzahl bzw. Zielwert (Rolle ohne Schichtplanung, #913; ältere
+ * Schichten ohne Zielwert bekommen den Standard). */
+function initialRowCapacity(
+  shift: ShiftRow,
+  helperRoles: HelperRoleOption[],
+): string {
+  const isList =
+    helperRoles.find((role) => role.id === shift.roleId)?.hasShifts === false;
+  if (!isList) return String(shift.capacity);
+  return String(
+    listRoleTargetOf(shift.storedCapacity ?? 0) ?? DEFAULT_LIST_ROLE_TARGET,
+  );
+}
+
+function rowFromShift(
+  shift: ShiftRow,
+  days: EventDayOption[],
+  helperRoles: HelperRoleOption[],
+): EditRow {
   const day = days.find((d) => d.id === shift.dayId);
   const start = minutesSinceMidnight(shift.targetStartsAt);
   // 00:00 als Ende heißt Mitternacht des Folgetags.
@@ -59,7 +82,7 @@ function rowFromShift(shift: ShiftRow, days: EventDayOption[]): EditRow {
     roleId: shift.roleId,
     startMinutes: range[0],
     endMinutes: range[1],
-    capacity: String(shift.capacity),
+    capacity: initialRowCapacity(shift, helperRoles),
     ...(clamped && {
       clampNote: `Auf die Öffnungszeit gekürzt: ${formatMinutesAsTime(range[0])} – ${formatMinutesAsTime(range[1])}`,
     }),
@@ -87,7 +110,7 @@ export function ShiftTableEditor({
   onSaved: () => void;
 }) {
   const [rows, setRows] = useState<EditRow[]>(() =>
-    shifts.map((shift) => rowFromShift(shift, days)),
+    shifts.map((shift) => rowFromShift(shift, days, helperRoles)),
   );
   const { run, pending, error } = useAction({ onSuccess: onSaved });
   const nextKey = useRef(0);
@@ -189,7 +212,14 @@ export function ShiftTableEditor({
                   size="md"
                   value={row.roleId}
                   onChange={(event) =>
-                    updateRow(row.key, { roleId: event.target.value })
+                    updateRow(row.key, {
+                      roleId: event.target.value,
+                      capacity: adjustCapacityForRole(
+                        row.capacity,
+                        event.target.value,
+                        helperRoles,
+                      ),
+                    })
                   }
                 >
                   {helperRoles.map((role) => (
@@ -224,20 +254,20 @@ export function ShiftTableEditor({
                     </p>
                   )}
                 </div>
-                {helperRoles.find((role) => role.id === row.roleId)
-                  ?.hasShifts === false ? (
-                  <div />
-                ) : (
-                  <Input
-                    aria-label="Stellenzahl"
-                    type="number"
-                    min={0}
-                    value={row.capacity}
-                    onChange={(event) =>
-                      updateRow(row.key, { capacity: event.target.value })
-                    }
-                  />
-                )}
+                <Input
+                  aria-label={
+                    helperRoles.find((role) => role.id === row.roleId)
+                      ?.hasShifts === false
+                      ? "Zielwert"
+                      : "Stellenzahl"
+                  }
+                  type="number"
+                  min={0}
+                  value={row.capacity}
+                  onChange={(event) =>
+                    updateRow(row.key, { capacity: event.target.value })
+                  }
+                />
                 <Button
                   type="button"
                   variant="destructive"
