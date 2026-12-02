@@ -17,6 +17,9 @@ export type HelperEntryStyle = {
   background: string;
   /** Tooltip/`aria-label` mit allen Zahlen. */
   label: string;
+  /** Kurzangabe „2h/4h“ (verplant/verfügbar), mit „+“ hinter dem verplanten
+   * Wert bei Einsatz in einer Rolle ohne Schichtplanung: „2h+/4h“ (#973). */
+  loadLabel: string;
 };
 
 const FILL_ALPHA = 0.28;
@@ -65,6 +68,7 @@ export function helperEntryStyle(
     borderColor: base,
     fillPercent,
     background: `linear-gradient(to right, ${fill} ${fillPercent}%, transparent ${fillPercent}%)`,
+    loadLabel: `${formatHoursLabel(day.bookedMinutes)}${day.hasListRole ? "+" : ""}/${formatHoursLabel(day.offeredMinutes)}`,
     label: `Verfügbar ${formatHoursLabel(day.offeredMinutes)} · verplant ${formatHoursLabel(day.bookedMinutes)} (${fillPercent} %) · gesamt ${formatHoursLabel(total)}, Ø ${formatHoursLabel(load.averageMinutes)}`,
   };
 }

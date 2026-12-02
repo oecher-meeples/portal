@@ -222,13 +222,14 @@ export default async function AdminEventDetailPage({
         roleIds: availability.roles.map((role) => role.roleId),
       })),
     ),
-    // Auch Zuweisungen ohne Schichtplanung (Füller, ganze Verfügbarkeit)
-    // zählen als gebucht — die Person ist an dem Tag voll eingeplant.
+    // Zuweisungen ohne Schichtplanung (Füller, ganze Verfügbarkeit) zählen
+    // nicht als verplant, kennzeichnen aber den Einsatz (#973).
     event.shifts.flatMap((shift) =>
       shift.bookings.map((booking) => ({
         helperId: helperKey(booking),
         startsAt: booking.startsAt.toISOString(),
         endsAt: booking.endsAt.toISOString(),
+        isFiller: effectiveShiftCapacity(shift) === 0,
       })),
     ),
     new Map(helperRoles.map((role) => [role.id, role.name])),

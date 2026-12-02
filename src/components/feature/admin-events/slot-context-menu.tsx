@@ -151,6 +151,11 @@ export function SlotContextMenu({
               />
             )}
             {option.displayName}
+            {lookOf(option.helperId).info && (
+              <span className="text-muted-foreground ml-auto text-[10px] font-normal">
+                {lookOf(option.helperId).info?.loadLabel}
+              </span>
+            )}
             <UtilizationDot
               minutes={helperLoad.minutesByHelper[option.helperId] ?? 0}
               averageMinutes={helperLoad.averageMinutes}

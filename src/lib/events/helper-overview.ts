@@ -16,6 +16,9 @@ export type OverviewBooking = {
   helperId: string;
   startsAt: string;
   endsAt: string;
+  /** Zuweisung einer Rolle ohne Schichtplanung („Füller“, ganze Verfügbarkeit):
+   * zählt nicht als verplante Zeit, kennzeichnet nur den Einsatz (#973). */
+  isFiller?: boolean;
 };
 
 export type HelperOverviewRow = {
@@ -28,6 +31,9 @@ export type HelperOverviewRow = {
   /** Verplante bzw. angebotene Minuten dieses Tages (Basis der Prozentzahl). */
   bookedMinutes: number;
   offeredMinutes: number;
+  /** Die Person ist an diesem Tag zusätzlich in einer Rolle ohne
+   * Schichtplanung eingesetzt (#973). */
+  hasListRole?: boolean;
 };
 
 function formatHours(minutes: number): string {
@@ -107,7 +113,12 @@ export function averageBookedMinutesPerHelper(
 }
 
 /** Verfügbare und verplante Minuten einer Person an einem Tag (#916). */
-export type HelperDayLoad = { offeredMinutes: number; bookedMinutes: number };
+export type HelperDayLoad = {
+  offeredMinutes: number;
+  bookedMinutes: number;
+  /** Zusätzlich in einer Rolle ohne Schichtplanung eingesetzt (#973). */
+  hasListRole?: boolean;
+};
 
 /** Gebuchte Minuten je Helfer über alle Tage plus Ø je Helfer — Grundlage der
  * Auslastungs-Punkte im Schichtplan (#832), gleiche Zahlen wie die Übersicht.
@@ -139,6 +150,7 @@ export function buildHelperLoad(groups: HelperOverviewGroup[]): HelperLoad {
       byDay[helperDayKey(group.helperId, row.dayDate)] = {
         offeredMinutes: row.offeredMinutes,
         bookedMinutes: row.bookedMinutes,
+        hasListRole: row.hasListRole,
       };
       const date = dayDateKey(row.dayDate);
       const range = offeredRangeByDate[date];
@@ -241,7 +253,10 @@ export function buildHelperOverview(
       };
       groups.push(group);
     }
-    const dayBookings = bookings.filter((b) => b.helperId === entry.helperId);
+    const ownBookings = bookings.filter((b) => b.helperId === entry.helperId);
+    // #973: Füller zählen nicht als verplant, sie kennzeichnen nur den Einsatz.
+    const dayBookings = ownBookings.filter((b) => !b.isFiller);
+    const fillerBookings = ownBookings.filter((b) => b.isFiller);
     group.rows.push({
       dayDate: entry.dayDate,
       startsAt: entry.startsAt,
@@ -250,6 +265,7 @@ export function buildHelperOverview(
       utilizationPercent: dayUtilizationPercent(entry, dayBookings),
       bookedMinutes: bookedMinutesWithin(entry, dayBookings),
       offeredMinutes: offeredMinutesOf(entry),
+      hasListRole: bookedMinutesWithin(entry, fillerBookings) > 0,
     });
   }
   return groups;

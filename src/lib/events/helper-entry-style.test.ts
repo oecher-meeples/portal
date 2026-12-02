@@ -92,3 +92,25 @@ describe("one gradient for dot and base colour", () => {
     expect(utilizationColor(0, 0)).toBe(ratioColor(1));
   });
 });
+
+describe("loadLabel (#973)", () => {
+  const withListRole = (hasListRole: boolean) =>
+    buildHelperLoad([
+      {
+        ...group("b", 240, 120),
+        rows: [{ ...group("b", 240, 120).rows[0], hasListRole }],
+      },
+    ]);
+
+  it("shows planned/available hours in grey short form", () => {
+    expect(helperEntryStyle(withListRole(false), "b", DAY)?.loadLabel).toBe(
+      "2h/4h",
+    );
+  });
+
+  it("adds a plus after the planned time for a list-role assignment", () => {
+    expect(helperEntryStyle(withListRole(true), "b", DAY)?.loadLabel).toBe(
+      "2h+/4h",
+    );
+  });
+});

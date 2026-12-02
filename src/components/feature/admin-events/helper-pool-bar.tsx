@@ -175,27 +175,34 @@ function PoolEntry({
       title={title}
       aria-label={`${entry.displayName}: ${title}`}
       style={look.style}
-      className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-1.5 text-left text-[11px] leading-tight font-medium ${look.className} ${
+      className={`${POOL_CHIP_SIZE} flex flex-col justify-center gap-0.5 rounded px-1.5 text-left text-[11px] leading-tight font-medium ${look.className} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
       }`}
     >
-      <span className="line-clamp-3 min-w-0 flex-1 break-words">
-        {entry.displayName}
-        {entry.comment && (
-          <Info
-            className="ml-1 inline size-3 text-sky-600 dark:text-sky-400"
-            aria-label="Kommentar vorhanden"
-          />
-        )}
+      <span className="flex items-center gap-1">
+        <span className="line-clamp-2 min-w-0 flex-1 break-words">
+          {entry.displayName}
+          {entry.comment && (
+            <Info
+              className="ml-1 inline size-3 text-sky-600 dark:text-sky-400"
+              aria-label="Kommentar vorhanden"
+            />
+          )}
+        </span>
+        <UtilizationDot
+          minutes={helperLoad.minutesByHelper[entry.helperId] ?? 0}
+          averageMinutes={helperLoad.averageMinutes}
+          label={utilizationLabel(
+            helperLoad.minutesByHelper[entry.helperId] ?? 0,
+            helperLoad.averageMinutes,
+          )}
+        />
       </span>
-      <UtilizationDot
-        minutes={helperLoad.minutesByHelper[entry.helperId] ?? 0}
-        averageMinutes={helperLoad.averageMinutes}
-        label={utilizationLabel(
-          helperLoad.minutesByHelper[entry.helperId] ?? 0,
-          helperLoad.averageMinutes,
-        )}
-      />
+      {look.info && (
+        <span className="text-muted-foreground text-[10px] leading-none font-normal">
+          {look.info.loadLabel}
+        </span>
+      )}
     </button>
   );
 }
