@@ -14,5 +14,6 @@ export async function setWantToPlayMarkAction(
   const meeple = await requireMeeple();
   await setWantToPlayMark(meeple.id, boardGameId, marked);
   revalidatePath("/ludothek", "layout");
+  revalidatePath("/lfg");
   return { success: true as const };
 }

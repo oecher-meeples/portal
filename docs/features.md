@@ -81,6 +81,7 @@
 - Liste offener Gesuche: Spieltitel-Cover, Ersteller, Termin, Teilnehmerzähler ("3/5"), Status-Badge (Offen/Geschlossen)
 - Filter nach Datum/Spiel
 - CTA "Gesuch erstellen"
+- Zwei Tabs (`?tab=`): „Gesuche“ (Standard) und „Das möchten andere spielen“ (#929): Titel von den Want-to-play-Listen anderer Meeples (ohne eigenen Eintrag, ohne Anonymisierte). Karte mit Cover (Zoom), Titel → Spieledetailseite (neuer Tab), Zähler-Badge, Pill „Offenes Gesuch“, „+“/„−“ für die eigene Liste, Akkordeon mit „Gesuch erstellen“ (Spiel vorbelegt) und Interessierten (Kontakt-Dialog). Titelsuche, Sortierung (Anzahl Meeples, BGG-Wertung, Ausleihen, Exemplare, zuletzt ausgeliehen, A–Z), Filter (interessiert mich auch / ich habe / Vereinsspiele), „Mehr laden“
 
 ### 2.6 Spielergesuch erstellen/Detail
 - Formular: Spiel auswählen (Suchfeld mit Cover-Vorschau), Titel, Beschreibung, Datum, max. Teilnehmer

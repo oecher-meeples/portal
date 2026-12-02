@@ -6,7 +6,7 @@ import { CardCornerOverlay } from "@/components/ui/card-corner-overlay";
 import { BggLinkButton } from "@/components/entities/bgg-link-button";
 import { BggRatingBadge } from "@/components/entities/bgg-rating-badge";
 import { GameCoverMedia } from "@/components/entities/game-cover-media";
-import { SharedCollectionMeeplesCard } from "@/components/feature/ludothek/shared-collection-meeples-card";
+import { SharedCollectionMeeplesCard } from "@/components/widgets/want-to-play/shared-collection-meeples-card";
 import type { SharedCollectionMeeple } from "@/lib/ludothek/shared-collection-meeples";
 
 /**

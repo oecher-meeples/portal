@@ -140,7 +140,8 @@ export function ContactDialog({
           {contact && <ContactChannelsList contact={contact} />}
           {loaded && !hasAnyContact && !error && (
             <p className="text-muted-foreground text-center text-sm">
-              Keine Kontaktmöglichkeiten hinterlegt.
+              Keine Kontaktdaten freigegeben. Sprich den Meeple das nächste Mal
+              einfach an.
             </p>
           )}
         </div>

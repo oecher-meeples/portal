@@ -17,7 +17,7 @@ vi.mock("@/lib/members/meeples", () => ({
 vi.mock("@/components/feature/ludothek/catalog-title-view", () => ({
   CatalogTitleView: () => null,
 }));
-vi.mock("@/components/feature/ludothek/want-to-play-button", () => ({
+vi.mock("@/components/widgets/want-to-play/want-to-play-button", () => ({
   WantToPlayButton: () => null,
 }));
 

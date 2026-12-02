@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SharedCollectionMeeplesCard } from "@/components/feature/ludothek/shared-collection-meeples-card";
+import { SharedCollectionMeeplesCard } from "@/components/widgets/want-to-play/shared-collection-meeples-card";
 
 vi.mock("@/components/widgets/contact/meeple-contact-dialog", () => ({
   MeepleContactDialog: ({ name }: { name: string }) => (
