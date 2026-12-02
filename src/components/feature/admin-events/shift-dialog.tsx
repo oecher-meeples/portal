@@ -19,6 +19,11 @@ import {
 import { shiftBoundsFor } from "@/lib/events/shift-bounds";
 import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 import {
+  countBookingsOutsideRange,
+  invalidBookingsLabel,
+} from "@/lib/events/shift-booking-range";
+import {
+  MINUTES_PER_DAY,
   combineDateAndMinutes,
   formatMinutesAsTime,
   timeStringToMinutes,
@@ -34,6 +39,8 @@ export type EditableShift = {
   capacity: number;
   /** Gespeicherte `capacity` — bei Rollen ohne Schichtplanung der Zielwert (#913). */
   storedCapacity?: number;
+  /** Zugewiesene Blöcke — Grundlage der Warnung bei verkürztem Zeitraum (#974). */
+  bookings?: { startsAt: Date | string; endsAt: Date | string }[];
 };
 
 /** `hasShifts = false`: Rolle ohne Schichtplanung — keine Stellenzahl (#827). */
@@ -121,6 +128,19 @@ export function ShiftDialog({
     helperRoles.find((role) => role.id === roleId)?.hasShifts === false;
   const selectedDay = days.find((day) => day.id === dayId);
   const bounds = shiftBoundsFor(selectedDay ?? { date: new Date(0) });
+
+  const invalidLabel =
+    isEdit && !isListRole
+      ? invalidBookingsLabel(
+          countBookingsOutsideRange(
+            [
+              timeStringToMinutes(targetStartsAt),
+              timeStringToMinutes(targetEndsAt) || MINUTES_PER_DAY,
+            ],
+            shift?.bookings ?? [],
+          ),
+        )
+      : null;
 
   function reset() {
     setDayId(initialDayId());
@@ -220,6 +240,11 @@ export function ShiftDialog({
           : ""}
         .
       </p>
+      {invalidLabel && (
+        <p role="alert" className="text-destructive text-xs">
+          {invalidLabel}
+        </p>
+      )}
       <TimePicker
         id="shift-target-starts"
         label="Ziel-Beginn"

@@ -4,6 +4,10 @@ import { useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  countBookingsOutsideRange,
+  invalidBookingsLabel,
+} from "@/lib/events/shift-booking-range";
 import { RangeSlider } from "@/components/ui/range-slider";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useAction, type ActionResult } from "@/components/ui/use-action";
@@ -123,6 +127,20 @@ export function ShiftTableEditor({
   );
   const { run, pending, error } = useAction({ onSuccess: onSaved });
   const nextKey = useRef(0);
+
+  /** #974: nach dem Verkürzen außerhalb liegende Buchungen der Schicht. */
+  function invalidLabelOf(row: EditRow): string | null {
+    const shift = shifts.find((candidate) => candidate.id === row.id);
+    const isList =
+      helperRoles.find((role) => role.id === row.roleId)?.hasShifts === false;
+    if (!shift || isList) return null;
+    return invalidBookingsLabel(
+      countBookingsOutsideRange(
+        [row.startMinutes, row.endMinutes],
+        shift.bookings,
+      ),
+    );
+  }
 
   function updateRow(key: string, patch: Partial<EditRow>) {
     setRows((current) =>
@@ -294,14 +312,17 @@ export function ShiftTableEditor({
                       {formatMinutesAsTime(row.startMinutes)} –{" "}
                       {formatMinutesAsTime(row.endMinutes)}
                     </span>
-                    {row.clampNote && (
-                      <p
-                        role="alert"
-                        className="border-destructive/40 bg-destructive/10 text-destructive rounded border px-2 py-0.5 text-xs"
-                      >
-                        {row.clampNote}
-                      </p>
-                    )}
+                    {[invalidLabelOf(row), row.clampNote]
+                      .filter(Boolean)
+                      .map((warning) => (
+                        <p
+                          key={warning}
+                          role="alert"
+                          className="border-destructive/40 bg-destructive/10 text-destructive rounded border px-2 py-0.5 text-xs"
+                        >
+                          {warning}
+                        </p>
+                      ))}
                   </div>
                   <RangeSlider
                     min={bounds.minMinutes}

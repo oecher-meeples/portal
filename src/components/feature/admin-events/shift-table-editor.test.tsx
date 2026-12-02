@@ -241,3 +241,41 @@ describe("ShiftTableEditor — Filter (#919)", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("ShiftTableEditor — ungültige Buchungen (#974)", () => {
+  function renderWithBooking(endHour: number) {
+    render(
+      <ShiftTableEditor
+        eventId="e1"
+        days={days}
+        shifts={[
+          {
+            ...shifts[0],
+            bookings: [
+              {
+                confirmedAt: null,
+                startsAt: new Date(2026, 9, 11, 10, 0),
+                endsAt: new Date(2026, 9, 11, endHour, 0),
+              },
+            ],
+          },
+        ]}
+        helperRoles={roles}
+        onCancel={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+  }
+
+  it("warns above the slider when a booking reaches past the target period", () => {
+    renderWithBooking(16);
+
+    expect(screen.getByText("1 ungültige Schichtbuchung")).toBeInTheDocument();
+  });
+
+  it("shows no warning while every booking lies inside", () => {
+    renderWithBooking(14);
+
+    expect(screen.queryByText(/ungültige Schichtbuchung/)).toBeNull();
+  });
+});
