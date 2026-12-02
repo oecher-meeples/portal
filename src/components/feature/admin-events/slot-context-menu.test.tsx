@@ -33,7 +33,12 @@ function setup(opts = options) {
       y={10}
       slotLabel="10:00 – 12:00"
       options={opts}
-      helperLoad={{ minutesByHelper: { h1: 0, h2: 240 }, averageMinutes: 120 }}
+      helperLoad={{
+        minutesByHelper: { h1: 0, h2: 240 },
+        averageMinutes: 120,
+        byDay: {},
+        offeredRangeByDate: {},
+      }}
       onBook={onBook}
       onClose={onClose}
     />,
@@ -52,7 +57,7 @@ describe("SlotContextMenu (#826, #828)", () => {
   it("shows a utilization dot behind every name (#832)", () => {
     setup();
     expect(
-      screen.getAllByRole("img", { name: "Auslastung über alle Tage" }),
+      screen.getAllByRole("img", { name: /Gesamtauslastung/ }),
     ).toHaveLength(2);
   });
 
@@ -71,6 +76,8 @@ describe("SlotContextMenu (#826, #828)", () => {
         helperLoad={{
           minutesByHelper: { a: 300, b: 60, c: 60 },
           averageMinutes: 120,
+          byDay: {},
+          offeredRangeByDate: {},
         }}
         onBook={vi.fn()}
         onClose={onClose}

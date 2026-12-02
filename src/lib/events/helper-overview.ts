@@ -106,20 +106,68 @@ export function averageBookedMinutesPerHelper(
   );
 }
 
+/** Verfügbare und verplante Minuten einer Person an einem Tag (#916). */
+export type HelperDayLoad = { offeredMinutes: number; bookedMinutes: number };
+
 /** Gebuchte Minuten je Helfer über alle Tage plus Ø je Helfer — Grundlage der
- * Auslastungs-Punkte im Schichtplan (#832), gleiche Zahlen wie die Übersicht. */
+ * Auslastungs-Punkte im Schichtplan (#832), gleiche Zahlen wie die Übersicht.
+ * Dazu je (Helfer, Tag) verfügbare/verplante Minuten und je Tag min/max der
+ * verfügbaren Minuten — Grundlage von Grundfarbe und Füllung (#916). */
 export type HelperLoad = {
   minutesByHelper: Record<string, number>;
   averageMinutes: number;
+  /** Schlüssel: {@link helperDayKey}. */
+  byDay: Record<string, HelperDayLoad>;
+  /** Je Tag (`YYYY-MM-DD`): kleinste/größte verfügbare Zeit aller Helfer. */
+  offeredRangeByDate: Record<string, { min: number; max: number }>;
 };
 
+/** `YYYY-MM-DD` eines Tages-ISO-Strings. */
+export function dayDateKey(dayDate: string): string {
+  return dayDate.slice(0, 10);
+}
+
+export function helperDayKey(helperId: string, dayDate: string): string {
+  return `${helperId}::${dayDateKey(dayDate)}`;
+}
+
 export function buildHelperLoad(groups: HelperOverviewGroup[]): HelperLoad {
+  const byDay: Record<string, HelperDayLoad> = {};
+  const offeredRangeByDate: Record<string, { min: number; max: number }> = {};
+  for (const group of groups) {
+    for (const row of group.rows) {
+      byDay[helperDayKey(group.helperId, row.dayDate)] = {
+        offeredMinutes: row.offeredMinutes,
+        bookedMinutes: row.bookedMinutes,
+      };
+      const date = dayDateKey(row.dayDate);
+      const range = offeredRangeByDate[date];
+      offeredRangeByDate[date] = range
+        ? {
+            min: Math.min(range.min, row.offeredMinutes),
+            max: Math.max(range.max, row.offeredMinutes),
+          }
+        : { min: row.offeredMinutes, max: row.offeredMinutes };
+    }
+  }
   return {
     minutesByHelper: Object.fromEntries(
       groups.map((group) => [group.helperId, totalBookedMinutes(group)]),
     ),
     averageMinutes: averageBookedMinutesPerHelper(groups),
+    byDay,
+    offeredRangeByDate,
   };
+}
+
+/** Der eine Farbverlauf Rot (0) → Grün (1) als HSL — Punkt (#832), Grundfarbe
+ * der Helfer-Einträge (#916) und Besetzungsgrad-Pille (#922) nutzen ihn
+ * gemeinsam. `alpha` für Füllungen. */
+export function ratioColor(ratio: number, alpha?: number): string {
+  const hue = Math.round(Math.min(1, Math.max(0, ratio)) * 120);
+  return alpha === undefined
+    ? `hsl(${hue} 70% 45%)`
+    : `hsl(${hue} 70% 45% / ${alpha})`;
 }
 
 /** Verlauf Rot (0 h) → Grün (Durchschnitt und darüber) als CSS-Farbe. Ist der
@@ -128,9 +176,9 @@ export function utilizationColor(
   bookedMinutes: number,
   averageMinutes: number,
 ): string {
-  const ratio =
-    averageMinutes <= 0 ? 1 : Math.min(1, bookedMinutes / averageMinutes);
-  return `hsl(${Math.round(ratio * 120)} 70% 45%)`;
+  return ratioColor(
+    averageMinutes <= 0 ? 1 : Math.min(1, bookedMinutes / averageMinutes),
+  );
 }
 
 /** "2,5h" — Stunden mit deutschem Komma. */
@@ -273,4 +321,12 @@ export function overviewFilterOptions(groups: HelperOverviewGroup[]) {
       a.localeCompare(b, "de"),
     ),
   };
+}
+
+/** Tooltip/`aria-label` des Auslastungs-Punkts: Ist und Ø statt nur „Auslastung“ (#916). */
+export function utilizationLabel(
+  bookedMinutes: number,
+  averageMinutes: number,
+): string {
+  return `Gesamtauslastung ${formatHoursLabel(bookedMinutes)}, Ø ${formatHoursLabel(averageMinutes)} je Helfer`;
 }

@@ -5,7 +5,8 @@ import { useDraggable } from "@dnd-kit/core";
 import type { RoleColumnGroup } from "@/lib/events/shift-plan";
 import { UtilizationDot } from "@/components/entities/utilization-dot";
 import type { HelperLoad } from "@/lib/events/helper-overview";
-import { helperColorClass } from "@/lib/events/helper-colors";
+import { useHelperEntry } from "@/components/feature/admin-events/helper-entry-context";
+import { utilizationLabel } from "@/lib/events/helper-overview";
 import { formatTimePlain } from "@/lib/utils/format";
 
 export type PoolMeeple = {
@@ -152,6 +153,9 @@ function PoolEntry({
     } satisfies PoolDragData,
   });
 
+  const look = useHelperEntry(entry.helperId);
+  const title = [poolEntryTitle(entry), look.title].filter(Boolean).join(" · ");
+
   if (isDragging) {
     return <span ref={setNodeRef} className={`${POOL_CHIP_SIZE} opacity-0`} />;
   }
@@ -162,8 +166,10 @@ function PoolEntry({
       type="button"
       {...listeners}
       {...attributes}
-      title={poolEntryTitle(entry)}
-      className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-1.5 text-left text-[11px] leading-tight font-medium ${helperColorClass(entry.helperId)} ${
+      title={title}
+      aria-label={`${entry.displayName}: ${title}`}
+      style={look.style}
+      className={`${POOL_CHIP_SIZE} flex items-center gap-1 rounded px-1.5 text-left text-[11px] leading-tight font-medium ${look.className} ${
         isSameHelperDragging ? "ring-2 ring-rose-500" : ""
       }`}
     >
@@ -179,7 +185,10 @@ function PoolEntry({
       <UtilizationDot
         minutes={helperLoad.minutesByHelper[entry.helperId] ?? 0}
         averageMinutes={helperLoad.averageMinutes}
-        label="Auslastung über alle Tage"
+        label={utilizationLabel(
+          helperLoad.minutesByHelper[entry.helperId] ?? 0,
+          helperLoad.averageMinutes,
+        )}
       />
     </button>
   );

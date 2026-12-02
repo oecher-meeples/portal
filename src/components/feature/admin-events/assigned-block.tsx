@@ -8,7 +8,7 @@ import {
 } from "@/lib/events/shift-plan";
 import { isWithinAvailability } from "@/lib/events/booking-availability";
 import { formatTimePlain } from "@/lib/utils/format";
-import { helperColorClass } from "@/lib/events/helper-colors";
+import { useHelperEntry } from "@/components/feature/admin-events/helper-entry-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils/cn";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
@@ -72,6 +72,7 @@ export function AssignedBlock({
   ) => void;
 }) {
   const [focused, setFocused] = useState(false);
+  const look = useHelperEntry(booking.helperId);
   const [drag, setDrag] = useState<{
     edge: ResizeEdge;
     startY: number;
@@ -254,11 +255,12 @@ export function AssignedBlock({
       }}
       className={cn(
         "focus-visible:ring-ring relative m-0.5 cursor-grab rounded px-1.5 py-1 text-xs font-medium outline-none focus-visible:ring-2",
-        helperColorClass(booking.helperId),
+        look.className,
         !confirmed && "border-foreground/50 border-2 border-dashed",
         tooLong && "ring-2 ring-amber-600",
       )}
       style={{
+        ...look.style,
         gridColumn: columnStart + displaySlot,
         gridRow: `${displayStart} / ${displayEnd}`,
         fontSize,
