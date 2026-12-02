@@ -9,12 +9,14 @@ vi.mock("next/cache", () => ({
 vi.mock("@/lib/content/content", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/content/content")>()),
   getAllContent: vi.fn(),
+  findPublishedPostSlugs: vi.fn().mockResolvedValue(new Set()),
 }));
 vi.mock("@/lib/events/upcoming", () => ({
   findCalendarUpcomingEvents: vi.fn().mockResolvedValue([]),
 }));
 
-const { getAllContent } = await import("@/lib/content/content");
+const { findPublishedPostSlugs, getAllContent } =
+  await import("@/lib/content/content");
 const {
   fetchInternalEvents,
   fetchPublicEvents,
@@ -115,6 +117,56 @@ describe("getAllContentWithCalendar", () => {
       "2026-08-01",
       "2026-06-01",
     ]);
+  });
+
+  it("marks calendar events as non-clickable placeholders (#904)", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(REFERENCE_NOW);
+    try {
+      vi.mocked(getAllContent).mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+      process.env.PUBLIC_CALENDAR_ICS_URL = "https://example.org/public.ics";
+      mockFetchOnce(true, FIXTURE);
+
+      const { items } = await getAllContentWithCalendar();
+
+      const calendarItems = items.filter((item) =>
+        item.slug.startsWith("kalender-"),
+      );
+      expect(calendarItems.length).toBeGreaterThan(0);
+      expect(calendarItems.every((item) => item.placeholder === true)).toBe(
+        true,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a calendar event that already has a published post, so only the clickable post shows (#904)", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(REFERENCE_NOW);
+    try {
+      vi.mocked(getAllContent).mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+      vi.mocked(findPublishedPostSlugs).mockResolvedValueOnce(
+        new Set(["kalender-event-1@google.com"]),
+      );
+      process.env.PUBLIC_CALENDAR_ICS_URL = "https://example.org/public.ics";
+      mockFetchOnce(true, FIXTURE);
+
+      const { items } = await getAllContentWithCalendar();
+
+      expect(items.map((item) => item.slug)).not.toContain(
+        "kalender-event-1@google.com",
+      );
+      expect(items.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("includes internal ICS-Termine, marked internal (#208)", async () => {

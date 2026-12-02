@@ -1,6 +1,10 @@
 import { unstable_cache } from "next/cache";
 import ical, { type VEvent } from "node-ical";
-import { getAllContent, getUpcomingEvents } from "@/lib/content/content";
+import {
+  findPublishedPostSlugs,
+  getAllContent,
+  getUpcomingEvents,
+} from "@/lib/content/content";
 import type { ContentItem } from "@/lib/content/content-types";
 import { findCalendarUpcomingEvents } from "@/lib/events/upcoming";
 import { formatDateRange } from "@/lib/utils/format";
@@ -106,6 +110,9 @@ export function parseCalendarEvents(
         body,
         date: formatEventDate(event),
         location: toText(event.location),
+        // Kalendertermine haben keine eigene Seite, solange kein Termin-
+        // Beitrag existiert: auf /news nur als Info-Card, kein Link (#904).
+        placeholder: true,
       };
     });
 }
@@ -373,9 +380,14 @@ export async function getAllContentWithCalendar(options?: {
         : Promise.resolve([]),
     ]);
 
+  // Hat ein Kalendertermin schon einen veröffentlichten Beitrag (gleicher Slug),
+  // erscheint nur der klickbare Beitrag, nicht zusätzlich die Info-Card (#904).
+  const linkedSlugs = await findPublishedPostSlugs(
+    calendarEvents.map((event) => event.slug),
+  );
   const items = [
     ...dbPage.items,
-    ...calendarEvents,
+    ...calendarEvents.filter((event) => !linkedSlugs.has(event.slug)),
     ...publicEvents,
     ...internalEvents,
   ].sort((a, b) => b.date.localeCompare(a.date));

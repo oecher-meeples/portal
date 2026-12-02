@@ -146,6 +146,20 @@ export async function getContentBySlug(slug: string) {
  * `UMFRAGE` ist ein Content-Typ wie Blog, kein Kalendereintrag (#2). */
 const EVENT_TYPES: PostType[] = ["TERMIN", "TURNIER"];
 
+/** Slugs unter `slugs`, zu denen ein veröffentlichter Beitrag existiert — ein
+ * Kalendertermin mit eigenem Termin-Beitrag erscheint auf `/news` nur als
+ * dieser (klickbare) Beitrag (#904). */
+export async function findPublishedPostSlugs(
+  slugs: string[],
+): Promise<Set<string>> {
+  if (slugs.length === 0) return new Set();
+  const posts = await prisma.post.findMany({
+    where: { slug: { in: slugs }, status: "PUBLISHED" },
+    select: { slug: true },
+  });
+  return new Set(posts.map((post) => post.slug));
+}
+
 /** Kommende Termin-/Turnier-Beiträge, nächster zuerst (#982). Public-facing by
  * default — never surfaces internal posts (homepage preview, public calendar).
  * Vergangene Termine erscheinen nie; ein heutiger gilt als bevorstehend
