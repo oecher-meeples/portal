@@ -52,6 +52,8 @@ export function ShiftPlanGrid({
   activeDrag,
   shiftSizeMinutes,
   pool,
+  hiddenRoleIds,
+  poolFilterActive = false,
   helperLoad,
   onBookHelper,
   rowHeight,
@@ -85,6 +87,10 @@ export function ShiftPlanGrid({
   shiftSizeMinutes: number;
   /** Verfügbare Helfer dieses Tages — Kandidaten im Rechtsklick-Menü (#826). */
   pool: PoolMeeple[];
+  /** Ausgeblendete Rollen-Spalten (#914) — Kollisionsprüfung nutzt weiter alle `shifts`/`bookings`. */
+  hiddenRoleIds?: ReadonlySet<string>;
+  /** Meeple-Filter aktiv: das Slot-Menü weist darauf hin, wenn niemand übrig bleibt. */
+  poolFilterActive?: boolean;
   /** Auslastung je Helfer für die Punkte im Menü (#832). */
   helperLoad: HelperLoad;
   /** Zeilenhöhe in px, per Griff am unteren Rand veränderbar (#834). */
@@ -128,7 +134,10 @@ export function ShiftPlanGrid({
     shiftSizeMinutes,
   );
   const timeSlots = boundaries.slice(0, -1);
-  const columns = buildRoleColumns(shifts);
+  const visibleShifts = hiddenRoleIds
+    ? shifts.filter((shift) => !hiddenRoleIds.has(shift.roleId))
+    : shifts;
+  const columns = buildRoleColumns(visibleShifts);
   const columnCount = totalColumnCount(columns);
 
   const targetRangesByRole = new Map<
@@ -401,6 +410,7 @@ export function ShiftPlanGrid({
               pool,
             })}
             helperLoad={helperLoad}
+            filterActive={poolFilterActive}
             onBook={(option) => {
               const entry = pool.find(
                 (candidate) =>
