@@ -8,8 +8,8 @@ import {
   type DragStartEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { formatDateMedium } from "@/lib/utils/format";
+import { PillToggle } from "@/components/ui/pill-toggle";
+import { formatWeekdayDayMonth } from "@/lib/utils/format";
 import { helperColorClass } from "@/lib/events/helper-colors";
 import type {
   PlanDay,
@@ -327,18 +327,22 @@ export function ShiftPlanEditor({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <Tabs value={selectedDayId} onValueChange={handleDayChange}>
-        <TabsList
-          variant="line"
-          className="bg-background sticky top-0 z-30 py-1"
-        >
-          {days.map((day) => (
-            <TabsTrigger key={day.id} value={day.id}>
-              {formatDateMedium(day.date)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+      <div className="flex flex-col gap-2">
+        <div className="bg-background sticky top-0 z-30 py-1">
+          <PillToggle
+            overflow="dropdown"
+            ariaLabel="Tag auswählen"
+            value={selectedDayId}
+            onChange={handleDayChange}
+            options={days.map((day) => ({
+              value: day.id,
+              label: formatWeekdayDayMonth(day.date),
+            }))}
+          />
+        </div>
         {days.map((day) => {
+          // Nur der gewählte Tag wird gerendert (keine Tab-Semantik, #915).
+          if (day.id !== selectedDayId) return null;
           const dayShifts = shifts.filter((shift) => shift.dayId === day.id);
           // Rollen ohne Schichtplanung (capacity 0) stehen nicht im Grid,
           // sondern als Listen darunter.
@@ -359,11 +363,7 @@ export function ShiftPlanEditor({
           const dayBookings = bookings[day.id] ?? [];
           const columns = buildRoleColumns(gridShifts);
           return (
-            <TabsContent
-              key={day.id}
-              value={day.id}
-              className="flex flex-col gap-2"
-            >
+            <div key={day.id} className="flex flex-col gap-2">
               <div className="flex justify-end gap-2">
                 <ShiftPlanCsvExportButton dayId={day.id} />
               </div>
@@ -421,10 +421,10 @@ export function ShiftPlanEditor({
                 onAssignAll={handleAssignAllListRole}
                 onUnassignAll={handleUnassignAll}
               />
-            </TabsContent>
+            </div>
           );
         })}
-      </Tabs>
+      </div>
       <DragOverlay>
         {activeDrag && (
           <span
