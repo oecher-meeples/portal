@@ -5,6 +5,10 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   DndContext,
   DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
   type DragStartEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
@@ -40,7 +44,10 @@ import {
 import type { HelperLoad } from "@/lib/events/helper-overview";
 import { planSlotDrop } from "@/lib/events/shift-drop";
 import type { HelperRoleOption } from "@/components/feature/admin-events/shift-dialog";
-import type { ListRole } from "@/components/feature/admin-events/helper-list-roles";
+import type {
+  ListDragData,
+  ListRole,
+} from "@/components/feature/admin-events/helper-list-roles";
 
 export type { PlanDay, PlanShift };
 
@@ -101,16 +108,29 @@ export function ShiftPlanEditor({
     endsAt: Date;
   } | null>(null);
 
+  // Maus: erst nach 6 px Bewegung ziehen (Klicks/Doppelklicks bleiben Klicks);
+  // Touch: erst nach kurzem Halten, damit Scrollen nicht kollidiert (#923).
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 8 },
+    }),
+  );
+
   if (days.length === 0) return null;
 
   function handleDragStart(dragEvent: DragStartEvent) {
-    const data = dragEvent.active.data.current as PoolDragData | undefined;
+    const data = dragEvent.active.data.current as
+      PoolDragData | ListDragData | undefined;
     if (!data) return;
-    const entry = pool[data.dayId]?.find(
-      (candidate) =>
-        candidate.helperId === data.helperId &&
-        candidate.roleId === data.roleId,
-    );
+    const entry =
+      data.type === "pool"
+        ? pool[data.dayId]?.find(
+            (candidate) =>
+              candidate.helperId === data.helperId &&
+              candidate.roleId === data.roleId,
+          )
+        : undefined;
     setActiveDrag({
       helperId: data.helperId,
       isGuest: data.isGuest,
@@ -124,9 +144,11 @@ export function ShiftPlanEditor({
 
   async function handleDragEnd(dragEvent: DragEndEvent) {
     setActiveDrag(null);
-    const dragData = dragEvent.active.data.current as PoolDragData | undefined;
+    const dragData = dragEvent.active.data.current as
+      PoolDragData | ListDragData | undefined;
     const dropData = dragEvent.over?.data.current as RoleDropData | undefined;
-    if (!dragData || !dropData) return;
+    // Listen-Chips (Rollen ohne Schichtplanung) behandelt HelperListRoles selbst.
+    if (!dragData || dragData.type === "list" || !dropData) return;
 
     if (
       dragData.roleId !== dropData.roleId ||
@@ -317,6 +339,7 @@ export function ShiftPlanEditor({
   return (
     <DndContext
       id="shift-plan-editor"
+      sensors={sensors}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
