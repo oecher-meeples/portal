@@ -88,6 +88,7 @@ export type OwnDispute = {
   boardGameSlug: string;
   imageUrl: string | null;
   rejectedByName: string;
+  rejectedAt: Date;
 };
 
 /** Offene Fälle, bei denen das Spiel zurück bei mir liegt — für „Offene
@@ -105,6 +106,7 @@ export async function listDisputesReturnedTo(
     orderBy: { rejectedAt: "asc" },
     select: {
       id: true,
+      rejectedAt: true,
       gameCopy: {
         select: {
           boardGame: { select: { title: true, slug: true, imageUrl: true } },
@@ -119,5 +121,6 @@ export async function listDisputesReturnedTo(
     boardGameSlug: dispute.gameCopy.boardGame.slug,
     imageUrl: dispute.gameCopy.boardGame.imageUrl,
     rejectedByName: dispute.rejectedBy.displayName,
+    rejectedAt: dispute.rejectedAt,
   }));
 }

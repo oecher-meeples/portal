@@ -8,7 +8,9 @@ import type { OwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card, CardTitle } from "@/components/ui/card";
-import { formatDateShort } from "@/lib/utils/format";
+import { formatDateShort, formatDateTime } from "@/lib/utils/format";
+import { ContactPersonLine } from "@/components/entities/contact-person";
+import type { ContactPerson } from "@/lib/members/recorded-by";
 import { SETTLEMENT_HANDOVER_HINT } from "@/lib/members/membership-state";
 import type { requireMember } from "@/lib/auth/session";
 import type { getInternalContent } from "@/lib/content/content";
@@ -36,7 +38,11 @@ type ProcessGame = {
   imageUrl: string | null;
 };
 
-export type PendingHolding = ProcessGame;
+/** Wer die Weitergabe wann gebucht hat (#958). */
+export type PendingHolding = ProcessGame & {
+  bookedBy?: ContactPerson | null;
+  bookedAt?: Date;
+};
 
 type DashboardViewProps = {
   user: Awaited<ReturnType<typeof requireMember>>["user"];
@@ -49,7 +55,7 @@ type DashboardViewProps = {
   /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
   unconfirmedHoldings: PendingHolding[];
   /** Abgelehnte Buchungen, deren Spiel zurück bei mir liegt (#856). */
-  disputes: (ProcessGame & { rejectedByName: string })[];
+  disputes: (ProcessGame & { rejectedByName: string; rejectedAt?: Date })[];
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
   wishlistLfgCount: number;
@@ -226,13 +232,25 @@ export function DashboardView({
                     }
                   >
                     {holding.gameTitle} — Weitergabe bestätigen
+                    {holding.bookedBy && holding.bookedAt && (
+                      <span className="text-muted-foreground block text-xs">
+                        <ContactPersonLine
+                          label="Gebucht von"
+                          person={holding.bookedBy}
+                        />{" "}
+                        am {formatDateTime(holding.bookedAt)}
+                      </span>
+                    )}
                   </ProcessRow>
                 ))}
                 {disputes.map((dispute) => (
                   <ProcessRow key={dispute.id} game={dispute}>
                     {dispute.gameTitle} — {dispute.rejectedByName} hat den
-                    Erhalt abgelehnt. Verbleib ungeklärt, der Spielewart kümmert
-                    sich.
+                    Erhalt
+                    {dispute.rejectedAt
+                      ? ` am ${formatDateTime(dispute.rejectedAt)}`
+                      : ""}{" "}
+                    abgelehnt. Verbleib ungeklärt, der Spielewart kümmert sich.
                   </ProcessRow>
                 ))}
               </ul>
