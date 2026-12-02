@@ -64,12 +64,16 @@ export function HelperPoolBar({
   dayId,
   columns,
   pool,
+  unfilteredPool = pool,
   activeHelperId,
   helperLoad,
 }: {
   dayId: string;
   columns: RoleColumnGroup[];
   pool: PoolMeeple[];
+  /** Pool ohne Meeple-Filter — unterscheidet „niemand verfügbar“ von „durch
+   * Filter ausgeblendet“ (#968). */
+  unfilteredPool?: PoolMeeple[];
   activeHelperId: string | null;
   helperLoad: HelperLoad;
 }) {
@@ -104,7 +108,9 @@ export function HelperPoolBar({
                 className="text-muted-foreground text-xs"
                 style={{ gridColumn: "1 / -1" }}
               >
-                Niemand verfügbar
+                {unfilteredPool.some((entry) => entry.roleId === group.roleId)
+                  ? "Alle verfügbaren Helfer sind durch einen Filter ausgeblendet"
+                  : "Niemand verfügbar"}
               </span>
             ) : (
               forRole.map((entry) => (

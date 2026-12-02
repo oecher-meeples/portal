@@ -154,6 +154,7 @@ export function ShiftPlanDayView({
         dayId={day.id}
         columns={columns}
         pool={dayPool}
+        unfilteredPool={pool}
         activeHelperId={activeDrag?.helperId ?? null}
         helperLoad={helperLoad}
       />
