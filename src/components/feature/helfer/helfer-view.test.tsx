@@ -183,6 +183,14 @@ describe("HelferView — Verfügbarkeitsformular (#674)", () => {
     expect(screen.getByText(/Verfügbar 12:00 – 16:00/)).toBeInTheDocument();
   });
 
+  it("defaults the slider to the full allowed range without a saved report (#932)", () => {
+    renderWithDay();
+
+    // Grenzen des Test-Tags: 540–1080 Minuten
+    expect(screen.getByText(/Verfügbar 09:00 – 18:00/)).toBeInTheDocument();
+    expect(setOwnHelperAvailability).not.toHaveBeenCalled();
+  });
+
   it("warns without blocking when the availability is under two hours", () => {
     renderWithDay({
       startsAt: "2026-10-14T10:00:00.000Z",

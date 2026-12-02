@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/utils/prisma";
 import { isHelperPhaseAtLeast } from "@/lib/events/helper-phase";
-import { computeDayShiftBounds } from "@/lib/events/helfer-days";
+import { helperAvailabilityBounds } from "@/lib/events/helfer-days";
 import { formatTimePlain } from "@/lib/utils/format";
 import { AVAILABILITY_COMMENT_MAX_LENGTH } from "@/lib/events/helper-availability-comment";
 
@@ -56,6 +56,9 @@ export async function setHelperAvailability({
     where: { id: dayId },
     select: {
       event: { select: { visibility: true, helperPhase: true } },
+      date: true,
+      startsAt: true,
+      endsAt: true,
       shifts: { select: { targetStartsAt: true, targetEndsAt: true } },
     },
   });
@@ -70,12 +73,16 @@ export async function setHelperAvailability({
     };
   }
 
-  // #674: nur innerhalb der Schichtzeiten des Tages meldbar; Tage ohne
-  // Schichten haben keine Grenze.
-  const bounds = computeDayShiftBounds(day.shifts);
+  // #932: nur innerhalb der Öffnungszeit ±1 h meldbar (ohne Öffnungszeit
+  // gelten die Schichtzeiten, #674); Tage ohne beides haben keine Grenze.
+  const bounds = helperAvailabilityBounds(day, day.shifts);
   if (bounds && (startsAt < bounds.start || endsAt > bounds.end)) {
+    const what =
+      bounds.source === "opening"
+        ? "der Öffnungszeit des Tages (±1 h für Auf- und Abbau)"
+        : "den Schichtzeiten des Tages";
     return {
-      error: `Die Verfügbarkeit muss innerhalb der Schichtzeiten des Tages liegen (${formatTimePlain(bounds.start)}–${formatTimePlain(bounds.end)}).`,
+      error: `Die Verfügbarkeit muss innerhalb von ${what} liegen (${formatTimePlain(bounds.start)}–${formatTimePlain(bounds.end)}).`,
     };
   }
 

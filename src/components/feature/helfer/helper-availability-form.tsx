@@ -27,8 +27,8 @@ export type EventDayOption = {
   /** Öffnungszeit des Tages (#811), `null` ohne Angabe. */
   opensAt: string | null;
   closesAt: string | null;
-  /** Verfügbarkeit nur innerhalb der Schichtzeiten des Tages meldbar (#674),
-   * in Minuten seit Mitternacht. */
+  /** Verfügbarkeit nur innerhalb der Öffnungszeit ±1 h (#932; ohne
+   * Öffnungszeit: Schichtzeiten, #674) meldbar, in Minuten seit Mitternacht. */
   minMinutes: number;
   maxMinutes: number;
 };
@@ -57,10 +57,9 @@ export function HelperAvailabilityForm({
   const [range, setRange] = useState<[number, number]>(
     own
       ? [minutesSinceMidnight(own.startsAt), minutesSinceMidnight(own.endsAt)]
-      : [
-          Math.max(day.minMinutes, Math.min(9 * 60, day.maxMinutes)),
-          Math.min(day.maxMinutes, Math.max(18 * 60, day.minMinutes)),
-        ],
+      : // Default: ganzer erlaubter Bereich (#932) — gespeichert wird erst
+        // beim Anhaken einer Rolle.
+        [day.minMinutes, day.maxMinutes],
   );
   const [roleIds, setRoleIds] = useState<string[]>(own?.roleIds ?? []);
   const [comment, setComment] = useState(own?.comment ?? "");
