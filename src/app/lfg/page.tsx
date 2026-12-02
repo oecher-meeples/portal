@@ -13,7 +13,8 @@ import {
 } from "@/components/feature/lfg/lfg-list";
 import { LfgFilterPanel } from "@/components/feature/lfg/lfg-filter-panel";
 import { CreateLfgDialog } from "@/components/feature/lfg/create-lfg-dialog";
-import { LfgTabs, parseLfgTab } from "@/components/feature/lfg/lfg-tabs";
+import { LfgTabs } from "@/components/feature/lfg/lfg-tabs";
+import { parseLfgTab } from "@/lib/ludothek/lfg-tab";
 import { WantedByOthersTab } from "@/components/feature/lfg/wanted-by-others-tab";
 import { listWantedByOthers } from "@/lib/ludothek/wanted-by-others";
 import { parseWantedParams } from "@/lib/ludothek/wanted-by-others-params";

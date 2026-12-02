@@ -2,13 +2,8 @@
 
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
+import type { LfgTab } from "@/lib/ludothek/lfg-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-export type LfgTab = "gesuche" | "wunsch";
-
-export function parseLfgTab(value: string | string[] | undefined): LfgTab {
-  return value === "wunsch" ? "wunsch" : "gesuche";
-}
 
 /** Tab-Leiste von `/lfg` (#929): „Gesuche“ (Standard) und „Das möchten andere
  * spielen“. Der Tab steht in der URL (`?tab=wunsch`) — wie bei
