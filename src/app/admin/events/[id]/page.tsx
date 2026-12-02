@@ -143,6 +143,7 @@ export default async function AdminEventDetailPage({
     targetStartsAt: shift.targetStartsAt.toISOString(),
     targetEndsAt: shift.targetEndsAt.toISOString(),
     capacity: effectiveShiftCapacity(shift),
+    storedCapacity: shift.capacity,
     // Nur die benötigten Felder als einfache Objekte: die Prisma-Rohobjekte
     // (mit berechneten Meeple-Feldern) sind nicht an Client Components übergebbar.
     bookings: shift.bookings.map(({ confirmedAt, startsAt, endsAt }) => ({

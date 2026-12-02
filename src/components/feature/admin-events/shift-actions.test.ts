@@ -126,16 +126,20 @@ describe("createShift", () => {
     expect(prismaMock.shift.create).not.toHaveBeenCalled();
   });
 
-  it("forces capacity 0 (unbegrenzt) for a list role", async () => {
+  it("stores the target value (#913) for a list role, default 15 without one", async () => {
     prismaMock.helperRole.findUnique.mockResolvedValue({
       hasShifts: false,
     } as never);
     prismaMock.shift.create.mockResolvedValue({ id: "shift-1" } as never);
 
     await createShift("event-1", { ...VALID_INPUT, capacity: 3 });
+    await createShift("event-1", { ...VALID_INPUT, capacity: 0 });
 
-    expect(prismaMock.shift.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ capacity: 0 }),
+    expect(prismaMock.shift.create).toHaveBeenNthCalledWith(1, {
+      data: expect.objectContaining({ capacity: 3 }),
+    });
+    expect(prismaMock.shift.create).toHaveBeenNthCalledWith(2, {
+      data: expect.objectContaining({ capacity: 15 }),
     });
   });
 
@@ -234,7 +238,7 @@ describe("applyShiftMatrix", () => {
     });
   });
 
-  it("creates cells of list roles with capacity 0", async () => {
+  it("creates cells of list roles with the default target value 15 (#913)", async () => {
     prismaMock.helperRole.findMany.mockResolvedValue([
       { id: "role-theke" },
     ] as never);
@@ -242,7 +246,7 @@ describe("applyShiftMatrix", () => {
     await applyShiftMatrix("event-1", { add, removeShiftIds: [] });
 
     expect(prismaMock.shift.createMany).toHaveBeenCalledWith({
-      data: [{ ...add[0], eventId: "event-1", capacity: 0 }],
+      data: [{ ...add[0], eventId: "event-1", capacity: 15 }],
     });
   });
 

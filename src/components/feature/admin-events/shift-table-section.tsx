@@ -27,7 +27,11 @@ import { ShiftMatrixDialog } from "@/components/feature/admin-events/shift-matri
 import { ShiftTableEditor } from "@/components/feature/admin-events/shift-table-editor";
 import { deleteShift } from "@/components/feature/admin-events/shift-actions";
 import { setEventHelperPhase } from "@/components/feature/admin-events/actions";
-import { computeShiftFillStatus } from "@/lib/events/shift-capacity";
+import {
+  computeShiftFillStatus,
+  isListRoleTargetReached,
+  listRoleTargetOf,
+} from "@/lib/events/shift-capacity";
 import { formatTimeRange, formatWeekdayDate } from "@/lib/utils/format";
 
 export type ShiftRow = EditableShift & {
@@ -192,8 +196,28 @@ export function ShiftTableSection({
               ) : (
                 filteredShifts.map((shift) => {
                   const fillLevel = fillStatusOf(shift);
+                  const target =
+                    shift.capacity === 0
+                      ? listRoleTargetOf(shift.storedCapacity ?? 0)
+                      : null;
+                  const targetReached =
+                    shift.capacity === 0 &&
+                    isListRoleTargetReached(
+                      fillLevel.booked,
+                      shift.storedCapacity ?? 0,
+                    );
                   return (
-                    <TableRow key={shift.id}>
+                    <TableRow
+                      key={shift.id}
+                      // Ziel erreicht/übererfüllt (#913): Zeile in Success mit
+                      // Deckkraft, damit es nicht aufdringlich wirkt.
+                      className={
+                        targetReached
+                          ? "bg-emerald-500/15 dark:bg-emerald-400/15"
+                          : undefined
+                      }
+                      data-target-reached={targetReached || undefined}
+                    >
                       <TableCell className="text-muted-foreground">
                         {formatWeekdayDate(shift.dayDate)}
                       </TableCell>
@@ -206,11 +230,16 @@ export function ShiftTableSection({
                       </TableCell>
                       <TableCell>
                         {shift.capacity === 0 ? (
-                          // Rollen ohne Schichtplanung (#829): Anzahl / ∞.
+                          // Rollen ohne Schichtplanung (#829): Anzahl / Zielwert
+                          // (#913), ältere Schichten ohne Zielwert: Anzahl / ∞.
                           <span
-                            aria-label={`${fillLevel.booked} von unbegrenzt`}
+                            aria-label={
+                              target === null
+                                ? `${fillLevel.booked} von unbegrenzt`
+                                : `${fillLevel.booked} von Zielwert ${target}`
+                            }
                           >
-                            {fillLevel.booked} / ∞
+                            {fillLevel.booked} / {target ?? "∞"}
                           </span>
                         ) : fillLevel.isFull ? (
                           <StatusPill label="voll" tone="warning" />
