@@ -1,6 +1,6 @@
 import { ShiftPlanHelpDialog } from "@/components/feature/admin-events/shift-plan-help-dialog";
 import { HelperPhasePill } from "@/components/entities/helper-phase-pill";
-import { ShiftPlanPdfExportButton } from "@/components/feature/admin-events/shift-plan-pdf-export-button";
+import { ShiftPlanExportDialog } from "@/components/feature/admin-events/shift-plan-export-dialog";
 import { GuestImportDialog } from "@/components/feature/admin-events/guest-import-dialog";
 import { cardVariants } from "@/components/ui/card";
 import { cn } from "@/lib/utils/cn";
@@ -197,7 +197,14 @@ export function EventDetailView({
               funktionierenden Sticky-Headers. */}
           <AccordionPanel className="overflow-visible">
             <div className="mb-3 flex items-center justify-end gap-2">
-              <ShiftPlanPdfExportButton eventId={eventId} />
+              <ShiftPlanExportDialog
+                eventId={eventId}
+                days={days.map((day) => ({
+                  id: day.id,
+                  date: day.date,
+                  hasShifts: shifts.some((shift) => shift.dayId === day.id),
+                }))}
+              />
               <ShiftPlanHelpDialog />
             </div>
             <ShiftPlanEditor

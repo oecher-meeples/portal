@@ -10,85 +10,96 @@ vi.mock("@/lib/auth/action-guards", async () =>
 
 const requirePermissionMock = vi.fn();
 
-const { SHIFT_PLAN_CSV_COLUMNS } = await import("./shift-plan-csv-columns");
-const { exportShiftPlanDayCsv, exportShiftPlanPdf } =
+const { SHIFT_PLAN_CSV_COLUMNS } = await import("@/lib/events/shift-plan-csv");
+const { exportShiftPlanCsv, exportShiftPlanPdf } =
   await import("./shift-plan-export-actions");
 
 class ForbiddenError extends Error {}
 
+const CRLF = String.fromCharCode(13, 10);
+
 beforeEach(() => {
   requirePermissionMock.mockResolvedValue({ id: "admin-user" });
-  prismaMock.eventDay.findUnique.mockResolvedValue({
-    date: new Date("2026-08-27T00:00:00Z"),
-  } as never);
+  prismaMock.eventDay.findMany.mockResolvedValue([
+    { id: "day-1", date: new Date("2026-08-27T00:00:00Z") },
+    { id: "day-2", date: new Date("2026-08-28T00:00:00Z") },
+  ] as never);
 });
 
 describe("without the events:manage permission", () => {
   it("reads nothing from the database", async () => {
     requirePermissionMock.mockRejectedValue(new ForbiddenError("/403"));
 
-    await expect(exportShiftPlanDayCsv("day-1")).rejects.toThrow(
-      ForbiddenError,
-    );
-    expect(prismaMock.eventDay.findUnique).not.toHaveBeenCalled();
+    await expect(
+      exportShiftPlanCsv("event-1", { dayIds: ["day-1"] }),
+    ).rejects.toThrow(ForbiddenError);
+    expect(prismaMock.eventDay.findMany).not.toHaveBeenCalled();
     expect(prismaMock.shiftBooking.findMany).not.toHaveBeenCalled();
   });
 });
 
-describe("exportShiftPlanDayCsv", () => {
-  it("returns an error for an unknown day", async () => {
-    prismaMock.eventDay.findUnique.mockResolvedValue(null);
+describe("exportShiftPlanCsv (#917)", () => {
+  const booking = (
+    dayId: string,
+    role: string,
+    person: string,
+    done: boolean,
+  ) => ({
+    startsAt: new Date("2026-08-27T16:00:00Z"),
+    endsAt: new Date("2026-08-27T20:00:00Z"),
+    confirmedAt: done ? new Date("2026-08-20T10:00:00Z") : null,
+    meeple: { displayName: person },
+    shift: { dayId, role: { name: role } },
+  });
 
-    const result = await exportShiftPlanDayCsv("day-unknown");
-
-    expect(result).toEqual({ error: "Tag wurde nicht gefunden." });
+  it("asks for at least one day and ignores day ids of other events", async () => {
+    expect(
+      await exportShiftPlanCsv("event-1", { dayIds: ["foreign"] }),
+    ).toEqual({ error: "Bitte mindestens einen Tag wählen." });
     expect(prismaMock.shiftBooking.findMany).not.toHaveBeenCalled();
   });
 
-  it("builds one CSV row per booking with role/time/person/status", async () => {
+  it("queries only the chosen days and writes a Datum column", async () => {
     prismaMock.shiftBooking.findMany.mockResolvedValue([
-      {
-        startsAt: new Date("2026-08-27T18:00:00Z"),
-        endsAt: new Date("2026-08-27T22:00:00Z"),
-        confirmedAt: new Date("2026-08-20T10:00:00Z"),
-        meeple: { displayName: "Alex" },
-        shift: { role: { name: "Theke" } },
-      },
-      {
-        startsAt: new Date("2026-08-27T18:00:00Z"),
-        endsAt: new Date("2026-08-27T20:00:00Z"),
-        confirmedAt: null,
-        meeple: { displayName: "Sam" },
-        shift: { role: { name: "Aufbau" } },
-      },
+      booking("day-1", "Theke", "Alex", true),
+      booking("day-2", "Aufbau", "Sam", false),
     ] as never);
 
-    const result = await exportShiftPlanDayCsv("day-1");
-
-    expect(result).toMatchObject({
-      success: true,
-      filename: "schichtplan-2026-08-27.csv",
-      rowCount: 2,
+    const result = await exportShiftPlanCsv("event-1", {
+      dayIds: ["day-1", "day-2", "foreign"],
     });
-    const lines = (result as { csv: string }).csv.split("\r\n");
+
+    expect(prismaMock.shiftBooking.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { shift: { dayId: { in: ["day-1", "day-2"] } } },
+      }),
+    );
+    if ("error" in result) throw new Error(result.error);
+    expect(result.files).toHaveLength(1);
+    const lines = result.files[0].csv.split(CRLF);
     expect(lines[0]).toBe(SHIFT_PLAN_CSV_COLUMNS.join(";"));
-    expect(lines[1]).toContain("Theke");
-    expect(lines[1]).toContain("Alex");
+    expect(lines[1]).toContain("27.08.2026;Theke");
     expect(lines[1]).toContain("bestätigt");
-    expect(lines[2]).toContain("Aufbau");
-    expect(lines[2]).toContain("Sam");
+    expect(lines[2]).toContain("28.08.2026;Aufbau");
     expect(lines[2]).toContain("offen");
   });
 
-  it("still downloads a header-only CSV when the day has no bookings", async () => {
-    prismaMock.shiftBooking.findMany.mockResolvedValue([]);
+  it("returns one file per day with perDay", async () => {
+    prismaMock.shiftBooking.findMany.mockResolvedValue([
+      booking("day-1", "Theke", "Alex", true),
+    ] as never);
 
-    const result = await exportShiftPlanDayCsv("day-1");
+    const result = await exportShiftPlanCsv("event-1", {
+      dayIds: ["day-1", "day-2"],
+      perDay: true,
+    });
 
-    expect(result).toMatchObject({ success: true, rowCount: 0 });
-    expect((result as { csv: string }).csv).toBe(
-      SHIFT_PLAN_CSV_COLUMNS.join(";"),
-    );
+    if ("error" in result) throw new Error(result.error);
+    expect(result.files.map((f) => f.filename)).toEqual([
+      "schichtplan-2026-08-27.csv",
+      "schichtplan-2026-08-28.csv",
+    ]);
+    expect(result.files.map((f) => f.rowCount)).toEqual([1, 0]);
   });
 });
 
