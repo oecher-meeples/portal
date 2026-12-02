@@ -1,3 +1,6 @@
+import { berlinMinutesOfDay } from "@/lib/utils/berlin-time";
+import { shiftBoundsFor } from "@/lib/events/shift-bounds";
+import { MINUTES_PER_DAY } from "@/lib/utils/time-of-day";
 /** Tagesschlüssel `YYYY-MM-DD` eines Event-Tags (wie `combineDateAndMinutes`). */
 export function eventDayKey(dateIso: string): string {
   return dateIso.slice(0, 10);
@@ -52,5 +55,42 @@ export function computeDayShiftBounds(
   return {
     start: new Date(Math.min(...shifts.map((s) => s.targetStartsAt.getTime()))),
     end: new Date(Math.max(...shifts.map((s) => s.targetEndsAt.getTime()))),
+  };
+}
+
+export type HelperAvailabilityBounds = {
+  minMinutes: number;
+  maxMinutes: number;
+  start: Date;
+  end: Date;
+  /** Quelle der Grenze, für die Fehlermeldung. */
+  source: "opening" | "shifts";
+};
+
+/**
+ * Grenzen der meldbaren Verfügbarkeit eines Tages (#932): Öffnungszeit ±1 h
+ * ({@link shiftBoundsFor}, dieselbe Regel wie für Schichten, #920); ohne
+ * Öffnungszeit die Schichtzeiten des Tages (#674); ohne beides `null`.
+ * Client (Slider-Min/Max) und Server (Prüfung) nutzen dieselbe Funktion.
+ */
+export function helperAvailabilityBounds(
+  day: {
+    date: Date | string;
+    startsAt?: Date | string | null;
+    endsAt?: Date | string | null;
+  },
+  shifts: { targetStartsAt: Date; targetEndsAt: Date }[],
+): HelperAvailabilityBounds | null {
+  if (day.startsAt && day.endsAt) {
+    return { ...shiftBoundsFor(day), source: "opening" };
+  }
+  const bounds = computeDayShiftBounds(shifts);
+  if (!bounds) return null;
+  return {
+    minMinutes: berlinMinutesOfDay(bounds.start),
+    // 00:00 als Ende heißt Mitternacht des Folgetags.
+    maxMinutes: berlinMinutesOfDay(bounds.end) || MINUTES_PER_DAY,
+    ...bounds,
+    source: "shifts",
   };
 }
