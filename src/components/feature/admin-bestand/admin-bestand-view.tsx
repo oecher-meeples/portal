@@ -146,7 +146,7 @@ export function AdminBestandView({
         )}
       </div>
 
-      <div className="bg-background sticky top-24 z-10 flex flex-wrap items-center gap-3 py-2">
+      <div className="bg-background sticky top-16 z-10 flex flex-wrap items-center gap-3 py-2">
         <div className="relative w-full max-w-sm">
           <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
