@@ -1645,9 +1645,9 @@ model HelperAvailabilityRole {
 }
 
 /// Bedarfs-Container (#153): Rolle + Event-Tag + Stellenzahl (`capacity`,
-/// parallele Plätze) + eigener Ziel-Zeitraum, den der Admin frei setzt —
-/// unabhängig vom Event-Start/-Ende, wegen Auf-/Abbau außerhalb der
-/// eigentlichen Veranstaltungszeit. `targetStartsAt`/`targetEndsAt` sind
+/// parallele Plätze) + eigener Ziel-Zeitraum, den der Admin setzt —
+/// innerhalb der Öffnungszeit des Tages (`EventDay.startsAt`/`endsAt`) ±1 h
+/// Puffer für Auf-/Abbau (#920, `shiftBoundsFor`), ohne Öffnungszeit ganztägig. `targetStartsAt`/`targetEndsAt` sind
 /// (noch) das einzige Zeitfenster, gegen das `hasRoleGrantedPermission` und
 /// `findActiveShiftEvent` prüfen — individuelle, verschiebbare
 /// Zuweisungs-Zeitblöcke pro `ShiftBooking` kommen erst mit dem

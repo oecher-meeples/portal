@@ -26,6 +26,12 @@ const VALID_INPUT = {
 
 beforeEach(() => {
   requirePermissionMock.mockResolvedValue({ id: "admin-user" });
+  // Öffnungszeit 10:00–22:00 Berlin (MESZ) → erlaubt 09:00–23:00 = 07:00–21:00 UTC
+  prismaMock.eventDay.findUnique.mockResolvedValue({
+    date: new Date("2026-10-10T00:00:00Z"),
+    startsAt: new Date("2026-10-10T08:00:00Z"),
+    endsAt: new Date("2026-10-10T20:00:00Z"),
+  } as never);
   prismaMock.helperRole.findMany.mockResolvedValue([]);
   prismaMock.helperRole.findUnique.mockResolvedValue({
     hasShifts: true,
@@ -61,6 +67,51 @@ describe("createShift", () => {
       error: "Das Ende muss nach dem Beginn liegen.",
     });
     expect(prismaMock.shift.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects times outside opening hours ±1 h with a readable message (#920)", async () => {
+    const early = await createShift("event-1", {
+      ...VALID_INPUT,
+      targetStartsAt: new Date("2026-10-10T06:45:00Z"),
+    });
+    const late = await updateShift("shift-1", {
+      ...VALID_INPUT,
+      targetEndsAt: new Date("2026-10-10T21:15:00Z"),
+    });
+
+    expect(early).toEqual({ error: expect.stringContaining("09:00–23:00") });
+    expect(late).toEqual({ error: expect.stringContaining("Öffnungszeit") });
+    expect(prismaMock.shift.create).not.toHaveBeenCalled();
+    expect(prismaMock.shift.update).not.toHaveBeenCalled();
+  });
+
+  it("accepts times exactly on the bounds (#920)", async () => {
+    prismaMock.shift.create.mockResolvedValue({ id: "s" } as never);
+
+    const result = await createShift("event-1", {
+      ...VALID_INPUT,
+      targetStartsAt: new Date("2026-10-10T07:00:00Z"),
+      targetEndsAt: new Date("2026-10-10T21:00:00Z"),
+    });
+
+    expect(result).toEqual({ success: true, id: "s" });
+  });
+
+  it("uses 00:00–24:00 for a day without opening hours (#920)", async () => {
+    prismaMock.eventDay.findUnique.mockResolvedValue({
+      date: new Date("2026-10-10T00:00:00Z"),
+      startsAt: null,
+      endsAt: null,
+    } as never);
+    prismaMock.shift.create.mockResolvedValue({ id: "s" } as never);
+
+    const result = await createShift("event-1", {
+      ...VALID_INPUT,
+      targetStartsAt: new Date("2026-10-09T22:00:00Z"),
+      targetEndsAt: new Date("2026-10-10T22:00:00Z"),
+    });
+
+    expect(result).toEqual({ success: true, id: "s" });
   });
 
   it("rejects a capacity below 1", async () => {
