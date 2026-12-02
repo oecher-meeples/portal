@@ -35,10 +35,12 @@ function InventoryCountCard({
   title,
   unit,
   counts,
+  clubLabel = "Im Verein",
 }: {
   title: string;
   unit: string;
   counts: InventoryCounts;
+  clubLabel?: string;
 }) {
   return (
     <Card>
@@ -46,7 +48,7 @@ function InventoryCountCard({
         <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-2">
-        <InventoryCountRow label="Im Verein" value={counts.club} />
+        <InventoryCountRow label={clubLabel} value={counts.club} />
         <InventoryCountRow label="Im Privatbesitz" value={counts.private} />
         <InventoryCountRow
           label={`${unit} insgesamt verfügbar`}
@@ -95,6 +97,7 @@ export function StatistikenView({
           title="Exemplare"
           unit="Exemplare"
           counts={copyCounts}
+          clubLabel="Im Verein (nicht deinventarisiert)"
         />
 
         <Card>
