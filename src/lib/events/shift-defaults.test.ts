@@ -10,8 +10,8 @@ describe("defaultRangeForDay", () => {
   });
 
   it("uses the day's opening hours when set", () => {
-    const startsAt = new Date(2026, 9, 10, 12, 0).toISOString();
-    const endsAt = new Date(2026, 9, 10, 22, 0).toISOString();
+    const startsAt = "2026-10-10T10:00:00.000Z"; // 12:00 MESZ
+    const endsAt = "2026-10-10T20:00:00.000Z"; // 22:00 MESZ
     expect(defaultRangeForDay({ startsAt, endsAt })).toEqual([720, 1320]);
   });
 });
