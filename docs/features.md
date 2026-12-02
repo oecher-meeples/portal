@@ -63,7 +63,7 @@
 ## 2. Mitgliederbereich (Members Area)
 
 ### 2.1 Mitglieder-Dashboard
-- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, neue interne News
+- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, eigene offene Gesuche; „Interner Newsroom“ nur, wenn es veröffentlichte interne Beiträge gibt (#925). Keine Vereinszahlen ohne persönlichen Bezug: Marktplatz-Kachel und Kalender-Karte entfallen (`/markt`, `/news` bleiben über Navigation/Schnellzugriff erreichbar)
 - Schnellzugriffs-Kacheln zu Ludothek, LFG, Kalender, Marktplatz
 
 ### 2.2 Interner Newsroom

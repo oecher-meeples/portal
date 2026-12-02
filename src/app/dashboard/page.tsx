@@ -25,7 +25,6 @@ export default async function DashboardPage() {
     ownOpenLfgCount,
     shiftBookings,
     totalOpenLfgCount,
-    activeMarketListingCount,
     importantLinks,
     openHelperRequestEvent,
     wantedExplainerGamesCount,
@@ -57,7 +56,6 @@ export default async function DashboardPage() {
       select: { meepleId: true, shift: { select: { targetEndsAt: true } } },
     }),
     prisma.lfgPost.count({ where: { closedAt: null } }),
-    prisma.marketListing.count(),
     listImportantLinks(),
     findOpenHelperRequestEvent(),
     countWantedGamesWithoutMyLevel(meeple.id),
@@ -117,7 +115,6 @@ export default async function DashboardPage() {
       ownOpenLfgCount={ownOpenLfgCount}
       upcomingShiftCount={upcomingShiftCount}
       totalOpenLfgCount={totalOpenLfgCount}
-      activeMarketListingCount={activeMarketListingCount}
       importantLinks={importantLinks}
       canManageLinks={canManageLinks}
       resignationNotice={resignationNoticeView}
