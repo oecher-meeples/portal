@@ -3,6 +3,8 @@ import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
 import { Dice5, ScanLine, Users, Tag, TriangleAlert } from "lucide-react";
 import { CountAccordionCard } from "@/components/ui/count-accordion-card";
+import { MyGamesCard } from "@/components/feature/dashboard/my-games-card";
+import type { OwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-collection-dialog-data";
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatTile } from "@/components/ui/stat-tile";
 import { Card, CardTitle } from "@/components/ui/card";
@@ -40,6 +42,8 @@ type DashboardViewProps = {
   user: Awaited<ReturnType<typeof requireMember>>["user"];
   meepleId: string;
   internalNews: Awaited<ReturnType<typeof getInternalContent>>;
+  /** Eigene private Spiele samt Dialog-Daten (#927). */
+  privateCollection: OwnPrivateCollectionDialogData;
   ownLoansCount: number;
   ownUnitContentsCount: number;
   /** Eigene unbestätigte Aufenthalte, mit und ohne Ausleihe (#852). */
@@ -106,6 +110,7 @@ export function DashboardView({
   user,
   meepleId,
   internalNews,
+  privateCollection,
   ownLoansCount,
   ownUnitContentsCount,
   unconfirmedHoldings,
@@ -261,6 +266,8 @@ export function DashboardView({
           hint="im Verein"
         />
       </div>
+
+      <MyGamesCard data={privateCollection} />
 
       {/* Ohne veröffentlichte interne Beiträge gibt es nichts zu zeigen (#925). */}
       {internalNews.length > 0 && (

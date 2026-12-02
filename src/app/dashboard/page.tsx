@@ -3,6 +3,7 @@ import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { getInternalContent } from "@/lib/content/content";
 import { listImportantLinks } from "@/lib/links/links";
+import { loadOwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-collection-dialog-data";
 import {
   buildResignationNotice,
   countUpcomingShiftBookings,
@@ -29,6 +30,7 @@ export default async function DashboardPage() {
     openHelperRequestEvent,
     wantedExplainerGamesCount,
     unconfirmedShiftCount,
+    privateCollection,
   ] = await Promise.all([
     prisma.member.findUnique({
       where: { meepleId: meeple.id },
@@ -60,6 +62,7 @@ export default async function DashboardPage() {
     findOpenHelperRequestEvent(),
     countWantedGamesWithoutMyLevel(meeple.id),
     countUnconfirmedOwnBookings(meeple.id),
+    loadOwnPrivateCollectionDialogData(meeple.id),
   ]);
 
   const canManageLinks = await hasPermissionInCurrentView(
@@ -100,6 +103,7 @@ export default async function DashboardPage() {
       user={user}
       meepleId={meeple.id}
       internalNews={internalNews}
+      privateCollection={privateCollection}
       ownLoansCount={summary.ownLoans.length}
       ownUnitContentsCount={summary.ownUnitContents.length}
       unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => {
