@@ -18,10 +18,7 @@ import {
   ShiftTableSection,
   type ShiftRow,
 } from "@/components/feature/admin-events/shift-table-section";
-import {
-  EventDayTimeForm,
-  type EditableEventDay,
-} from "@/components/feature/admin-events/event-day-time-form";
+import type { EditableEventDay } from "@/components/feature/admin-events/event-day-time-form";
 import { ShiftPlanEditor } from "@/components/feature/admin-events/shift-plan-editor";
 import type { PlanShift, PlanBooking } from "@/lib/events/shift-plan-types";
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
