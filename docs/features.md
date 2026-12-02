@@ -63,7 +63,8 @@
 ## 2. Mitgliederbereich (Members Area)
 
 ### 2.1 Mitglieder-Dashboard
-- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, neue interne News
+- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, eigene offene Gesuche; „Interner Newsroom“ nur, wenn es veröffentlichte interne Beiträge gibt (#925). Keine Vereinszahlen ohne persönlichen Bezug: Marktplatz-Kachel und Kalender-Karte entfallen (`/markt`, `/news` bleiben über Navigation/Schnellzugriff erreichbar)
+- Card „Meine Spiele“ (#927): Anzahl der aus BGG importierten Spiele und davon „For Trade“ (bei 0 ausgeblendet); Klick öffnet denselben Dialog wie die Profilkarte „Meine privaten Spiele“. Ohne Import graues Overlay mit Hinweis auf die Funktionen, die ein BGG-Import freischaltet (Wunschliste „Das möchte ich spielen“, „For Trade“-Liste, private Leihangebote bei Events)
 - Schnellzugriffs-Kacheln zu Ludothek, LFG, Kalender, Marktplatz
 
 ### 2.2 Interner Newsroom
