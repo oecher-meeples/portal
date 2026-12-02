@@ -2,6 +2,7 @@ import { listDisputesReturnedTo } from "@/lib/ludothek/holding-disputes-read";
 import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { getInternalContent } from "@/lib/content/content";
+import { countOpenLfgPostsOnWantToPlay } from "@/lib/content/lfg";
 import { listImportantLinks } from "@/lib/links/links";
 import {
   buildResignationNotice,
@@ -24,7 +25,7 @@ export default async function DashboardPage() {
     units,
     ownOpenLfgCount,
     shiftBookings,
-    totalOpenLfgCount,
+    wishlistLfgCount,
     activeMarketListingCount,
     importantLinks,
     openHelperRequestEvent,
@@ -56,7 +57,7 @@ export default async function DashboardPage() {
       where: { meepleId: meeple.id },
       select: { meepleId: true, shift: { select: { targetEndsAt: true } } },
     }),
-    prisma.lfgPost.count({ where: { closedAt: null } }),
+    countOpenLfgPostsOnWantToPlay(meeple.id),
     prisma.marketListing.count(),
     listImportantLinks(),
     findOpenHelperRequestEvent(),
@@ -116,7 +117,7 @@ export default async function DashboardPage() {
       disputes={disputes}
       ownOpenLfgCount={ownOpenLfgCount}
       upcomingShiftCount={upcomingShiftCount}
-      totalOpenLfgCount={totalOpenLfgCount}
+      wishlistLfgCount={wishlistLfgCount}
       activeMarketListingCount={activeMarketListingCount}
       importantLinks={importantLinks}
       canManageLinks={canManageLinks}
