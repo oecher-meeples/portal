@@ -114,10 +114,10 @@ describe("buildAdminBoardGameRows: Namen (#854, #899)", () => {
     expect(row?.locationChain).toBe("bei Ben Beispiel (Benni)");
   });
 
-  it("restricts the query to the given copy ids", async () => {
+  it("adds the extra where condition to the query (#905)", async () => {
     prismaMock.gameCopy.findMany.mockResolvedValue([]);
 
-    await buildAdminBoardGameRows({ copyIds: ["copy-1"] });
+    await buildAdminBoardGameRows({ extraWhere: { id: { in: ["copy-1"] } } });
 
     expect(prismaMock.gameCopy.findMany).toHaveBeenCalledWith(
       expect.objectContaining({

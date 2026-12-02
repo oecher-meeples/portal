@@ -7,6 +7,7 @@ import {
   boardGameDisplayFields,
 } from "@/lib/ludothek/board-game-display";
 import type {
+  Prisma,
   BoardGameKind,
   BoardGameTrait,
   LanguageDependence,
@@ -59,7 +60,7 @@ export type AdminBoardGameRow = GameCopyAcquisition & {
    * `GameHoldingPanel`. */
   isUnconfirmed: boolean;
   /** Vorformatierte Kette (`bei X → Y`) — nur noch für den CSV-Export
-   * (`admin-bestand-csv-export-dialog.tsx`), der reinen Text statt
+   * (`bestand-export-values.ts`), der reinen Text statt
    * `ContactDialog` braucht. Die Tabellenzelle selbst nutzt stattdessen
    * `responsibleName`/`unitChain`/`responsibleContactMeeple` einzeln (analog
    * `GameCopyRow`/`LocationChainCell`, #121). */
@@ -118,13 +119,13 @@ export type AdminBoardGameRow = GameCopyAcquisition & {
 export async function buildAdminBoardGameRows({
   showDeinventarised = false,
   filter = null,
-  copyIds,
+  extraWhere,
   nameWithNickname = false,
 }: {
   showDeinventarised?: boolean;
   filter?: AdminBestandFilter;
-  /** Nur diese Exemplare — für den Export der gefilterten Ansicht (#899). */
-  copyIds?: string[];
+  /** Zusätzliche Bedingung — die DB-Filter des konfigurierbaren Exports (#905). */
+  extraWhere?: Prisma.GameCopyWhereInput;
   /** Halter als „Vorname Nachname (Nickname)“ statt nur mit echtem Namen bzw.
    * Meeple-Nickname des Verwahrers — nur für den CSV-Export (#899). */
   nameWithNickname?: boolean;
@@ -132,7 +133,7 @@ export async function buildAdminBoardGameRows({
   const where = gameCopyAdminWhere({ showDeinventarised, filter });
   const [copies, units] = await Promise.all([
     prisma.gameCopy.findMany({
-      where: copyIds ? { AND: [where, { id: { in: copyIds } }] } : where,
+      where: extraWhere ? { AND: [where, extraWhere] } : where,
       orderBy: { boardGame: { title: "asc" } },
       include: {
         version: VERSION_DISPLAY_SELECT,

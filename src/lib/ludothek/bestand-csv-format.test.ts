@@ -1,50 +1,40 @@
 import { describe, expect, it } from "vitest";
-import {
-  BESTAND_CSV_COLUMNS,
-  buildBestandCsv,
-  type BestandCsvRow,
-} from "./bestand-csv-format";
+import { buildBestandCsv } from "./bestand-csv-format";
+import { DEFAULT_EXPORT_COLUMNS } from "./bestand-export-config";
+import type { ExportCell } from "./bestand-export-sort";
 
-function row(overrides: Partial<BestandCsvRow> = {}): BestandCsvRow {
-  return {
-    inventoryNumber: 7,
-    title: "Catan",
-    lastCheckedAt: "01.10.2026",
-    lastCheckNote: null,
-    location: "Regal 1",
-    loanedBy: null,
-    loanedAt: null,
-    value: "29,99 €",
-    lastStoredAt: "02.09.2026",
-    ...overrides,
-  };
-}
+const cell = (value: string | null): ExportCell => ({
+  raw: value,
+  text: value ?? "",
+});
 
 describe("buildBestandCsv", () => {
-  it("contains exactly the nine defined columns in order (#899)", () => {
-    const csv = buildBestandCsv([]);
-    expect(csv).toBe(
-      "Inventarnummer;Spielename;Datum letzte Prüfung;Letzte Bemerkung der Prüfung;Aktueller Ort;Ausgeliehen von;Ausgeliehen am;Wert des Exemplars;Letzte Einlagerung",
+  it("writes the default columns in the format of #899", () => {
+    expect(buildBestandCsv(DEFAULT_EXPORT_COLUMNS, [])).toBe(
+      "Inventarnummer;Spielname;Datum letzte Prüfung;Letzte Bemerkung der Prüfung;Aktueller Ort;Ausgeliehen von;Ausgeliehen am;Wert des Exemplars;Letzte Einlagerung",
     );
-    expect(BESTAND_CSV_COLUMNS).toHaveLength(9);
   });
 
-  it("writes empty cells for missing values", () => {
-    const csv = buildBestandCsv([row()]);
-    expect(csv.split("\r\n")[1]).toBe(
-      "7;Catan;01.10.2026;;Regal 1;;;29,99 €;02.09.2026",
+  it("follows the given column order and writes empty cells for missing values", () => {
+    const csv = buildBestandCsv(
+      ["title", "bggId", "inventoryNumber"],
+      [[cell("Catan"), cell(null), cell("7")]],
     );
+
+    expect(csv.split("\r\n")).toEqual([
+      "Spielname;BGG-ID;Inventarnummer",
+      "Catan;;7",
+    ]);
   });
 
   it("escapes fields containing the delimiter or a line break", () => {
-    const csv = buildBestandCsv([
-      row({
-        title: "Feuerland; Sonderedition",
-        lastCheckNote: "Ecke eingedrückt\nKarte fehlt",
-      }),
-    ]);
+    const csv = buildBestandCsv(
+      ["title", "condition"],
+      [[cell("Spiel; mit Strichpunkt"), cell('Zeile 1\nZeile "2"')]],
+    );
+
     expect(csv.split("\r\n")[1]).toBe(
-      '7;"Feuerland; Sonderedition";01.10.2026;"Ecke eingedrückt\nKarte fehlt";Regal 1;;;29,99 €;02.09.2026',
+      '"Spiel; mit Strichpunkt";"Zeile 1\nZeile ""2"""',
     );
   });
 });

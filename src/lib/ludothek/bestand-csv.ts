@@ -2,127 +2,115 @@
 
 import { findActionActor } from "@/lib/auth/action-guards";
 import {
-  buildAdminBoardGameRows,
-  type AdminBoardGameRow,
-} from "@/lib/ludothek/admin-bestand-rows";
-import {
   buildBestandCsv,
-  type BestandCsvRow,
+  exportColumnLabel,
 } from "@/lib/ludothek/bestand-csv-format";
-import { formatValueCents } from "@/lib/ludothek/game-copy-acquisition";
-import { isLoanHolding } from "@/lib/ludothek/holding-settlement";
-import { formatDate } from "@/lib/utils/format";
+import {
+  EXPORT_COLUMN_BY_KEY,
+  normalizeBestandExportConfig,
+} from "@/lib/ludothek/bestand-export-config";
+import { loadBestandExportTable } from "@/lib/ludothek/bestand-export-rows";
+import { holderNameWithNickname } from "@/lib/ludothek/holder-name";
+import { unitChainLabel } from "@/lib/ludothek/unit-chain";
 import { prisma } from "@/lib/utils/prisma";
 
-export type BestandCsvScope = "filtered" | "all" | "all-with-deinventarised";
+const PREVIEW_ROWS = 5;
+const NO_PERMISSION = "Keine Berechtigung für den Bestands-Export.";
+const NO_COLUMN = "Wähle mindestens eine Spalte.";
 
 /**
- * Was `AdminBoardGameRow` nicht schon trägt (#899): neueste Prüfnotiz, die
- * offene Ausleihe und die letzte Einlagerung — in einer Query für alle
- * exportierten Exemplare statt einer pro Zeile.
+ * Die Konfiguration kommt vom Client (Dialog oder Browser-Speicher) und wird
+ * hier immer neu normalisiert — nie dem Wert vertrauen.
  */
-async function loadExportDetails(copyIds: string[]) {
-  const copies = await prisma.gameCopy.findMany({
-    where: { id: { in: copyIds } },
-    select: {
-      id: true,
-      lastCheckedAt: true,
-      checks: {
-        orderBy: { checkedAt: "desc" },
-        take: 1,
-        select: { note: true },
-      },
-      holdings: {
-        where: { OR: [{ endedAt: null }, { unitId: { not: null } }] },
-        orderBy: { startedAt: "desc" },
-        select: {
-          endedAt: true,
-          unitId: true,
-          vereinsmitgliedId: true,
-          origin: true,
-          startedAt: true,
-        },
-      },
-    },
-  });
-  return new Map(
-    copies.map((copy) => {
-      const open = copy.holdings.find((h) => h.endedAt === null);
-      const lastStored = copy.holdings.find((h) => h.unitId !== null);
-      return [
-        copy.id,
-        {
-          lastCheckedAt: copy.lastCheckedAt,
-          lastCheckNote: copy.checks[0]?.note ?? null,
-          loanedAt: open && isLoanHolding(open) ? open.startedAt : null,
-          lastStoredAt: lastStored?.startedAt ?? null,
-        },
-      ];
-    }),
-  );
-}
-
-async function toCsvRows(rows: AdminBoardGameRow[]): Promise<BestandCsvRow[]> {
-  const details = await loadExportDetails(rows.map((row) => row.id));
-  return rows.map((row) => {
-    const detail = details.get(row.id);
-    const loanedAt = detail?.loanedAt ?? null;
-    return {
-      inventoryNumber: row.inventoryNumber,
-      title: row.title,
-      lastCheckedAt: detail?.lastCheckedAt
-        ? formatDate(detail.lastCheckedAt)
-        : null,
-      lastCheckNote: detail?.lastCheckNote ?? null,
-      location: row.locationChain,
-      loanedBy: loanedAt ? row.responsibleName : null,
-      loanedAt: loanedAt ? formatDate(loanedAt) : null,
-      value: row.valueCents == null ? null : formatValueCents(row.valueCents),
-      lastStoredAt: detail?.lastStoredAt
-        ? formatDate(detail.lastStoredAt)
-        : null,
-    };
-  });
-}
-
-/**
- * "filtered" exportiert genau die Exemplare, die der Browser gerade zeigt
- * (`filteredCopyIds`), lädt deren Daten aber serverseitig neu (#899). "all"
- * und "all-with-deinventarised" laden den ganzen Bestand.
- */
-export async function exportBestandCsv(
-  scope: BestandCsvScope,
-  filteredCopyIds?: string[],
-) {
+async function loadTable(input: unknown) {
   const actor = (await findActionActor("games:manage"))?.user;
-  if (!actor) {
-    return { error: "Keine Berechtigung für den Bestands-Export." };
-  }
+  if (!actor) return { error: NO_PERMISSION };
+  const config = normalizeBestandExportConfig(input);
+  if (config.columns.length === 0) return { error: NO_COLUMN };
+  return { table: await loadBestandExportTable(config) };
+}
 
-  if (scope === "filtered") {
-    const rows = await buildAdminBoardGameRows({
-      showDeinventarised: true,
-      copyIds: filteredCopyIds ?? [],
-      nameWithNickname: true,
-    });
-    return {
-      success: true as const,
-      filename: "bestand-gefiltert.csv",
-      csv: buildBestandCsv(await toCsvRows(rows)),
-    };
-  }
+/** Die CSV zur Konfiguration (#905). */
+export async function exportBestandCsv(input: unknown) {
+  const loaded = await loadTable(input);
+  if ("error" in loaded) return { error: loaded.error };
+  const { table } = loaded;
+  return {
+    success: true as const,
+    filename: `bestand-export-${new Date().toISOString().slice(0, 10)}.csv`,
+    csv: buildBestandCsv(table.columns, table.rows),
+    count: table.rows.length,
+  };
+}
 
-  const showDeinventarised = scope === "all-with-deinventarised";
-  const rows = await buildAdminBoardGameRows({
-    showDeinventarised,
-    nameWithNickname: true,
-  });
+/** Die ersten Zeilen und die Gesamtzahl dessen, was `exportBestandCsv` schreibt. */
+export async function previewBestandExport(input: unknown) {
+  const loaded = await loadTable(input);
+  if ("error" in loaded) return { error: loaded.error };
+  const { table } = loaded;
+  return {
+    success: true as const,
+    columns: table.columns.map((key) => ({
+      key,
+      label: exportColumnLabel(key),
+      type: EXPORT_COLUMN_BY_KEY.get(key)?.type ?? "text",
+    })),
+    rows: table.rows
+      .slice(0, PREVIEW_ROWS)
+      .map((row) => row.map((cell) => cell.text)),
+    total: table.rows.length,
+  };
+}
+
+/**
+ * Auswahl für den Standortfilter: Personen, bei denen gerade Exemplare liegen
+ * oder die ein Regal verwahren (mit Mitgliedsname und Anzeigename), sowie die
+ * Aufbewahrungseinheiten. Nur `games:manage` sieht echte Namen.
+ */
+export async function listBestandExportLocationOptions() {
+  const actor = (await findActionActor("games:manage"))?.user;
+  if (!actor) return { error: NO_PERMISSION };
+
+  const [members, units] = await Promise.all([
+    prisma.member.findMany({
+      where: {
+        OR: [
+          { holdings: { some: { endedAt: null } } },
+          { meeple: { keptUnits: { some: {} } } },
+        ],
+      },
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+        memberNumber: true,
+        meeple: { select: { displayName: true } },
+      },
+    }),
+    prisma.storageUnit.findMany({
+      where: { retiredAt: null },
+      select: { id: true, code: true, label: true, parentUnitId: true },
+    }),
+  ]);
+
+  const unitById = new Map(units.map((unit) => [unit.id, unit]));
+  const byLabel = (a: { label: string }, b: { label: string }) =>
+    a.label.localeCompare(b.label, "de");
 
   return {
     success: true as const,
-    filename: showDeinventarised
-      ? "bestand-mit-deinventarisierten.csv"
-      : "bestand-vollstaendig.csv",
-    csv: buildBestandCsv(await toCsvRows(rows)),
+    people: members
+      .map((member) => ({
+        id: member.id,
+        label: holderNameWithNickname(member),
+      }))
+      .sort(byLabel),
+    units: units
+      .map((unit) => ({
+        id: unit.id,
+        label: `${unitChainLabel(unit.id, unitById)} (${unit.code})`,
+      }))
+      .sort(byLabel),
   };
 }

@@ -41,12 +41,9 @@ vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
 vi.mock("@/components/widgets/board-game/merge-board-game-dialog", () => ({
   MergeBoardGameDialog: () => null,
 }));
-vi.mock(
-  "@/components/feature/admin-bestand/admin-bestand-csv-export-dialog",
-  () => ({
-    AdminBestandCsvExportDialog: () => <div>csv-export-dialog</div>,
-  }),
-);
+vi.mock("@/components/feature/admin-bestand/bestand-export-button", () => ({
+  BestandExportButton: () => <div>csv-export-dialog</div>,
+}));
 
 const { AdminBestandView } = await import("./admin-bestand-view");
 

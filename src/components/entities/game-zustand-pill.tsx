@@ -1,5 +1,6 @@
 import { StatusPill, type StatusTone } from "@/components/ui/status-pill";
 import type { GameZustand } from "@/lib/ludothek/holdings";
+import { ZUSTAND_LABELS } from "@/lib/ludothek/zustand-labels";
 
 const ZUSTAND_TONE: Record<GameZustand, StatusTone> = {
   frei: "positive",
@@ -9,16 +10,6 @@ const ZUSTAND_TONE: Record<GameZustand, StatusTone> = {
   ungeklaert: "negative",
   "nicht-erfasst": "neutral",
   privat: "neutral",
-};
-
-const ZUSTAND_LABELS: Record<GameZustand, string> = {
-  frei: "Frei",
-  "ausgeliehen-verfuegbar": "Ausgeliehen",
-  "ausgeliehen-nicht-verfuegbar": "Ausgeliehen (nicht verfügbar)",
-  wartung: "Wartung",
-  ungeklaert: "Ungeklärt",
-  "nicht-erfasst": "Nicht erfasst",
-  privat: "Privatbesitz",
 };
 
 /** The one place that knows how a game's Zustand looks. Renders nothing for
