@@ -1,3 +1,5 @@
+import { formatDateMedium } from "@/lib/utils/format";
+
 /** URL-Zustand des LFG-Tabs „Das möchten andere spielen“ (#929) — reine
  * Logik ohne Prisma. */
 
@@ -30,6 +32,40 @@ export const WANTED_FILTER_LABELS: Record<WantedFilterKey, string> = {
   iOwn: "Spiele, die ich habe",
   clubOwns: "Vereinsspiele",
 };
+
+/** Felder, aus denen der Sortierwert einer Karte entsteht (#960). */
+export type WantedSortFields = {
+  averageRating: number | null;
+  loanCount: number;
+  copies: number;
+  lastLoanedAt: Date | null;
+};
+
+/** Wert der aktiven Sortierung für die Zeile über dem Kartentitel. Bei
+ * „Anzahl Meeples“ (zeigt das Badge) und A–Z gibt es keinen. */
+export function wantedSortValueLabel(
+  sort: WantedSortKey,
+  fields: WantedSortFields,
+): string | null {
+  switch (sort) {
+    case "rating":
+      return fields.averageRating === null
+        ? "Keine BGG-Wertung"
+        : `BGG-Wertung ${fields.averageRating.toFixed(1).replace(".", ",")}`;
+    case "loans":
+      return fields.loanCount === 1
+        ? "1 Ausleihe"
+        : `${fields.loanCount} Ausleihen`;
+    case "copies":
+      return fields.copies === 1 ? "1 Exemplar" : `${fields.copies} Exemplare`;
+    case "recent":
+      return fields.lastLoanedAt
+        ? `Zuletzt ausgeliehen ${formatDateMedium(fields.lastLoanedAt)}`
+        : "Nie ausgeliehen";
+    default:
+      return null;
+  }
+}
 
 export const WANTED_PAGE_SIZE = 20;
 

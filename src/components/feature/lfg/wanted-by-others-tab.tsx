@@ -1,9 +1,9 @@
-import Link from "next/link";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { FilterPill } from "@/components/ui/filter-pill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { LfgBoardGameOption } from "@/components/feature/lfg/create-lfg-dialog";
+import { WantedCardList } from "@/components/feature/lfg/wanted-card-list";
 import { WantedTitleCard } from "@/components/feature/lfg/wanted-title-card";
 import type { WantedByOthersPage } from "@/lib/ludothek/wanted-by-others";
 import {
@@ -100,31 +100,20 @@ export function WantedByOthersTab({
           deiner Profilkarte „Das möchte ich spielen“ ein.
         </p>
       ) : (
-        <div className="flex flex-col gap-3">
+        <WantedCardList
+          hasMore={page.hasMore}
+          nextHref={wantedHref({ ...params, pages: params.pages + 1 })}
+        >
           {page.items.map((item) => (
             <WantedTitleCard
               key={item.boardGameId}
               item={item}
+              sort={params.sort}
               boardGameOptions={boardGameOptions}
               viewerAddress={viewerAddress}
             />
           ))}
-        </div>
-      )}
-
-      {page.hasMore && (
-        <Button
-          variant="outline"
-          className="self-center"
-          render={
-            <Link
-              href={wantedHref({ ...params, pages: params.pages + 1 })}
-              scroll={false}
-            >
-              Mehr laden
-            </Link>
-          }
-        />
+        </WantedCardList>
       )}
     </div>
   );

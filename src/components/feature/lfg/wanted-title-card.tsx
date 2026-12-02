@@ -19,19 +19,27 @@ import {
   type LfgBoardGameOption,
 } from "@/components/feature/lfg/create-lfg-dialog";
 import type { WantedByOthersItem } from "@/lib/ludothek/wanted-by-others";
+import {
+  wantedSortValueLabel,
+  type WantedSortKey,
+} from "@/lib/ludothek/wanted-by-others-params";
 
 /** Karte eines Titels im LFG-Tab „Das möchten andere spielen“ (#929):
  * Cover, Titel mit Link zur Spieledetailseite (neuer Tab), Zähler-Badge,
  * „+“/„−“ und ein Akkordeon mit „Gesuch erstellen“ und den Interessierten. */
 export function WantedTitleCard({
   item,
+  sort,
   boardGameOptions,
   viewerAddress,
 }: {
   item: WantedByOthersItem;
+  sort: WantedSortKey;
   boardGameOptions: LfgBoardGameOption[];
   viewerAddress: string | null;
 }) {
+  const sortValue = wantedSortValueLabel(sort, item);
+
   return (
     <Card size="sm">
       <Accordion>
@@ -39,6 +47,11 @@ export function WantedTitleCard({
           <div className="flex items-center gap-3">
             <ZoomableThumbnail imageUrl={item.imageUrl} title={item.title} />
             <div className="flex min-w-0 flex-1 flex-col gap-1">
+              {sortValue && (
+                <span className="text-muted-foreground text-xs">
+                  {sortValue}
+                </span>
+              )}
               <Link
                 href={`/ludothek/${item.slug}`}
                 target="_blank"

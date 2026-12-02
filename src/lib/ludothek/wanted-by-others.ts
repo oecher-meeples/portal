@@ -16,6 +16,10 @@ export type WantedByOthersItem = {
   imageUrl: string | null;
   /** Meeples (ohne Betrachter, ohne anonymisierte) mit dem Titel auf der Liste. */
   count: number;
+  averageRating: number | null;
+  loanCount: number;
+  copies: number;
+  lastLoanedAt: Date | null;
   /** Der Betrachter hat den Titel selbst auf seiner Liste. */
   markedByViewer: boolean;
   hasOpenLfg: boolean;
@@ -190,6 +194,10 @@ export async function listWantedByOthers(
       title: game.title,
       imageUrl: game.imageUrl,
       count: row.count,
+      averageRating: row.averageRating,
+      loanCount: row.loanCount,
+      copies: row.copies,
+      lastLoanedAt: row.lastLoanedAt,
       markedByViewer: marked.has(game.id),
       hasOpenLfg: openLfg.has(game.id),
       // Betrachter erscheint nie in der Personenliste.
