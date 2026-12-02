@@ -42,6 +42,7 @@ export function ContentListRow({
           alt={item.title}
           label="BILD"
           aspect="aspect-square"
+          fit="contain"
           className="pointer-events-none"
           placeholderVariant="logo"
         />
