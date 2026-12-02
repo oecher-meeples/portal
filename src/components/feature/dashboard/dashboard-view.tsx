@@ -263,8 +263,8 @@ export function DashboardView({
             </Card>
           )}
         </div>
-        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 md:order-1 xl:grid-cols-3">
-          <MyGamesCard className="sm:col-span-2" data={privateCollection} />
+        <div className="grid grid-cols-2 items-start gap-4 sm:grid-cols-3 md:order-1 md:grid-cols-2 xl:grid-cols-3">
+          <MyGamesCard className="col-span-2" data={privateCollection} />
           <StatTile
             href={`/ludothek?bei=${meepleId}&ausgeliehen=1`}
             label="Eigene Ausleihen"
