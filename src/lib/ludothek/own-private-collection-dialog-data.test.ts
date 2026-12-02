@@ -15,7 +15,7 @@ vi.mock("@/lib/ludothek/private-event-loans", () => ({
   listOwnPrivateLoanOffers: offers,
 }));
 
-const { loadOwnPrivateCollectionDialogData, summarisePrivateCollection } =
+const { loadOwnPrivateCollectionDialogData } =
   await import("./own-private-collection-dialog-data");
 
 beforeEach(() => vi.clearAllMocks());
@@ -48,17 +48,5 @@ describe("loadOwnPrivateCollectionDialogData (#927)", () => {
     expect(data.nextEvent).toBeNull();
     expect(data.ownOffers).toEqual([]);
     expect(offers).not.toHaveBeenCalled();
-  });
-});
-
-describe("summarisePrivateCollection", () => {
-  it("counts imported games and the for-trade ones among them", () => {
-    expect(
-      summarisePrivateCollection([
-        { forTrade: false },
-        { forTrade: true },
-        { forTrade: true },
-      ]),
-    ).toEqual({ importedCount: 3, forTradeCount: 2 });
   });
 });

@@ -10,10 +10,8 @@ import {
   PrivateCollectionDialogHost,
   usePrivateCollectionDialog,
 } from "@/components/widgets/private-collection/private-collection-dialog-host";
-import {
-  summarisePrivateCollection,
-  type OwnPrivateCollectionDialogData,
-} from "@/lib/ludothek/own-private-collection-dialog-data";
+import type { OwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-collection-dialog-data";
+import { summarisePrivateCollection } from "@/lib/ludothek/private-collection-summary";
 
 /** Card „Meine Spiele“ auf dem Dashboard (#927): importierte BGG-Spiele und
  * davon „for trade“ (bei 0 ausgeblendet). Klick öffnet denselben Dialog wie

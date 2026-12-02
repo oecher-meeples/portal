@@ -36,14 +36,3 @@ export async function loadOwnPrivateCollectionDialogData(
   ]);
   return { entries, nextEvent, ownOffers };
 }
-
-/** Zahlen der Dashboard-Card „Meine Spiele“: importierte Spiele und davon
- * „for trade“ (unabhängig von der Freigabe, #927). */
-export function summarisePrivateCollection(
-  entries: Pick<OwnPrivateCollectionEntry, "forTrade">[],
-): { importedCount: number; forTradeCount: number } {
-  return {
-    importedCount: entries.length,
-    forTradeCount: entries.filter((entry) => entry.forTrade).length,
-  };
-}
