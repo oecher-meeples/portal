@@ -12,7 +12,6 @@ import {
   ShiftDialog,
   type HelperRoleOption,
 } from "@/components/feature/admin-events/shift-dialog";
-import { ShiftPlanCsvExportButton } from "@/components/feature/admin-events/shift-plan-csv-export-button";
 import { ShiftPlanFilterBar } from "@/components/feature/admin-events/shift-plan-filter-bar";
 import { ShiftPlanGrid } from "@/components/feature/admin-events/shift-plan-grid";
 import { timeInputValue } from "@/components/ui/time-picker";
@@ -131,9 +130,6 @@ export function ShiftPlanDayView({
     : pool;
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-end gap-2">
-        <ShiftPlanCsvExportButton dayId={day.id} />
-      </div>
       {pendingRange?.dayId === day.id && (
         <ShiftDialog
           eventId={eventId}

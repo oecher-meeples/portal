@@ -307,6 +307,8 @@ export async function renderShiftPlanPdf(
       /** Runde Profilbilder als PNG je Meeple-ID. */
       pictures?: Map<string, Uint8Array>;
     };
+    /** Je Tag eine Seite statt aller Tage auf einer Seite (#917). */
+    pagePerDay?: boolean;
   } = {},
 ): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
@@ -327,59 +329,63 @@ export async function renderShiftPlanPdf(
       }
     : null;
 
-  const layouts = days.map((day, index) =>
-    dayLayout(
-      day,
-      { font, bold },
-      contentWidth,
-      icon !== null,
-      // Nur der erste Tag liegt in der Logo-Ecke.
-      index === 0 ? logoBox : null,
-    ),
-  );
-  const fixed =
-    layouts.reduce((sum, layout) => sum + layout.fixed, 0) +
-    DAY_GAP * Math.max(0, layouts.length - 1);
-  const weightSum = layouts.reduce(
-    (sum, layout) => sum + layout.weights.reduce((a, b) => a + b, 0),
-    0,
-  );
-  const unit =
-    weightSum === 0
-      ? 0
-      : Math.min(
-          MAX_UNIT_HEIGHT,
-          Math.max(MIN_UNIT_HEIGHT, (available - fixed) / weightSum),
-        );
-
-  const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
   const pictures = new Map<string, PDFImage>();
   for (const [helperId, png] of options.colorful?.pictures ?? []) {
     pictures.set(helperId, await pdf.embedPng(png));
   }
-  const context: RenderContext = {
-    fonts: { font, bold },
-    icon,
-    theme,
-    pictures,
-  };
-  if (theme.letterheadBars) drawLetterheadBars(page, PAGE_WIDTH, PAGE_HEIGHT);
-  let top = PAGE_HEIGHT - theme.edges.top;
-  if (logo && logoBox) {
-    page.drawImage(logo, {
-      x: PAGE_WIDTH - theme.edges.right - logoBox.width,
-      y: top - logoBox.height,
-      width: logoBox.width,
-      height: logoBox.height,
+  // Alle Tage auf einer Seite (Standard) oder je Tag eine Seite (#917).
+  const pageGroups = options.pagePerDay ? days.map((day) => [day]) : [days];
+  for (const pageDays of pageGroups) {
+    const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+    const layouts = pageDays.map((day, index) =>
+      dayLayout(
+        day,
+        { font, bold },
+        contentWidth,
+        icon !== null,
+        // Nur der erste Tag liegt in der Logo-Ecke.
+        index === 0 ? logoBox : null,
+      ),
+    );
+    const fixed =
+      layouts.reduce((sum, layout) => sum + layout.fixed, 0) +
+      DAY_GAP * Math.max(0, layouts.length - 1);
+    const weightSum = layouts.reduce(
+      (sum, layout) => sum + layout.weights.reduce((a, b) => a + b, 0),
+      0,
+    );
+    const unit =
+      weightSum === 0
+        ? 0
+        : Math.min(
+            MAX_UNIT_HEIGHT,
+            Math.max(MIN_UNIT_HEIGHT, (available - fixed) / weightSum),
+          );
+
+    const context: RenderContext = {
+      fonts: { font, bold },
+      icon,
+      theme,
+      pictures,
+    };
+    if (theme.letterheadBars) drawLetterheadBars(page, PAGE_WIDTH, PAGE_HEIGHT);
+    let top = PAGE_HEIGHT - theme.edges.top;
+    if (logo && logoBox) {
+      page.drawImage(logo, {
+        x: PAGE_WIDTH - theme.edges.right - logoBox.width,
+        y: top - logoBox.height,
+        width: logoBox.width,
+        height: logoBox.height,
+      });
+    }
+    pageDays.forEach((day, index) => {
+      drawDay(page, day, layouts[index], unit, top, context);
+      const height =
+        layouts[index].fixed +
+        unit * layouts[index].weights.reduce((a, b) => a + b, 0);
+      top -= height + DAY_GAP;
     });
   }
-  days.forEach((day, index) => {
-    drawDay(page, day, layouts[index], unit, top, context);
-    const height =
-      layouts[index].fixed +
-      unit * layouts[index].weights.reduce((a, b) => a + b, 0);
-    top -= height + DAY_GAP;
-  });
 
   return pdf.save();
 }

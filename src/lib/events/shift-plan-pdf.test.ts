@@ -65,6 +65,14 @@ describe("renderShiftPlanPdf", () => {
     );
   });
 
+  it("puts every chosen day on its own page with pagePerDay (#917)", async () => {
+    const together = await renderShiftPlanPdf(days(3));
+    const split = await renderShiftPlanPdf(days(3), { pagePerDay: true });
+
+    expect((await load(together)).getPageCount()).toBe(1);
+    expect((await load(split)).getPageCount()).toBe(3);
+  });
+
   it("embeds the meeple icon when given", async () => {
     const icon = await readFile("public/icons/meeple-black-150x150.png");
     const bytes = await renderShiftPlanPdf(days(1), { meepleIconPng: icon });
