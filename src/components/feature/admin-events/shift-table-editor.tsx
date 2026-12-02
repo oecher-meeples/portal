@@ -22,6 +22,10 @@ import {
   adjustCapacityForRole,
   listRoleTargetOf,
 } from "@/lib/events/shift-capacity";
+import {
+  ShiftFilterBar,
+  type ShiftFilters,
+} from "@/components/feature/admin-events/shift-filter-bar";
 import { defaultRangeForDay } from "@/lib/events/shift-defaults";
 import { groupRowsByDay } from "@/lib/events/shift-matrix";
 import {
@@ -99,6 +103,8 @@ export function ShiftTableEditor({
   days,
   shifts,
   helperRoles,
+  filters,
+  onFiltersChange,
   onCancel,
   onSaved,
 }: {
@@ -106,6 +112,9 @@ export function ShiftTableEditor({
   days: EventDayOption[];
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
+  /** Filter bleiben beim Wechsel Anzeige ↔ Bearbeiten erhalten (#919). */
+  filters: ShiftFilters;
+  onFiltersChange: (filters: ShiftFilters) => void;
   onCancel: () => void;
   onSaved: () => void;
 }) {
@@ -137,7 +146,10 @@ export function ShiftTableEditor({
         key: `new-${nextKey.current++}`,
         id: null,
         dayId,
-        roleId: helperRoles[0]?.id ?? "",
+        roleId:
+          filters.roleId !== "alle"
+            ? filters.roleId
+            : (helperRoles[0]?.id ?? ""),
         startMinutes,
         endMinutes,
         capacity: "1",
@@ -184,9 +196,45 @@ export function ShiftTableEditor({
     return { success: true as const };
   }
 
+  const actionButtons = (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={pending}
+        onClick={onCancel}
+      >
+        Abbrechen
+      </Button>
+      <Button type="button" size="sm" disabled={pending} onClick={handleSave}>
+        {pending ? "Speichere…" : "Speichern"}
+      </Button>
+    </>
+  );
+
+  // Filter blenden nur aus — die Zeilen bleiben im Bearbeitungsstand und
+  // werden beim Speichern weder gelöscht noch verändert (#919).
+  const visibleGroups = groupRowsByDay(days, rows)
+    .filter(({ day }) => filters.dayId === "alle" || day.id === filters.dayId)
+    .map((group) => ({
+      ...group,
+      rows: group.rows.filter(
+        (row) => filters.roleId === "alle" || row.roleId === filters.roleId,
+      ),
+    }));
+
   return (
     <div className="flex flex-col gap-3">
-      {groupRowsByDay(days, rows).map(({ day, rows: dayRows }) => {
+      <ShiftFilterBar
+        days={days}
+        helperRoles={helperRoles}
+        filters={filters}
+        onChange={onFiltersChange}
+        showFillLevel={false}
+        actions={actionButtons}
+      />
+      {visibleGroups.map(({ day, rows: dayRows }) => {
         const bounds = shiftBoundsFor(day);
         return (
           <section
@@ -194,9 +242,21 @@ export function ShiftTableEditor({
             aria-label={formatWeekdayDate(day.date)}
             className="flex flex-col gap-2 rounded-lg border p-3"
           >
-            <h3 className="text-sm font-semibold">
-              {formatWeekdayDate(day.date)}
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">
+                {formatWeekdayDate(day.date)}
+              </h3>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="gap-1.5"
+                onClick={() => addRow(day.id)}
+              >
+                <Plus className="size-4" />
+                Schicht
+              </Button>
+            </div>
             {dayRows.length === 0 && (
               <p className="text-muted-foreground text-sm">
                 Noch keine Schicht angelegt.
@@ -279,38 +339,13 @@ export function ShiftTableEditor({
                 </Button>
               </div>
             ))}
-            <div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="gap-1.5"
-                onClick={() => addRow(day.id)}
-              >
-                <Plus className="size-4" />
-                Schicht
-              </Button>
-            </div>
           </section>
         );
       })}
 
       {error && <p className="text-destructive text-sm">{error}</p>}
 
-      <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={pending}
-          onClick={onCancel}
-        >
-          Abbrechen
-        </Button>
-        <Button type="button" size="sm" disabled={pending} onClick={handleSave}>
-          {pending ? "Speichere…" : "Speichern"}
-        </Button>
-      </div>
+      <div className="flex justify-end gap-2">{actionButtons}</div>
     </div>
   );
 }
