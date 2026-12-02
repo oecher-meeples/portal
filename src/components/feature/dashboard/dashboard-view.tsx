@@ -106,11 +106,6 @@ function NoticeLink({ href, children }: { href: string; children: ReactNode }) {
   );
 }
 
-/** Spaltenbreite der Dashboard-Cards im 1/2/4/8-Spalten-Raster (#957). */
-const TILE = "xl:col-span-2";
-const WIDE_CARD = "sm:col-span-2 xl:col-span-4";
-const NEWS_CARD = "sm:col-span-2 lg:col-span-4";
-
 export function DashboardView({
   user,
   meepleId,
@@ -194,109 +189,113 @@ export function DashboardView({
         </div>
       )}
 
-      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8">
-        {!isAusgetreten && openProcessCount > 0 && (
-          <CountAccordionCard
-            className={WIDE_CARD}
-            count={openProcessCount}
-            label="Offene Vorgänge"
-            icon={
-              <TriangleAlert className="text-destructive size-5" aria-hidden />
-            }
-          >
-            <ul className="flex flex-col divide-y">
-              {unconfirmedHoldings.map((holding) => (
-                <ProcessRow
-                  key={holding.id}
-                  game={holding}
-                  actions={
-                    <>
-                      <RejectHoldingDialog
-                        holdingId={holding.id}
-                        gameTitle={holding.gameTitle}
-                      />
-                      <ActionButton
-                        refresh
-                        size="sm"
-                        action={scanConfirmHolding.bind(null, holding.id)}
-                      >
-                        Bestätigen
-                      </ActionButton>
-                    </>
-                  }
-                >
-                  {holding.gameTitle} — Weitergabe bestätigen
-                </ProcessRow>
-              ))}
-              {disputes.map((dispute) => (
-                <ProcessRow key={dispute.id} game={dispute}>
-                  {dispute.gameTitle} — {dispute.rejectedByName} hat den Erhalt
-                  abgelehnt. Verbleib ungeklärt, der Spielewart kümmert sich.
-                </ProcessRow>
-              ))}
-            </ul>
-          </CountAccordionCard>
-        )}
-        <StatTile
-          className={TILE}
-          href={`/ludothek?bei=${meepleId}&ausgeliehen=1`}
-          label="Eigene Ausleihen"
-          value={ownLoansCount}
-          hint="Spiele"
-        />
-        <StatTile
-          className={TILE}
-          href={`/ludothek?bei=${meepleId}`}
-          label="In meinen Kartons"
-          value={ownUnitContentsCount}
-          hint="Spiele"
-        />
-        <StatTile
-          className={TILE}
-          href="/lfg"
-          label="Offene Gesuche"
-          value={ownOpenLfgCount}
-          hint="von dir"
-        />
-        <StatTile
-          className={TILE}
-          href="/helfer"
-          label="Anstehende Schichten"
-          value={upcomingShiftCount}
-          hint="eigene Zusagen"
-        />
-        <StatTile
-          className={TILE}
-          href="/lfg"
-          label="Offene Gesuche"
-          value={totalOpenLfgCount}
-          hint="im Verein"
-        />
-        <MyGamesCard className={WIDE_CARD} data={privateCollection} />
-        {/* Ohne veröffentlichte interne Beiträge gibt es nichts zu zeigen (#925). */}
-        {internalNews.length > 0 && (
-          <Card className={NEWS_CARD}>
-            <CardTitle>Interner Newsroom</CardTitle>
-            <ul className="flex flex-col divide-y">
-              {internalNews.map((item) => (
-                <li
-                  key={item.slug}
-                  className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <div>
-                    <p className="font-medium">{item.title}</p>
-                    <p className="text-muted-foreground text-sm">
-                      {item.excerpt}
-                    </p>
-                  </div>
-                  <span className="bg-muted shrink-0 rounded px-2 py-1 font-mono text-xs">
-                    {formatDateShort(item.date)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+      {/* Rechter Bereich steht im DOM zuerst: unter md erscheint „Offene
+          Vorgänge“ damit oben (#957). */}
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
+        <div className="flex flex-col gap-4 md:order-2">
+          {!isAusgetreten && openProcessCount > 0 && (
+            <CountAccordionCard
+              count={openProcessCount}
+              label="Offene Vorgänge"
+              icon={
+                <TriangleAlert
+                  className="text-destructive size-5"
+                  aria-hidden
+                />
+              }
+            >
+              <ul className="flex flex-col divide-y">
+                {unconfirmedHoldings.map((holding) => (
+                  <ProcessRow
+                    key={holding.id}
+                    game={holding}
+                    actions={
+                      <>
+                        <RejectHoldingDialog
+                          holdingId={holding.id}
+                          gameTitle={holding.gameTitle}
+                        />
+                        <ActionButton
+                          refresh
+                          size="sm"
+                          action={scanConfirmHolding.bind(null, holding.id)}
+                        >
+                          Bestätigen
+                        </ActionButton>
+                      </>
+                    }
+                  >
+                    {holding.gameTitle} — Weitergabe bestätigen
+                  </ProcessRow>
+                ))}
+                {disputes.map((dispute) => (
+                  <ProcessRow key={dispute.id} game={dispute}>
+                    {dispute.gameTitle} — {dispute.rejectedByName} hat den
+                    Erhalt abgelehnt. Verbleib ungeklärt, der Spielewart kümmert
+                    sich.
+                  </ProcessRow>
+                ))}
+              </ul>
+            </CountAccordionCard>
+          )}
+          {/* Ohne veröffentlichte interne Beiträge gibt es nichts zu zeigen (#925). */}
+          {internalNews.length > 0 && (
+            <Card>
+              <CardTitle>Interner Newsroom</CardTitle>
+              <ul className="flex flex-col divide-y">
+                {internalNews.map((item) => (
+                  <li
+                    key={item.slug}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div>
+                      <p className="font-medium">{item.title}</p>
+                      <p className="text-muted-foreground text-sm">
+                        {item.excerpt}
+                      </p>
+                    </div>
+                    <span className="bg-muted shrink-0 rounded px-2 py-1 font-mono text-xs">
+                      {formatDateShort(item.date)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 md:order-1 xl:grid-cols-3">
+          <MyGamesCard className="sm:col-span-2" data={privateCollection} />
+          <StatTile
+            href={`/ludothek?bei=${meepleId}&ausgeliehen=1`}
+            label="Eigene Ausleihen"
+            value={ownLoansCount}
+            hint="Spiele"
+          />
+          <StatTile
+            href={`/ludothek?bei=${meepleId}`}
+            label="In meinen Kartons"
+            value={ownUnitContentsCount}
+            hint="Spiele"
+          />
+          <StatTile
+            href="/lfg"
+            label="Offene Gesuche"
+            value={ownOpenLfgCount}
+            hint="von dir"
+          />
+          <StatTile
+            href="/helfer"
+            label="Anstehende Schichten"
+            value={upcomingShiftCount}
+            hint="eigene Zusagen"
+          />
+          <StatTile
+            href="/lfg"
+            label="Offene Gesuche"
+            value={totalOpenLfgCount}
+            hint="im Verein"
+          />
+        </div>
       </div>
 
       <div className="flex flex-col gap-3">
