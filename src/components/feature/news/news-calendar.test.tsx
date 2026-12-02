@@ -4,8 +4,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { ContentItem } from "@/lib/content/content-types";
 
 const subscribeMock = vi.fn();
+const refreshMock = vi.fn();
 vi.mock("@/components/feature/news/actions", () => ({
   subscribeOwnInternalCalendar: () => subscribeMock(),
+  refreshCalendarFeed: () => refreshMock(),
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -166,5 +168,45 @@ describe("NewsCalendar — Abo-Buttons öffentlich/intern (#439)", () => {
     expect(
       screen.getByText("Kalender abonnieren (intern)"),
     ).toBeInTheDocument();
+  });
+});
+
+describe("NewsCalendar — Synchronisation (#977)", () => {
+  const lastUpdated = "2026-12-02T12:30:00.000Z";
+  const renderWithSync = (sync: {
+    lastUpdated: string | null;
+    canRefresh: boolean;
+  }) =>
+    render(
+      <NewsCalendar
+        items={[]}
+        selectedDate={null}
+        onSelectDate={() => {}}
+        sync={sync}
+      />,
+    );
+
+  it("shows everyone when the calendar was last updated, without a button", () => {
+    renderWithSync({ lastUpdated, canRefresh: false });
+
+    expect(screen.getByText(/Zuletzt aktualisiert: /)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Jetzt aktualisieren" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers the refresh button to events:manage and runs the action", async () => {
+    refreshMock.mockResolvedValue({ success: true, lastUpdated });
+    renderWithSync({ lastUpdated, canRefresh: true });
+
+    screen.getByRole("button", { name: "Jetzt aktualisieren" }).click();
+
+    await vi.waitFor(() => expect(refreshMock).toHaveBeenCalled());
+  });
+
+  it("shows no time line without a successful fetch", () => {
+    renderWithSync({ lastUpdated: null, canRefresh: false });
+
+    expect(screen.queryByText(/Zuletzt aktualisiert/)).not.toBeInTheDocument();
   });
 });

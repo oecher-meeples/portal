@@ -43,6 +43,7 @@
 ### 1.4 Terminkalender (öffentlich)
 - Monats-/Listenansicht, gespeist aus Google-Calendar-Sync
 - Klick auf Termin → Detail-Panel (Titel, Zeit, Ort, Beschreibung)
+- Zeitraum-Filter „Alle Zeiten / Bevorstehend / Vergangen“ und Sortierung „Neueste zuerst / Nächste zuerst“ (#910): wirken clientseitig auf die geladenen Einträge; „Bevorstehend“ wählt „Nächste zuerst“ vor, „Vergangen“ „Neueste zuerst“; heutige Termine gelten als bevorstehend (Europe/Berlin)
 
 ### 1.5 Support & Spenden
 - Kurzerklärung Spendenzweck

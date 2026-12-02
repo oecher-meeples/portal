@@ -943,6 +943,8 @@ model SiteSettings {
   id                String   @id @default("singleton")
   /// Schichtgröße des Schichtplans in Minuten (#768).
   shiftSizeMinutes  Int      @default(120)
+  /// Anzahl der Termine in „Nächste Termine“ der Ansicht „Alle“ auf /news (#979).
+  newsUpcomingCount Int      @default(3)
   /// Objekt-Key des Willkommensbilds der Startseite (#704), null = Logo.
   heroImageKey      String?
   /// Öffentliche Vereins-Bankverbindung der Spendenseite (#784), alles null =

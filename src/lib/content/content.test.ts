@@ -247,6 +247,14 @@ function evaluateWhere(
       if (value === null || value === undefined) return false;
       return value !== excluded;
     }
+    if (condition && typeof condition === "object" && "notIn" in condition) {
+      const excluded = (condition as { notIn: unknown[] }).notIn;
+      return !excluded.includes(post[key]);
+    }
+    if (condition && typeof condition === "object" && "gte" in condition) {
+      const from = (condition as { gte: Date }).gte;
+      return (post[key] as Date).getTime() >= from.getTime();
+    }
     if (condition && typeof condition === "object" && "in" in condition) {
       const allowed = (condition as { in: unknown[] }).in;
       return allowed.includes(post[key]);
@@ -273,6 +281,7 @@ describe("getUpcomingEvents", () => {
     expect(prismaMock.post.findMany).toHaveBeenCalledWith({
       where: {
         type: { in: ["TERMIN", "TURNIER"] },
+        date: { gte: expect.any(Date) },
         OR: [{ internal: null }, { internal: false }],
         status: "PUBLISHED",
       },
@@ -294,7 +303,7 @@ describe("getUpcomingEvents", () => {
         )) as never,
     );
 
-    const result = await getUpcomingEvents(10);
+    const result = await getUpcomingEvents(10, "2026-06-01");
 
     expect(result.map((item) => item.slug)).toEqual([
       "termin-public-null",
@@ -318,6 +327,28 @@ describe("canViewContentItem", () => {
   });
 });
 
+describe("getUpcomingEvents — nur kommende Termine (#982)", () => {
+  const dated = (slug: string, date: string) =>
+    makePost({ slug, type: "TERMIN", internal: false, date: new Date(date) });
+  const posts = [
+    dated("vergangen", "2026-05-30"),
+    dated("heute", "2026-12-02"),
+    dated("spaeter", "2027-01-14"),
+  ];
+
+  it("excludes past events and keeps today and later", async () => {
+    prismaMock.post.findMany.mockImplementation(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (async ({ where }: any) =>
+        posts.filter((post) => evaluateWhere(post, where))) as never,
+    );
+
+    const result = await getUpcomingEvents(10, "2026-12-02");
+
+    expect(result.map((item) => item.slug)).toEqual(["heute", "spaeter"]);
+  });
+});
+
 describe("getLatestPosts", () => {
   it("queries all posts descending by date with a limit, excluding UMFRAGE by default (#424)", async () => {
     prismaMock.post.findMany.mockResolvedValue(ALL_POSTS);
@@ -328,7 +359,7 @@ describe("getLatestPosts", () => {
       where: {
         OR: [{ internal: null }, { internal: false }],
         status: "PUBLISHED",
-        type: { not: "UMFRAGE" },
+        type: { notIn: ["TERMIN", "UMFRAGE"] },
       },
       orderBy: { date: "desc" },
       take: 3,
@@ -349,6 +380,7 @@ describe("getLatestPosts", () => {
         where: {
           OR: [{ internal: null }, { internal: false }],
           status: "PUBLISHED",
+          type: { not: "TERMIN" },
         },
       }),
     );
@@ -365,11 +397,8 @@ describe("getLatestPosts", () => {
 
     const result = await getLatestPosts(10);
 
-    expect(result.map((item) => item.slug).sort()).toEqual([
-      "blog-public-null",
-      "termin-public-false",
-      "termin-public-null",
-    ]);
+    // Termin-Beiträge erscheinen nur als Termin, nicht im Newsroom (#983).
+    expect(result.map((item) => item.slug)).toEqual(["blog-public-null"]);
   });
 
   it("excludes an UMFRAGE post from the guest preview even when public (#424)", async () => {

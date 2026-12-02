@@ -19,9 +19,18 @@ import { FilterResetRow } from "@/components/ui/filter-reset-row";
 import { formatDate } from "@/lib/utils/format";
 import { NewsCalendar } from "@/components/feature/news/news-calendar";
 import {
+  NewsEntries,
   NewsResultsList,
   type NewsViewMode,
 } from "@/components/feature/news/news-results-list";
+import {
+  NEWS_TIME_FILTER_LABELS,
+  applyTimeFilter,
+  selectUpcoming,
+  sortNewestFirst,
+  todayKey,
+  type NewsTimeFilter,
+} from "@/lib/content/news-time-filter";
 import { loadMoreNews } from "@/components/feature/news/actions";
 
 /** #576: nur Typen mit mindestens einem für den Betrachter sichtbaren
@@ -42,6 +51,10 @@ function typeFilterOptions(
   }));
 }
 
+const TIME_FILTER_OPTIONS: PillOption<NewsTimeFilter>[] = (
+  Object.keys(NEWS_TIME_FILTER_LABELS) as NewsTimeFilter[]
+).map((value) => ({ value, label: NEWS_TIME_FILTER_LABELS[value] }));
+
 const VIEW_MODE_OPTIONS: PillOption<NewsViewMode>[] = [
   { label: "Vorschau", value: "vorschau", icon: Eye },
   { label: "Vollansicht", value: "vollansicht", icon: Rows3 },
@@ -57,6 +70,8 @@ export function NewsBrowser({
   canSeeInternal,
   availableTypes = [],
   internalSubscription,
+  calendarSync,
+  upcomingCount,
 }: {
   items: ContentItem[];
   /** Serverseitige DB-Post-Pagination (#469/#470) — ohne Angabe (z. B. in
@@ -71,11 +86,16 @@ export function NewsBrowser({
   availableTypes?: ContentType[];
   /** Nur für Meeple mit internem Zugriff (#439), siehe `NewsCalendar`. */
   internalSubscription?: { hasToken: boolean };
+  /** Stand der Kalender-Synchronisation (#977), siehe `NewsCalendar`. */
+  calendarSync?: { lastUpdated: string | null; canRefresh: boolean };
+  /** Anzahl der Termine in „Nächste Termine“ unter „Alle“ (#979). */
+  upcomingCount?: number;
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [filter, setFilter] = useState<ContentType | "alle">("alle");
   const [onlyInternal, setOnlyInternal] = useState(false);
   const [viewMode, setViewMode] = useState<NewsViewMode>("vorschau");
+  const [timeFilter, setTimeFilter] = useState<NewsTimeFilter>("bevorstehend");
   // < lg: Kalender steht sonst als Grid-Zweitspalte ganz unten unter der
   // Ergebnisliste — dort stattdessen über ein Bottom-Sheet erreichbar.
   const [calendarSheetOpen, setCalendarSheetOpen] = useState(false);
@@ -108,10 +128,26 @@ export function NewsBrowser({
 
   const typeOptions = typeFilterOptions(availableTypes);
 
-  const visible = items
+  // #976: Die Sortierung ergibt sich aus dem Inhalt. Beiträge stehen neu nach
+  // alt, Termine nach Zeitraum; „Alle“ trennt beides in zwei Abschnitte.
+  const today = todayKey();
+  const matching = items
     .filter((item) => !selectedDate || item.date === selectedDate)
     .filter((item) => filter === "alle" || item.type === filter)
     .filter((item) => !onlyInternal || item.internal);
+  const isEvents = filter === "termin";
+  const isAll = filter === "alle";
+  const events = matching.filter((item) => item.type === "termin");
+  const upcoming = isAll
+    ? selectedDate
+      ? events
+      : selectUpcoming(events, today, upcomingCount)
+    : [];
+  const visible = isEvents
+    ? applyTimeFilter(matching, timeFilter, today)
+    : sortNewestFirst(
+        isAll ? matching.filter((item) => item.type !== "termin") : matching,
+      );
 
   return (
     <div className="flex flex-col gap-6">
@@ -122,6 +158,14 @@ export function NewsBrowser({
               options={typeOptions}
               value={filter}
               onChange={setFilter}
+            />
+          )}
+          {isEvents && (
+            <PillToggle
+              ariaLabel="Zeitraum"
+              options={TIME_FILTER_OPTIONS}
+              value={timeFilter}
+              onChange={setTimeFilter}
             />
           )}
           <PillToggle
@@ -162,6 +206,7 @@ export function NewsBrowser({
                 onSelectDate={selectDateAndCloseSheet}
                 icsUrl={icsUrl}
                 internalSubscription={internalSubscription}
+                sync={calendarSync}
               />
             </BottomSheetContent>
           </BottomSheet>
@@ -174,17 +219,53 @@ export function NewsBrowser({
         )}
       </div>
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
-        <NewsResultsList
-          key={`${filter}-${onlyInternal}-${selectedDate ?? ""}`}
-          items={visible}
-          viewMode={viewMode}
-          canEditPublic={canEditPublic}
-          canEditInternal={canEditInternal}
-          onLoadMore={handleLoadMore}
-          cursor={nextCursor}
-          hasMore={hasMore}
-          isLoadingMore={isLoadingMore}
-        />
+        <div className="flex flex-col gap-6">
+          {upcoming.length > 0 && (
+            <section
+              className="flex flex-col gap-3"
+              aria-label="Nächste Termine"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="font-serif text-lg font-bold">
+                  Nächste Termine
+                </h2>
+                {!selectedDate && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setFilter("termin");
+                      setTimeFilter("bevorstehend");
+                    }}
+                  >
+                    Alle Termine
+                  </Button>
+                )}
+              </div>
+              <NewsEntries
+                items={upcoming}
+                viewMode={viewMode}
+                canEditPublic={canEditPublic}
+                canEditInternal={canEditInternal}
+              />
+            </section>
+          )}
+          {isAll && upcoming.length > 0 && (
+            <h2 className="font-serif text-lg font-bold">Neueste Beiträge</h2>
+          )}
+          <NewsResultsList
+            key={`${filter}-${onlyInternal}-${selectedDate ?? ""}-${timeFilter}`}
+            items={visible}
+            viewMode={viewMode}
+            canEditPublic={canEditPublic}
+            canEditInternal={canEditInternal}
+            onLoadMore={handleLoadMore}
+            cursor={nextCursor}
+            hasMore={hasMore}
+            isLoadingMore={isLoadingMore}
+            monthHeadings={isEvents}
+          />
+        </div>
         {/* < lg: Kalender nur noch über das Bottom-Sheet oben (s. "Nach
             Datum filtern") erreichbar, nicht mehr zusätzlich hier unten. */}
         <div className="hidden lg:block">
@@ -194,6 +275,7 @@ export function NewsBrowser({
             onSelectDate={setSelectedDate}
             icsUrl={icsUrl}
             internalSubscription={internalSubscription}
+            sync={calendarSync}
           />
         </div>
       </div>

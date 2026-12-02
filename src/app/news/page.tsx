@@ -2,8 +2,12 @@
 import { PageHeading } from "@/components/ui/page-heading";
 import { PageContainer } from "@/components/ui/page-container";
 import { Button } from "@/components/ui/button";
-import { getAllContentWithCalendar } from "@/lib/content/calendar";
+import {
+  getAllContentWithCalendar,
+  getCalendarLastUpdated,
+} from "@/lib/content/calendar";
 import { NEWS_PAGE_SIZE } from "@/lib/content/content-types";
+import { getNewsUpcomingCount } from "@/lib/content/news-settings";
 import {
   filterVisibleNews,
   findAvailableContentTypes,
@@ -24,13 +28,23 @@ export default async function NewsPage() {
     ]);
   const visibility = await resolveNewsVisibility(user, sessionTier);
   const items = filterVisibleNews(rawItems, visibility);
-  const [availableTypes, canEditPublic, canEditInternal, hasCalendarToken] =
-    await Promise.all([
-      findAvailableContentTypes(items, visibility),
-      user ? hasPermissionInCurrentView(user.id, "posts:public") : false,
-      user ? hasPermissionInCurrentView(user.id, "posts:internal") : false,
-      user && visibility.canSeeInternal ? hasOwnCalendarToken(user.id) : false,
-    ]);
+  const [
+    availableTypes,
+    canEditPublic,
+    canEditInternal,
+    hasCalendarToken,
+    canManageEvents,
+    calendarLastUpdated,
+    upcomingCount,
+  ] = await Promise.all([
+    findAvailableContentTypes(items, visibility),
+    user ? hasPermissionInCurrentView(user.id, "posts:public") : false,
+    user ? hasPermissionInCurrentView(user.id, "posts:internal") : false,
+    user && visibility.canSeeInternal ? hasOwnCalendarToken(user.id) : false,
+    user ? hasPermissionInCurrentView(user.id, "events:manage") : false,
+    getCalendarLastUpdated(),
+    getNewsUpcomingCount(),
+  ]);
 
   return (
     <PageContainer>
@@ -56,6 +70,11 @@ export default async function NewsPage() {
         canEditInternal={canEditInternal}
         canSeeInternal={visibility.canSeeInternal}
         availableTypes={availableTypes}
+        upcomingCount={upcomingCount}
+        calendarSync={{
+          lastUpdated: calendarLastUpdated,
+          canRefresh: canManageEvents,
+        }}
         internalSubscription={
           visibility.canSeeInternal ? { hasToken: hasCalendarToken } : undefined
         }

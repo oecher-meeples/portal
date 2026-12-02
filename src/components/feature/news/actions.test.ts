@@ -3,8 +3,20 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/auth/server", () => ({ getCurrentUser: vi.fn() }));
 vi.mock("@/lib/auth/session", () => ({ getSessionTier: vi.fn() }));
 vi.mock("@/lib/auth/permissions", () => ({ hasPermission: vi.fn() }));
+const probeCalendarFeedsMock = vi.fn();
+const getCalendarLastUpdatedMock = vi.fn();
 vi.mock("@/lib/content/calendar", () => ({
+  ICS_FEED_CACHE_TAG: "ics-feed",
   getAllContentWithCalendar: vi.fn(),
+  probeCalendarFeeds: (...args: unknown[]) => probeCalendarFeedsMock(...args),
+  getCalendarLastUpdated: (...args: unknown[]) =>
+    getCalendarLastUpdatedMock(...args),
+}));
+const updateTagMock = vi.fn();
+const revalidatePathMock = vi.fn();
+vi.mock("next/cache", () => ({
+  updateTag: (...args: unknown[]) => updateTagMock(...args),
+  revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
 }));
 const verifyLinkedEventOrUnpublishMock = vi.fn();
 vi.mock("@/lib/content/termin-posts", () => ({
@@ -36,6 +48,7 @@ const { hasPermission } = await import("@/lib/auth/permissions");
 const { getAllContentWithCalendar } = await import("@/lib/content/calendar");
 const {
   loadMoreNews,
+  refreshCalendarFeed,
   subscribeOwnInternalCalendar,
   verifyLinkedEventOrUnpublish,
 } = await import("@/components/feature/news/actions");
@@ -158,5 +171,46 @@ describe("verifyLinkedEventOrUnpublish (#463)", () => {
 
     expect(verifyLinkedEventOrUnpublishMock).toHaveBeenCalledWith("post-1");
     expect(result).toEqual({ stillExists: true });
+  });
+});
+
+describe("refreshCalendarFeed (#977)", () => {
+  it("expires the feed cache and returns the new fetch time for events:manage", async () => {
+    resolveActorMock.mockResolvedValue({ id: "meeple-1" });
+    probeCalendarFeedsMock.mockResolvedValue(true);
+    getCalendarLastUpdatedMock.mockResolvedValue("2026-12-02T12:00:00.000Z");
+
+    const result = await refreshCalendarFeed();
+
+    expect(resolveActorMock).toHaveBeenCalledWith("events:manage");
+    expect(updateTagMock).toHaveBeenCalledWith("ics-feed");
+    expect(revalidatePathMock).toHaveBeenCalledWith("/news");
+    expect(result).toEqual({
+      success: true,
+      lastUpdated: "2026-12-02T12:00:00.000Z",
+    });
+  });
+
+  it("refuses without events:manage and leaves the cache alone", async () => {
+    resolveActorMock.mockResolvedValue(null);
+    updateTagMock.mockClear();
+    probeCalendarFeedsMock.mockClear();
+
+    const result = await refreshCalendarFeed();
+
+    expect(result).toEqual({ error: "Keine Berechtigung." });
+    expect(probeCalendarFeedsMock).not.toHaveBeenCalled();
+    expect(updateTagMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps the cached state and reports an error when a feed is unreachable", async () => {
+    resolveActorMock.mockResolvedValue({ id: "meeple-1" });
+    probeCalendarFeedsMock.mockResolvedValue(false);
+    updateTagMock.mockClear();
+
+    const result = await refreshCalendarFeed();
+
+    expect(result).toHaveProperty("error");
+    expect(updateTagMock).not.toHaveBeenCalled();
   });
 });
