@@ -19,6 +19,7 @@ import {
   Settings,
   GraduationCap,
   CalendarClock,
+  ClipboardCheck,
   HandHeart,
   Wrench,
   ClipboardList,
@@ -330,6 +331,15 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: "games:manage",
         subgroup: "ludothek",
         description: "Offene und vergangene Ausleihen",
+      },
+      {
+        label: "Unbestätigt",
+        href: "/admin/bestand/unbestaetigt",
+        icon: ClipboardCheck,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Offene, unbestätigte Übergaben",
       },
       {
         label: "Korrekturen",
