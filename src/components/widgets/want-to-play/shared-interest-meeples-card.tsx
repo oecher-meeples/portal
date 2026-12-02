@@ -43,7 +43,7 @@ export function SharedInterestMeeplesCard({
 }
 
 /** Profilbild (nur mit hinterlegtem Bild) mit dem Namen darunter je Meeple; der
- * Name öffnet den Kontakt-Dialog (bei fehlenden Freigaben mit dem Hinweis
+ * Name bricht um, statt abgeschnitten zu werden, und die Einträge stehen vertikal zentriert (#961). Der Name öffnet den Kontakt-Dialog (bei fehlenden Freigaben mit dem Hinweis
  * „Keine Kontaktdaten freigegeben“). Die Seiten sind nur für Meeples
  * zugänglich, Bilder sind dort immer sichtbar (#961). */
 export function SharedInterestMeeplesGrid({
@@ -52,7 +52,7 @@ export function SharedInterestMeeplesGrid({
   meeples: SharedInterestMeeple[];
 }) {
   return (
-    <ul className="flex flex-wrap gap-4">
+    <ul className="flex flex-wrap items-center gap-4">
       {meeples.map((meeple) => (
         <li
           key={meeple.meepleId}
@@ -69,7 +69,7 @@ export function SharedInterestMeeplesGrid({
           <MeepleContactDialog
             name={meeple.name}
             meepleId={meeple.meepleId}
-            className="w-full min-w-0 truncate text-center text-sm"
+            className="w-full min-w-0 text-center text-sm break-words"
           />
         </li>
       ))}
