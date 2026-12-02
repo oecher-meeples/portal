@@ -42,11 +42,15 @@ describe("NewsBrowser — Typ-Filter nach vorhandenen Einträgen (#576)", () => 
   });
 });
 
-describe("NewsBrowser — Zeitraum und Sortierung (#910)", () => {
-  const item = (slug: string, date: string): ContentItem => ({
+describe("NewsBrowser — Sortierung folgt dem Inhalt (#976)", () => {
+  const item = (
+    slug: string,
+    date: string,
+    type: ContentItem["type"] = "termin",
+  ): ContentItem => ({
     slug,
-    type: "termin",
-    title: `Termin ${slug}`,
+    type,
+    title: `${type === "termin" ? "Termin" : "Beitrag"} ${slug}`,
     excerpt: "",
     body: "",
     date,
@@ -55,32 +59,70 @@ describe("NewsBrowser — Zeitraum und Sortierung (#910)", () => {
     item("alt", "2020-01-01"),
     item("spaet", "2099-12-31"),
     item("bald", "2099-01-01"),
+    item("mittel", "2099-06-01"),
+    item("fern", "2099-12-01"),
+    item("neu", "2026-11-01", "blog"),
+    item("aelter", "2026-01-01", "blog"),
   ];
-  const order = () =>
-    screen.getAllByText(/^Termin [a-z]+$/).map((el) => el.textContent);
+  const order = (pattern = /^(Termin|Beitrag) [a-z]+$/) =>
+    screen.getAllByText(pattern).map((el) => el.textContent);
+  const renderBrowser = () =>
+    render(<NewsBrowser items={dated} availableTypes={["termin", "blog"]} />);
 
-  it("shows everything newest first by default", () => {
-    render(<NewsBrowser items={dated} availableTypes={["termin"]} />);
+  it("has no sort pills and no time pills in the 'Alle' view", () => {
+    renderBrowser();
 
-    expect(order()).toEqual(["Termin spaet", "Termin bald", "Termin alt"]);
+    expect(screen.queryByRole("button", { name: "Neueste zuerst" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Nächste zuerst" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Alle Zeiten" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Bevorstehend" })).toBeNull();
   });
 
-  it("filters to upcoming items and shows the nearest first", () => {
-    render(<NewsBrowser items={dated} availableTypes={["termin"]} />);
+  it("'Alle' shows the next three events first, then posts newest first", () => {
+    renderBrowser();
 
-    fireEvent.click(screen.getByRole("button", { name: "Bevorstehend" }));
-
-    expect(order()).toEqual(["Termin bald", "Termin spaet"]);
+    expect(screen.getByText("Nächste Termine")).toBeInTheDocument();
+    expect(screen.getByText("Neueste Beiträge")).toBeInTheDocument();
+    expect(order()).toEqual([
+      "Termin bald",
+      "Termin mittel",
+      "Termin fern",
+      "Beitrag neu",
+      "Beitrag aelter",
+    ]);
   });
 
-  it("filters to past items and lets the sort be switched", () => {
-    render(<NewsBrowser items={dated} availableTypes={["termin"]} />);
+  it("'Alle Termine' switches to the upcoming event view, nearest first, grouped by month", () => {
+    renderBrowser();
 
+    fireEvent.click(screen.getByRole("button", { name: "Alle Termine" }));
+
+    expect(order()).toEqual([
+      "Termin bald",
+      "Termin mittel",
+      "Termin fern",
+      "Termin spaet",
+    ]);
+    expect(screen.getByText("Januar 2099")).toBeInTheDocument();
+    expect(screen.getByText("Dezember 2099")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bevorstehend" })).toBeVisible();
+  });
+
+  it("shows past events with the most recent first", () => {
+    renderBrowser();
+
+    fireEvent.click(screen.getByRole("button", { name: "Termine" }));
     fireEvent.click(screen.getByRole("button", { name: "Vergangen" }));
-    expect(order()).toEqual(["Termin alt"]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Alle Zeiten" }));
-    fireEvent.click(screen.getByRole("button", { name: "Nächste zuerst" }));
-    expect(order()).toEqual(["Termin alt", "Termin bald", "Termin spaet"]);
+    expect(order()).toEqual(["Termin alt"]);
+  });
+
+  it("shows blog posts newest first without a time selection", () => {
+    renderBrowser();
+
+    fireEvent.click(screen.getByRole("button", { name: "Blog" }));
+
+    expect(order()).toEqual(["Beitrag neu", "Beitrag aelter"]);
+    expect(screen.queryByRole("button", { name: "Bevorstehend" })).toBeNull();
   });
 });

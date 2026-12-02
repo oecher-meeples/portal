@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  applyTimeFilterAndSort,
+  applyTimeFilter,
+  groupByMonth,
   matchesTimeFilter,
+  selectUpcoming,
+  sortNewestFirst,
   todayKey,
 } from "./news-time-filter";
 
@@ -12,6 +15,8 @@ const items = [
   item("2026-12-02"),
   item("2026-12-24"),
 ];
+const dates = (result: { date: string }[]) => result.map((i) => i.date);
+const today = "2026-12-02";
 
 describe("todayKey (#910)", () => {
   it("uses the Berlin calendar day", () => {
@@ -23,7 +28,6 @@ describe("todayKey (#910)", () => {
 
 describe("matchesTimeFilter", () => {
   it("treats today as upcoming and earlier days as past", () => {
-    const today = "2026-12-02";
     expect(matchesTimeFilter(item("2026-12-02"), "bevorstehend", today)).toBe(
       true,
     );
@@ -36,45 +40,59 @@ describe("matchesTimeFilter", () => {
     expect(matchesTimeFilter(item("2026-12-02"), "vergangen", today)).toBe(
       false,
     );
-    expect(matchesTimeFilter(item("2020-01-01"), "alle", today)).toBe(true);
   });
 });
 
-describe("applyTimeFilterAndSort", () => {
-  const today = "2026-12-02";
-  const dates = (result: { date: string }[]) => result.map((i) => i.date);
+describe("applyTimeFilter (#976)", () => {
+  it("shows upcoming items nearest first", () => {
+    expect(dates(applyTimeFilter(items, "bevorstehend", today))).toEqual([
+      "2026-12-02",
+      "2026-12-10",
+      "2026-12-24",
+    ]);
+  });
 
-  it("shows upcoming items nearest first with 'naechste'", () => {
+  it("shows past items with the most recent first", () => {
     expect(
       dates(
-        applyTimeFilterAndSort(
-          items,
-          { time: "bevorstehend", sort: "naechste" },
+        applyTimeFilter(
+          [item("2026-11-20"), item("2026-10-01"), item("2026-11-28")],
+          "vergangen",
           today,
         ),
+      ),
+    ).toEqual(["2026-11-28", "2026-11-20", "2026-10-01"]);
+  });
+});
+
+describe("sortNewestFirst / selectUpcoming (#976)", () => {
+  it("sorts newest first without mutating the input", () => {
+    const input = [...items];
+    expect(dates(sortNewestFirst(input))[0]).toBe("2026-12-24");
+    expect(input).toEqual(items);
+  });
+
+  it("takes the next three upcoming items, nearest first", () => {
+    expect(
+      dates(
+        selectUpcoming([...items, item("2027-01-05")], today),
       ),
     ).toEqual(["2026-12-02", "2026-12-10", "2026-12-24"]);
   });
+});
 
-  it("shows past items newest first with 'neueste'", () => {
-    expect(
-      dates(
-        applyTimeFilterAndSort(
-          items,
-          { time: "vergangen", sort: "neueste" },
-          today,
-        ),
-      ),
-    ).toEqual(["2026-11-20"]);
-  });
+describe("groupByMonth (#976)", () => {
+  it("groups consecutive items by month and keeps the order", () => {
+    const groups = groupByMonth([
+      item("2026-12-02"),
+      item("2026-12-10"),
+      item("2027-01-05"),
+    ]);
 
-  it("sorts everything descending by default and does not mutate the input", () => {
-    const copy = [...items];
-    expect(
-      dates(
-        applyTimeFilterAndSort(items, { time: "alle", sort: "neueste" }, today),
-      ),
-    ).toEqual(["2026-12-24", "2026-12-10", "2026-12-02", "2026-11-20"]);
-    expect(items).toEqual(copy);
+    expect(groups.map((group) => group.label)).toEqual([
+      "Dezember 2026",
+      "Januar 2027",
+    ]);
+    expect(groups[0].items).toHaveLength(2);
   });
 });

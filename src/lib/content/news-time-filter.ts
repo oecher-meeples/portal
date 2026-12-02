@@ -1,22 +1,17 @@
 import type { ContentItem } from "@/lib/content/content-types";
 
-/** Zeitraum-Filter der Termine-&-Blog-Seite (#910). */
-export type NewsTimeFilter = "alle" | "bevorstehend" | "vergangen";
-
-/** Sortierung nach Datum: „Neueste zuerst“ (absteigend) oder „Nächste zuerst“
- * (aufsteigend — „zeige mir die nächsten Events an“). */
-export type NewsSort = "neueste" | "naechste";
+/** Zeitraum der Termin-Ansicht (#910, #976). Beiträge haben keine Auswahl und
+ * stehen immer neu nach alt; die Sortierung der Termine folgt dem Zeitraum. */
+export type NewsTimeFilter = "bevorstehend" | "vergangen";
 
 export const NEWS_TIME_FILTER_LABELS: Record<NewsTimeFilter, string> = {
-  alle: "Alle Zeiten",
   bevorstehend: "Bevorstehend",
   vergangen: "Vergangen",
 };
 
-export const NEWS_SORT_LABELS: Record<NewsSort, string> = {
-  neueste: "Neueste zuerst",
-  naechste: "Nächste zuerst",
-};
+/** So viele kommende Termine zeigt der Abschnitt „Nächste Termine“ in der
+ * Ansicht „Alle“. */
+export const UPCOMING_PREVIEW_COUNT = 3;
 
 /** „Heute“ als `YYYY-MM-DD` in Europe/Berlin (Einträge tragen reine Tagesdaten). */
 export function todayKey(now: Date = new Date()): string {
@@ -32,21 +27,61 @@ export function matchesTimeFilter(
   filter: NewsTimeFilter,
   today: string,
 ): boolean {
-  if (filter === "alle") return true;
   return filter === "bevorstehend" ? item.date >= today : item.date < today;
 }
 
-/** Zeitraum filtern und nach Datum sortieren (stabil, gleiche Tage behalten
- * ihre Reihenfolge). */
-export function applyTimeFilterAndSort<T extends Pick<ContentItem, "date">>(
+/** Neu nach alt (stabil, gleiche Tage behalten ihre Reihenfolge). */
+export function sortNewestFirst<T extends Pick<ContentItem, "date">>(
   items: T[],
-  { time, sort }: { time: NewsTimeFilter; sort: NewsSort },
+): T[] {
+  return [...items].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Termine eines Zeitraums: bevorstehend = nächster zuerst, vergangen = zuletzt
+ * vergangener zuerst. */
+export function applyTimeFilter<T extends Pick<ContentItem, "date">>(
+  items: T[],
+  filter: NewsTimeFilter,
   today: string = todayKey(),
 ): T[] {
-  const filtered = items.filter((item) => matchesTimeFilter(item, time, today));
-  return [...filtered].sort((a, b) =>
-    sort === "naechste"
-      ? a.date.localeCompare(b.date)
-      : b.date.localeCompare(a.date),
+  const filtered = items.filter((item) =>
+    matchesTimeFilter(item, filter, today),
   );
+  return filter === "bevorstehend"
+    ? [...filtered].sort((a, b) => a.date.localeCompare(b.date))
+    : sortNewestFirst(filtered);
+}
+
+/** Die nächsten `limit` bevorstehenden Termine, nächster zuerst. */
+export function selectUpcoming<T extends Pick<ContentItem, "date">>(
+  items: T[],
+  today: string = todayKey(),
+  limit: number = UPCOMING_PREVIEW_COUNT,
+): T[] {
+  return applyTimeFilter(items, "bevorstehend", today).slice(0, limit);
+}
+
+/** Gruppiert in der gegebenen Reihenfolge nach Monat („Dezember 2026“). */
+export function groupByMonth<T extends Pick<ContentItem, "date">>(
+  items: T[],
+): { key: string; label: string; items: T[] }[] {
+  const groups: { key: string; label: string; items: T[] }[] = [];
+  for (const item of items) {
+    const key = item.date.slice(0, 7);
+    const last = groups.at(-1);
+    if (last?.key === key) {
+      last.items.push(item);
+      continue;
+    }
+    groups.push({
+      key,
+      label: new Intl.DateTimeFormat("de-DE", {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(`${key}-01T00:00:00Z`)),
+      items: [item],
+    });
+  }
+  return groups;
 }
