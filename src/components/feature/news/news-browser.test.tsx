@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NewsBrowser } from "@/components/feature/news/news-browser";
 import type { ContentItem } from "@/lib/content/content-types";
 import { stubIntersectionObserver } from "@/lib/__mocks__/intersection-observer";
@@ -39,5 +39,48 @@ describe("NewsBrowser — Typ-Filter nach vorhandenen Einträgen (#576)", () => 
     render(<NewsBrowser items={ITEMS} availableTypes={[]} />);
 
     expect(screen.queryByText("Alle")).not.toBeInTheDocument();
+  });
+});
+
+describe("NewsBrowser — Zeitraum und Sortierung (#910)", () => {
+  const item = (slug: string, date: string): ContentItem => ({
+    slug,
+    type: "termin",
+    title: `Termin ${slug}`,
+    excerpt: "",
+    body: "",
+    date,
+  });
+  const dated = [
+    item("alt", "2020-01-01"),
+    item("spaet", "2099-12-31"),
+    item("bald", "2099-01-01"),
+  ];
+  const order = () =>
+    screen.getAllByText(/^Termin [a-z]+$/).map((el) => el.textContent);
+
+  it("shows everything newest first by default", () => {
+    render(<NewsBrowser items={dated} availableTypes={["termin"]} />);
+
+    expect(order()).toEqual(["Termin spaet", "Termin bald", "Termin alt"]);
+  });
+
+  it("filters to upcoming items and shows the nearest first", () => {
+    render(<NewsBrowser items={dated} availableTypes={["termin"]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Bevorstehend" }));
+
+    expect(order()).toEqual(["Termin bald", "Termin spaet"]);
+  });
+
+  it("filters to past items and lets the sort be switched", () => {
+    render(<NewsBrowser items={dated} availableTypes={["termin"]} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Vergangen" }));
+    expect(order()).toEqual(["Termin alt"]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Alle Zeiten" }));
+    fireEvent.click(screen.getByRole("button", { name: "Nächste zuerst" }));
+    expect(order()).toEqual(["Termin alt", "Termin bald", "Termin spaet"]);
   });
 });
