@@ -39,7 +39,10 @@ function Dot({ ratio }: { ratio: number }) {
  * #923) Doppelklick. Einmal für alle Tag-Tabs. */
 export function ShiftPlanHelpDialog() {
   return (
-    <HelpDialog title="Schichtplan: Farben und Bedienung">
+    <HelpDialog
+      title="Schichtplan: Farben und Bedienung"
+      contentClassName="sm:max-w-[min(48rem,calc(100%-2rem))]"
+    >
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Legende der Helfer-Einträge</h3>
         <p>
