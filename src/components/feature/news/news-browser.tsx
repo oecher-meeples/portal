@@ -22,6 +22,13 @@ import {
   NewsResultsList,
   type NewsViewMode,
 } from "@/components/feature/news/news-results-list";
+import {
+  NEWS_SORT_LABELS,
+  NEWS_TIME_FILTER_LABELS,
+  applyTimeFilterAndSort,
+  type NewsSort,
+  type NewsTimeFilter,
+} from "@/lib/content/news-time-filter";
 import { loadMoreNews } from "@/components/feature/news/actions";
 
 /** #576: nur Typen mit mindestens einem für den Betrachter sichtbaren
@@ -41,6 +48,14 @@ function typeFilterOptions(
     icon: getContentTypeIcon(option.value),
   }));
 }
+
+const TIME_FILTER_OPTIONS: PillOption<NewsTimeFilter>[] = (
+  Object.keys(NEWS_TIME_FILTER_LABELS) as NewsTimeFilter[]
+).map((value) => ({ value, label: NEWS_TIME_FILTER_LABELS[value] }));
+
+const SORT_OPTIONS: PillOption<NewsSort>[] = (
+  Object.keys(NEWS_SORT_LABELS) as NewsSort[]
+).map((value) => ({ value, label: NEWS_SORT_LABELS[value] }));
 
 const VIEW_MODE_OPTIONS: PillOption<NewsViewMode>[] = [
   { label: "Vorschau", value: "vorschau", icon: Eye },
@@ -76,6 +91,8 @@ export function NewsBrowser({
   const [filter, setFilter] = useState<ContentType | "alle">("alle");
   const [onlyInternal, setOnlyInternal] = useState(false);
   const [viewMode, setViewMode] = useState<NewsViewMode>("vorschau");
+  const [timeFilter, setTimeFilter] = useState<NewsTimeFilter>("alle");
+  const [sort, setSort] = useState<NewsSort>("neueste");
   // < lg: Kalender steht sonst als Grid-Zweitspalte ganz unten unter der
   // Ergebnisliste — dort stattdessen über ein Bottom-Sheet erreichbar.
   const [calendarSheetOpen, setCalendarSheetOpen] = useState(false);
@@ -108,10 +125,21 @@ export function NewsBrowser({
 
   const typeOptions = typeFilterOptions(availableTypes);
 
-  const visible = items
-    .filter((item) => !selectedDate || item.date === selectedDate)
-    .filter((item) => filter === "alle" || item.type === filter)
-    .filter((item) => !onlyInternal || item.internal);
+  const visible = applyTimeFilterAndSort(
+    items
+      .filter((item) => !selectedDate || item.date === selectedDate)
+      .filter((item) => filter === "alle" || item.type === filter)
+      .filter((item) => !onlyInternal || item.internal),
+    { time: timeFilter, sort },
+  );
+
+  /** „Bevorstehend“ zeigt die nächsten Termine zuerst vor, „Vergangen“ die
+   * neuesten — der Nutzer kann die Sortierung danach frei umschalten (#910). */
+  function changeTimeFilter(next: NewsTimeFilter) {
+    setTimeFilter(next);
+    if (next === "bevorstehend") setSort("naechste");
+    if (next === "vergangen") setSort("neueste");
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -124,6 +152,18 @@ export function NewsBrowser({
               onChange={setFilter}
             />
           )}
+          <PillToggle
+            ariaLabel="Zeitraum"
+            options={TIME_FILTER_OPTIONS}
+            value={timeFilter}
+            onChange={changeTimeFilter}
+          />
+          <PillToggle
+            ariaLabel="Sortierung"
+            options={SORT_OPTIONS}
+            value={sort}
+            onChange={setSort}
+          />
           <PillToggle
             options={VIEW_MODE_OPTIONS}
             value={viewMode}
@@ -175,7 +215,7 @@ export function NewsBrowser({
       </div>
       <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
         <NewsResultsList
-          key={`${filter}-${onlyInternal}-${selectedDate ?? ""}`}
+          key={`${filter}-${onlyInternal}-${selectedDate ?? ""}-${timeFilter}-${sort}`}
           items={visible}
           viewMode={viewMode}
           canEditPublic={canEditPublic}
