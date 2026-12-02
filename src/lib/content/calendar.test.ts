@@ -59,8 +59,9 @@ describe("parseCalendarEvents", () => {
 
     const [event] = parseCalendarEvents(ics, { now: REFERENCE_NOW });
 
-    expect(event.body).toBe("Mehr: [hier](https://example.org/x)\nBis dann");
-    expect(event.excerpt).toBe("Mehr: hier Bis dann");
+    // Umbrüche bleiben erhalten (#1007).
+    expect(event.body).toBe("Mehr: [hier](https://example.org/x)  \nBis dann");
+    expect(event.excerpt).toBe("Mehr: hier\nBis dann");
   });
 
   // #10 (Folgefehler beim Live-Test): Ganztägige ICS-Events

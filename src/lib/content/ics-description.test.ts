@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   icsDescriptionToMarkdown,
+  keepLineBreaks,
   markdownToExcerpt,
 } from "./ics-description";
 
@@ -32,9 +33,23 @@ describe("icsDescriptionToMarkdown (#694)", () => {
 });
 
 describe("markdownToExcerpt", () => {
-  it("reduziert Links auf den Text und glättet Zeilenumbrüche", () => {
+  it("reduziert Links auf den Text und behält Zeilenumbrüche (#1007)", () => {
     expect(markdownToExcerpt("Siehe [hier](https://a.b)\nund mehr")).toBe(
-      "Siehe hier und mehr",
+      "Siehe hier\nund mehr",
     );
+  });
+
+  it("glättet Leerzeichen und mehrfache Leerzeilen", () => {
+    expect(markdownToExcerpt("  a   b \n\n\n  c  ")).toBe("a b\nc");
+  });
+});
+
+describe("keepLineBreaks (#1007)", () => {
+  it("macht einzelne Umbrüche zu harten Markdown-Umbrüchen", () => {
+    expect(keepLineBreaks("eins\r\nzwei\ndrei")).toBe("eins  \nzwei  \ndrei");
+  });
+
+  it("lässt Absätze (Leerzeilen) unverändert", () => {
+    expect(keepLineBreaks("eins\n\nzwei")).toBe("eins\n\nzwei");
   });
 });

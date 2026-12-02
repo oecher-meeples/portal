@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { CoverMedia } from "@/components/ui/cover-media";
 import { HomeHeroUpload } from "@/components/feature/home/home-hero-upload";
 import { ContentCard } from "@/components/entities/content-card";
-import { LinkifiedText } from "@/components/ui/linkified-text";
+import { LocationLink } from "@/components/ui/location-link";
 import { formatDate } from "@/lib/utils/format";
 import type { getLatestPosts } from "@/lib/content/content";
 import type { getUpcomingEventsWithCalendar } from "@/lib/content/calendar";
@@ -105,7 +105,7 @@ export function HomeView({
                     <p className="font-medium">{event.title}</p>
                     <p className="text-muted-foreground text-sm">
                       {event.location ? (
-                        <LinkifiedText text={event.location} />
+                        <LocationLink location={event.location} />
                       ) : (
                         "Details folgen"
                       )}

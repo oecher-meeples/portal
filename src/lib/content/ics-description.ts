@@ -32,10 +32,21 @@ export function icsDescriptionToMarkdown(description: string): string {
   return text.replace(/\n{3,}/g, "\n\n").trim();
 }
 
-/** Kurzfassung für Karten: einzeilig, Markdown-Links auf ihren Text reduziert. */
+/** Markdown klappt einzelne Zeilenumbrüche zu Leerzeichen zusammen. Die Zeilen
+ * eines Kalendertexts bleiben als harte Umbrüche (zwei Leerzeichen) erhalten,
+ * Leerzeilen trennen weiter Absätze (#1007). */
+export function keepLineBreaks(markdown: string): string {
+  return markdown.replace(/\r\n?/g, "\n").replace(/([^\n])\n(?=[^\n])/g, "$1  \n");
+}
+
+/** Kurzfassung für Karten: Markdown-Links auf ihren Text reduziert, Zeilen
+ * bleiben erhalten (die Karte zeigt sie mit `white-space: pre-line`, #1007),
+ * mehrfache Leerzeilen und Leerzeichen werden geglättet. */
 export function markdownToExcerpt(markdown: string): string {
   return markdown
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\s+/g, " ")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[^\S\n]+/g, " ")
+    .replace(/ ?\n[\n ]*/g, "\n")
     .trim();
 }
