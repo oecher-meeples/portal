@@ -4,6 +4,7 @@ import { findActionActor } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { ensureMeeple } from "@/lib/members/meeples";
 import { memberDisplayName } from "@/lib/members/member-display-name";
+import type { MemberOption } from "@/lib/members/member-option";
 import { borrowGame, HoldingConflictError } from "@/lib/ludothek/holdings";
 import { handOverToExternal } from "@/lib/ludothek/holdings-external";
 import {
@@ -63,8 +64,6 @@ export async function scanLendToMember(gameCopyId: string, toMemberId: string) {
   );
 }
 
-export type MemberOption = { id: string; displayName: string };
-
 /**
  * Vereinsmitglieder für „An Vereinsmitglied ausgeben" (`games:manage`): jedes
  * `Member` mit und ohne Meeple-Konto. Ausgetretene fehlen (#405), ebenso das
@@ -85,7 +84,9 @@ export async function scanListMembers(): Promise<MemberOption[]> {
       meepleId: true,
       resignedAt: true,
       membershipEndsAt: true,
-      meeple: { select: { displayName: true, anonymizedAt: true } },
+      meeple: {
+        select: { displayName: true, anonymizedAt: true, neonAuthUserId: true },
+      },
     },
   });
 
@@ -98,8 +99,15 @@ export async function scanListMembers(): Promise<MemberOption[]> {
           anonymizedAt: member.meeple?.anonymizedAt ?? null,
         }) !== "ausgetreten",
     )
-    .map((member) => ({
-      id: member.id,
-      displayName: memberDisplayName(member),
-    }));
+    .map((member) => {
+      const displayName = memberDisplayName(member);
+      const nickname = member.meeple?.displayName ?? null;
+      return {
+        id: member.id,
+        displayName,
+        // Nur bei abweichendem Meeple-Anzeigenamen (#878).
+        nickname: nickname && nickname !== displayName ? nickname : null,
+        hasAccount: (member.meeple?.neonAuthUserId ?? null) !== null,
+      };
+    });
 }

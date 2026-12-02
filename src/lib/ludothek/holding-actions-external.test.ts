@@ -172,7 +172,12 @@ describe("scanListMembers (#849, games:manage)", () => {
     const result = await scanListMembers();
 
     expect(result).toEqual([
-      { id: "member-erika", displayName: "Erika Musterfrau" },
+      {
+        id: "member-erika",
+        displayName: "Erika Musterfrau",
+        nickname: null,
+        hasAccount: false,
+      },
     ]);
   });
 
@@ -214,7 +219,63 @@ describe("scanListMembers (#849, games:manage)", () => {
     const result = await scanListMembers();
 
     expect(result).toEqual([
-      { id: "member-active", displayName: "Erika Musterfrau" },
+      {
+        id: "member-active",
+        displayName: "Erika Musterfrau",
+        nickname: "Erika",
+        hasAccount: false,
+      },
+    ]);
+  });
+
+  it("adds the differing meeple name and the portal-access flag (#878)", async () => {
+    requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
+    memberFindManyMock.mockResolvedValue([
+      {
+        id: "member-login",
+        firstName: "Erika",
+        lastName: "Musterfrau",
+        email: "erika@example.com",
+        meepleId: "m1",
+        resignedAt: null,
+        membershipEndsAt: null,
+        meeple: {
+          displayName: "Würfelkönigin",
+          anonymizedAt: null,
+          neonAuthUserId: "auth-1",
+        },
+      },
+      {
+        id: "member-same",
+        firstName: "Max",
+        lastName: "Mustermann",
+        email: "max@example.com",
+        meepleId: "m2",
+        resignedAt: null,
+        membershipEndsAt: null,
+        meeple: {
+          displayName: "Max Mustermann",
+          anonymizedAt: null,
+          neonAuthUserId: null,
+        },
+      },
+    ]);
+
+    const result = await scanListMembers();
+
+    expect(result).toEqual([
+      {
+        id: "member-login",
+        displayName: "Erika Musterfrau",
+        nickname: "Würfelkönigin",
+        hasAccount: true,
+      },
+      {
+        id: "member-same",
+        displayName: "Max Mustermann",
+        nickname: null,
+        hasAccount: false,
+      },
     ]);
   });
 });

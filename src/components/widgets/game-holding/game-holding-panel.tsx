@@ -30,8 +30,8 @@ import {
   scanHandOverToExternal,
   scanLendToMember,
   scanListMembers,
-  type MemberOption,
 } from "@/lib/ludothek/holding-actions-external";
+import type { MemberOption } from "@/lib/members/member-option";
 import {
   scanReceiveGame,
   scanTransferGame,
