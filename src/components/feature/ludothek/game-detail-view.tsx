@@ -49,7 +49,7 @@ import type { PublicLudothekGame } from "@/lib/ludothek/browser";
 import type { ExplainerEntry } from "@/lib/explainer/queries";
 import type { OpenLfgPostForBoardGame } from "@/lib/content/lfg";
 import type { SharedCollectionMeeple } from "@/lib/ludothek/shared-collection-meeples";
-import { SharedCollectionMeeplesCard } from "@/components/feature/ludothek/shared-collection-meeples-card";
+import { SharedCollectionMeeplesCard } from "@/components/widgets/want-to-play/shared-collection-meeples-card";
 import type { GuestCopyAvailability } from "@/lib/events/guest-area";
 import { GuestAvailabilityLine } from "@/components/feature/ludothek/guest-availability-line";
 import { buildYoutubeRulesSearchUrl } from "@/lib/utils/youtube";

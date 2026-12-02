@@ -20,7 +20,7 @@ import { toContactDialogMeeple, meepleEmail } from "@/lib/members/contact";
 import { getExplainersForGame } from "@/lib/explainer/queries";
 import { getOpenLfgPostsForBoardGame } from "@/lib/content/lfg";
 import { findSharedCollectionMeeples } from "@/lib/ludothek/shared-collection-meeples";
-import { WantToPlayButton } from "@/components/feature/ludothek/want-to-play-button";
+import { WantToPlayButton } from "@/components/widgets/want-to-play/want-to-play-button";
 import { findCurrentEvent } from "@/lib/events/upcoming";
 import { loadEventLoanButtonState } from "@/lib/events/event-loan-detail";
 import { eventLoanTitleAction } from "@/components/feature/ludothek/event-loan-title-actions";

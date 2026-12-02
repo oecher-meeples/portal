@@ -37,24 +37,36 @@ export function SharedCollectionMeeplesCard({
       {meeples.length === 0 && (
         <p className="text-muted-foreground text-sm">Noch niemand.</p>
       )}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {meeples.map((meeple) => (
-          <li key={meeple.meepleId} className="flex items-center gap-2">
-            <MeepleAvatar
-              name={meeple.name}
-              profilePictureUrl={meeple.profilePictureUrl}
-              profilePictureVisibility={meeple.profilePictureVisibility}
-              viewer={{ kind: "meeple" }}
-              size="lg"
-            />
-            <MeepleContactDialog
-              name={meeple.name}
-              meepleId={meeple.meepleId}
-              className="min-w-0 truncate text-left"
-            />
-          </li>
-        ))}
-      </ul>
+      <SharedMeeplesGrid meeples={meeples} />
     </CountAccordionCard>
+  );
+}
+
+/** Profilbild + Name je Meeple; der Name öffnet den Kontakt-Dialog (bei
+ * fehlenden Freigaben mit dem Hinweis „Keine Kontaktdaten freigegeben“). */
+export function SharedMeeplesGrid({
+  meeples,
+}: {
+  meeples: SharedCollectionMeeple[];
+}) {
+  return (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {meeples.map((meeple) => (
+        <li key={meeple.meepleId} className="flex items-center gap-2">
+          <MeepleAvatar
+            name={meeple.name}
+            profilePictureUrl={meeple.profilePictureUrl}
+            profilePictureVisibility={meeple.profilePictureVisibility}
+            viewer={{ kind: "meeple" }}
+            size="lg"
+          />
+          <MeepleContactDialog
+            name={meeple.name}
+            meepleId={meeple.meepleId}
+            className="min-w-0 truncate text-left"
+          />
+        </li>
+      ))}
+    </ul>
   );
 }
