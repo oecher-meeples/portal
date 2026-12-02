@@ -24,9 +24,13 @@ export default async function ScanPage({
   const initialMode = parseScannerMode(params.modus, canManageGames);
 
   return (
-    <div className="flex flex-col gap-6">
-      {/* #587: im Fokusmodus ausgeblendet (mehr Platz für die Kamera). */}
-      <div className="focus-mode:hidden">
+    // #928: Der Seitenkopf steht im PageContainer von ScanView, bündig mit dem
+    // Inhalt; #587: im Fokusmodus ausgeblendet (mehr Platz für die Kamera).
+    <ScanView
+      canManageGames={canManageGames}
+      initialMode={initialMode}
+      initialTargetUnitId={parseScannerTargetUnit(initialMode, params.ziel)}
+      header={
         <PageHeading
           eyebrow="Kamera-Scan"
           title="Scanner"
@@ -36,12 +40,7 @@ export default async function ScanPage({
               : MODES_DESCRIPTION
           }
         />
-      </div>
-      <ScanView
-        canManageGames={canManageGames}
-        initialMode={initialMode}
-        initialTargetUnitId={parseScannerTargetUnit(initialMode, params.ziel)}
-      />
-    </div>
+      }
+    />
   );
 }

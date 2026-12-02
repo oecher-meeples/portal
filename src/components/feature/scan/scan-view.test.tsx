@@ -414,3 +414,28 @@ describe("ScanView — Moduswahl (#538)", () => {
     expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", "loan");
   });
 });
+
+describe("ScanView — Seitenkopf im Container (#928)", () => {
+  it("renders the header inside the page container, hidden in focus mode", () => {
+    const { container } = render(
+      <ScanView
+        canManageGames={false}
+        initialMode="einzel"
+        header={<h1>Scanner</h1>}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", { name: "Scanner" });
+    // Gleicher zentrierter Container wie der übrige Inhalt (`mx-auto`).
+    expect(heading.closest(".mx-auto")).toBe(container.firstElementChild);
+    expect(heading.parentElement).toHaveClass("focus-mode:hidden");
+  });
+
+  it("renders no header wrapper without a header", () => {
+    const { container } = render(
+      <ScanView canManageGames={false} initialMode="einzel" />,
+    );
+
+    expect(container.innerHTML).not.toContain("focus-mode:hidden");
+  });
+});
