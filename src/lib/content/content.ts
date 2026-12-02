@@ -1,5 +1,6 @@
 import type { PostType } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
+import { todayKey } from "@/lib/content/news-time-filter";
 import {
   DB_TO_TYPE,
   type ContentItem,
@@ -145,11 +146,18 @@ export async function getContentBySlug(slug: string) {
  * `UMFRAGE` ist ein Content-Typ wie Blog, kein Kalendereintrag (#2). */
 const EVENT_TYPES: PostType[] = ["TERMIN", "TURNIER"];
 
-/** Public-facing by default — never surfaces internal posts (homepage preview, public calendar). */
-export async function getUpcomingEvents(limit = 3) {
+/** Kommende Termin-/Turnier-Beiträge, nächster zuerst (#982). Public-facing by
+ * default — never surfaces internal posts (homepage preview, public calendar).
+ * Vergangene Termine erscheinen nie; ein heutiger gilt als bevorstehend
+ * (Europe/Berlin, wie `todayKey`). */
+export async function getUpcomingEvents(
+  limit = 3,
+  today: string = todayKey(),
+) {
   const posts = await prisma.post.findMany({
     where: {
       type: { in: EVENT_TYPES },
+      date: { gte: new Date(`${today}T00:00:00.000Z`) },
       OR: [{ internal: null }, { internal: false }],
       status: "PUBLISHED",
     },
@@ -161,7 +169,8 @@ export async function getUpcomingEvents(limit = 3) {
 }
 
 /** Public-facing by default — never surfaces internal posts (homepage
- * preview). `includeSurveys` defaults to false: für Gäste gibt es keine
+ * preview). Beiträge vom Typ Termin erscheinen hier nie: sie sind Termine und
+ * stehen unter „Nächste Termine“ (#983). `includeSurveys` defaults to false: für Gäste gibt es keine
  * öffentlichen Umfragen (#424), nur Meeple sind abstimmungsberechtigt —
  * sonst tauchte auf der Startseite eine Umfrage auf, die auf `/news` für
  * denselben Gast bereits ausgeblendet ist. */
@@ -170,7 +179,7 @@ export async function getLatestPosts(limit = 3, includeSurveys = false) {
     where: {
       OR: [{ internal: null }, { internal: false }],
       status: "PUBLISHED",
-      ...(includeSurveys ? {} : { type: { not: "UMFRAGE" } }),
+      type: includeSurveys ? { not: "TERMIN" } : { notIn: ["TERMIN", "UMFRAGE"] },
     },
     orderBy: { date: "desc" },
     take: limit,

@@ -129,6 +129,17 @@ describe("NewsBrowser — Sortierung folgt dem Inhalt (#976)", () => {
     expect(order()).toEqual(["Termin alt"]);
   });
 
+  it("never lists a Termin post under Beiträge, only as an event (#983)", () => {
+    renderBrowser();
+
+    // „Termin alt“ ist vergangen: nicht in „Nächste Termine“ und nicht unter
+    // „Neueste Beiträge“ der Ansicht „Alle“.
+    expect(screen.queryByText("Termin alt")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Blog" }));
+    expect(screen.queryByText(/^Termin /)).not.toBeInTheDocument();
+  });
+
   it("shows blog posts newest first without a time selection", () => {
     renderBrowser();
 
