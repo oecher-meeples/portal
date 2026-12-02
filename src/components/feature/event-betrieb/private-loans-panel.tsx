@@ -2,8 +2,7 @@
 
 import { ActionButton } from "@/components/ui/action-button";
 import { Card, CardTitle } from "@/components/ui/card";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import {
   issuePrivateLoanAction,
   returnPrivateLoanAction,
@@ -50,15 +49,10 @@ export function PrivateLoansPanel({
               <span className="font-medium">{loan.boardGame.title}</span>
               <span className="text-muted-foreground flex items-center gap-1.5">
                 — freigegeben von
-                <MeepleAvatar
+                <MeepleContact
                   name={loan.owner.displayName}
                   profilePictureUrl={loan.owner.profilePictureUrl}
                   profilePictureVisibility={loan.owner.profilePictureVisibility}
-                  viewer={{ kind: "meeple" }}
-                  size="md"
-                />
-                <MeepleContactDialog
-                  name={loan.owner.displayName}
                   meepleId={loan.owner.id}
                 />
               </span>

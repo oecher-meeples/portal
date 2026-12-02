@@ -1,8 +1,6 @@
-import Link from "next/link";
 import { Card, CardTitle } from "@/components/ui/card";
 import type { GuardianLinkOption } from "@/lib/members/guardians";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 
 /** "Meine Kinder"-Sektion (#376) — nur auf der eigenen Profilseite
  * eingebunden (`mitglied-profil-view.tsx` rendert sie nur, wenn
@@ -21,27 +19,16 @@ export function MeineKinderSection({
       <ul className="flex flex-col gap-1.5 text-sm">
         {guardianChildren.map((child) => (
           <li key={child.id} className="flex items-center gap-1.5">
-            <MeepleAvatar
+            {/* Ohne Meeple (MiniMeeple/JungMeeple ohne eigenen Login, #373)
+             * kein Kontakt-Dialog, aber ein Profil unter `/profil/<slug>`
+             * (Member existiert ohne Meeple, siehe ADR 0013). */}
+            <MeepleContact
               name={child.displayName}
               profilePictureUrl={child.profilePictureUrl}
               profilePictureVisibility={child.profilePictureVisibility}
-              viewer={{ kind: "meeple" }}
-              size="md"
+              meepleId={child.meepleId ?? undefined}
+              href={child.meepleId ? undefined : `/profil/${child.slug}`}
             />
-            {child.meepleId ? (
-              <MeepleContactDialog
-                name={child.displayName}
-                meepleId={child.meepleId}
-              />
-            ) : (
-              // Kein Meeple (MiniMeeple/JungMeeple ohne eigenen Login, #373)
-              // — kein ContactDialog möglich, aber ein Profil unter
-              // `/profil/<slug>` gibt es trotzdem (Member existiert ohne
-              // Meeple, siehe ADR 0013).
-              <Link href={`/profil/${child.slug}`} className="link-brand">
-                {child.displayName}
-              </Link>
-            )}
           </li>
         ))}
       </ul>

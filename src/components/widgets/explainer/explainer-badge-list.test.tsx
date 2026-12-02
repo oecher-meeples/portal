@@ -35,7 +35,7 @@ describe("ExplainerBadgeList", () => {
     render(<ExplainerBadgeList explainers={[explainer()]} />);
 
     expect(
-      screen.getByRole("button", { name: "Lea Demo" }),
+      screen.getByRole("button", { name: /Lea Demo/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("Im Schlaf")).toBeInTheDocument();
   });

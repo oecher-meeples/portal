@@ -62,6 +62,7 @@ export function MeepleAvatar({
   size,
   className,
   hideWithoutPicture = false,
+  zoomable = true,
 }: {
   name: string;
   profilePictureUrl: string | null;
@@ -83,6 +84,9 @@ export function MeepleAvatar({
    * bleibt die Initiale dagegen die einzige visuelle Unterscheidung in der
    * Zeile — dort default `false`. */
   hideWithoutPicture?: boolean;
+  /** `false`: der Avatar ist nicht klickbar (kein Vergrößern-Dialog) — wenn er
+   * Teil eines größeren Auslösers ist, etwa des Kontakt-Dialogs (#962). */
+  zoomable?: boolean;
 }) {
   const visibleUrl =
     profilePictureVisibility && viewer
@@ -101,7 +105,7 @@ export function MeepleAvatar({
     </Avatar>
   );
 
-  if (!visibleUrl) return avatar;
+  if (!visibleUrl || !zoomable) return avatar;
 
   return (
     <Dialog>

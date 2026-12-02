@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ExternalLinkIcon } from "lucide-react";
 import {
@@ -48,9 +48,12 @@ export function ContactDialog({
   meepleId,
   loadMeeple,
   className,
+  children,
 }: {
   name: string;
   className?: string;
+  /** Inhalt des Auslösers statt des Namens, z. B. Bild und Name (#962). */
+  children?: ReactNode;
 } & (
   | { meeple: ContactDialogMeeple; meepleId?: never; loadMeeple?: never }
   | {
@@ -90,7 +93,7 @@ export function ContactDialog({
   // beim Öffnen ohnehin nichts zu zeigen hätte. Im meepleId-Fall steht das
   // erst nach dem Laden fest, dort bleibt der Trigger immer klickbar.
   if (meeple && !hasAnyContact && !meeple.profileHref) {
-    return <span className={className}>{name}</span>;
+    return <span className={className}>{children ?? name}</span>;
   }
 
   return (
@@ -99,9 +102,12 @@ export function ContactDialog({
         render={
           <button
             type="button"
-            className={cn("hover:brand-underline", className)}
+            className={cn(
+              children ? "group" : "hover:brand-underline",
+              className,
+            )}
           >
-            {name}
+            {children ?? name}
           </button>
         }
       />
@@ -113,6 +119,7 @@ export function ContactDialog({
             size="xxxl"
             className="mx-auto"
             hideWithoutPicture
+            zoomable={false}
           />
           <DialogTitle className="text-center">{name} kontaktieren</DialogTitle>
         </DialogHeader>

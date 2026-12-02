@@ -51,7 +51,7 @@ describe("ErziehungsberechtigteSection (#385)", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Erika Muster" }));
+    fireEvent.click(screen.getByRole("button", { name: /Erika Muster/ }));
     expect(
       await screen.findByRole("button", { name: /Profil ansehen/ }),
     ).toHaveAttribute("href", "/profil/erika-muster");

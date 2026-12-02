@@ -5,8 +5,7 @@ import Link from "next/link";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { CoverMedia } from "@/components/ui/cover-media";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import { cn } from "@/lib/utils/cn";
 import type { ForTradeGame } from "@/lib/markt/for-trade-offers";
 
@@ -66,17 +65,13 @@ export function ForTradeOfferCard({ game }: { game: ForTradeGame }) {
               key={owner.meepleId}
               className="flex min-w-0 items-center gap-2"
             >
-              <MeepleAvatar
+              <MeepleContact
                 name={owner.name}
                 profilePictureUrl={owner.profilePictureUrl}
                 profilePictureVisibility={owner.profilePictureVisibility}
-                viewer={{ kind: "meeple" }}
-                size="sm"
-              />
-              <MeepleContactDialog
-                name={owner.name}
                 meepleId={owner.meepleId}
-                className="min-w-0 truncate text-left"
+                size="sm"
+                nameClassName="truncate text-left"
               />
             </li>
           ))}
