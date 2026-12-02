@@ -30,3 +30,23 @@ describe("ContentListRow — Titelbild (#912)", () => {
     expect(container.querySelector(".aspect-square")).not.toBeNull();
   });
 });
+describe("ContentListRow — Links im Auszug (#1007)", () => {
+  it("renders an address in the excerpt as a link, also on info cards", () => {
+    render(
+      <ContentListRow
+        item={{
+          ...item,
+          type: "termin",
+          placeholder: true,
+          excerpt: "Infos: https://example.org/info.",
+        }}
+      />,
+    );
+
+    const link = screen.getByRole("link", {
+      name: "https://example.org/info",
+    });
+    expect(link).toHaveAttribute("href", "https://example.org/info");
+    expect(link).toHaveClass("pointer-events-auto");
+  });
+});

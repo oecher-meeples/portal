@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import type { ContentItem } from "@/lib/content/content-types";
 import { CoverMedia } from "@/components/ui/cover-media";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { ContentTypeBadge } from "@/components/entities/content-type-badge";
 import { InternalOnlyBadge } from "@/components/entities/internal-only-badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,12 @@ export function ContentTimelineEntry({
           <span className="text-muted-foreground min-w-0 text-sm wrap-break-word">
             {formatDate(item.date)}
             {item.author && <> · {item.author}</>}
-            {item.location && <> · {item.location}</>}
+            {item.location && (
+              <>
+                {" "}
+                · <LinkifiedText text={item.location} />
+              </>
+            )}
           </span>
           {canEdit && item.id && (
             <Button

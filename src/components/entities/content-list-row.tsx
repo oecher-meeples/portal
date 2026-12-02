@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import type { ContentItem } from "@/lib/content/content-types";
 import { CoverMedia } from "@/components/ui/cover-media";
+import { LinkifiedText } from "@/components/ui/linkified-text";
 import { ContentTypeBadge } from "@/components/entities/content-type-badge";
 import { InternalOnlyBadge } from "@/components/entities/internal-only-badge";
 import { CardCornerOverlay } from "@/components/ui/card-corner-overlay";
@@ -80,7 +81,7 @@ export function ContentListRow({
           {item.title}
         </CardTitle>
         <p className="text-muted-foreground col-span-2 row-start-4 text-sm wrap-break-word sm:row-start-3">
-          {item.excerpt}
+          <LinkifiedText text={item.excerpt} />
         </p>
       </div>
     </div>
