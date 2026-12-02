@@ -5,12 +5,7 @@ import { Dice5, ScanLine, Users, Tag, TriangleAlert } from "lucide-react";
 import { CountAccordionCard } from "@/components/ui/count-accordion-card";
 import { PageHeading } from "@/components/ui/page-heading";
 import { StatTile } from "@/components/ui/stat-tile";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { formatDateShort } from "@/lib/utils/format";
 import { SETTLEMENT_HANDOVER_HINT } from "@/lib/members/membership-state";
 import type { requireMember } from "@/lib/auth/session";
@@ -54,7 +49,6 @@ type DashboardViewProps = {
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
   totalOpenLfgCount: number;
-  activeMarketListingCount: number;
   importantLinks: Awaited<ReturnType<typeof listImportantLinks>>;
   /** Admin mit `links:manage` in der aktuellen Ansicht — Abschnitt bleibt
    * dann immer sichtbar und wird inline editierbar (Pivot #110). */
@@ -119,7 +113,6 @@ export function DashboardView({
   ownOpenLfgCount,
   upcomingShiftCount,
   totalOpenLfgCount,
-  activeMarketListingCount,
   importantLinks,
   canManageLinks,
   resignationNotice,
@@ -267,15 +260,10 @@ export function DashboardView({
           value={totalOpenLfgCount}
           hint="im Verein"
         />
-        <StatTile
-          href="/markt"
-          label="Marktplatz-Angebote"
-          value={activeMarketListingCount}
-          hint="aktiv"
-        />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* Ohne veröffentlichte interne Beiträge gibt es nichts zu zeigen (#925). */}
+      {internalNews.length > 0 && (
         <Card>
           <CardTitle>Interner Newsroom</CardTitle>
           <ul className="flex flex-col divide-y">
@@ -295,29 +283,9 @@ export function DashboardView({
                 </span>
               </li>
             ))}
-            {internalNews.length === 0 && (
-              <li className="text-muted-foreground py-3 text-sm">
-                Keine internen Beiträge.
-              </li>
-            )}
           </ul>
         </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Interner Kalender</CardTitle>
-            <CardDescription>
-              Öffentliche und interne Termine an einem Ort.
-            </CardDescription>
-          </CardHeader>
-          {/* #209: /dashboard/kalender entfernt (News-Konsolidierung) — /news
-           * deckt Öffentlich+Intern bereits über die "Nur interne
-           * anzeigen"-Checkbox ab. */}
-          <Link href="/news" className="link-brand w-fit text-sm">
-            Zum Vereinskalender →
-          </Link>
-        </Card>
-      </div>
+      )}
 
       <div className="flex flex-col gap-3">
         <h2 className="font-serif text-lg font-bold">Schnellzugriff</h2>

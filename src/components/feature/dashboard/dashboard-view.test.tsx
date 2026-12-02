@@ -22,12 +22,13 @@ const { DashboardView } = await import("./dashboard-view");
 function renderView(
   wantedExplainerGamesCount: number,
   unconfirmedShiftCount = 0,
+  internalNews: React.ComponentProps<typeof DashboardView>["internalNews"] = [],
 ) {
   return render(
     <DashboardView
       user={{ name: "Lea" } as never}
       meepleId="m-1"
-      internalNews={[]}
+      internalNews={internalNews}
       ownLoansCount={0}
       ownUnitContentsCount={0}
       unconfirmedHoldings={[]}
@@ -35,7 +36,6 @@ function renderView(
       ownOpenLfgCount={0}
       upcomingShiftCount={0}
       totalOpenLfgCount={0}
-      activeMarketListingCount={0}
       importantLinks={[]}
       canManageLinks={false}
       resignationNotice={null}
@@ -108,7 +108,6 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
         ownOpenLfgCount={0}
         upcomingShiftCount={0}
         totalOpenLfgCount={0}
-        activeMarketListingCount={0}
         importantLinks={[]}
         canManageLinks={false}
         resignationNotice={null}
@@ -152,5 +151,36 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
     expect(
       screen.queryByRole("button", { name: /Offene Vorgänge/ }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("DashboardView — entschlackt (#925)", () => {
+  const post = {
+    slug: "a",
+    title: "Hallo intern",
+    excerpt: "Kurz",
+    date: "2026-12-01",
+  } as never;
+
+  it("has neither the Marktplatz tile nor the Interner Kalender card", () => {
+    renderView(0);
+
+    expect(screen.queryByText("Marktplatz-Angebote")).toBeNull();
+    expect(screen.queryByText("Interner Kalender")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Vereinskalender/ })).toBeNull();
+  });
+
+  it("hides the Interner Newsroom without published internal posts", () => {
+    renderView(0);
+
+    expect(screen.queryByText("Interner Newsroom")).toBeNull();
+    expect(screen.queryByText("Keine internen Beiträge.")).toBeNull();
+  });
+
+  it("shows the Interner Newsroom with at least one post", () => {
+    renderView(0, 0, [post]);
+
+    expect(screen.getByText("Interner Newsroom")).toBeInTheDocument();
+    expect(screen.getByText("Hallo intern")).toBeInTheDocument();
   });
 });
