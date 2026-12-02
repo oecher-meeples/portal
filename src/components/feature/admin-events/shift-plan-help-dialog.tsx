@@ -56,7 +56,7 @@ export function ShiftPlanHelpDialog() {
           diesem Tag verfügbar ist, relativ zu den anderen Helfern des Tages.
           Grün = am meisten, Rot = am wenigsten.
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           <Sample ratio={1} fillPercent={0}>
             8 h verfügbar, 0 h verplant
           </Sample>
