@@ -318,7 +318,7 @@ export async function renderShiftPlanPdf(
     ? await pdf.embedPng(options.meepleIconPng)
     : null;
   const theme = options.colorful ? COLORFUL_THEME : PLAIN_THEME;
-  const { left, width: contentWidth } = contentBox(theme);
+  const { width: contentWidth } = contentBox(theme);
   const available = PAGE_HEIGHT - theme.edges.top - theme.edges.bottom;
 
   const logo = options.logoPng ? await pdf.embedPng(options.logoPng) : null;
