@@ -2,6 +2,7 @@ import { HomeView } from "@/components/feature/home/home-view";
 import { getHomeHeroImageUrl } from "@/lib/content/home-hero";
 import { getLatestPosts } from "@/lib/content/content";
 import { getUpcomingEventsWithCalendar } from "@/lib/content/calendar";
+import { getNewsUpcomingCount } from "@/lib/content/news-settings";
 import { countBoardGameTitles, roundDownToHundred } from "@/lib/ludothek/query";
 import { getSessionTier } from "@/lib/auth/session";
 import { tierAtLeast } from "@/lib/utils/nav-config";
@@ -17,7 +18,10 @@ export default async function HomePage() {
   ]);
   // #420: die Spenden-Sperre aus #96 ist aufgehoben — der Spenden-Callout
   // steht jetzt für alle neben dem Kalender, also immer dieselbe Event-Zahl.
-  const events = await getUpcomingEventsWithCalendar(3);
+  // #982: so viele Termine, wie der Admin für „Alle“ auf /news eingestellt hat.
+  const events = await getUpcomingEventsWithCalendar(
+    await getNewsUpcomingCount(),
+  );
   const heroImageUrl = await getHomeHeroImageUrl();
 
   return (

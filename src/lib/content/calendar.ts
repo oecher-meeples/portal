@@ -280,13 +280,18 @@ export async function findIcsEventByUid(
 export async function getUpcomingEventsWithCalendar(
   limit = 3,
 ): Promise<ContentItem[]> {
-  const fetchSize = Math.max(limit * 3, 10);
   const [dbEvents, calendarEvents] = await Promise.all([
-    getUpcomingEvents(fetchSize),
-    getUpcomingCalendarEvents(fetchSize),
+    getUpcomingEvents(limit),
+    getUpcomingCalendarEvents(limit),
   ]);
 
-  return [...dbEvents, ...calendarEvents]
+  // Hat ein Kalendertermin schon einen Beitrag (gleicher Slug `kalender-<uid>`),
+  // zählt nur der Beitrag (#982).
+  const postSlugs = new Set(dbEvents.map((event) => event.slug));
+  return [
+    ...dbEvents,
+    ...calendarEvents.filter((event) => !postSlugs.has(event.slug)),
+  ]
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, limit);
 }
