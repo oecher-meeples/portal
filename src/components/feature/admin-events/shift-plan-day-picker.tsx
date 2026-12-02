@@ -20,7 +20,7 @@ export function ShiftPlanDayPicker({
   fillByDayId?: Record<string, DayFill | null>;
 }) {
   return (
-    <div className="bg-background sticky top-0 z-30 py-1">
+    <div className="sticky top-0 z-30 py-1">
       <PillToggle
         overflow="dropdown"
         ariaLabel="Tag auswählen"

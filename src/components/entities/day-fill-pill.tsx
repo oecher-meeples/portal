@@ -8,9 +8,16 @@ export function dayFillLabel(fill: DayFill | null): string {
     : "Keine Plätze geplant";
 }
 
-/** Besetzungsgrad eines Tages als kleine Pille (#922): stufenlos Rot (0 %) bis
- * Grün (100 %) über denselben Verlauf wie Punkt und Helfer-Einträge, ohne
- * geplante Plätze ein Spiegelstrich. */
+/** Textfarbe auf der deckenden Pille: Rot/Orange hell, Gelb bis Grün dunkel,
+ * damit die Zahl auch auf dem gelben aktiven Tab lesbar bleibt (#965). */
+function pillTextColor(ratio: number): string {
+  return ratio * 120 < 40 ? "#ffffff" : "#111111";
+}
+
+/** Besetzungsgrad (Tag, Rolle) als kleine Pille (#922, #965): stufenlos Rot
+ * (0 %) bis Grün (100 %) über denselben Verlauf wie Punkt und Helfer-
+ * Einträge, voll gefüllt ohne Deckkraft; ohne geplante Plätze ein
+ * Spiegelstrich. */
 export function DayFillPill({ fill }: { fill: DayFill | null }) {
   const label = dayFillLabel(fill);
   if (!fill) {
@@ -31,10 +38,11 @@ export function DayFillPill({ fill }: { fill: DayFill | null }) {
       role="img"
       aria-label={`${fill.percent} %, ${label}`}
       title={label}
-      className="text-foreground rounded-full border px-1.5 text-xs font-medium tabular-nums"
+      className="rounded-full border px-1.5 text-xs font-medium tabular-nums"
       style={{
         borderColor: ratioColor(ratio),
-        backgroundColor: ratioColor(ratio, 0.25),
+        backgroundColor: ratioColor(ratio),
+        color: pillTextColor(ratio),
       }}
     >
       {fill.percent} %
