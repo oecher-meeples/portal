@@ -32,16 +32,19 @@ describe("formatWeekdayDate", () => {
 describe("formatWeekdayDateTimeRange", () => {
   it("formats as '<Wochentag> dd.mm, HH:mm – HH:mm'", () => {
     expect(
-      formatWeekdayDateTimeRange("2026-08-27T18:00:00", "2026-08-27T22:00:00"),
+      formatWeekdayDateTimeRange(
+        "2026-08-27T16:00:00Z",
+        "2026-08-27T20:00:00Z",
+      ),
     ).toBe("Donnerstag 27.08, 18:00 – 22:00");
   });
 });
 
 describe("formatTimeRange", () => {
   it("formats a pure time-of-day range without any date", () => {
-    expect(formatTimeRange("2026-10-16T10:00:00", "2026-10-16T12:00:00")).toBe(
-      "10:00 – 12:00",
-    );
+    expect(
+      formatTimeRange("2026-10-16T08:00:00Z", "2026-10-16T10:00:00Z"),
+    ).toBe("10:00 – 12:00");
   });
 });
 
