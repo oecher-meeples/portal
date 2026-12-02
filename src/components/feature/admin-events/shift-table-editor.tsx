@@ -289,6 +289,20 @@ export function ShiftTableEditor({
                   ))}
                 </NativeSelect>
                 <div className="min-w-48">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <span className="text-muted-foreground text-xs">
+                      {formatMinutesAsTime(row.startMinutes)} –{" "}
+                      {formatMinutesAsTime(row.endMinutes)}
+                    </span>
+                    {row.clampNote && (
+                      <p
+                        role="alert"
+                        className="border-destructive/40 bg-destructive/10 text-destructive rounded border px-2 py-0.5 text-xs"
+                      >
+                        {row.clampNote}
+                      </p>
+                    )}
+                  </div>
                   <RangeSlider
                     min={bounds.minMinutes}
                     max={bounds.maxMinutes}
@@ -301,18 +315,6 @@ export function ShiftTableEditor({
                       index === 0 ? "Ziel-Beginn" : "Ziel-Ende"
                     }
                   />
-                  <span className="text-muted-foreground text-xs">
-                    {formatMinutesAsTime(row.startMinutes)} –{" "}
-                    {formatMinutesAsTime(row.endMinutes)}
-                  </span>
-                  {row.clampNote && (
-                    <p
-                      role="alert"
-                      className="border-destructive/40 bg-destructive/10 text-destructive mt-1 rounded border px-2 py-1 text-xs"
-                    >
-                      {row.clampNote}
-                    </p>
-                  )}
                 </div>
                 <Input
                   aria-label={
