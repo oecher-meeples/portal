@@ -1,7 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Camera, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,11 +33,15 @@ export function ScanView({
   canManageGames,
   initialMode,
   initialTargetUnitId = null,
+  header,
 }: {
   canManageGames: boolean;
   initialMode: ScannerPageMode;
   /** `?ziel=<unitId>` im Modus „Übergeben" (#539). */
   initialTargetUnitId?: string | null;
+  /** Seitenkopf der Route (#928): steht im selben `PageContainer` wie der
+   * Inhalt und wird im Fokusmodus (#587) ausgeblendet. */
+  header?: ReactNode;
 }) {
   const [mode, setMode] = useState(initialMode);
   const [targetUnitId, setTargetUnitId] = useState(initialTargetUnitId);
@@ -69,6 +73,7 @@ export function ScanView({
 
   return (
     <PageContainer className="gap-6">
+      {header && <div className="focus-mode:hidden">{header}</div>}
       {/* #587: Zeile sticky — normal unter dem fixen Header, im Fokusmodus
           (Header ausgeblendet) am oberen Rand. Bei 5 Modi (Admin) dürfen die
           Pills umbrechen, das Icon bleibt rechts. */}
