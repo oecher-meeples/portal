@@ -115,14 +115,6 @@ export function HelferView({
       ) : (
         <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
           <div className="min-w-0 lg:order-1">
-            {selectedDate && (
-              <div className="mb-3">
-                <FilterResetRow
-                  value={formatDate(selectedDate)}
-                  onReset={() => setSelectedDate(null)}
-                />
-              </div>
-            )}
             <Accordion defaultValue={[events[0].id]}>
               {visibleEvents.map((event) => (
                 <AccordionItem
@@ -191,6 +183,16 @@ export function HelferView({
             </Accordion>
           </div>
           <div className="lg:order-2">
+            {/* Platz immer reserviert (min-h-5 = eine Textzeile), damit der
+                Kalender beim Filtern nicht springt (#933). */}
+            <div className="mb-3 min-h-5">
+              {selectedDate && (
+                <FilterResetRow
+                  value={formatDate(selectedDate)}
+                  onReset={() => setSelectedDate(null)}
+                />
+              )}
+            </div>
             <HelferCalendar
               dayKeys={collectHelperDayKeys(events)}
               selectedDate={selectedDate}
