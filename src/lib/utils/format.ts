@@ -4,6 +4,7 @@ import type {
 } from "@prisma/client";
 import type { MembershipState } from "@/lib/members/meeples";
 import type { InviteStatus } from "@/lib/members/invites";
+import { BERLIN_TIME_ZONE } from "@/lib/utils/berlin-time";
 
 /**
  * German wording for domain enums lives here — it is domain vocabulary.
@@ -40,6 +41,7 @@ const DATE_TIME = new Intl.DateTimeFormat("de-DE", {
 const DATE_MEDIUM = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 const DATE_PLAIN = new Intl.DateTimeFormat("de-DE");
 const TIME_PLAIN = new Intl.DateTimeFormat("de-DE", {
+  timeZone: BERLIN_TIME_ZONE,
   hour: "2-digit",
   minute: "2-digit",
 });

@@ -115,6 +115,18 @@ describe("setHelperAvailability", () => {
       expect(prismaMock.helperAvailability.upsert).not.toHaveBeenCalled();
     });
 
+    it("names the bounds in Berlin time, not server time (#930)", async () => {
+      // 10:00–14:00 UTC = 12:00–16:00 MESZ
+      const result = await setHelperAvailability({
+        ...VALID_INPUT,
+        endsAt: new Date("2026-10-10T15:00:00Z"),
+      });
+
+      expect(result).toEqual({
+        error: expect.stringContaining("(12:00–16:00)"),
+      });
+    });
+
     it("applies no bound on a day without shifts", async () => {
       prismaMock.eventDay.findUnique.mockResolvedValue({
         event: { visibility: "INTERNAL", helperPhase: "SEEKING" },
