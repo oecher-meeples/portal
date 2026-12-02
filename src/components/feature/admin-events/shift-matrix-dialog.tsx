@@ -63,7 +63,7 @@ export function ShiftMatrixDialog({
       }
       title="Schichten anlegen"
       description="Hake an, welche Rolle an welchem Tag gebraucht wird. Zeiten kommen aus den Öffnungszeiten des Tages (sonst 09:00–18:00), die Stellenzahl startet bei 1 — beides lässt sich danach anpassen."
-      contentClassName="sm:max-w-2xl"
+      contentClassName="sm:max-w-[min(60rem,calc(100%-2rem))]"
       submitLabel="Speichern"
       canSubmit={changed}
       action={() => applyShiftMatrix(eventId, diff)}
