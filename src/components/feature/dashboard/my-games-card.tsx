@@ -19,8 +19,10 @@ import { summarisePrivateCollection } from "@/lib/ludothek/private-collection-su
  * Overlay mit Hinweis darüber, was ein BGG-Import freischaltet. */
 export function MyGamesCard({
   data,
+  className,
 }: {
   data: OwnPrivateCollectionDialogData;
+  className?: string;
 }) {
   const { openDialog, dialogProps } = usePrivateCollectionDialog();
   const { importedCount, forTradeCount } = summarisePrivateCollection(
@@ -30,7 +32,7 @@ export function MyGamesCard({
 
   return (
     <Card
-      className={cn("relative block", clickable && CARD_HOVER_CLASS)}
+      className={cn("relative block", clickable && CARD_HOVER_CLASS, className)}
       role={clickable ? "button" : undefined}
       tabIndex={clickable ? 0 : undefined}
       onClick={clickable ? openDialog : undefined}

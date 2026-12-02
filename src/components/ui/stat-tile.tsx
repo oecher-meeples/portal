@@ -85,11 +85,13 @@ export function StatTile({
   hint,
   href,
   urgency,
+  className,
 }: {
   label: string;
   value: string | number;
   hint?: string;
   href?: string;
+  className?: string;
   /** Handlungsbedarf (#858): Rahmen und Symbol je Stufe. */
   urgency?: TileUrgency;
 }) {
@@ -102,6 +104,7 @@ export function StatTile({
           cardVariants({ variant }),
           "block h-full",
           CARD_HOVER_CLASS,
+          className,
         )}
       >
         <StatTileContent
@@ -116,7 +119,7 @@ export function StatTile({
   }
 
   return (
-    <Card variant={variant} className="block">
+    <Card variant={variant} className={cn("block", className)}>
       <StatTileContent
         label={label}
         value={value}
