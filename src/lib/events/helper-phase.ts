@@ -31,3 +31,20 @@ export function helperPhasesAtLeast(minimum: HelperPhase): HelperPhase[] {
     isHelperPhaseAtLeast(phase, minimum),
   );
 }
+
+/** Beschriftung und Erklärung des Buttons „Schichten anfragen“ (#918) —
+ * abhängig davon, ob die Bestätigung schon angefragt ist. */
+export function shiftRequestButtonText(requested: boolean): {
+  label: string;
+  hint: string;
+} {
+  return requested
+    ? {
+        label: "Anfrage zurücknehmen",
+        hint: "Anfrage zurücknehmen: Die Zuweisungen sind für die Meeples nicht mehr zur Bestätigung freigegeben, der Status wechselt zurück zu „Helfer gesucht“.",
+      }
+    : {
+        label: "Schichten anfragen",
+        hint: "Planung abschließen: Alle Zuweisungen werden für die Meeples sichtbar und müssen bestätigt werden.",
+      };
+}

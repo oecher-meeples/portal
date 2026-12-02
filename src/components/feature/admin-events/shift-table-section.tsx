@@ -14,6 +14,8 @@ import type { HelperPhase } from "@prisma/client";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import { shiftRequestButtonText } from "@/lib/events/helper-phase";
 import { ActionButton } from "@/components/ui/action-button";
 import {
   ShiftDialog,
@@ -264,33 +266,34 @@ function RequestShiftsToggle({
   helperPhase: HelperPhase;
 }) {
   const requested = helperPhase === "CONFIRMATION_REQUESTED";
+  const buttonText = shiftRequestButtonText(requested);
 
   return (
-    <ActionDialog
-      refresh
-      trigger={
-        <Button type="button" variant="outline" size="sm" className="gap-2">
-          <Send className="size-4" />
-          Schichten anfragen
-          <StatusPill
-            label={requested ? "Angefragt" : "Planung"}
-            tone={requested ? "positive" : "warning"}
-          />
-        </Button>
-      }
-      title={requested ? "Schichtanfrage zurücknehmen?" : "Schichten anfragen?"}
-      description={
-        requested
-          ? "Zuweisungen werden für die Meeples wieder ausgeblendet. Bestätigungen bleiben erhalten."
-          : "Alle Zuweisungen werden für die Meeples sichtbar und müssen bestätigt werden. (Ich bin fertig mit Planung, jetzt Schichten anfragen.)"
-      }
-      submitLabel={requested ? "Zurücknehmen" : "Jetzt anfragen"}
-      action={() =>
-        setEventHelperPhase(
-          eventId,
-          requested ? "SEEKING" : "CONFIRMATION_REQUESTED",
-        )
-      }
-    />
+    <Explained text={buttonText.hint}>
+      <ActionDialog
+        refresh
+        trigger={
+          <Button type="button" variant="outline" size="sm" className="gap-2">
+            <Send className="size-4" />
+            {buttonText.label}
+          </Button>
+        }
+        title={
+          requested ? "Schichtanfrage zurücknehmen?" : "Schichten anfragen?"
+        }
+        description={
+          requested
+            ? "Zuweisungen werden für die Meeples wieder ausgeblendet. Bestätigungen bleiben erhalten."
+            : "Alle Zuweisungen werden für die Meeples sichtbar und müssen bestätigt werden. (Ich bin fertig mit Planung, jetzt Schichten anfragen.)"
+        }
+        submitLabel={requested ? "Zurücknehmen" : "Jetzt anfragen"}
+        action={() =>
+          setEventHelperPhase(
+            eventId,
+            requested ? "SEEKING" : "CONFIRMATION_REQUESTED",
+          )
+        }
+      />
+    </Explained>
   );
 }
