@@ -18,7 +18,7 @@ export type CopyActionData = {
 };
 
 const NOTHING: CopyActionData = {
-  context: { canBorrow: false, canManageGames: false },
+  context: { canBorrow: false, canManageGames: false, canAdmin: false },
   copies: [],
 };
 
@@ -33,11 +33,12 @@ export async function loadCopyActionData(
 ): Promise<CopyActionData> {
   const user = await getCurrentUser();
   if (!user) return NOTHING;
-  const [actor, canManageGames] = await Promise.all([
+  const [actor, canManageGames, canAdmin] = await Promise.all([
     findActionActor("ludothek:borrow"),
     hasPermissionInCurrentView(user.id, "games:manage"),
+    hasPermissionInCurrentView(user.id, "admin:access"),
   ]);
-  const context = { canBorrow: actor !== null, canManageGames };
+  const context = { canBorrow: actor !== null, canManageGames, canAdmin };
   if (!context.canBorrow && !canManageGames) return NOTHING;
 
   const where = { id: { in: gameCopyIds } };

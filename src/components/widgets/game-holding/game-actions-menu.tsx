@@ -49,7 +49,12 @@ export function GameActionsMenu({
   /** Aktionen am Titel statt am Exemplar (z. B. „Zusammenführen mit …“,
    * #892) — nur mit `games:manage` sichtbar. Den Dialog rendert der Aufrufer
    * außerhalb des Menüs (siehe Tippsuche-Hinweis unten). */
-  titleActions?: { label: string; onSelect: () => void }[];
+  titleActions?: {
+    label: string;
+    onSelect: () => void;
+    /** Notfall-Aktion (#796): rot hervorgehoben. */
+    destructive?: boolean;
+  }[];
 }) {
   const { data, reload } = useCopyActionData(copyIds);
   const isMobile = useIsMobile();
@@ -87,6 +92,7 @@ export function GameActionsMenu({
       <DropdownMenuItem
         key={action}
         onClick={() => startAction(action)}
+        variant={action === "delete" ? "destructive" : undefined}
         className="flex-col items-start gap-0"
       >
         {COPY_ACTION_LABELS[action]}
@@ -173,6 +179,9 @@ export function GameActionsMenu({
                   <DropdownMenuItem
                     key={titleAction.label}
                     onClick={titleAction.onSelect}
+                    variant={
+                      titleAction.destructive ? "destructive" : undefined
+                    }
                   >
                     {titleAction.label}
                   </DropdownMenuItem>

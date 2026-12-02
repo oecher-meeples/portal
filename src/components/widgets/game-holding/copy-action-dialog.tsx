@@ -2,6 +2,7 @@
 
 import type { ComponentType } from "react";
 import { DeinventoriseBoardGameDialog } from "@/components/widgets/board-game/deinventorise-board-game-dialog";
+import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import { EditBoardGameExemplarDialog } from "@/components/widgets/board-game/edit-board-game-exemplar-dialog";
 import {
   BorrowGameDialog,
@@ -89,6 +90,19 @@ export function CopyActionDialog({
         boardGameId={boardGameId}
         versionId={copy.versionId}
         triggerLabel={COPY_ACTION_LABELS.condition}
+        open
+        onOpenChange={onOpenChange}
+      />
+    );
+  }
+
+  if (action === "delete") {
+    return (
+      <HardDeleteDialog
+        kind="copy"
+        id={copy.id}
+        title={boardGameTitle}
+        copyLabel={copyLabelFor(copy.inventoryNumber)}
         open
         onOpenChange={onOpenChange}
       />

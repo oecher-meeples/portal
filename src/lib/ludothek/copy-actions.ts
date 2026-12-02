@@ -19,7 +19,8 @@ export type CopyActionKey =
   | "check-request"
   | "check-record"
   | "condition"
-  | "deinventorise";
+  | "deinventorise"
+  | "delete";
 
 export const COPY_ACTION_LABELS: Record<CopyActionKey, string> = {
   borrow: "Ausleihen",
@@ -33,6 +34,7 @@ export const COPY_ACTION_LABELS: Record<CopyActionKey, string> = {
   "check-record": "Kontrolle eintragen",
   condition: "Exemplar bearbeiten",
   deinventorise: "Deinventarisieren",
+  delete: "Exemplar löschen",
 };
 
 /** Wirkung und Folge je Aktion — Tooltip am Desktop, Text unter dem
@@ -54,6 +56,8 @@ export const COPY_ACTION_DESCRIPTIONS: Record<CopyActionKey, string> = {
   "check-record": "Prüfung ist offen: Prüfbogen ausfüllen. Keine Ausleihe.",
   condition: "Zustand, Regelheft, Inventarnummer und weitere Angaben ändern.",
   deinventorise: "Nimmt das Exemplar dauerhaft aus dem Bestand.",
+  delete:
+    "Notfall: löscht das Exemplar samt Historie unwiderruflich. Nur für Admins.",
 };
 
 /** „Bestätigen" ist keine Menü-Aktion, braucht aber dieselbe Erklärung. */
@@ -74,10 +78,12 @@ export const AUFENTHALT_ACTIONS = [
   "check-record",
 ] as const satisfies readonly CopyActionKey[];
 
-/** Verwaltungs-Aktionen — nur mit `games:manage`. */
+/** Verwaltungs-Aktionen — nur mit `games:manage`; „Exemplar löschen“ (#796)
+ * zusätzlich mit `admin:access`. */
 export const VERWALTUNG_ACTIONS = [
   "condition",
   "deinventorise",
+  "delete",
 ] as const satisfies readonly CopyActionKey[];
 
 export type CopyActionSubject = {
@@ -97,6 +103,8 @@ export type CopyActionContext = {
   canBorrow: boolean;
   /** `games:manage` */
   canManageGames: boolean;
+  /** `admin:access` — Voraussetzung der Notfall-Löschung (#796). */
+  canAdmin?: boolean;
 };
 
 /** Alles, was Menü, Quick-Actions und deren Dialoge über ein Exemplar
@@ -132,13 +140,14 @@ function isInUnitAndFree(zustand: GameZustand): boolean {
 export function isCopyActionAvailable(
   action: CopyActionKey,
   copy: CopyActionSubject,
-  { canBorrow, canManageGames }: CopyActionContext,
+  { canBorrow, canManageGames, canAdmin = false }: CopyActionContext,
 ): boolean {
   // Privatbesitz hat kein echtes `GameCopy` dahinter — keine Aktionen.
   if (copy.zustand === "privat") return false;
   if (action === "condition" || action === "deinventorise") {
     return canManageGames;
   }
+  if (action === "delete") return canManageGames && canAdmin;
   if (action === "lend-member") {
     return canManageGames && isInUnitAndFree(copy.zustand);
   }

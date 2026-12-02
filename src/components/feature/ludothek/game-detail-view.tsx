@@ -2,7 +2,7 @@ import { bggGameUrl } from "@/lib/bgg/url";
 import { Card, CardTitle } from "@/components/ui/card";
 import { OpenLfgPostsCard } from "@/components/feature/ludothek/open-lfg-posts-card";
 import type { ReactNode } from "react";
-import { ExternalLink, Pencil } from "lucide-react";
+import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 import type { BoardGameTrait, ExplainerExperienceLevel } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/ui/page-container";
@@ -37,6 +37,7 @@ import {
   type GameOption,
 } from "@/components/widgets/board-game/assign-expansion-dialog";
 import { removeExpansionAssignment } from "@/lib/ludothek/board-games";
+import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import {
   EditBoardGameTitleDialog,
   type EditableBoardGameTitle,
@@ -60,6 +61,7 @@ export function GameDetailView({
   explainer,
   expansionAssignment,
   titleEdit,
+  titleDelete,
   mechanicsOptions,
   copies,
   canManageGames,
@@ -93,6 +95,8 @@ export function GameDetailView({
   };
   /** Only set for `games:manage` holders — edits the shared title (#121/#122). */
   titleEdit?: EditableBoardGameTitle;
+  /** „Titel löschen“ (Notfall-Werkzeug, #796) — nur für `games:manage` + `admin:access` gesetzt. */
+  titleDelete?: { id: string; title: string };
   /** Autocomplete-Vorschläge for `titleEdit`'s Mechaniken-Multiselect (#124). */
   mechanicsOptions?: string[];
   /** Every physical copy of this title — only set internally, guests get a
@@ -154,6 +158,20 @@ export function GameDetailView({
     createLfgAction,
     marketListingAction,
     eventLoanAction,
+    titleDelete && {
+      key: "title-delete",
+      label: "Titel löschen",
+      icon: <Trash2 />,
+      destructive: true,
+      node: (
+        <HardDeleteDialog
+          kind="title"
+          id={titleDelete.id}
+          title={titleDelete.title}
+          withTrigger
+        />
+      ),
+    },
     bggUrl && {
       key: "bgg",
       label: "Auf BoardGameGeek ansehen",

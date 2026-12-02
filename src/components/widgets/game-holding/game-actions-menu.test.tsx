@@ -3,6 +3,22 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { GameActionsCopy } from "@/lib/ludothek/copy-actions";
 
+vi.mock("@/components/widgets/board-game/hard-delete-dialog", () => ({
+  HardDeleteDialog: ({
+    kind,
+    id,
+    open,
+  }: {
+    kind: string;
+    id: string;
+    open?: boolean;
+  }) =>
+    open ? (
+      <p>
+        Löschen-Dialog ({kind}) für {id}
+      </p>
+    ) : null,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -117,9 +133,17 @@ vi.mock("@/components/ui/use-media-query", () => ({
 }));
 
 /** Was der Server-Datenaufbau für diese Session liefern würde. */
-let loaded: { copies: GameActionsCopy[]; canManageGames: boolean };
+let loaded: {
+  copies: GameActionsCopy[];
+  canManageGames: boolean;
+  canAdmin?: boolean;
+};
 const loadMock = vi.fn(async () => ({
-  context: { canBorrow: true, canManageGames: loaded.canManageGames },
+  context: {
+    canBorrow: true,
+    canManageGames: loaded.canManageGames,
+    canAdmin: loaded.canAdmin,
+  },
   copies: loaded.copies,
 }));
 vi.mock("@/lib/ludothek/copy-action-data", () => ({
@@ -155,8 +179,9 @@ function renderMenu(
   copies: GameActionsCopy[],
   canManageGames: boolean,
   titleActions?: { label: string; onSelect: () => void }[],
+  canAdmin = false,
 ) {
-  loaded = { copies, canManageGames };
+  loaded = { copies, canManageGames, canAdmin };
   render(
     <GameActionsMenu
       copyIds={copies.map((c) => c.id)}
@@ -215,6 +240,26 @@ describe("GameActionsMenu — single copy", () => {
     expect(await screen.findByText("Prüfung anfordern")).toBeInTheDocument();
     expect(screen.getByText("Weiteres Exemplar")).toBeInTheDocument();
     expect(screen.getByText("Deinventarisieren")).toBeInTheDocument();
+  });
+
+  it("offers „Exemplar löschen“ only with admin:access and opens the delete dialog (#796)", async () => {
+    renderMenu([copy()], true, undefined, true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Aktionen" }));
+    fireEvent.click(await screen.findByText("Exemplar löschen"));
+
+    expect(
+      await screen.findByText("Löschen-Dialog (copy) für copy-1"),
+    ).toBeInTheDocument();
+  });
+
+  it("hides „Exemplar löschen“ without admin:access even for games:manage (#796)", async () => {
+    renderMenu([copy()], true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Aktionen" }));
+
+    expect(await screen.findByText("Deinventarisieren")).toBeInTheDocument();
+    expect(screen.queryByText("Exemplar löschen")).not.toBeInTheDocument();
   });
 
   it("offers title actions to games:manage holders only (#892)", async () => {

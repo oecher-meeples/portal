@@ -27,6 +27,8 @@ export type GameTitleAction = {
   href?: string;
   /** Externer Link — neuer Tab. */
   external?: boolean;
+  /** Notfall-Aktion (#796): Menüeintrag rot hervorgehoben. */
+  destructive?: boolean;
 };
 
 /**
@@ -88,6 +90,7 @@ export function GameTitleActions({ actions }: { actions: GameTitleAction[] }) {
           {actions.map((action) => (
             <DropdownMenuItem
               key={action.key}
+              variant={action.destructive ? "destructive" : undefined}
               onClick={action.href ? undefined : () => setOpenKey(action.key)}
               render={
                 action.href ? (
