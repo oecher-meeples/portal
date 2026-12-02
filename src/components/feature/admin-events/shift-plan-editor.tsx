@@ -20,7 +20,7 @@ import {
   ShiftPlanDayView,
   type ActiveDrag,
 } from "@/components/feature/admin-events/shift-plan-day-view";
-import { computeDayFill } from "@/lib/events/shift-day-fill";
+import { computeDayFillForPlan } from "@/lib/events/shift-plan-fill";
 import { ShiftPlanDayPicker } from "@/components/feature/admin-events/shift-plan-day-picker";
 import {
   HelperDragChip,
@@ -355,9 +355,11 @@ export function ShiftPlanEditor({
             fillByDayId={Object.fromEntries(
               days.map((day) => [
                 day.id,
-                computeDayFill(
+                computeDayFillForPlan(
+                  day,
                   shifts.filter((shift) => shift.dayId === day.id),
                   bookings[day.id] ?? [],
+                  shiftSizeMinutes,
                 ),
               ]),
             )}

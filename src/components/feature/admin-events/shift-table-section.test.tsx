@@ -41,6 +41,20 @@ function listShift(bookings: number, storedCapacity: number) {
   };
 }
 
+function planShift(bookings: [number, number][]) {
+  return {
+    ...listShift(0, 2),
+    roleName: "Bring & Buy",
+    capacity: 2,
+    storedCapacity: 2,
+    bookings: bookings.map(([from, to]) => ({
+      confirmedAt: null,
+      startsAt: new Date(Date.UTC(2026, 9, 10, from)),
+      endsAt: new Date(Date.UTC(2026, 9, 10, to)),
+    })),
+  };
+}
+
 function renderSection(shift: ReturnType<typeof listShift>) {
   render(
     <ShiftTableSection
@@ -49,6 +63,7 @@ function renderSection(shift: ReturnType<typeof listShift>) {
       days={days}
       shifts={[shift]}
       helperRoles={roles}
+      shiftSizeMinutes={120}
     />,
   );
 }
@@ -80,5 +95,42 @@ describe("ShiftTableSection — Zielwert (#913)", () => {
     expect(screen.getByLabelText("3 von unbegrenzt")).toHaveTextContent(
       "3 / ∞",
     );
+  });
+});
+
+describe("ShiftTableSection — Füllstand in Zeit-Slots (#966)", () => {
+  it("counts covered slots against slots × capacity", () => {
+    renderSection(
+      planShift([
+        [8, 12],
+        [8, 10],
+      ]),
+    );
+
+    expect(
+      screen.getByLabelText("3 von 4 Zeit-Slots besetzt"),
+    ).toHaveTextContent("3 / 4");
+    expect(screen.getAllByRole("row")[1]).not.toHaveAttribute(
+      "data-target-reached",
+    );
+    expect(screen.queryByLabelText("Lücke")).not.toBeInTheDocument();
+  });
+
+  it("tints the row green without a warning once every slot is staffed", () => {
+    renderSection(
+      planShift([
+        [8, 12],
+        [8, 12],
+      ]),
+    );
+
+    expect(
+      screen.getByLabelText("4 von 4 Zeit-Slots besetzt"),
+    ).toHaveTextContent("4 / 4");
+    expect(screen.getAllByRole("row")[1]).toHaveAttribute(
+      "data-target-reached",
+      "true",
+    );
+    expect(screen.queryByText("voll")).not.toBeInTheDocument();
   });
 });

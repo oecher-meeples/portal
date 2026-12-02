@@ -1,6 +1,10 @@
-/** Besetzungsgrad eines Event-Tages (#922): Buchungen / geplante Plätze über
- * alle Rollen — reine Zählung, unabhängig davon, ob der Zielzeitraum lückenlos
- * abgedeckt ist (anders als `computeShiftFillStatus`). */
+import {
+  computeShiftSlotFill,
+  type SlotFill,
+} from "@/lib/events/shift-slot-fill";
+
+/** Besetzungsgrad eines Event-Tages oder einer Rolle (#922, #966): besetzte
+ * Zeit-Slots / benötigte Zeit-Slots der Schichten. */
 export type DayFill = {
   booked: number;
   places: number;
@@ -8,23 +12,39 @@ export type DayFill = {
   percent: number;
 };
 
-/** Rollen ohne Schichtplanung (`capacity = 0`) zählen mit ihrem Zielwert
- * (#913); überbuchte Schichten höchstens mit ihrer Kapazität. `null`, wenn der
- * Tag keine geplanten Plätze hat. */
+/** Rollen mit Schichtplanung zählen in Zeit-Slots (`computeShiftSlotFill`,
+ * #966). Rollen ohne Schichtplanung (`capacity = 0`) zählen weiter mit ihrem
+ * Zielwert gegen die Buchungsanzahl (#913), überbucht höchstens mit dem
+ * Zielwert. `null`, wenn nichts geplant ist. */
 export function computeDayFill(
-  shifts: { id: string; capacity: number; targetValue?: number }[],
-  bookings: { shiftId: string }[],
+  shifts: {
+    id: string;
+    capacity: number;
+    targetValue?: number;
+    targetStartsAt: Date;
+    targetEndsAt: Date;
+  }[],
+  bookings: { shiftId: string; startsAt: Date; endsAt: Date }[],
+  boundaries: Date[],
 ): DayFill | null {
-  let booked = 0;
-  let places = 0;
+  const total: SlotFill = { booked: 0, needed: 0 };
   for (const shift of shifts) {
-    const shiftPlaces =
-      shift.capacity > 0 ? shift.capacity : (shift.targetValue ?? 0);
-    if (shiftPlaces <= 0) continue;
-    const count = bookings.filter((b) => b.shiftId === shift.id).length;
-    booked += Math.min(count, shiftPlaces);
-    places += shiftPlaces;
+    const own = bookings.filter((b) => b.shiftId === shift.id);
+    if (shift.capacity > 0) {
+      const fill = computeShiftSlotFill(shift, own, boundaries);
+      total.booked += fill.booked;
+      total.needed += fill.needed;
+      continue;
+    }
+    const target = shift.targetValue ?? 0;
+    if (target <= 0) continue;
+    total.booked += Math.min(own.length, target);
+    total.needed += target;
   }
-  if (places === 0) return null;
-  return { booked, places, percent: Math.floor((booked / places) * 100) };
+  if (total.needed === 0) return null;
+  return {
+    booked: total.booked,
+    places: total.needed,
+    percent: Math.floor((total.booked / total.needed) * 100),
+  };
 }

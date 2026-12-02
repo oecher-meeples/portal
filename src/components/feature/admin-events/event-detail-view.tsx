@@ -156,6 +156,7 @@ export function EventDetailView({
               days={days}
               shifts={shifts}
               helperRoles={helperRoles}
+              shiftSizeMinutes={shiftSizeMinutes}
             />
           </AccordionPanel>
         </AccordionItem>

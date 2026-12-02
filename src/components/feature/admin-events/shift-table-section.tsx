@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, Pencil, Send, Trash2 } from "lucide-react";
+import { Pencil, Send, Trash2 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -12,9 +12,10 @@ import {
 } from "@/components/ui/table";
 import type { HelperPhase } from "@prisma/client";
 import { ActionDialog } from "@/components/ui/action-dialog";
-import { StatusPill } from "@/components/ui/status-pill";
 import { Button } from "@/components/ui/button";
 import { Explained } from "@/components/ui/explained";
+import { buildDayShiftBoundaries } from "@/lib/events/shift-slots";
+import { computeShiftSlotFill } from "@/lib/events/shift-slot-fill";
 import { shiftRequestButtonText } from "@/lib/events/helper-phase";
 import { ActionButton } from "@/components/ui/action-button";
 import {
@@ -33,7 +34,6 @@ import { ShiftTableEditor } from "@/components/feature/admin-events/shift-table-
 import { deleteShift } from "@/components/feature/admin-events/shift-actions";
 import { setEventHelperPhase } from "@/components/feature/admin-events/actions";
 import {
-  computeShiftFillStatus,
   isListRoleTargetReached,
   listRoleTargetOf,
 } from "@/lib/events/shift-capacity";
@@ -44,14 +44,42 @@ export type ShiftRow = EditableShift & {
   bookings: { confirmedAt: Date | null; startsAt: Date; endsAt: Date }[];
 };
 
-function fillStatusOf(shift: ShiftRow) {
-  return computeShiftFillStatus(
+/** Füllstand in Zeit-Slots (#966); Rollen ohne Schichtplanung zählen die
+ * Buchungen (Anzahl gegen Zielwert). */
+function fillOf(shift: ShiftRow, boundariesByDay: Map<string, Date[]>) {
+  if (shift.capacity === 0) {
+    return { booked: shift.bookings.length, needed: 0, isFull: false };
+  }
+  const fill = computeShiftSlotFill(
     {
       capacity: shift.capacity,
       targetStartsAt: new Date(shift.targetStartsAt),
       targetEndsAt: new Date(shift.targetEndsAt),
     },
     shift.bookings,
+    boundariesByDay.get(shift.dayId) ?? [],
+  );
+  return { ...fill, isFull: fill.booked >= fill.needed };
+}
+
+function boundariesByDayOf(shifts: ShiftRow[], sizeMinutes: number) {
+  const byDay = new Map<string, ShiftRow[]>();
+  for (const shift of shifts) {
+    byDay.set(shift.dayId, [...(byDay.get(shift.dayId) ?? []), shift]);
+  }
+  return new Map(
+    [...byDay].map(([dayId, dayShifts]) => [
+      dayId,
+      buildDayShiftBoundaries(
+        { date: new Date(dayShifts[0].dayDate) },
+        dayShifts.map((shift) => ({
+          capacity: shift.capacity,
+          targetStartsAt: new Date(shift.targetStartsAt),
+          targetEndsAt: new Date(shift.targetEndsAt),
+        })),
+        sizeMinutes,
+      ),
+    ]),
   );
 }
 
@@ -67,22 +95,25 @@ export function ShiftTableSection({
   days,
   shifts,
   helperRoles,
+  shiftSizeMinutes,
 }: {
   eventId: string;
   helperPhase: HelperPhase;
   days: EventDayOption[];
   shifts: ShiftRow[];
   helperRoles: HelperRoleOption[];
+  shiftSizeMinutes: number;
 }) {
   const [filters, setFilters] = useState<ShiftFilters>(NO_SHIFT_FILTERS);
   const [editing, setEditing] = useState(false);
+  const boundariesByDay = boundariesByDayOf(shifts, shiftSizeMinutes);
 
   const filteredShifts = shifts.filter((shift) => {
     if (filters.dayId !== "alle" && shift.dayId !== filters.dayId) return false;
     if (filters.roleId !== "alle" && shift.roleId !== filters.roleId)
       return false;
     if (filters.fillLevel === "unvollstaendig") {
-      if (fillStatusOf(shift).isFull) return false;
+      if (fillOf(shift, boundariesByDay).isFull) return false;
     }
     return true;
   });
@@ -161,17 +192,18 @@ export function ShiftTableSection({
                   </TableRow>
                 ) : (
                   filteredShifts.map((shift) => {
-                    const fillLevel = fillStatusOf(shift);
+                    const fillLevel = fillOf(shift, boundariesByDay);
                     const target =
                       shift.capacity === 0
                         ? listRoleTargetOf(shift.storedCapacity ?? 0)
                         : null;
                     const targetReached =
-                      shift.capacity === 0 &&
-                      isListRoleTargetReached(
-                        fillLevel.booked,
-                        shift.storedCapacity ?? 0,
-                      );
+                      shift.capacity === 0
+                        ? isListRoleTargetReached(
+                            fillLevel.booked,
+                            shift.storedCapacity ?? 0,
+                          )
+                        : fillLevel.isFull;
                     return (
                       <TableRow
                         key={shift.id}
@@ -207,19 +239,11 @@ export function ShiftTableSection({
                             >
                               {fillLevel.booked} / {target ?? "∞"}
                             </span>
-                          ) : fillLevel.isFull ? (
-                            <StatusPill label="voll" tone="warning" />
                           ) : (
-                            <span className="inline-flex items-center gap-1.5">
-                              {fillLevel.booked} / {fillLevel.capacity}
-                              {fillLevel.hasGap && (
-                                <span title="Lücke">
-                                  <AlertTriangle
-                                    className="size-4 text-amber-700"
-                                    aria-label="Lücke"
-                                  />
-                                </span>
-                              )}
+                            <span
+                              aria-label={`${fillLevel.booked} von ${fillLevel.needed} Zeit-Slots besetzt`}
+                            >
+                              {fillLevel.booked} / {fillLevel.needed}
                             </span>
                           )}
                         </TableCell>
