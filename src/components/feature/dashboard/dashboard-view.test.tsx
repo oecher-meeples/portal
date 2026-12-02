@@ -22,6 +22,7 @@ const { DashboardView } = await import("./dashboard-view");
 function renderView(
   wantedExplainerGamesCount: number,
   unconfirmedShiftCount = 0,
+  wishlistLfgCount = 0,
 ) {
   return render(
     <DashboardView
@@ -34,7 +35,7 @@ function renderView(
       disputes={[]}
       ownOpenLfgCount={0}
       upcomingShiftCount={0}
-      totalOpenLfgCount={0}
+      wishlistLfgCount={wishlistLfgCount}
       activeMarketListingCount={0}
       importantLinks={[]}
       canManageLinks={false}
@@ -107,7 +108,7 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
         disputes={[]}
         ownOpenLfgCount={0}
         upcomingShiftCount={0}
-        totalOpenLfgCount={0}
+        wishlistLfgCount={0}
         activeMarketListingCount={0}
         importantLinks={[]}
         canManageLinks={false}
@@ -151,6 +152,26 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
 
     expect(
       screen.queryByRole("button", { name: /Offene Vorgänge/ }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("DashboardView — Gesuche zur Wunschliste (#926)", () => {
+  it("shows the count tile linking to /lfg", () => {
+    renderView(0, 0, 2);
+
+    const link = screen.getByRole("link", {
+      name: /Gesuche zu deiner Wunschliste/,
+    });
+    expect(link).toHaveTextContent("2");
+    expect(link).toHaveAttribute("href", "/lfg");
+  });
+
+  it("hides the tile at zero", () => {
+    renderView(0, 0, 0);
+
+    expect(
+      screen.queryByText("Gesuche zu deiner Wunschliste"),
     ).not.toBeInTheDocument();
   });
 });

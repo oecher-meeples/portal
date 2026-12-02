@@ -53,7 +53,7 @@ type DashboardViewProps = {
   disputes: (ProcessGame & { rejectedByName: string })[];
   ownOpenLfgCount: number;
   upcomingShiftCount: number;
-  totalOpenLfgCount: number;
+  wishlistLfgCount: number;
   activeMarketListingCount: number;
   importantLinks: Awaited<ReturnType<typeof listImportantLinks>>;
   /** Admin mit `links:manage` in der aktuellen Ansicht — Abschnitt bleibt
@@ -118,7 +118,7 @@ export function DashboardView({
   disputes,
   ownOpenLfgCount,
   upcomingShiftCount,
-  totalOpenLfgCount,
+  wishlistLfgCount,
   activeMarketListingCount,
   importantLinks,
   canManageLinks,
@@ -261,12 +261,14 @@ export function DashboardView({
       </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
-        <StatTile
-          href="/lfg"
-          label="Offene Gesuche"
-          value={totalOpenLfgCount}
-          hint="im Verein"
-        />
+        {wishlistLfgCount > 0 && (
+          <StatTile
+            href="/lfg"
+            label="Gesuche zu deiner Wunschliste"
+            value={wishlistLfgCount}
+            hint="mit freiem Platz"
+          />
+        )}
         <StatTile
           href="/markt"
           label="Marktplatz-Angebote"

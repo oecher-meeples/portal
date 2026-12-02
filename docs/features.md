@@ -65,6 +65,7 @@
 ### 2.1 Mitglieder-Dashboard
 - Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, neue interne News
 - Schnellzugriffs-Kacheln zu Ludothek, LFG, Kalender, Marktplatz
+- Kachel „Gesuche zu deiner Wunschliste“ (#926): Anzahl offener, zukünftiger Gesuche mit freiem Platz zu einem Spiel auf der eigenen Liste „Das möchte ich spielen“ (ohne eigene Gesuche und ohne Gesuche, bei denen man schon Teilnehmer ist); bei 0 ausgeblendet, Klick → `/lfg`. Die Kachel „Offene Gesuche – von dir“ bleibt
 
 ### 2.2 Interner Newsroom
 - Wie 1.2, aber Feed mit "nur intern"-Kennzeichnung, kein Gast-Zugriff
