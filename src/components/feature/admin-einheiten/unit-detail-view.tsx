@@ -30,8 +30,7 @@ import {
 import { PageContainer } from "@/components/ui/page-container";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field } from "@/components/ui/field";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import type { ProfilePictureVisibility } from "@prisma/client";
 
 export type UnitDetail = {
@@ -155,21 +154,14 @@ export function UnitDetailView({
             <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
               Verwahrer:{" "}
               {unit.keeperName ? (
-                <MeepleAvatar
+                <MeepleContact
                   name={unit.keeperName}
                   profilePictureUrl={unit.keeperProfilePictureUrl}
                   profilePictureVisibility={unit.keeperProfilePictureVisibility}
-                  viewer={{ kind: "meeple" }}
-                  size="md"
-                />
-              ) : null}
-              {unit.keeperName && unit.keeperMeepleId ? (
-                <MeepleContactDialog
-                  name={unit.keeperName}
-                  meepleId={unit.keeperMeepleId}
+                  meepleId={unit.keeperMeepleId ?? undefined}
                 />
               ) : (
-                (unit.keeperName ?? "keiner")
+                "keiner"
               )}
             </p>
             {!unit.retired && (

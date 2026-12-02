@@ -3,8 +3,7 @@ import { UserPlus, X } from "lucide-react";
 import type { ProfilePictureVisibility } from "@prisma/client";
 import { ActionButton } from "@/components/ui/action-button";
 import { LfgStatusPill } from "@/components/entities/lfg-status-pill";
-import { ContactDialog } from "@/components/entities/contact-dialog";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import {
   addLfgGuest,
   closeLfgPost,
@@ -122,21 +121,12 @@ export function LfgDetailView({
               key={participant.id}
               className="flex items-center gap-2.5 text-sm"
             >
-              <MeepleAvatar
+              <MeepleContact
                 name={participant.displayName}
                 profilePictureUrl={participant.profilePictureUrl}
                 profilePictureVisibility={participant.profilePictureVisibility}
-                viewer={{ kind: "meeple" }}
-                size="md"
+                contact={participant.contactMeeple ?? undefined}
               />
-              {participant.contactMeeple ? (
-                <ContactDialog
-                  name={participant.displayName}
-                  meeple={participant.contactMeeple}
-                />
-              ) : (
-                participant.displayName
-              )}
               {participant.meepleId === createdByMeepleId && (
                 <span className="text-muted-foreground text-xs">
                   (Ersteller)

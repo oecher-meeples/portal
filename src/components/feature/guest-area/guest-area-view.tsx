@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeading } from "@/components/ui/page-heading";
 import { CodeScanner } from "@/components/ui/code-scanner";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { ContactDialog } from "@/components/entities/contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import {
   getGuestGameDetail,
   lookupGuestGame,
@@ -175,22 +174,18 @@ export function GuestAreaView({
                     {/* #412: profilePictureUrl/contact/profileHref kommen
                      * bereits serverseitig geprüft an (getAttendingExplainers()
                      * löst die meepleDatenVisibility-/Freigabe-Prüfung aus
-                     * #389 auf) — MeepleAvatar ohne viewer/
-                     * profilePictureVisibility übernimmt sie unverändert. */}
-                    <MeepleAvatar
+                     * #389 auf) — ohne profilePictureVisibility übernimmt
+                     * der Avatar die URL unverändert. */}
+                    <MeepleContact
                       name={explainer.displayName}
                       profilePictureUrl={explainer.profilePictureUrl}
-                      size="md"
+                      contact={{
+                        profilePictureUrl: explainer.profilePictureUrl,
+                        contact: explainer.contact,
+                        profileHref: explainer.profileHref,
+                      }}
                     />
-                    <span>
-                      <ContactDialog
-                        name={explainer.displayName}
-                        meeple={{
-                          profilePictureUrl: explainer.profilePictureUrl,
-                          contact: explainer.contact,
-                          profileHref: explainer.profileHref,
-                        }}
-                      />{" "}
+                    <span className="text-muted-foreground">
                       · {EXPLAINER_EXPERIENCE_LEVEL_LABELS[explainer.level]}
                     </span>
                   </li>

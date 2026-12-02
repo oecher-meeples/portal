@@ -2,8 +2,7 @@
 
 import type { ReactNode } from "react";
 import { CountAccordionCard } from "@/components/ui/count-accordion-card";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import type { SharedInterestMeeple } from "@/lib/ludothek/shared-interest-meeples";
 
 /** „(X) Meeple möchten das spielen" auf der Spieledetailseite (#632-Folge) —
@@ -58,18 +57,16 @@ export function SharedInterestMeeplesGrid({
           key={meeple.meepleId}
           className="flex w-20 flex-col items-center gap-1.5 text-center"
         >
-          <MeepleAvatar
+          <MeepleContact
             name={meeple.name}
             profilePictureUrl={meeple.profilePictureUrl}
             profilePictureVisibility={meeple.profilePictureVisibility}
-            viewer={{ kind: "meeple" }}
+            meepleId={meeple.meepleId}
+            orientation="vertical"
             size="lg"
             hideWithoutPicture
-          />
-          <MeepleContactDialog
-            name={meeple.name}
-            meepleId={meeple.meepleId}
-            className="w-full min-w-0 text-center text-sm break-words"
+            className="w-full"
+            nameClassName="w-full text-sm break-words"
           />
         </li>
       ))}

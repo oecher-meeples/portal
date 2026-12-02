@@ -4,8 +4,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CatalogTitleView } from "@/components/feature/ludothek/catalog-title-view";
 
-vi.mock("@/components/widgets/contact/meeple-contact-dialog", () => ({
-  MeepleContactDialog: ({ name }: { name: string }) => (
+vi.mock("@/components/widgets/contact/meeple-contact", () => ({
+  MeepleContact: ({ name }: { name: string }) => (
     <button type="button">{name}</button>
   ),
 }));
