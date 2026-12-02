@@ -48,7 +48,13 @@ export type ShiftRow = EditableShift & {
  * Buchungen (Anzahl gegen Zielwert). */
 function fillOf(shift: ShiftRow, boundariesByDay: Map<string, Date[]>) {
   if (shift.capacity === 0) {
-    return { booked: shift.bookings.length, needed: 0, isFull: false };
+    // Zielwert erreicht oder übererfüllt gilt als vollständig (#975).
+    const booked = shift.bookings.length;
+    return {
+      booked,
+      needed: 0,
+      isFull: isListRoleTargetReached(booked, shift.storedCapacity ?? 0),
+    };
   }
   const fill = computeShiftSlotFill(
     {
@@ -197,13 +203,7 @@ export function ShiftTableSection({
                       shift.capacity === 0
                         ? listRoleTargetOf(shift.storedCapacity ?? 0)
                         : null;
-                    const targetReached =
-                      shift.capacity === 0
-                        ? isListRoleTargetReached(
-                            fillLevel.booked,
-                            shift.storedCapacity ?? 0,
-                          )
-                        : fillLevel.isFull;
+                    const targetReached = fillLevel.isFull;
                     return (
                       <TableRow
                         key={shift.id}

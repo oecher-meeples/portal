@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ShiftTableSection } from "./shift-table-section";
 
 vi.mock("next/navigation", () => ({
@@ -132,5 +132,47 @@ describe("ShiftTableSection — Füllstand in Zeit-Slots (#966)", () => {
       "true",
     );
     expect(screen.queryByText("voll")).not.toBeInTheDocument();
+  });
+});
+
+describe("ShiftTableSection — Filter „Unvollständige“ (#975)", () => {
+  function renderFiltered(shift: ReturnType<typeof listShift>) {
+    renderSection(shift);
+    fireEvent.change(screen.getByLabelText("Füllstand"), {
+      target: { value: "unvollstaendig" },
+    });
+  }
+
+  it("hides a list role whose target is reached or exceeded", () => {
+    renderFiltered(listShift(22, 15));
+
+    expect(
+      screen.queryByRole("cell", { name: "Aufbau" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps a list role below its target", () => {
+    renderFiltered(listShift(14, 15));
+
+    expect(screen.getByRole("cell", { name: "Aufbau" })).toBeInTheDocument();
+  });
+
+  it("keeps a legacy list role without a target", () => {
+    renderFiltered(listShift(30, 0));
+
+    expect(screen.getByRole("cell", { name: "Aufbau" })).toBeInTheDocument();
+  });
+
+  it("hides a planned shift with every slot staffed", () => {
+    renderFiltered(
+      planShift([
+        [8, 12],
+        [8, 12],
+      ]) as never,
+    );
+
+    expect(
+      screen.queryByRole("cell", { name: "Bring & Buy" }),
+    ).not.toBeInTheDocument();
   });
 });
