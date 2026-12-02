@@ -118,7 +118,7 @@ export function HelperListRoles({
         return (
           <div
             key={role.roleId}
-            className="flex flex-wrap items-start gap-x-4 gap-y-1.5"
+            className="flex flex-wrap items-stretch gap-x-4 gap-y-1.5"
           >
             <span className="flex w-40 shrink-0 items-center gap-2 pt-0.5 text-sm font-medium">
               {role.roleName}
@@ -248,7 +248,7 @@ function DropSide({
   return (
     <ul
       ref={setNodeRef}
-      className={`flex min-w-48 flex-1 flex-wrap gap-1 rounded transition-colors ${
+      className={`flex min-h-8 min-w-48 flex-1 flex-wrap content-start gap-1 rounded transition-colors ${
         valid
           ? isOver
             ? "bg-primary/20 ring-primary ring-2"
