@@ -23,8 +23,7 @@ import {
   getOwnPrivateCollection,
 } from "@/lib/ludothek/private-collection";
 import { getLatestPrivateCollectionImportJob } from "@/lib/ludothek/private-collection-import-queue";
-import { listOwnPrivateLoanOffers } from "@/lib/ludothek/private-event-loans";
-import { findUpcomingEventsVisibleToMembers } from "@/lib/events/upcoming";
+import { loadOwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-collection-dialog-data";
 import { PrivateCollectionCard } from "@/components/widgets/private-collection/private-collection-card";
 import { PrivateSpieleSection } from "@/components/feature/mitglied-profil/private-spiele-section";
 import { WantToPlaySection } from "@/components/feature/mitglied-profil/want-to-play-section";
@@ -121,24 +120,14 @@ export async function MitgliedProfilView({
     ? await getActiveHoldingsForMember(member.id)
     : [];
 
-  // (#122) Nächstes kommendes Event als einziger Freigabe-Kontext — bewusst
-  // kein Mehrfach-Event-Picker, das Feature deckt den Regelfall "das nächste
-  // Spieletreffen" ab.
-  const upcomingEvents = isSelf
-    ? await findUpcomingEventsVisibleToMembers({ id: true, title: true })
-    : [];
-  const nextEvent = upcomingEvents[0] ?? null;
-
+  // Entries, nächstes Event (#122) und eigene Leihangebote laden wie das
+  // Dashboard (#927): ein gemeinsamer Ladeweg.
   const ownPrivateCollection =
     isSelf && member.meeple
       ? {
-          entries: await getOwnPrivateCollection(member.meeple.id),
+          ...(await loadOwnPrivateCollectionDialogData(member.meeple.id)),
           cooldownEndsAt: await getImportCooldownEndsAt(member.meeple),
           canForceImport: await canForceImport(member.meeple.neonAuthUserId),
-          nextEvent,
-          ownOffers: nextEvent
-            ? await listOwnPrivateLoanOffers(member.meeple.id, nextEvent.id)
-            : [],
         }
       : null;
 

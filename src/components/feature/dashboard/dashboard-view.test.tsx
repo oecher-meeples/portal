@@ -11,11 +11,19 @@ vi.mock("@/lib/ludothek/holding-dispute-actions", () => ({
 vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanConfirmHolding: vi.fn(),
 }));
+vi.mock(
+  "@/components/widgets/private-collection/private-collection-dialog",
+  () => ({
+    PrivateCollectionDialog: () => null,
+  }),
+);
 vi.mock("@/components/feature/dashboard/important-links-editor", () => ({
   ImportantLinksEditor: () => null,
 }));
 
 afterEach(cleanup);
+
+const privateCollection = { entries: [], nextEvent: null, ownOffers: [] };
 
 const { DashboardView } = await import("./dashboard-view");
 
@@ -29,6 +37,7 @@ function renderView(
       user={{ name: "Lea" } as never}
       meepleId="m-1"
       internalNews={internalNews}
+      privateCollection={privateCollection}
       ownLoansCount={0}
       ownUnitContentsCount={0}
       unconfirmedHoldings={[]}
@@ -96,6 +105,7 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
         user={{ name: "Lea" } as never}
         meepleId="m-1"
         internalNews={[]}
+        privateCollection={privateCollection}
         ownLoansCount={0}
         ownUnitContentsCount={0}
         unconfirmedHoldings={Array.from({ length: handovers }, (_, i) => ({
