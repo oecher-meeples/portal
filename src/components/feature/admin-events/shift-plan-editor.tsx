@@ -5,53 +5,51 @@ import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
   DndContext,
   DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  useSensor,
+  useSensors,
   type DragStartEvent,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { formatDateMedium } from "@/lib/utils/format";
-import { helperColorClass } from "@/lib/events/helper-colors";
+import {
+  NO_PLAN_FILTERS,
+  type ShiftPlanFilters,
+} from "@/lib/events/shift-plan-filter";
+import {
+  ShiftPlanDayView,
+  type ActiveDrag,
+} from "@/components/feature/admin-events/shift-plan-day-view";
+import { computeDayFillForPlan } from "@/lib/events/shift-plan-fill";
+import { ShiftPlanDayPicker } from "@/components/feature/admin-events/shift-plan-day-picker";
+import {
+  HelperDragChip,
+  HelperEntryProvider,
+} from "@/components/feature/admin-events/helper-entry-context";
 import type {
   PlanDay,
   PlanShift,
   PlanBooking,
 } from "@/lib/events/shift-plan-types";
-import {
-  HelperPoolBar,
-  type PoolMeeple,
-  type PoolDragData,
+import type {
+  PoolMeeple,
+  PoolDragData,
 } from "@/components/feature/admin-events/helper-pool-bar";
 import { SHIFT_ROW_HEIGHT_PX } from "@/components/feature/admin-events/assigned-block";
-import { ShiftPlanGrid } from "@/components/feature/admin-events/shift-plan-grid";
 import type { RoleDropData } from "@/components/feature/admin-events/slot-drop-zone";
 import {
   assignHelperToShift,
   unassignHelperFromShift,
 } from "@/components/feature/admin-events/shift-plan-actions";
-import { buildRoleColumns } from "@/lib/events/shift-plan";
 import type { HelperLoad } from "@/lib/events/helper-overview";
 import { planSlotDrop } from "@/lib/events/shift-drop";
-import {
-  ShiftDialog,
-  type HelperRoleOption,
-} from "@/components/feature/admin-events/shift-dialog";
-import {
-  HelperListRoles,
-  type ListRole,
+import type { HelperRoleOption } from "@/components/feature/admin-events/shift-dialog";
+import type {
+  ListDragData,
+  ListRole,
 } from "@/components/feature/admin-events/helper-list-roles";
-import { ShiftPlanCsvExportButton } from "@/components/feature/admin-events/shift-plan-csv-export-button";
-import { timeInputValue } from "@/components/ui/time-picker";
 
 export type { PlanDay, PlanShift };
-
-type ActiveDrag = {
-  helperId: string;
-  isGuest: boolean;
-  displayName: string;
-  roleId: string;
-  startsAt: string;
-  endsAt: string;
-} | null;
 
 /**
  * Outlook-artiger Schichtplan-Kalender (#157–#161) — Tab pro Event-Tag,
@@ -96,6 +94,8 @@ export function ShiftPlanEditor({
       : (days[0]?.id ?? "");
   });
   const [activeDrag, setActiveDrag] = useState<ActiveDrag>(null);
+  const [planFilters, setPlanFilters] =
+    useState<ShiftPlanFilters>(NO_PLAN_FILTERS);
   const [error, setError] = useState<string | null>(null);
   /** Zeilenhöhe der Schichtplan-Tabelle, per Griff änderbar (#834). */
   const [rowHeight, setRowHeight] = useState(SHIFT_ROW_HEIGHT_PX);
@@ -108,16 +108,29 @@ export function ShiftPlanEditor({
     endsAt: Date;
   } | null>(null);
 
+  // Maus: erst nach 6 px Bewegung ziehen (Klicks/Doppelklicks bleiben Klicks);
+  // Touch: erst nach kurzem Halten, damit Scrollen nicht kollidiert (#923).
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 8 },
+    }),
+  );
+
   if (days.length === 0) return null;
 
   function handleDragStart(dragEvent: DragStartEvent) {
-    const data = dragEvent.active.data.current as PoolDragData | undefined;
+    const data = dragEvent.active.data.current as
+      PoolDragData | ListDragData | undefined;
     if (!data) return;
-    const entry = pool[data.dayId]?.find(
-      (candidate) =>
-        candidate.helperId === data.helperId &&
-        candidate.roleId === data.roleId,
-    );
+    const entry =
+      data.type === "pool"
+        ? pool[data.dayId]?.find(
+            (candidate) =>
+              candidate.helperId === data.helperId &&
+              candidate.roleId === data.roleId,
+          )
+        : undefined;
     setActiveDrag({
       helperId: data.helperId,
       isGuest: data.isGuest,
@@ -131,9 +144,11 @@ export function ShiftPlanEditor({
 
   async function handleDragEnd(dragEvent: DragEndEvent) {
     setActiveDrag(null);
-    const dragData = dragEvent.active.data.current as PoolDragData | undefined;
+    const dragData = dragEvent.active.data.current as
+      PoolDragData | ListDragData | undefined;
     const dropData = dragEvent.over?.data.current as RoleDropData | undefined;
-    if (!dragData || !dropData) return;
+    // Listen-Chips (Rollen ohne Schichtplanung) behandelt HelperListRoles selbst.
+    if (!dragData || dragData.type === "list" || !dropData) return;
 
     if (
       dragData.roleId !== dropData.roleId ||
@@ -324,117 +339,70 @@ export function ShiftPlanEditor({
   return (
     <DndContext
       id="shift-plan-editor"
+      sensors={sensors}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <Tabs value={selectedDayId} onValueChange={handleDayChange}>
-        <TabsList
-          variant="line"
-          className="bg-background sticky top-0 z-30 py-1"
-        >
-          {days.map((day) => (
-            <TabsTrigger key={day.id} value={day.id}>
-              {formatDateMedium(day.date)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {days.map((day) => {
-          const dayShifts = shifts.filter((shift) => shift.dayId === day.id);
-          // Rollen ohne Schichtplanung (capacity 0) stehen nicht im Grid,
-          // sondern als Listen darunter.
-          const gridShifts = dayShifts.filter((shift) => shift.capacity > 0);
-          const listRoles: ListRole[] = [];
-          for (const shift of dayShifts) {
-            if (
-              shift.capacity === 0 &&
-              !listRoles.some((role) => role.roleId === shift.roleId)
-            ) {
-              listRoles.push({
-                roleId: shift.roleId,
-                roleName: shift.roleName,
-                shiftId: shift.id,
-              });
-            }
-          }
-          const dayBookings = bookings[day.id] ?? [];
-          const columns = buildRoleColumns(gridShifts);
-          return (
-            <TabsContent
-              key={day.id}
-              value={day.id}
-              className="flex flex-col gap-2"
-            >
-              <div className="flex justify-end gap-2">
-                <ShiftPlanCsvExportButton dayId={day.id} />
-              </div>
-              {pendingRange?.dayId === day.id && (
-                <ShiftDialog
-                  eventId={eventId}
-                  helperRoles={helperRoles}
-                  days={days}
-                  defaultDayId={day.id}
-                  defaultStartTime={timeInputValue(
-                    pendingRange.startsAt.toISOString(),
-                  )}
-                  defaultEndTime={timeInputValue(
-                    pendingRange.endsAt.toISOString(),
-                  )}
-                  open
-                  onOpenChange={(open) => {
-                    if (!open) setPendingRange(null);
-                  }}
-                />
-              )}
-              <HelperPoolBar
-                dayId={day.id}
-                columns={columns}
-                pool={pool[day.id] ?? []}
-                activeHelperId={activeDrag?.helperId ?? null}
-                helperLoad={helperLoad}
-              />
-              <ShiftPlanGrid
-                day={day}
-                shifts={gridShifts}
-                shiftSizeMinutes={shiftSizeMinutes}
-                bookings={dayBookings.filter((b) => !b.isFiller)}
-                onUnassign={handleUnassign}
-                onResize={handleResize}
-                onMove={handleMove}
-                onSelectRange={(startsAt, endsAt) =>
-                  setPendingRange({ dayId: day.id, startsAt, endsAt })
-                }
-                activeDrag={activeDrag}
-                pool={pool[day.id] ?? []}
-                helperLoad={helperLoad}
-                rowHeight={rowHeight}
-                onRowHeightChange={setRowHeight}
-                onBookHelper={(shift, slot, entry) =>
-                  bookInSlot(shift, entry.helperId, entry.isGuest, slot)
-                }
-              />
-              <HelperListRoles
-                roles={listRoles}
-                pool={pool[day.id] ?? []}
-                bookings={dayBookings.filter((b) => b.isFiller)}
-                onAssign={handleAssignListRole}
-                onUnassign={handleUnassign}
-                onAssignAll={handleAssignAllListRole}
-                onUnassignAll={handleUnassignAll}
-              />
-            </TabsContent>
-          );
-        })}
-      </Tabs>
-      <DragOverlay>
-        {activeDrag && (
-          <span
-            className={`rounded px-2 py-1 text-xs font-medium shadow-lg ${helperColorClass(activeDrag.helperId)}`}
-          >
-            {activeDrag.displayName}
-          </span>
-        )}
-      </DragOverlay>
-      {error && <p className="text-destructive text-sm">{error}</p>}
+      <HelperEntryProvider
+        load={helperLoad}
+        dayDate={days.find((day) => day.id === selectedDayId)?.date ?? ""}
+      >
+        <div className="flex flex-col gap-2">
+          <ShiftPlanDayPicker
+            days={days}
+            selectedDayId={selectedDayId}
+            onChange={handleDayChange}
+            fillByDayId={Object.fromEntries(
+              days.map((day) => [
+                day.id,
+                computeDayFillForPlan(
+                  day,
+                  shifts.filter((shift) => shift.dayId === day.id),
+                  bookings[day.id] ?? [],
+                  shiftSizeMinutes,
+                ),
+              ]),
+            )}
+          />
+          <ShiftPlanDayView
+            key={selectedDayId}
+            eventId={eventId}
+            day={days.find((day) => day.id === selectedDayId) ?? days[0]}
+            days={days}
+            shifts={shifts}
+            bookings={bookings[selectedDayId] ?? []}
+            pool={pool[selectedDayId] ?? []}
+            helperRoles={helperRoles}
+            helperLoad={helperLoad}
+            shiftSizeMinutes={shiftSizeMinutes}
+            activeDrag={activeDrag}
+            pendingRange={pendingRange}
+            onPendingRangeChange={setPendingRange}
+            filters={planFilters}
+            onFiltersChange={setPlanFilters}
+            rowHeight={rowHeight}
+            onRowHeightChange={setRowHeight}
+            handlers={{
+              onUnassign: handleUnassign,
+              onResize: handleResize,
+              onMove: handleMove,
+              onBookInSlot: bookInSlot,
+              onAssignListRole: handleAssignListRole,
+              onAssignAllListRole: handleAssignAllListRole,
+              onUnassignAll: handleUnassignAll,
+            }}
+          />
+        </div>
+        <DragOverlay>
+          {activeDrag && (
+            <HelperDragChip
+              helperId={activeDrag.helperId}
+              displayName={activeDrag.displayName}
+            />
+          )}
+        </DragOverlay>
+        {error && <p className="text-destructive text-sm">{error}</p>}
+      </HelperEntryProvider>
     </DndContext>
   );
 }

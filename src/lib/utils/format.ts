@@ -4,6 +4,7 @@ import type {
 } from "@prisma/client";
 import type { MembershipState } from "@/lib/members/meeples";
 import type { InviteStatus } from "@/lib/members/invites";
+import { BERLIN_TIME_ZONE } from "@/lib/utils/berlin-time";
 
 /**
  * German wording for domain enums lives here — it is domain vocabulary.
@@ -40,6 +41,7 @@ const DATE_TIME = new Intl.DateTimeFormat("de-DE", {
 const DATE_MEDIUM = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" });
 const DATE_PLAIN = new Intl.DateTimeFormat("de-DE");
 const TIME_PLAIN = new Intl.DateTimeFormat("de-DE", {
+  timeZone: BERLIN_TIME_ZONE,
   hour: "2-digit",
   minute: "2-digit",
 });
@@ -87,6 +89,50 @@ export function formatTimePlain(value: DateInput) {
 export function formatWeekdayDate(value: DateInput) {
   const date = new Date(value);
   return `${WEEKDAY_LONG.format(date)}, den ${DAY_MONTH_YEAR.format(date)}`;
+}
+
+const WEEKDAY_LONG_UTC = new Intl.DateTimeFormat("de-DE", {
+  weekday: "long",
+  timeZone: "UTC",
+});
+const DAY_MONTH_UTC = new Intl.DateTimeFormat("de-DE", {
+  day: "2-digit",
+  month: "2-digit",
+  timeZone: "UTC",
+});
+
+/** "Freitag, den 04.12." — Tageskürzel ohne Jahr (Tag-Auswahl im
+ * Admin-Schichtplan #915, Event-Kopf im Helferplan #931). Event-Tage sind
+ * reine Datumswerte (UTC-Mitternacht, #150) und werden deshalb in UTC
+ * formatiert — unabhängig von Server- und Browser-Zeitzone. */
+export function formatWeekdayDayMonth(value: DateInput) {
+  const date = new Date(value);
+  return `${WEEKDAY_LONG_UTC.format(date)}, den ${DAY_MONTH_UTC.format(date)}`;
+}
+
+/** "Freitag, den 04.12. +2 Tage" — Datumsbereich eines Events (#931): Start-
+ * tag und Anzahl der weiteren Tage, ohne Uhrzeit. Eintägig oder ohne Ende:
+ * nur das Datum. */
+export function formatEventDateRange(
+  startsAt: DateInput,
+  endsAt: DateInput | null,
+) {
+  const start = new Date(startsAt);
+  const label = formatWeekdayDayMonth(start);
+  if (!endsAt) return label;
+  const end = new Date(endsAt);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const extraDays = Math.round(
+    (Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate()) -
+      Date.UTC(
+        start.getUTCFullYear(),
+        start.getUTCMonth(),
+        start.getUTCDate(),
+      )) /
+      dayMs,
+  );
+  if (extraDays <= 0) return label;
+  return `${label} +${extraDays} ${extraDays === 1 ? "Tag" : "Tage"}`;
 }
 
 /** "Donnerstag 27.08, 18:00 – 22:00" — Helferplan: zugewiesene Schicht,

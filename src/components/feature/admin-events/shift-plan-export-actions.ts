@@ -4,7 +4,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
-import { escapeCsvField } from "@/lib/utils/csv";
 import { helperDisplayName, helperKey } from "@/lib/events/helper-identity";
 import { effectiveShiftCapacity } from "@/lib/events/shift-capacity";
 import { buildExportDays } from "@/lib/events/shift-plan-export";
@@ -16,26 +15,31 @@ import { resolveVisibleProfilePictureUrl } from "@/lib/members/profile-picture-v
 import { renderShiftPlanPdf } from "@/lib/events/shift-plan-pdf";
 import { slugify } from "@/lib/utils/slug";
 import { formatTimePlain } from "@/lib/utils/format";
-import { SHIFT_PLAN_CSV_COLUMNS } from "@/components/feature/admin-events/shift-plan-csv-columns";
+import {
+  buildShiftPlanCsvFiles,
+  selectExportDays,
+} from "@/lib/events/shift-plan-csv";
 
-function csvCell(value: string) {
-  return escapeCsvField(value, ";");
-}
-
-/** One row per booking of the given event day — Rolle/Von/Bis/Person/Status
- * (bestätigt/offen aus `confirmedAt`), sorted by role then start time so the
- * export reads like the grid, top to bottom (#296). */
-export async function exportShiftPlanDayCsv(dayId: string) {
+/** CSV des Schichtplans für die gewählten Tage (#917): eine Datei mit allen
+ * Tagen oder je Tag eine; Zeilen je Buchung (Datum/Rolle/Von/Bis/Person/Status,
+ * bestätigt/offen aus `confirmedAt`), sortiert wie das Grid (Tag, Rolle,
+ * Beginn). Tag-IDs fremder Events werden ignoriert. */
+export async function exportShiftPlanCsv(
+  eventId: string,
+  { dayIds, perDay = false }: { dayIds: string[]; perDay?: boolean },
+) {
   await requireActionPermission("events:manage");
 
-  const day = await prisma.eventDay.findUnique({
-    where: { id: dayId },
-    select: { date: true },
+  const eventDays = await prisma.eventDay.findMany({
+    where: { eventId },
+    orderBy: { date: "asc" },
+    select: { id: true, date: true },
   });
-  if (!day) return { error: "Tag wurde nicht gefunden." };
+  const days = selectExportDays(eventDays, dayIds);
+  if (days.length === 0) return { error: "Bitte mindestens einen Tag wählen." };
 
   const bookings = await prisma.shiftBooking.findMany({
-    where: { shift: { dayId } },
+    where: { shift: { dayId: { in: days.map((day) => day.id) } } },
     orderBy: [{ shift: { role: { name: "asc" } } }, { startsAt: "asc" }],
     select: {
       startsAt: true,
@@ -45,30 +49,30 @@ export async function exportShiftPlanDayCsv(dayId: string) {
       guestId: true,
       meeple: { select: { displayName: true } },
       guest: { select: { name: true } },
-      shift: { select: { role: { select: { name: true } } } },
+      shift: { select: { dayId: true, role: { select: { name: true } } } },
     },
   });
 
-  const rows = bookings.map((booking) =>
-    [
-      booking.shift.role.name,
-      formatTimePlain(booking.startsAt),
-      formatTimePlain(booking.endsAt),
-      helperDisplayName(
+  const dayOrder = new Map(days.map((day, index) => [day.id, index]));
+  const rows = bookings
+    .map((booking) => ({
+      dayId: booking.shift.dayId,
+      date: days.find((day) => day.id === booking.shift.dayId)!.date,
+      role: booking.shift.role.name,
+      from: formatTimePlain(booking.startsAt),
+      to: formatTimePlain(booking.endsAt),
+      person: helperDisplayName(
         booking,
         booking.meeple?.displayName ?? booking.guest?.name ?? "",
       ),
-      booking.confirmedAt ? "bestätigt" : "offen",
-    ]
-      .map(csvCell)
-      .join(";"),
-  );
+      confirmed: booking.confirmedAt !== null,
+    }))
+    // stabil: Tage in Event-Reihenfolge, innerhalb Rolle/Beginn wie geladen
+    .sort((a, b) => dayOrder.get(a.dayId)! - dayOrder.get(b.dayId)!);
 
   return {
     success: true as const,
-    filename: `schichtplan-${day.date.toISOString().slice(0, 10)}.csv`,
-    csv: [SHIFT_PLAN_CSV_COLUMNS.join(";"), ...rows].join("\r\n"),
-    rowCount: rows.length,
+    files: buildShiftPlanCsvFiles(days, rows, perDay),
   };
 }
 
@@ -88,7 +92,11 @@ async function loadMeepleIcon(): Promise<Uint8Array | undefined> {
  * Server-Action-Ergebnis serialisierbar bleibt. Tage ohne Schichten entfallen. */
 export async function exportShiftPlanPdf(
   eventId: string,
-  { colorful = false }: { colorful?: boolean } = {},
+  {
+    colorful = false,
+    dayIds,
+    pagePerDay = false,
+  }: { colorful?: boolean; dayIds?: string[]; pagePerDay?: boolean } = {},
 ) {
   await requireActionPermission("events:manage");
 
@@ -135,7 +143,10 @@ export async function exportShiftPlanPdf(
   if (!event) return { error: "Event wurde nicht gefunden." };
 
   const exportDays = buildExportDays(
-    event.days.map((day) => ({ id: day.id, date: day.date })),
+    (dayIds ? selectExportDays(event.days, dayIds) : event.days).map((day) => ({
+      id: day.id,
+      date: day.date,
+    })),
     event.shifts.map((shift) => ({
       dayId: shift.dayId,
       roleId: shift.roleId,
@@ -164,6 +175,7 @@ export async function exportShiftPlanPdf(
   }
 
   const bytes = await renderShiftPlanPdf(exportDays, {
+    pagePerDay,
     meepleIconPng: await loadMeepleIcon(),
     logoPng: await loadTrimmedLogo(),
     ...(colorful && {

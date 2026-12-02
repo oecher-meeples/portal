@@ -249,12 +249,71 @@ describe("buildHelperLoad (#832)", () => {
         displayName: helperId,
         profilePictureUrl: null,
         profilePictureVisibility: "INTERN",
-        rows: [{ bookedMinutes }],
+        rows: [
+          {
+            bookedMinutes,
+            offeredMinutes: 480,
+            dayDate: "2026-10-10T00:00:00.000Z",
+          },
+        ],
       }) as unknown as HelperOverviewGroup;
 
     expect(buildHelperLoad([group("a", 120), group("b", 240)])).toEqual({
       minutesByHelper: { a: 120, b: 240 },
       averageMinutes: 180,
+      byDay: {
+        "a::2026-10-10": { offeredMinutes: 480, bookedMinutes: 120 },
+        "b::2026-10-10": { offeredMinutes: 480, bookedMinutes: 240 },
+      },
+      offeredRangeByDate: { "2026-10-10": { min: 480, max: 480 } },
+    });
+  });
+});
+
+describe("buildHelperOverview — Rollen ohne Schichtplanung (#973)", () => {
+  const roleNames = new Map([["r1", "Küche"]]);
+  const booking = (isFiller: boolean, from: string, to: string) => ({
+    helperId: "m1",
+    startsAt: `2026-10-10T${from}:00.000Z`,
+    endsAt: `2026-10-10T${to}:00.000Z`,
+    isFiller,
+  });
+
+  it("does not count filler bookings as planned time but flags the day", () => {
+    const [group] = buildHelperOverview(
+      [availability({})],
+      [booking(false, "08:00", "10:00"), booking(true, "08:00", "16:00")],
+      roleNames,
+    );
+
+    expect(group.rows[0]).toMatchObject({
+      bookedMinutes: 120,
+      offeredMinutes: 480,
+      hasListRole: true,
+    });
+  });
+
+  it("has no list-role flag without a filler booking", () => {
+    const [group] = buildHelperOverview(
+      [availability({})],
+      [booking(false, "08:00", "10:00")],
+      roleNames,
+    );
+
+    expect(group.rows[0].hasListRole).toBe(false);
+  });
+
+  it("counts a helper who only stands in a list role with 0 h planned", () => {
+    const [group] = buildHelperOverview(
+      [availability({})],
+      [booking(true, "08:00", "16:00")],
+      roleNames,
+    );
+
+    expect(group.rows[0]).toMatchObject({
+      bookedMinutes: 0,
+      utilizationPercent: 0,
+      hasListRole: true,
     });
   });
 });

@@ -3,6 +3,7 @@
  * range, no time-of-day. This is the single place that turns that range into the
  * list of calendar days it spans, reused by `createEvent`/`updateEvent`.
  */
+import { berlinWallClockToDate } from "@/lib/utils/berlin-time";
 
 /** Midnight UTC for the given date, so day comparisons/equality are exact. */
 function toUtcMidnight(date: Date): Date {
@@ -44,43 +45,17 @@ export function enumerateEventDates(
 export const DEFAULT_OPENING_START = "10:00";
 export const DEFAULT_OPENING_END = "22:00";
 
-const BERLIN_PARTS = new Intl.DateTimeFormat("en-US", {
-  timeZone: "Europe/Berlin",
-  hourCycle: "h23",
-  year: "numeric",
-  month: "numeric",
-  day: "numeric",
-  hour: "numeric",
-  minute: "numeric",
-  second: "numeric",
-});
-
-function berlinOffsetMs(instant: Date): number {
-  const parts = Object.fromEntries(
-    BERLIN_PARTS.formatToParts(instant).map((p) => [p.type, Number(p.value)]),
-  );
-  const asUtc = Date.UTC(
-    parts.year,
-    parts.month - 1,
-    parts.day,
-    parts.hour,
-    parts.minute,
-    parts.second,
-  );
-  return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
-}
-
 /** Der Zeitpunkt, an dem die Berliner Wanduhr am (UTC-Mitternacht-)`day` `time`
  * ("HH:mm") zeigt — unabhängig von der Server-Zeitzone, sommerzeitfest. */
 export function berlinTimeOnDay(day: Date, time: string): Date {
   const [hours, minutes] = time.split(":").map(Number);
-  const wall = Date.UTC(
-    day.getUTCFullYear(),
-    day.getUTCMonth(),
-    day.getUTCDate(),
-    hours,
-    minutes,
+  return berlinWallClockToDate(
+    Date.UTC(
+      day.getUTCFullYear(),
+      day.getUTCMonth(),
+      day.getUTCDate(),
+      hours,
+      minutes,
+    ),
   );
-  const firstGuess = wall - berlinOffsetMs(new Date(wall));
-  return new Date(wall - berlinOffsetMs(new Date(firstGuess)));
 }

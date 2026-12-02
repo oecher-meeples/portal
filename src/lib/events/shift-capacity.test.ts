@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   computeShiftFillLevel,
   computeShiftFillStatus,
+  adjustCapacityForRole,
+  isListRoleTargetReached,
+  listRoleTargetOf,
 } from "./shift-capacity";
 
 describe("computeShiftFillLevel", () => {
@@ -73,5 +76,32 @@ describe("computeShiftFillStatus (#677)", () => {
       hasGap: false,
       isFull: false,
     });
+  });
+});
+
+describe("Zielwert für Rollen ohne Schichtplanung (#913)", () => {
+  it("reads the target from the stored capacity; 0 means none (legacy)", () => {
+    expect(listRoleTargetOf(15)).toBe(15);
+    expect(listRoleTargetOf(0)).toBeNull();
+  });
+
+  it("is reached at the target and stays reached when exceeded", () => {
+    expect(isListRoleTargetReached(14, 15)).toBe(false);
+    expect(isListRoleTargetReached(15, 15)).toBe(true);
+    expect(isListRoleTargetReached(21, 15)).toBe(true);
+  });
+
+  it("is never reached without a target", () => {
+    expect(isListRoleTargetReached(30, 0)).toBe(false);
+  });
+
+  it("swaps only the untouched default when the role kind changes", () => {
+    const roles = [
+      { id: "plan", hasShifts: true },
+      { id: "list", hasShifts: false },
+    ];
+    expect(adjustCapacityForRole("1", "list", roles)).toBe("15");
+    expect(adjustCapacityForRole("15", "plan", roles)).toBe("1");
+    expect(adjustCapacityForRole("4", "list", roles)).toBe("4");
   });
 });

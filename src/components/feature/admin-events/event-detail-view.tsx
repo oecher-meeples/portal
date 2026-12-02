@@ -1,4 +1,6 @@
-import { ShiftPlanPdfExportButton } from "@/components/feature/admin-events/shift-plan-pdf-export-button";
+import { ShiftPlanHelpDialog } from "@/components/feature/admin-events/shift-plan-help-dialog";
+import { HelperPhasePill } from "@/components/entities/helper-phase-pill";
+import { ShiftPlanExportDialog } from "@/components/feature/admin-events/shift-plan-export-dialog";
 import { GuestImportDialog } from "@/components/feature/admin-events/guest-import-dialog";
 import { cardVariants } from "@/components/ui/card";
 import { cn } from "@/lib/utils/cn";
@@ -85,6 +87,7 @@ export function EventDetailView({
     roleId: shift.roleId,
     roleName: shift.roleName,
     capacity: shift.capacity,
+    targetValue: shift.capacity === 0 ? shift.storedCapacity : undefined,
     targetStartsAt: shift.targetStartsAt,
     targetEndsAt: shift.targetEndsAt,
   }));
@@ -141,7 +144,10 @@ export function EventDetailView({
           className={cn(cardVariants({ size: "flush" }), "px-4")}
         >
           <AccordionTrigger className="font-serif text-lg font-bold hover:no-underline">
-            Schichten
+            <span className="flex flex-wrap items-center gap-3">
+              Schichten
+              <HelperPhasePill phase={eventHelperPhase} />
+            </span>
           </AccordionTrigger>
           <AccordionPanel>
             <ShiftTableSection
@@ -150,6 +156,7 @@ export function EventDetailView({
               days={days}
               shifts={shifts}
               helperRoles={helperRoles}
+              shiftSizeMinutes={shiftSizeMinutes}
             />
           </AccordionPanel>
         </AccordionItem>
@@ -190,8 +197,16 @@ export function EventDetailView({
               würde — kleine Unschönheit beim Ein-/Ausklappen zugunsten des
               funktionierenden Sticky-Headers. */}
           <AccordionPanel className="overflow-visible">
-            <div className="mb-3 flex justify-end">
-              <ShiftPlanPdfExportButton eventId={eventId} />
+            <div className="mb-3 flex items-center justify-end gap-2">
+              <ShiftPlanExportDialog
+                eventId={eventId}
+                days={days.map((day) => ({
+                  id: day.id,
+                  date: day.date,
+                  hasShifts: shifts.some((shift) => shift.dayId === day.id),
+                }))}
+              />
+              <ShiftPlanHelpDialog />
             </div>
             <ShiftPlanEditor
               eventId={eventId}

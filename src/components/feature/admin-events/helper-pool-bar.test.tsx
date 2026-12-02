@@ -68,7 +68,41 @@ describe("HelperPoolBar (#832)", () => {
   it("shows a utilization dot behind every helper", () => {
     setup(2);
     expect(
-      screen.getAllByRole("img", { name: "Auslastung über alle Tage" }),
+      screen.getAllByRole("img", { name: /Gesamtauslastung/ }),
     ).toHaveLength(2);
+  });
+});
+
+describe("HelperPoolBar — leere Spalte (#968)", () => {
+  function renderEmpty(unfilteredPool?: PoolMeeple[]) {
+    render(
+      <DndContext>
+        <HelperPoolBar
+          dayId="d1"
+          columns={[
+            { roleId: "r1", roleName: "Küche", capacity: 1, startColumn: 0 },
+          ]}
+          pool={[]}
+          unfilteredPool={unfilteredPool}
+          activeHelperId={null}
+          helperLoad={{ minutesByHelper: {}, averageMinutes: 0 }}
+        />
+      </DndContext>,
+    );
+  }
+
+  it("says nobody is available when the role has no helpers at all", () => {
+    renderEmpty([]);
+    expect(screen.getByText("Niemand verfügbar")).toBeInTheDocument();
+  });
+
+  it("points to the filter when it hides every helper of the role", () => {
+    renderEmpty([entry("h1", "Anna")]);
+    expect(
+      screen.getByText(
+        "Alle verfügbaren Helfer sind durch einen Filter ausgeblendet",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Niemand verfügbar")).not.toBeInTheDocument();
   });
 });

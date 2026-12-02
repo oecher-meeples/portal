@@ -3,6 +3,7 @@ import {
   HELPER_PHASE_LABELS,
   helperPhasesAtLeast,
   isHelperPhaseAtLeast,
+  shiftRequestButtonText,
 } from "./helper-phase";
 
 describe("isHelperPhaseAtLeast", () => {
@@ -55,5 +56,14 @@ describe("HELPER_PHASE_LABELS", () => {
       SEEKING: "Helfer gesucht",
       CONFIRMATION_REQUESTED: "Bestätigung angefragt",
     });
+  });
+});
+
+describe("shiftRequestButtonText (#918)", () => {
+  it("labels the button by state and explains the effect", () => {
+    expect(shiftRequestButtonText(false).label).toBe("Schichten anfragen");
+    expect(shiftRequestButtonText(false).hint).toMatch(/sichtbar/);
+    expect(shiftRequestButtonText(true).label).toBe("Anfrage zurücknehmen");
+    expect(shiftRequestButtonText(true).hint).toMatch(/Helfer gesucht/);
   });
 });

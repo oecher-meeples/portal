@@ -145,6 +145,8 @@ describe("HelferView — Verfügbarkeitsformular (#674)", () => {
               {
                 id: "day-1",
                 date: "2026-10-14T00:00:00.000Z",
+                opensAt: "2026-10-14T08:00:00.000Z",
+                closesAt: "2026-10-14T20:00:00.000Z",
                 minMinutes: 540,
                 maxMinutes: 1080,
               },
@@ -166,6 +168,27 @@ describe("HelferView — Verfügbarkeitsformular (#674)", () => {
     expect(screen.queryByRole("button", { name: "Bearbeiten" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Speichern/ })).toBeNull();
     expect(screen.getByRole("checkbox", { name: "Theke" })).toBeEnabled();
+  });
+
+  it("labels opening hours and the chosen availability separately (#931)", () => {
+    renderWithDay({
+      startsAt: "2026-10-14T10:00:00.000Z",
+      endsAt: "2026-10-14T14:00:00.000Z",
+      roleIds: ["role-1"],
+      comment: null,
+    });
+
+    // 08:00–20:00 UTC = 10:00–22:00 MESZ; Slider in Berliner Zeit.
+    expect(screen.getByText(/Geöffnet 10:00 – 22:00/)).toBeInTheDocument();
+    expect(screen.getByText(/Verfügbar 12:00 – 16:00/)).toBeInTheDocument();
+  });
+
+  it("defaults the slider to the full allowed range without a saved report (#932)", () => {
+    renderWithDay();
+
+    // Grenzen des Test-Tags: 540–1080 Minuten
+    expect(screen.getByText(/Verfügbar 09:00 – 18:00/)).toBeInTheDocument();
+    expect(setOwnHelperAvailability).not.toHaveBeenCalled();
   });
 
   it("warns without blocking when the availability is under two hours", () => {

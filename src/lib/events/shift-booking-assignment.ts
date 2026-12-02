@@ -4,6 +4,7 @@ import { formatTimePlain } from "@/lib/utils/format";
 import { effectiveShiftCapacity } from "@/lib/events/shift-capacity";
 import { helperRefData } from "@/lib/events/helper-identity";
 import { validateWholeShiftBlock } from "@/lib/events/shift-booking-grid";
+import { planBookingMerge } from "@/lib/events/shift-booking-merge";
 
 export type ShiftBookingAssignmentResult =
   { error: string } | { success: true };
@@ -91,7 +92,7 @@ export async function assignShiftBooking({
   const existing = bookingId
     ? await prisma.shiftBooking.findUnique({
         where: { id: bookingId },
-        select: { startsAt: true, endsAt: true },
+        select: { startsAt: true, endsAt: true, confirmedAt: true },
       })
     : null;
   const timesChanged =
@@ -130,6 +131,61 @@ export async function assignShiftBooking({
           "Überschneidet sich zeitlich mit einer anderen Zuweisung dieser Person.",
       };
     }
+  }
+
+  // #972: direkt anschließende Blöcke derselben Person auf derselben Schicht
+  // werden zusammengelegt (nicht bei Füllern: ganze Verfügbarkeit, ein Block).
+  const neighbors = isFiller
+    ? []
+    : await prisma.shiftBooking.findMany({
+        where: {
+          ...ref,
+          shiftId,
+          ...(bookingId ? { id: { not: bookingId } } : {}),
+          OR: [{ endsAt: startsAt }, { startsAt: endsAt }],
+        },
+        select: { id: true, startsAt: true, endsAt: true, confirmedAt: true },
+      });
+  // Neu oder zeitlich verändert: die Person hat der Zeit nicht zugestimmt
+  // (#683); Gäste haben keinen Account zum Bestätigen und bleiben bestätigt.
+  const placedConfirmed =
+    isGuest || (existing?.confirmedAt != null && !timesChanged);
+  const merge = planBookingMerge(
+    { id: bookingId ?? null, startsAt, endsAt, confirmed: placedConfirmed },
+    neighbors,
+  );
+
+  if (merge) {
+    await prisma.$transaction([
+      ...(merge.survivorId
+        ? [
+            prisma.shiftBooking.update({
+              where: { id: merge.survivorId },
+              data: {
+                startsAt: merge.startsAt,
+                endsAt: merge.endsAt,
+                confirmedAt: merge.confirmedAt,
+                ...(slotIndex !== undefined && { slotIndex }),
+              },
+            }),
+          ]
+        : [
+            prisma.shiftBooking.create({
+              data: {
+                shiftId,
+                ...ref,
+                startsAt: merge.startsAt,
+                endsAt: merge.endsAt,
+                confirmedAt: merge.confirmedAt,
+                ...(slotIndex !== undefined && { slotIndex }),
+              },
+            }),
+          ]),
+      prisma.shiftBooking.deleteMany({
+        where: { id: { in: merge.deleteIds } },
+      }),
+    ]);
+    return { success: true };
   }
 
   if (bookingId) {

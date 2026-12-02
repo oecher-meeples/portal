@@ -5,7 +5,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { EnlargedProfilePicture } from "@/components/entities/meeple-avatar";
 import { UtilizationDot } from "@/components/entities/utilization-dot";
 import type { HelperLoad } from "@/lib/events/helper-overview";
-import { helperColorClass } from "@/lib/events/helper-colors";
+import { useHelperEntryLook } from "@/components/feature/admin-events/helper-entry-context";
+import { utilizationLabel } from "@/lib/events/helper-overview";
 
 export type SlotMenuOption = {
   helperId: string;
@@ -28,6 +29,7 @@ export function SlotContextMenu({
   slotLabel,
   options,
   helperLoad,
+  filterActive = false,
   onBook,
   onClose,
 }: {
@@ -38,9 +40,12 @@ export function SlotContextMenu({
   options: SlotMenuOption[];
   /** Auslastung je Helfer — Punkt hinter dem Namen (#832). */
   helperLoad: HelperLoad;
+  /** „Meeple über Ø ausblenden“ ist aktiv (#914). */
+  filterActive?: boolean;
   onBook: (option: SlotMenuOption) => void;
   onClose: () => void;
 }) {
+  const lookOf = useHelperEntryLook();
   // Niedrigste Auslastung zuerst (#833), bei Gleichstand alphabetisch.
   const load = (option: SlotMenuOption) =>
     helperLoad.minutesByHelper[option.helperId] ?? 0;
@@ -100,6 +105,15 @@ export function SlotContextMenu({
         }}
       >
         <p className="text-muted-foreground text-xs">Einbuchen {slotLabel}</p>
+        {options.length === 0 && filterActive && (
+          <p
+            role="alert"
+            className="text-xs text-amber-700 dark:text-amber-400"
+          >
+            Hinweis: Der Filter „Meeple über Ø-Auslastung ausblenden“ ist aktiv
+            und blendet möglicherweise passende Helfer aus.
+          </p>
+        )}
         {options.length === 0 && (
           <p className="text-muted-foreground py-1 text-xs">
             Niemand für diesen Slot verfügbar.
@@ -123,7 +137,9 @@ export function SlotContextMenu({
               onBook(option);
               onClose();
             }}
-            className={`flex items-center gap-2 rounded px-2 py-1 text-left text-xs font-medium ${helperColorClass(option.helperId)}`}
+            className={`flex items-center gap-2 rounded px-2 py-1 text-left text-xs font-medium ${lookOf(option.helperId).className}`}
+            style={lookOf(option.helperId).style}
+            title={lookOf(option.helperId).title}
           >
             {option.profilePictureUrl && (
               // eslint-disable-next-line @next/next/no-img-element -- Blob-URL, kein next/image nötig (wie meeple-avatar.tsx)
@@ -135,10 +151,18 @@ export function SlotContextMenu({
               />
             )}
             {option.displayName}
+            {lookOf(option.helperId).info && (
+              <span className="text-muted-foreground ml-auto text-[10px] font-normal">
+                {lookOf(option.helperId).info?.loadLabel}
+              </span>
+            )}
             <UtilizationDot
               minutes={helperLoad.minutesByHelper[option.helperId] ?? 0}
               averageMinutes={helperLoad.averageMinutes}
-              label="Auslastung über alle Tage"
+              label={utilizationLabel(
+                helperLoad.minutesByHelper[option.helperId] ?? 0,
+                helperLoad.averageMinutes,
+              )}
             />
           </button>
         ))}

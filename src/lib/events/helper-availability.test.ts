@@ -115,6 +115,44 @@ describe("setHelperAvailability", () => {
       expect(prismaMock.helperAvailability.upsert).not.toHaveBeenCalled();
     });
 
+    it("names the bounds in Berlin time, not server time (#930)", async () => {
+      // 10:00–14:00 UTC = 12:00–16:00 MESZ
+      const result = await setHelperAvailability({
+        ...VALID_INPUT,
+        endsAt: new Date("2026-10-10T15:00:00Z"),
+      });
+
+      expect(result).toEqual({
+        error: expect.stringContaining("(12:00–16:00)"),
+      });
+    });
+
+    it("uses opening hours ±1 h instead of shift times when set (#932)", async () => {
+      prismaMock.eventDay.findUnique.mockResolvedValue({
+        event: { visibility: "INTERNAL", helperPhase: "SEEKING" },
+        date: new Date("2026-10-10T00:00:00Z"),
+        startsAt: new Date("2026-10-10T08:00:00Z"), // 10:00 MESZ
+        endsAt: new Date("2026-10-10T20:00:00Z"), // 22:00 MESZ
+        shifts,
+      } as never);
+      prismaMock.helperAvailability.upsert.mockResolvedValue({} as never);
+
+      const inside = await setHelperAvailability({
+        ...VALID_INPUT,
+        startsAt: new Date("2026-10-10T07:00:00Z"), // 09:00 Berlin
+        endsAt: new Date("2026-10-10T21:00:00Z"), // 23:00 Berlin
+      });
+      const outside = await setHelperAvailability({
+        ...VALID_INPUT,
+        endsAt: new Date("2026-10-10T21:15:00Z"),
+      });
+
+      expect(inside).toEqual({ success: true });
+      expect(outside).toEqual({
+        error: expect.stringContaining("Öffnungszeit des Tages (±1 h"),
+      });
+    });
+
     it("applies no bound on a day without shifts", async () => {
       prismaMock.eventDay.findUnique.mockResolvedValue({
         event: { visibility: "INTERNAL", helperPhase: "SEEKING" },

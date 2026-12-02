@@ -37,6 +37,7 @@ beforeEach(() => {
     availability() as never,
   );
   prismaMock.shiftBooking.findFirst.mockResolvedValue(null);
+  prismaMock.shiftBooking.findMany.mockResolvedValue([]);
 });
 
 describe("assignShiftBooking for filler roles (capacity 0)", () => {

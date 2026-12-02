@@ -19,8 +19,8 @@ import {
   listBookableHelpers,
   planSlotDrop,
 } from "@/lib/events/shift-drop";
-import { isRoleFullyCovered } from "@/lib/events/shift-role-coverage";
 import { formatTimePlain } from "@/lib/utils/format";
+import { ShiftPlanRoleHeaders } from "@/components/feature/admin-events/shift-plan-role-headers";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
 import { RowHeightHandle } from "@/components/feature/admin-events/row-height-handle";
@@ -52,6 +52,8 @@ export function ShiftPlanGrid({
   activeDrag,
   shiftSizeMinutes,
   pool,
+  hiddenRoleIds,
+  poolFilterActive = false,
   helperLoad,
   onBookHelper,
   rowHeight,
@@ -85,6 +87,10 @@ export function ShiftPlanGrid({
   shiftSizeMinutes: number;
   /** Verfügbare Helfer dieses Tages — Kandidaten im Rechtsklick-Menü (#826). */
   pool: PoolMeeple[];
+  /** Ausgeblendete Rollen-Spalten (#914) — Kollisionsprüfung nutzt weiter alle `shifts`/`bookings`. */
+  hiddenRoleIds?: ReadonlySet<string>;
+  /** Meeple-Filter aktiv: das Slot-Menü weist darauf hin, wenn niemand übrig bleibt. */
+  poolFilterActive?: boolean;
   /** Auslastung je Helfer für die Punkte im Menü (#832). */
   helperLoad: HelperLoad;
   /** Zeilenhöhe in px, per Griff am unteren Rand veränderbar (#834). */
@@ -128,7 +134,10 @@ export function ShiftPlanGrid({
     shiftSizeMinutes,
   );
   const timeSlots = boundaries.slice(0, -1);
-  const columns = buildRoleColumns(shifts);
+  const visibleShifts = hiddenRoleIds
+    ? shifts.filter((shift) => !hiddenRoleIds.has(shift.roleId))
+    : shifts;
+  const columns = buildRoleColumns(visibleShifts);
   const columnCount = totalColumnCount(columns);
 
   const targetRangesByRole = new Map<
@@ -188,27 +197,13 @@ export function ShiftPlanGrid({
             className="bg-muted/50 sticky top-0 z-20 border-b"
             style={{ gridRow: 1 }}
           />
-          {columns.map((group) => {
-            const fullyCovered = isRoleFullyCovered(group, shifts, bookings);
-            return (
-              <div
-                key={group.roleId}
-                title={
-                  fullyCovered
-                    ? "Voll geplant — lückenlos abgedeckt"
-                    : undefined
-                }
-                className={`sticky top-0 z-20 border-b border-l px-2 py-1.5 text-center text-xs font-semibold ${
-                  fullyCovered
-                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                    : "bg-muted/50"
-                }`}
-                style={{ gridColumn: `span ${group.capacity}`, gridRow: 1 }}
-              >
-                {group.roleName}
-              </div>
-            );
-          })}
+          <ShiftPlanRoleHeaders
+            day={day}
+            columns={columns}
+            shifts={shifts}
+            bookings={bookings}
+            shiftSizeMinutes={shiftSizeMinutes}
+          />
 
           {timeSlots.map((slot, rowIndex) => {
             const selected =
@@ -401,6 +396,7 @@ export function ShiftPlanGrid({
               pool,
             })}
             helperLoad={helperLoad}
+            filterActive={poolFilterActive}
             onBook={(option) => {
               const entry = pool.find(
                 (candidate) =>

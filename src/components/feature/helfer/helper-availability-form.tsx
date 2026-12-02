@@ -12,7 +12,7 @@ import {
 } from "@/components/feature/helfer/availability-actions";
 import { AVAILABILITY_COMMENT_MAX_LENGTH } from "@/lib/events/helper-availability-comment";
 import { isAvailabilityTooShort } from "@/lib/events/helfer-days";
-import { formatWeekdayDate } from "@/lib/utils/format";
+import { formatTimePlain, formatWeekdayDate } from "@/lib/utils/format";
 import {
   combineDateAndMinutes,
   formatMinutesAsTime,
@@ -24,8 +24,11 @@ export type HelperRoleOption = { id: string; name: string };
 export type EventDayOption = {
   id: string;
   date: string;
-  /** Verfügbarkeit nur innerhalb der Schichtzeiten des Tages meldbar (#674),
-   * in Minuten seit Mitternacht. */
+  /** Öffnungszeit des Tages (#811), `null` ohne Angabe. */
+  opensAt: string | null;
+  closesAt: string | null;
+  /** Verfügbarkeit nur innerhalb der Öffnungszeit ±1 h (#932; ohne
+   * Öffnungszeit: Schichtzeiten, #674) meldbar, in Minuten seit Mitternacht. */
   minMinutes: number;
   maxMinutes: number;
 };
@@ -54,10 +57,9 @@ export function HelperAvailabilityForm({
   const [range, setRange] = useState<[number, number]>(
     own
       ? [minutesSinceMidnight(own.startsAt), minutesSinceMidnight(own.endsAt)]
-      : [
-          Math.max(day.minMinutes, Math.min(9 * 60, day.maxMinutes)),
-          Math.min(day.maxMinutes, Math.max(18 * 60, day.minMinutes)),
-        ],
+      : // Default: ganzer erlaubter Bereich (#932) — gespeichert wird erst
+        // beim Anhaken einer Rolle.
+        [day.minMinutes, day.maxMinutes],
   );
   const [roleIds, setRoleIds] = useState<string[]>(own?.roleIds ?? []);
   const [comment, setComment] = useState(own?.comment ?? "");
@@ -95,8 +97,30 @@ export function HelperAvailabilityForm({
 
   return (
     <div className="grid grid-cols-[12rem_1fr_1fr_auto] items-center gap-4 border-b py-3 last:border-b-0">
-      <span className="text-sm font-medium">{formatWeekdayDate(day.date)}</span>
+      <span className="flex flex-col text-sm font-medium">
+        {formatWeekdayDate(day.date)}
+        {day.opensAt && day.closesAt && (
+          <span className="text-muted-foreground text-xs font-normal">
+            Geöffnet {formatTimePlain(day.opensAt)} –{" "}
+            {formatTimePlain(day.closesAt)}
+          </span>
+        )}
+      </span>
       <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <span className="text-muted-foreground text-xs">
+            Verfügbar {formatMinutesAsTime(range[0])} –{" "}
+            {formatMinutesAsTime(range[1])}
+          </span>
+          {isAvailabilityTooShort(range) && (
+            <span
+              role="status"
+              className="text-xs text-amber-700 dark:text-amber-400"
+            >
+              Empfohlen sind mindestens 2 Stunden Verfügbarkeit.
+            </span>
+          )}
+        </div>
         <RangeSlider
           min={day.minMinutes}
           max={day.maxMinutes}
@@ -106,17 +130,6 @@ export function HelperAvailabilityForm({
           onValueCommitted={(next) => persist(next, roleIds)}
           getAriaLabel={(index) => (index === 0 ? "Von" : "Bis")}
         />
-        <span className="text-muted-foreground text-xs">
-          {formatMinutesAsTime(range[0])} – {formatMinutesAsTime(range[1])}
-        </span>
-        {isAvailabilityTooShort(range) && (
-          <span
-            role="status"
-            className="text-xs text-amber-700 dark:text-amber-400"
-          >
-            Empfohlen sind mindestens 2 Stunden Verfügbarkeit.
-          </span>
-        )}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {dayRoles.length === 0 ? (

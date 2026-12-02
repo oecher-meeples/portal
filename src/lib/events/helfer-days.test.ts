@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   collectHelperDayKeys,
   computeDayShiftBounds,
+  helperAvailabilityBounds,
   filterEventsByDay,
   isAvailabilityTooShort,
 } from "./helfer-days";
@@ -74,5 +75,46 @@ describe("isAvailabilityTooShort", () => {
     expect(isAvailabilityTooShort([600, 719])).toBe(true);
     expect(isAvailabilityTooShort([600, 720])).toBe(false);
     expect(isAvailabilityTooShort([540, 1080])).toBe(false);
+  });
+});
+
+describe("helperAvailabilityBounds (#932)", () => {
+  const date = "2026-12-04T00:00:00.000Z";
+  const shifts = [
+    {
+      targetStartsAt: new Date("2026-12-04T17:00:00Z"), // 18:00 Berlin
+      targetEndsAt: new Date("2026-12-04T21:45:00Z"), // 22:45 Berlin
+    },
+  ];
+
+  it("is opening time ±1 h when the day has opening hours", () => {
+    const bounds = helperAvailabilityBounds(
+      {
+        date,
+        startsAt: "2026-12-04T09:00:00.000Z", // 10:00
+        endsAt: "2026-12-04T21:00:00.000Z", // 22:00
+      },
+      shifts,
+    );
+
+    expect(bounds).toMatchObject({
+      minMinutes: 9 * 60,
+      maxMinutes: 23 * 60,
+      source: "opening",
+    });
+  });
+
+  it("falls back to the shift times in Berlin time without opening hours", () => {
+    const bounds = helperAvailabilityBounds({ date }, shifts);
+
+    expect(bounds).toMatchObject({
+      minMinutes: 18 * 60,
+      maxMinutes: 22 * 60 + 45,
+      source: "shifts",
+    });
+  });
+
+  it("has no bound without opening hours and shifts", () => {
+    expect(helperAvailabilityBounds({ date }, [])).toBeNull();
   });
 });

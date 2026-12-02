@@ -5,13 +5,14 @@ import {
   initialMatrixCells,
   matrixCellKey,
 } from "./shift-matrix";
+import { minutesSinceMidnight } from "@/lib/utils/time-of-day";
 
 const days = [
   {
     id: "d1",
     date: "2026-10-10T00:00:00.000Z",
-    startsAt: new Date(2026, 9, 10, 12, 0).toISOString(),
-    endsAt: new Date(2026, 9, 10, 22, 0).toISOString(),
+    startsAt: "2026-10-10T10:00:00.000Z",
+    endsAt: "2026-10-10T20:00:00.000Z",
   },
   { id: "d2", date: "2026-10-11T00:00:00.000Z" },
 ];
@@ -26,10 +27,10 @@ describe("diffShiftMatrix", () => {
 
     expect(removeShiftIds).toEqual([]);
     expect(add).toHaveLength(2);
-    expect(add[0].targetStartsAt.getHours()).toBe(12);
-    expect(add[0].targetEndsAt.getHours()).toBe(22);
-    expect(add[1].targetStartsAt.getHours()).toBe(9);
-    expect(add[1].targetEndsAt.getHours()).toBe(18);
+    expect(minutesSinceMidnight(add[0].targetStartsAt.toISOString())).toBe(720);
+    expect(minutesSinceMidnight(add[0].targetEndsAt.toISOString())).toBe(1320);
+    expect(minutesSinceMidnight(add[1].targetStartsAt.toISOString())).toBe(540);
+    expect(minutesSinceMidnight(add[1].targetEndsAt.toISOString())).toBe(1080);
   });
 
   it("removes unchecked cells and counts the bookings lost with them", () => {

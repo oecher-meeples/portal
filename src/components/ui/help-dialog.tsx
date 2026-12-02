@@ -16,9 +16,12 @@ import {
 export function HelpDialog({
   title,
   children,
+  contentClassName,
 }: {
   title: string;
   children: ReactNode;
+  /** Breite o. Ä. des Popups, z. B. für längere Erklärtexte (#963). */
+  contentClassName?: string;
 }) {
   return (
     <Dialog>
@@ -33,7 +36,7 @@ export function HelpDialog({
       >
         <HelpCircle className="size-4" />
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className={contentClassName}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
