@@ -13,6 +13,11 @@ import {
 } from "@/components/feature/lfg/lfg-list";
 import { LfgFilterPanel } from "@/components/feature/lfg/lfg-filter-panel";
 import { CreateLfgDialog } from "@/components/feature/lfg/create-lfg-dialog";
+import { LfgTabs } from "@/components/feature/lfg/lfg-tabs";
+import { parseLfgTab } from "@/lib/ludothek/lfg-tab";
+import { WantedByOthersTab } from "@/components/feature/lfg/wanted-by-others-tab";
+import { listWantedByOthers } from "@/lib/ludothek/wanted-by-others";
+import { parseWantedParams } from "@/lib/ludothek/wanted-by-others-params";
 import { formatDateMedium } from "@/lib/utils/format";
 
 export default async function LfgPage({
@@ -22,18 +27,60 @@ export default async function LfgPage({
 }) {
   const { meeple } = await requireAdminPermission("lfg:participate");
   const rawSearchParams = await searchParams;
-  const filters = parseLfgSearchParams(rawSearchParams);
+  const tab = parseLfgTab(rawSearchParams.tab);
+  const wantedParams = parseWantedParams(rawSearchParams);
+  const boardGameOptions = await listInventoryTitleOptions();
 
-  const [posts, boardGameOptions] = await Promise.all([
-    prisma.lfgPost.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        createdBy: { select: { displayName: true } },
-        participants: { select: { meepleId: true } },
-      },
-    }),
-    listInventoryTitleOptions(),
-  ]);
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeading
+        eyebrow="Schwarzes Brett"
+        title="Spielergesuche (LFG)"
+        description="Finde Mitspielende – für ein bestimmtes Spiel oder einfach spontan für einen Abend."
+        action={
+          <CreateLfgDialog
+            boardGameOptions={boardGameOptions}
+            viewerAddress={meeple.address}
+          />
+        }
+      />
+      <LfgTabs tab={tab}>
+        {tab === "wunsch" ? (
+          <WantedByOthersTab
+            params={wantedParams}
+            page={await listWantedByOthers(meeple.id, wantedParams)}
+            boardGameOptions={boardGameOptions}
+            viewerAddress={meeple.address}
+          />
+        ) : (
+          <PostsTab
+            rawSearchParams={rawSearchParams}
+            meepleId={meeple.id}
+            boardGameOptions={boardGameOptions}
+          />
+        )}
+      </LfgTabs>
+    </div>
+  );
+}
+
+async function PostsTab({
+  rawSearchParams,
+  meepleId,
+  boardGameOptions,
+}: {
+  rawSearchParams: Record<string, string | string[] | undefined>;
+  meepleId: string;
+  boardGameOptions: Awaited<ReturnType<typeof listInventoryTitleOptions>>;
+}) {
+  const filters = parseLfgSearchParams(rawSearchParams);
+  const posts = await prisma.lfgPost.findMany({
+    orderBy: { createdAt: "desc" },
+    include: {
+      createdBy: { select: { displayName: true } },
+      participants: { select: { meepleId: true } },
+    },
+  });
 
   const now = new Date();
   const summaries: LfgPostSummary[] = posts
@@ -58,7 +105,7 @@ export default async function LfgPage({
       participantCount: post.participants.length,
       maxParticipants: post.maxParticipants,
       status: getLfgStatus(post, post.participants.length, now),
-      isParticipant: post.participants.some((p) => p.meepleId === meeple.id),
+      isParticipant: post.participants.some((p) => p.meepleId === meepleId),
     }))
     .filter(
       (post) =>
@@ -69,17 +116,6 @@ export default async function LfgPage({
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading
-        eyebrow="Schwarzes Brett"
-        title="Spielergesuche (LFG)"
-        description="Finde Mitspielende – für ein bestimmtes Spiel oder einfach spontan für einen Abend."
-        action={
-          <CreateLfgDialog
-            boardGameOptions={boardGameOptions}
-            viewerAddress={meeple.address}
-          />
-        }
-      />
       <LfgFilterPanel
         basePath="/lfg"
         rawSearchParams={rawSearchParams}

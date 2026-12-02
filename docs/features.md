@@ -64,8 +64,10 @@
 ## 2. Mitgliederbereich (Members Area)
 
 ### 2.1 Mitglieder-Dashboard
-- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, neue interne News
+- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, eigene offene Gesuche; „Interner Newsroom“ nur, wenn es veröffentlichte interne Beiträge gibt (#925). Keine Vereinszahlen ohne persönlichen Bezug: Marktplatz-Kachel und Kalender-Karte entfallen (`/markt`, `/news` bleiben über Navigation/Schnellzugriff erreichbar)
+- Card „Meine Spiele“ (#927): Anzahl der aus BGG importierten Spiele und davon „For Trade“ (bei 0 ausgeblendet); Klick öffnet denselben Dialog wie die Profilkarte „Meine privaten Spiele“. Ohne Import graues Overlay mit Hinweis auf die Funktionen, die ein BGG-Import freischaltet (Wunschliste „Das möchte ich spielen“, „For Trade“-Liste, private Leihangebote bei Events)
 - Schnellzugriffs-Kacheln zu Ludothek, LFG, Kalender, Marktplatz
+- Kachel „Gesuche zu deiner Wunschliste“ (#926): Anzahl offener, zukünftiger Gesuche mit freiem Platz zu einem Spiel auf der eigenen Liste „Das möchte ich spielen“ (ohne eigene Gesuche und ohne Gesuche, bei denen man schon Teilnehmer ist); bei 0 ausgeblendet, Klick → `/lfg`. Die Kachel „Offene Gesuche – von dir“ bleibt
 
 ### 2.2 Interner Newsroom
 - Wie 1.2, aber Feed mit "nur intern"-Kennzeichnung, kein Gast-Zugriff
@@ -82,6 +84,7 @@
 - Liste offener Gesuche: Spieltitel-Cover, Ersteller, Termin, Teilnehmerzähler ("3/5"), Status-Badge (Offen/Geschlossen)
 - Filter nach Datum/Spiel
 - CTA "Gesuch erstellen"
+- Zwei Tabs (`?tab=`): „Gesuche“ (Standard) und „Das möchten andere spielen“ (#929): Titel von den Want-to-play-Listen anderer Meeples (ohne eigenen Eintrag, ohne Anonymisierte). Karte mit Cover (Zoom), Titel → Spieledetailseite (neuer Tab), Zähler-Badge, Pill „Offenes Gesuch“, „+“/„−“ für die eigene Liste, Akkordeon mit „Gesuch erstellen“ (Spiel vorbelegt) und Interessierten (Kontakt-Dialog). Titelsuche, Sortierung (Anzahl Meeples, BGG-Wertung, Ausleihen, Exemplare, zuletzt ausgeliehen, A–Z), Filter (interessiert mich auch / ich habe / Vereinsspiele), „Mehr laden“
 
 ### 2.6 Spielergesuch erstellen/Detail
 - Formular: Spiel auswählen (Suchfeld mit Cover-Vorschau), Titel, Beschreibung, Datum, max. Teilnehmer

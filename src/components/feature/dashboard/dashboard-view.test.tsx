@@ -11,31 +11,41 @@ vi.mock("@/lib/ludothek/holding-dispute-actions", () => ({
 vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanConfirmHolding: vi.fn(),
 }));
+vi.mock(
+  "@/components/widgets/private-collection/private-collection-dialog",
+  () => ({
+    PrivateCollectionDialog: () => null,
+  }),
+);
 vi.mock("@/components/feature/dashboard/important-links-editor", () => ({
   ImportantLinksEditor: () => null,
 }));
 
 afterEach(cleanup);
 
+const privateCollection = { entries: [], nextEvent: null, ownOffers: [] };
+
 const { DashboardView } = await import("./dashboard-view");
 
 function renderView(
   wantedExplainerGamesCount: number,
   unconfirmedShiftCount = 0,
+  wishlistLfgCount = 0,
+  internalNews: React.ComponentProps<typeof DashboardView>["internalNews"] = [],
 ) {
   return render(
     <DashboardView
       user={{ name: "Lea" } as never}
       meepleId="m-1"
-      internalNews={[]}
+      internalNews={internalNews}
+      privateCollection={privateCollection}
       ownLoansCount={0}
       ownUnitContentsCount={0}
       unconfirmedHoldings={[]}
       disputes={[]}
       ownOpenLfgCount={0}
       upcomingShiftCount={0}
-      totalOpenLfgCount={0}
-      activeMarketListingCount={0}
+      wishlistLfgCount={wishlistLfgCount}
       importantLinks={[]}
       canManageLinks={false}
       resignationNotice={null}
@@ -96,6 +106,7 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
         user={{ name: "Lea" } as never}
         meepleId="m-1"
         internalNews={[]}
+        privateCollection={privateCollection}
         ownLoansCount={0}
         ownUnitContentsCount={0}
         unconfirmedHoldings={Array.from({ length: handovers }, (_, i) => ({
@@ -107,8 +118,7 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
         disputes={[]}
         ownOpenLfgCount={0}
         upcomingShiftCount={0}
-        totalOpenLfgCount={0}
-        activeMarketListingCount={0}
+        wishlistLfgCount={0}
         importantLinks={[]}
         canManageLinks={false}
         resignationNotice={null}
@@ -152,5 +162,56 @@ describe("DashboardView — Offene Vorgänge (#855)", () => {
     expect(
       screen.queryByRole("button", { name: /Offene Vorgänge/ }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("DashboardView — Gesuche zur Wunschliste (#926)", () => {
+  it("shows the count tile linking to /lfg", () => {
+    renderView(0, 0, 2);
+
+    const link = screen.getByRole("link", {
+      name: /Gesuche zu deiner Wunschliste/,
+    });
+    expect(link).toHaveTextContent("2");
+    expect(link).toHaveAttribute("href", "/lfg");
+  });
+
+  it("hides the tile at zero", () => {
+    renderView(0, 0, 0);
+
+    expect(
+      screen.queryByText("Gesuche zu deiner Wunschliste"),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("DashboardView — entschlackt (#925)", () => {
+  const post = {
+    slug: "a",
+    title: "Hallo intern",
+    excerpt: "Kurz",
+    date: "2026-12-01",
+  } as never;
+
+  it("has neither the Marktplatz tile nor the Interner Kalender card", () => {
+    renderView(0);
+
+    expect(screen.queryByText("Marktplatz-Angebote")).toBeNull();
+    expect(screen.queryByText("Interner Kalender")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Vereinskalender/ })).toBeNull();
+  });
+
+  it("hides the Interner Newsroom without published internal posts", () => {
+    renderView(0);
+
+    expect(screen.queryByText("Interner Newsroom")).toBeNull();
+    expect(screen.queryByText("Keine internen Beiträge.")).toBeNull();
+  });
+
+  it("shows the Interner Newsroom with at least one post", () => {
+    renderView(0, 0, 0, [post]);
+
+    expect(screen.getByText("Interner Newsroom")).toBeInTheDocument();
+    expect(screen.getByText("Hallo intern")).toBeInTheDocument();
   });
 });

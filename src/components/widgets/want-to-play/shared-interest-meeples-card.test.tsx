@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SharedCollectionMeeplesCard } from "@/components/feature/ludothek/shared-collection-meeples-card";
+import { SharedInterestMeeplesCard } from "@/components/widgets/want-to-play/shared-interest-meeples-card";
 
 vi.mock("@/components/widgets/contact/meeple-contact-dialog", () => ({
   MeepleContactDialog: ({ name }: { name: string }) => (
@@ -24,17 +24,17 @@ const meeple = (id: string, name: string) => ({
   profilePictureVisibility: "INTERN" as const,
 });
 
-describe("SharedCollectionMeeplesCard (#632-Folge)", () => {
+describe("SharedInterestMeeplesCard (#632-Folge)", () => {
   it("renders nothing without meeples", () => {
     const { container } = render(
-      <SharedCollectionMeeplesCard {...LABELS} meeples={[]} />,
+      <SharedInterestMeeplesCard {...LABELS} meeples={[]} />,
     );
     expect(container).toBeEmptyDOMElement();
   });
 
   it("can render without meeples to offer the first action", () => {
     render(
-      <SharedCollectionMeeplesCard
+      <SharedInterestMeeplesCard
         {...LABELS}
         meeples={[]}
         showWhenEmpty
@@ -46,10 +46,7 @@ describe("SharedCollectionMeeplesCard (#632-Folge)", () => {
 
   it("uses the singular for one meeple", () => {
     render(
-      <SharedCollectionMeeplesCard
-        {...LABELS}
-        meeples={[meeple("1", "Anna")]}
-      />,
+      <SharedInterestMeeplesCard {...LABELS} meeples={[meeple("1", "Anna")]} />,
     );
     expect(screen.getByText("Meeple möchte das spielen")).toBeInTheDocument();
   });
@@ -57,7 +54,7 @@ describe("SharedCollectionMeeplesCard (#632-Folge)", () => {
   it("shows the count and lists names after expanding", async () => {
     const user = userEvent.setup();
     render(
-      <SharedCollectionMeeplesCard
+      <SharedInterestMeeplesCard
         {...LABELS}
         meeples={[meeple("1", "Anna"), meeple("2", "Zoe")]}
       />,
