@@ -249,12 +249,23 @@ describe("buildHelperLoad (#832)", () => {
         displayName: helperId,
         profilePictureUrl: null,
         profilePictureVisibility: "INTERN",
-        rows: [{ bookedMinutes }],
+        rows: [
+          {
+            bookedMinutes,
+            offeredMinutes: 480,
+            dayDate: "2026-10-10T00:00:00.000Z",
+          },
+        ],
       }) as unknown as HelperOverviewGroup;
 
     expect(buildHelperLoad([group("a", 120), group("b", 240)])).toEqual({
       minutesByHelper: { a: 120, b: 240 },
       averageMinutes: 180,
+      byDay: {
+        "a::2026-10-10": { offeredMinutes: 480, bookedMinutes: 120 },
+        "b::2026-10-10": { offeredMinutes: 480, bookedMinutes: 240 },
+      },
+      offeredRangeByDate: { "2026-10-10": { min: 480, max: 480 } },
     });
   });
 });

@@ -1,3 +1,4 @@
+import { ShiftPlanHelpDialog } from "@/components/feature/admin-events/shift-plan-help-dialog";
 import { HelperPhasePill } from "@/components/entities/helper-phase-pill";
 import { ShiftPlanPdfExportButton } from "@/components/feature/admin-events/shift-plan-pdf-export-button";
 import { GuestImportDialog } from "@/components/feature/admin-events/guest-import-dialog";
@@ -194,8 +195,9 @@ export function EventDetailView({
               würde — kleine Unschönheit beim Ein-/Ausklappen zugunsten des
               funktionierenden Sticky-Headers. */}
           <AccordionPanel className="overflow-visible">
-            <div className="mb-3 flex justify-end">
+            <div className="mb-3 flex items-center justify-end gap-2">
               <ShiftPlanPdfExportButton eventId={eventId} />
+              <ShiftPlanHelpDialog />
             </div>
             <ShiftPlanEditor
               eventId={eventId}

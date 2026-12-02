@@ -4,7 +4,7 @@ import { ChevronsLeft, ChevronsRight, Minus, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { PoolMeeple } from "@/components/feature/admin-events/helper-pool-bar";
-import { helperColorClass } from "@/lib/events/helper-colors";
+import { useHelperEntry } from "@/components/feature/admin-events/helper-entry-context";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
 
 export type ListRole = { roleId: string; roleName: string; shiftId: string };
@@ -146,9 +146,12 @@ function Chip({
   icon: React.ReactNode;
   onClick: () => void;
 }) {
+  const look = useHelperEntry(colorKey);
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded py-0.5 pr-0.5 pl-2 text-xs font-medium ${helperColorClass(colorKey)}`}
+      title={look.title}
+      style={look.style}
+      className={`inline-flex items-center gap-1 rounded py-0.5 pr-0.5 pl-2 text-xs font-medium ${look.className}`}
     >
       {name}
       <Button

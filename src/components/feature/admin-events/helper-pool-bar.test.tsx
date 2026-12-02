@@ -68,7 +68,7 @@ describe("HelperPoolBar (#832)", () => {
   it("shows a utilization dot behind every helper", () => {
     setup(2);
     expect(
-      screen.getAllByRole("img", { name: "Auslastung über alle Tage" }),
+      screen.getAllByRole("img", { name: /Gesamtauslastung/ }),
     ).toHaveLength(2);
   });
 });
