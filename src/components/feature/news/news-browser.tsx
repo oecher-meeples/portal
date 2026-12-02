@@ -71,6 +71,7 @@ export function NewsBrowser({
   availableTypes = [],
   internalSubscription,
   calendarSync,
+  upcomingCount,
 }: {
   items: ContentItem[];
   /** Serverseitige DB-Post-Pagination (#469/#470) — ohne Angabe (z. B. in
@@ -87,6 +88,8 @@ export function NewsBrowser({
   internalSubscription?: { hasToken: boolean };
   /** Stand der Kalender-Synchronisation (#977), siehe `NewsCalendar`. */
   calendarSync?: { lastUpdated: string | null; canRefresh: boolean };
+  /** Anzahl der Termine in „Nächste Termine“ unter „Alle“ (#979). */
+  upcomingCount?: number;
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [filter, setFilter] = useState<ContentType | "alle">("alle");
@@ -138,7 +141,7 @@ export function NewsBrowser({
   const upcoming = isAll
     ? selectedDate
       ? events
-      : selectUpcoming(events, today)
+      : selectUpcoming(events, today, upcomingCount)
     : [];
   const visible = isEvents
     ? applyTimeFilter(matching, timeFilter, today)

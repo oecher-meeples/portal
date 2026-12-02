@@ -7,6 +7,7 @@ import {
   getCalendarLastUpdated,
 } from "@/lib/content/calendar";
 import { NEWS_PAGE_SIZE } from "@/lib/content/content-types";
+import { getNewsUpcomingCount } from "@/lib/content/news-settings";
 import {
   filterVisibleNews,
   findAvailableContentTypes,
@@ -34,6 +35,7 @@ export default async function NewsPage() {
     hasCalendarToken,
     canManageEvents,
     calendarLastUpdated,
+    upcomingCount,
   ] = await Promise.all([
     findAvailableContentTypes(items, visibility),
     user ? hasPermissionInCurrentView(user.id, "posts:public") : false,
@@ -41,6 +43,7 @@ export default async function NewsPage() {
     user && visibility.canSeeInternal ? hasOwnCalendarToken(user.id) : false,
     user ? hasPermissionInCurrentView(user.id, "events:manage") : false,
     getCalendarLastUpdated(),
+    getNewsUpcomingCount(),
   ]);
 
   return (
@@ -67,6 +70,7 @@ export default async function NewsPage() {
         canEditInternal={canEditInternal}
         canSeeInternal={visibility.canSeeInternal}
         availableTypes={availableTypes}
+        upcomingCount={upcomingCount}
         calendarSync={{
           lastUpdated: calendarLastUpdated,
           canRefresh: canManageEvents,

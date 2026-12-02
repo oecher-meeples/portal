@@ -10,8 +10,19 @@ export const NEWS_TIME_FILTER_LABELS: Record<NewsTimeFilter, string> = {
 };
 
 /** So viele kommende Termine zeigt der Abschnitt „Nächste Termine“ in der
- * Ansicht „Alle“. */
+ * Ansicht „Alle“, solange der Admin nichts anderes einstellt (#979). */
 export const UPCOMING_PREVIEW_COUNT = 3;
+export const MIN_UPCOMING_PREVIEW_COUNT = 1;
+export const MAX_UPCOMING_PREVIEW_COUNT = 10;
+
+/** Gültige Einstellung: ganze Zahl von 1 bis 10 (#979). */
+export function isValidUpcomingPreviewCount(count: number): boolean {
+  return (
+    Number.isInteger(count) &&
+    count >= MIN_UPCOMING_PREVIEW_COUNT &&
+    count <= MAX_UPCOMING_PREVIEW_COUNT
+  );
+}
 
 /** „Heute“ als `YYYY-MM-DD` in Europe/Berlin (Einträge tragen reine Tagesdaten). */
 export function todayKey(now: Date = new Date()): string {

@@ -10,6 +10,8 @@ import { MAX_INVITE_DAYS, MIN_INVITE_DAYS } from "@/lib/members/invites";
 import { setDefaultInviteDays } from "@/lib/members/invite-settings";
 import { setShiftSizeMinutes } from "@/lib/events/shift-size";
 import { isValidShiftSize } from "@/lib/events/shift-slots";
+import { setNewsUpcomingCount } from "@/lib/content/news-settings";
+import { isValidUpcomingPreviewCount } from "@/lib/content/news-time-filter";
 import {
   parseClubBankAccountInput,
   setClubBankAccount,
@@ -49,6 +51,21 @@ export async function updateShiftSizeMinutes(minutes: number) {
   await setShiftSizeMinutes(minutes);
   // Raster von Schichtplan-Editor und -Export hängt daran (#768).
   revalidatePath("/admin/events", "layout");
+  revalidatePath("/admin/einstellungen");
+  return { success: true as const };
+}
+
+/** Anzahl der Termine in „Nächste Termine“ auf /news unter „Alle“ (#979). */
+export async function updateNewsUpcomingCount(count: number) {
+  const denied = await actionPermissionDenied("events:manage");
+  if (denied) return denied;
+
+  if (!isValidUpcomingPreviewCount(count)) {
+    return { error: "Die Anzahl muss eine ganze Zahl von 1 bis 10 sein." };
+  }
+
+  await setNewsUpcomingCount(count);
+  revalidatePath("/news");
   revalidatePath("/admin/einstellungen");
   return { success: true as const };
 }

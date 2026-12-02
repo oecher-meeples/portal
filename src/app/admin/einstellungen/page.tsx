@@ -11,12 +11,17 @@ import { TshirtSizeDialog } from "@/components/feature/admin-settings/tshirt-siz
 import { InstagramSettingsDialog } from "@/components/feature/admin-settings/instagram-settings-dialog";
 import { LanguageDialog } from "@/components/feature/admin-settings/language-dialog";
 import { ShiftSizeDialog } from "@/components/feature/admin-settings/shift-size-dialog";
+import { NewsUpcomingDialog } from "@/components/feature/admin-settings/news-upcoming-dialog";
+import { getNewsUpcomingCount } from "@/lib/content/news-settings";
 import { getShiftSizeMinutes } from "@/lib/events/shift-size";
 import { getDefaultInviteDays } from "@/lib/members/invite-settings";
 
 export default async function AdminSettingsPage() {
   const session = await requireAdminPermission(EINSTELLUNGEN_PERMISSIONS);
-  const canWriteBank = await hasPermission(session.user.id, "bank:write");
+  const [canWriteBank, canManageEvents] = await Promise.all([
+    hasPermission(session.user.id, "bank:write"),
+    hasPermission(session.user.id, "events:manage"),
+  ]);
 
   const [
     connection,
@@ -26,6 +31,7 @@ export default async function AdminSettingsPage() {
     shiftSizeMinutes,
     languageCount,
     bankAccount,
+    newsUpcomingCount,
   ] = await Promise.all([
     prisma.instagramConnection.findFirst(),
     prisma.storageUnit.count(),
@@ -34,6 +40,7 @@ export default async function AdminSettingsPage() {
     getShiftSizeMinutes(),
     prisma.language.count(),
     canWriteBank ? getClubBankAccount() : null,
+    canManageEvents ? getNewsUpcomingCount() : null,
   ]);
 
   const modules = [
@@ -77,6 +84,9 @@ export default async function AdminSettingsPage() {
         <InviteSettingsDialog defaultDays={defaultInviteDays} />
         <TshirtSizeDialog count={tshirtSizeCount} />
         <ShiftSizeDialog minutes={shiftSizeMinutes} />
+        {newsUpcomingCount !== null && (
+          <NewsUpcomingDialog count={newsUpcomingCount} />
+        )}
         <LanguageDialog count={languageCount} />
         {canWriteBank && <BankAccountDialog account={bankAccount} />}
       </div>

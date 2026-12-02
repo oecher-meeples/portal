@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyTimeFilter,
   groupByMonth,
+  isValidUpcomingPreviewCount,
   matchesTimeFilter,
   selectUpcoming,
   sortNewestFirst,
@@ -94,5 +95,14 @@ describe("groupByMonth (#976)", () => {
       "Januar 2027",
     ]);
     expect(groups[0].items).toHaveLength(2);
+  });
+});
+
+describe("isValidUpcomingPreviewCount (#979)", () => {
+  it("accepts whole numbers from 1 to 10 only", () => {
+    expect([1, 3, 10].every(isValidUpcomingPreviewCount)).toBe(true);
+    expect(
+      [0, 11, 2.5, Number.NaN].some(isValidUpcomingPreviewCount),
+    ).toBe(false);
   });
 });

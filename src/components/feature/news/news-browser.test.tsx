@@ -92,6 +92,18 @@ describe("NewsBrowser — Sortierung folgt dem Inhalt (#976)", () => {
     ]);
   });
 
+  it("shows as many upcoming events as the setting says (#979)", () => {
+    render(
+      <NewsBrowser
+        items={dated}
+        availableTypes={["termin", "blog"]}
+        upcomingCount={2}
+      />,
+    );
+
+    expect(order(/^Termin [a-z]+$/)).toEqual(["Termin bald", "Termin mittel"]);
+  });
+
   it("'Alle Termine' switches to the upcoming event view, nearest first, grouped by month", () => {
     renderBrowser();
 

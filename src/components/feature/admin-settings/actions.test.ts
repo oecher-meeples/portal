@@ -21,6 +21,12 @@ vi.mock("@/lib/events/shift-size", () => ({
   setShiftSizeMinutes: (...args: unknown[]) => setShiftSizeMinutesMock(...args),
 }));
 
+const setNewsUpcomingCountMock = vi.fn();
+vi.mock("@/lib/content/news-settings", () => ({
+  setNewsUpcomingCount: (...args: unknown[]) =>
+    setNewsUpcomingCountMock(...args),
+}));
+
 const setClubBankAccountMock = vi.fn();
 vi.mock("@/lib/donations/club-bank-account", async (importOriginal) => ({
   ...(await importOriginal<
@@ -33,6 +39,7 @@ const {
   disconnectInstagram,
   updateClubBankAccount,
   updateDefaultInviteDays,
+  updateNewsUpcomingCount,
   updateShiftSizeMinutes,
 } = await import("./actions");
 
@@ -63,6 +70,36 @@ describe("updateShiftSizeMinutes (#768)", () => {
 
     expect(await updateShiftSizeMinutes(180)).toEqual({ success: true });
     expect(setShiftSizeMinutesMock).toHaveBeenCalledWith(180);
+  });
+});
+
+describe("updateNewsUpcomingCount (#979)", () => {
+  it("rejects without events:manage", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys([]);
+
+    expect(await updateNewsUpcomingCount(5)).toEqual({
+      error: "Keine Berechtigung.",
+    });
+    expect(setNewsUpcomingCountMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects values outside 1 to 10 and non-integers", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys("all");
+
+    for (const value of [0, 11, 2.5, Number.NaN]) {
+      expect(await updateNewsUpcomingCount(value)).toHaveProperty("error");
+    }
+    expect(setNewsUpcomingCountMock).not.toHaveBeenCalled();
+  });
+
+  it("saves a valid count", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys("all");
+
+    expect(await updateNewsUpcomingCount(5)).toEqual({ success: true });
+    expect(setNewsUpcomingCountMock).toHaveBeenCalledWith(5);
   });
 });
 
