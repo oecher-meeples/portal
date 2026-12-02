@@ -9,6 +9,7 @@ vi.mock("@/lib/content/termin-posts", () => ({
 }));
 
 const {
+  findPublishedPostSlugs,
   getAllContent,
   getContentBySlug,
   getInternalContent,
@@ -269,6 +270,29 @@ const INTERNAL_VARIANTS = [
   makePost({ slug: "termin-hidden", type: "TERMIN", internal: true }),
   makePost({ slug: "blog-public-null", type: "BLOG", internal: null }),
 ];
+
+describe("findPublishedPostSlugs (#904)", () => {
+  it("returns the slugs that have a published post", async () => {
+    prismaMock.post.findMany.mockResolvedValue([
+      { slug: "kalender-a" },
+    ] as never);
+
+    const result = await findPublishedPostSlugs(["kalender-a", "kalender-b"]);
+
+    expect(result).toEqual(new Set(["kalender-a"]));
+    expect(prismaMock.post.findMany).toHaveBeenCalledWith({
+      where: { slug: { in: ["kalender-a", "kalender-b"] }, status: "PUBLISHED" },
+      select: { slug: true },
+    });
+  });
+
+  it("skips the query without slugs", async () => {
+    prismaMock.post.findMany.mockClear();
+
+    expect(await findPublishedPostSlugs([])).toEqual(new Set());
+    expect(prismaMock.post.findMany).not.toHaveBeenCalled();
+  });
+});
 
 describe("getUpcomingEvents", () => {
   it("excludes blog posts and queries ascending by date", async () => {

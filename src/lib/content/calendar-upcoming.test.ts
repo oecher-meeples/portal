@@ -9,6 +9,7 @@ vi.mock("next/cache", () => ({
 const getUpcomingEventsMock = vi.fn();
 vi.mock("@/lib/content/content", () => ({
   getAllContent: vi.fn(),
+  findPublishedPostSlugs: vi.fn().mockResolvedValue(new Set()),
   getUpcomingEvents: (...args: unknown[]) => getUpcomingEventsMock(...args),
 }));
 vi.mock("@/lib/events/upcoming", () => ({
