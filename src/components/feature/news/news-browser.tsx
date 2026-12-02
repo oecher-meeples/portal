@@ -70,6 +70,7 @@ export function NewsBrowser({
   canSeeInternal,
   availableTypes = [],
   internalSubscription,
+  calendarSync,
 }: {
   items: ContentItem[];
   /** Serverseitige DB-Post-Pagination (#469/#470) — ohne Angabe (z. B. in
@@ -84,6 +85,8 @@ export function NewsBrowser({
   availableTypes?: ContentType[];
   /** Nur für Meeple mit internem Zugriff (#439), siehe `NewsCalendar`. */
   internalSubscription?: { hasToken: boolean };
+  /** Stand der Kalender-Synchronisation (#977), siehe `NewsCalendar`. */
+  calendarSync?: { lastUpdated: string | null; canRefresh: boolean };
 }) {
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [filter, setFilter] = useState<ContentType | "alle">("alle");
@@ -200,6 +203,7 @@ export function NewsBrowser({
                 onSelectDate={selectDateAndCloseSheet}
                 icsUrl={icsUrl}
                 internalSubscription={internalSubscription}
+                sync={calendarSync}
               />
             </BottomSheetContent>
           </BottomSheet>
@@ -268,6 +272,7 @@ export function NewsBrowser({
             onSelectDate={setSelectedDate}
             icsUrl={icsUrl}
             internalSubscription={internalSubscription}
+            sync={calendarSync}
           />
         </div>
       </div>

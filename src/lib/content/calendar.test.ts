@@ -2,6 +2,10 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// unstable_cache braucht die Next-Laufzeit — im Test direkt durchreichen (#977).
+vi.mock("next/cache", () => ({
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+}));
 vi.mock("@/lib/content/content", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/content/content")>()),
   getAllContent: vi.fn(),

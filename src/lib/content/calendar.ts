@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import ical, { type VEvent } from "node-ical";
 import { getAllContent, getUpcomingEvents } from "@/lib/content/content";
 import type { ContentItem } from "@/lib/content/content-types";
@@ -10,6 +11,8 @@ import {
 import { isEventVisible } from "@/lib/events/visibility";
 
 const REVALIDATE_SECONDS = 15 * 60;
+/** Cache-Tag der ICS-Feeds — `refreshCalendarFeed` (#977) leert ihn. */
+export const ICS_FEED_CACHE_TAG = "ics-feed";
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_ICS_BYTES = 5 * 1024 * 1024;
 
@@ -107,27 +110,16 @@ export function parseCalendarEvents(
     });
 }
 
-/** Never throws — a feed outage must not break whichever calendar rendered
- * next to it. `null` covers every failure mode (missing URL, network error,
- * non-2xx, oversized body) uniformly, since the caller only cares whether a
- * usable ICS body came back.
- *
- * Exported for `/api/calendar/internal/[token]` (#438), das den rohen Feed
- * unverändert durchreicht statt ihn wie hier zu parsen — ein zweiter
- * Fetch/Timeout/Cap-Codepfad wäre eine unnötige Kopie.
- */
-export async function fetchRawIcsText(
-  icsUrl: string | undefined,
-  /** #463: der Existenz-/Sync-Check auf der Beitrags-Detailseite braucht den
-   * echten, ungecachten Stand (Termin könnte gerade eben abgesagt worden
-   * sein) — die Übersicht (`/news`) bleibt bewusst beim 15-Minuten-Cache. */
-  { noCache = false }: { noCache?: boolean } = {},
-): Promise<string | null> {
+/** Holt den Feed ungecacht. Never throws — a feed outage must not break
+ * whichever calendar rendered next to it. `null` covers every failure mode
+ * (missing URL, network error, non-2xx, oversized body) uniformly, since the
+ * caller only cares whether a usable ICS body came back. */
+async function fetchIcsText(icsUrl: string | undefined): Promise<string | null> {
   if (!icsUrl) return null;
 
   try {
     const response = await fetch(icsUrl, {
-      ...(noCache ? { cache: "no-store" } : { next: { revalidate: REVALIDATE_SECONDS } }),
+      cache: "no-store",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -139,6 +131,69 @@ export async function fetchRawIcsText(
   } catch {
     return null;
   }
+}
+
+export type CachedIcsFeed = { text: string; fetchedAt: string };
+
+/** Feed mit dem Zeitpunkt seines Abrufs, 15 Minuten gecacht (#977). Ein
+ * fehlgeschlagener Abruf wirft innerhalb des Caches und wird so nicht
+ * zwischengespeichert; nach außen bleibt es bei `null`. */
+const fetchIcsCached = unstable_cache(
+  async (icsUrl: string): Promise<CachedIcsFeed> => {
+    const text = await fetchIcsText(icsUrl);
+    if (text === null) throw new Error("ICS feed unavailable");
+    return { text, fetchedAt: new Date().toISOString() };
+  },
+  [ICS_FEED_CACHE_TAG],
+  { revalidate: REVALIDATE_SECONDS, tags: [ICS_FEED_CACHE_TAG] },
+);
+
+async function fetchCachedFeed(
+  icsUrl: string | undefined,
+): Promise<CachedIcsFeed | null> {
+  if (!icsUrl) return null;
+  try {
+    return await fetchIcsCached(icsUrl);
+  } catch {
+    return null;
+  }
+}
+
+/** Exported for `/api/calendar/internal/[token]` (#438), das den rohen Feed
+ * unverändert durchreicht statt ihn wie hier zu parsen — ein zweiter
+ * Fetch/Timeout/Cap-Codepfad wäre eine unnötige Kopie. */
+export async function fetchRawIcsText(
+  icsUrl: string | undefined,
+  /** #463: der Existenz-/Sync-Check auf der Beitrags-Detailseite braucht den
+   * echten, ungecachten Stand (Termin könnte gerade eben abgesagt worden
+   * sein) — die Übersicht (`/news`) bleibt bewusst beim 15-Minuten-Cache. */
+  { noCache = false }: { noCache?: boolean } = {},
+): Promise<string | null> {
+  if (noCache) return fetchIcsText(icsUrl);
+  return (await fetchCachedFeed(icsUrl))?.text ?? null;
+}
+
+const feedUrls = () => [
+  process.env.PUBLIC_CALENDAR_ICS_URL,
+  process.env.ICS_FEED_URL_INTERNAL,
+];
+
+/** Zeitpunkt (ISO), zu dem die Kalender-Feeds zuletzt geholt wurden — der
+ * jüngste der konfigurierten Feeds; `null` ohne erfolgreichen Abruf (#977). */
+export async function getCalendarLastUpdated(): Promise<string | null> {
+  const feeds = await Promise.all(feedUrls().map(fetchCachedFeed));
+  const times = feeds.flatMap((feed) => (feed ? [feed.fetchedAt] : []));
+  return times.sort().at(-1) ?? null;
+}
+
+/** Ob alle konfigurierten Feeds gerade erreichbar sind — vor dem Leeren des
+ * Caches geprüft, damit ein Fehler den bisherigen Stand nicht zerstört
+ * (#977). */
+export async function probeCalendarFeeds(): Promise<boolean> {
+  const urls = feedUrls().filter((url): url is string => Boolean(url));
+  if (urls.length === 0) return false;
+  const texts = await Promise.all(urls.map(fetchIcsText));
+  return texts.every((text) => text !== null);
 }
 
 async function fetchIcsFeed(

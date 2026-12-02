@@ -2,13 +2,18 @@
 
 import { Card, CardTitle } from "@/components/ui/card";
 import { useState } from "react";
-import { CalendarPlus, Copy } from "lucide-react";
+import { CalendarPlus, Copy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { CopyButton } from "@/components/ui/copy-button";
 import { MonthCalendar } from "@/components/ui/month-calendar";
 import type { ContentItem } from "@/lib/content/content-types";
-import { subscribeOwnInternalCalendar } from "@/components/feature/news/actions";
+import { ActionButton } from "@/components/ui/action-button";
+import {
+  refreshCalendarFeed,
+  subscribeOwnInternalCalendar,
+} from "@/components/feature/news/actions";
+import { formatDateTime } from "@/lib/utils/format";
 
 function toWebcalUrl(url: string) {
   return url.replace(/^https?:\/\//, "webcal://");
@@ -70,6 +75,7 @@ export function NewsCalendar({
   onSelectDate,
   icsUrl,
   internalSubscription,
+  sync,
 }: {
   items: Omit<ContentItem, "body">[];
   selectedDate: string | null;
@@ -77,6 +83,9 @@ export function NewsCalendar({
   icsUrl?: string;
   /** Nur für Meeple mit `news:internal:view` gesetzt (#439). */
   internalSubscription?: { hasToken: boolean };
+  /** Stand der Synchronisation (#977): Zeitpunkt des letzten Feed-Abrufs für
+   * alle, der Button „Jetzt aktualisieren“ nur mit `events:manage`. */
+  sync?: { lastUpdated: string | null; canRefresh: boolean };
 }) {
   // #10 (Folgefehler beim Live-Test): volle Zellfarbe (bg-secondary) machte
   // die Zifferfarbe auf sich selbst unlesbar (Weiß auf Weiß im Dark Mode, da
@@ -127,6 +136,25 @@ export function NewsCalendar({
         Automatisch synchronisiert aus dem Vereinskalender. Tage mit Terminen
         sind markiert – anklicken filtert die Liste.
       </p>
+
+      {sync?.lastUpdated && (
+        <p className="text-muted-foreground mt-2 text-xs">
+          Zuletzt aktualisiert: {formatDateTime(sync.lastUpdated)}
+        </p>
+      )}
+      {sync?.canRefresh && (
+        <ActionButton
+          action={refreshCalendarFeed}
+          refresh
+          variant="outline"
+          size="sm"
+          className="mt-2 w-full gap-1.5"
+          pendingLabel="Aktualisiere…"
+        >
+          <RefreshCw className="size-4" />
+          Jetzt aktualisieren
+        </ActionButton>
+      )}
 
       {icsUrl && (
         <Button
