@@ -107,6 +107,20 @@ export function HelperAvailabilityForm({
         )}
       </span>
       <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3">
+          <span className="text-muted-foreground text-xs">
+            Verfügbar {formatMinutesAsTime(range[0])} –{" "}
+            {formatMinutesAsTime(range[1])}
+          </span>
+          {isAvailabilityTooShort(range) && (
+            <span
+              role="status"
+              className="text-xs text-amber-700 dark:text-amber-400"
+            >
+              Empfohlen sind mindestens 2 Stunden Verfügbarkeit.
+            </span>
+          )}
+        </div>
         <RangeSlider
           min={day.minMinutes}
           max={day.maxMinutes}
@@ -116,18 +130,6 @@ export function HelperAvailabilityForm({
           onValueCommitted={(next) => persist(next, roleIds)}
           getAriaLabel={(index) => (index === 0 ? "Von" : "Bis")}
         />
-        <span className="text-muted-foreground text-xs">
-          Verfügbar {formatMinutesAsTime(range[0])} –{" "}
-          {formatMinutesAsTime(range[1])}
-        </span>
-        {isAvailabilityTooShort(range) && (
-          <span
-            role="status"
-            className="text-xs text-amber-700 dark:text-amber-400"
-          >
-            Empfohlen sind mindestens 2 Stunden Verfügbarkeit.
-          </span>
-        )}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {dayRoles.length === 0 ? (
