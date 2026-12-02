@@ -29,6 +29,7 @@ export function SlotContextMenu({
   slotLabel,
   options,
   helperLoad,
+  filterActive = false,
   onBook,
   onClose,
 }: {
@@ -39,6 +40,8 @@ export function SlotContextMenu({
   options: SlotMenuOption[];
   /** Auslastung je Helfer — Punkt hinter dem Namen (#832). */
   helperLoad: HelperLoad;
+  /** „Meeple über Ø ausblenden“ ist aktiv (#914). */
+  filterActive?: boolean;
   onBook: (option: SlotMenuOption) => void;
   onClose: () => void;
 }) {
@@ -102,6 +105,15 @@ export function SlotContextMenu({
         }}
       >
         <p className="text-muted-foreground text-xs">Einbuchen {slotLabel}</p>
+        {options.length === 0 && filterActive && (
+          <p
+            role="alert"
+            className="text-xs text-amber-700 dark:text-amber-400"
+          >
+            Hinweis: Der Filter „Meeple über Ø-Auslastung ausblenden“ ist aktiv
+            und blendet möglicherweise passende Helfer aus.
+          </p>
+        )}
         {options.length === 0 && (
           <p className="text-muted-foreground py-1 text-xs">
             Niemand für diesen Slot verfügbar.
