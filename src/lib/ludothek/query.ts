@@ -7,10 +7,7 @@ import {
   boardGameDisplayFields,
 } from "@/lib/ludothek/board-game-display";
 import { prisma } from "@/lib/utils/prisma";
-import {
-  IN_INVENTORY_WHERE,
-  IN_STOCK_COPY_WHERE,
-} from "@/lib/ludothek/board-game-stub";
+import { IN_STOCK_COPY_WHERE } from "@/lib/ludothek/board-game-stub";
 import {
   BoardGameKind,
   ProfilePictureVisibility,
@@ -235,10 +232,14 @@ export async function buildLudothekGames({
   });
 }
 
-/** Live count of base-game titles, for the homepage subtitle (#97). */
+/** Live count of base-game titles with at least one club copy that is not
+ * deinventarised, for the homepage subtitle (#97, #980). */
 export async function countBoardGameTitles(): Promise<number> {
   return prisma.boardGame.count({
-    where: { kind: BoardGameKind.BOARDGAME, ...IN_INVENTORY_WHERE },
+    where: {
+      kind: BoardGameKind.BOARDGAME,
+      copies: { some: IN_STOCK_COPY_WHERE },
+    },
   });
 }
 

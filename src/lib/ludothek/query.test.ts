@@ -10,7 +10,7 @@ vi.mock("@/lib/content/lfg", () => ({
   getBoardGameIdsWithOpenLfgPosts: vi.fn().mockResolvedValue(new Set()),
 }));
 
-import { IN_INVENTORY_WHERE } from "./board-game-stub";
+import { IN_STOCK_COPY_WHERE } from "./board-game-stub";
 import {
   buildLudothekGames,
   countBoardGameTitles,
@@ -194,7 +194,10 @@ describe("countBoardGameTitles", () => {
 
     expect(count).toBe(642);
     expect(prismaMock.boardGame.count).toHaveBeenCalledWith({
-      where: { kind: BoardGameKind.BOARDGAME, ...IN_INVENTORY_WHERE },
+      where: {
+        kind: BoardGameKind.BOARDGAME,
+        copies: { some: IN_STOCK_COPY_WHERE },
+      },
     });
   });
 });
