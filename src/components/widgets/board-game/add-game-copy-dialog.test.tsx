@@ -82,7 +82,7 @@ describe("AddGameCopyDialog", () => {
     await user.click(screen.getByRole("button", { name: "Anlegen" }));
 
     expect(createGameCopyMock).toHaveBeenCalledWith("game-1", {
-      condition: undefined,
+      condition: null,
       ruleBookLanguages: [],
       inventoryNumber: 1,
       valueCents: null,

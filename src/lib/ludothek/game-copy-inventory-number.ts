@@ -50,3 +50,15 @@ export async function validateInventoryNumber(
     ? `Inventarnummer ${inventoryNumber} ist bereits vergeben.`
     : null;
 }
+
+/** Eine einmal vergebene Inventarnummer klebt am Karton: sie lässt sich weder
+ * ändern noch entfernen (#1012). `requested === undefined` = unverändert. */
+export function inventoryNumberLockError(
+  assigned: number | null | undefined,
+  requested: number | null | undefined,
+): string | null {
+  if (assigned == null || requested === undefined || requested === assigned) {
+    return null;
+  }
+  return `Inventarnummer ${assigned} ist vergeben und lässt sich nicht mehr ändern.`;
+}
