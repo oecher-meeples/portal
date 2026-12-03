@@ -6,7 +6,12 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const getCurrentUserMock = vi.fn();
 vi.mock("@/lib/auth/server", () => ({ getCurrentUser: getCurrentUserMock }));
-vi.mock("@/lib/members/meeples", () => ({ ensureMeeple: vi.fn() }));
+vi.mock("@/lib/members/meeples", async () => ({
+  ...(await vi.importActual<typeof import("@/lib/members/meeples")>(
+    "@/lib/members/meeples",
+  )),
+  ensureMeeple: vi.fn().mockResolvedValue({ id: "meeple-1" }),
+}));
 
 const { updateGameCopy } = await import("./game-copies");
 
