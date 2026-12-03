@@ -110,6 +110,11 @@ unprivilegierter User `node` und bringt einen `HEALTHCHECK` gegen
 nötigen Auth-Werte sind Platzhalter, die zur Laufzeit durch die echten aus der
 Container-Umgebung ersetzt werden.
 
+**Versionsanzeige (#1017):** Am Ende jeder Seite stehen Release-Tag bzw.
+Branch und Commit. `docker-build.yml` übergibt dafür die Build-Argumente
+`APP_VERSION_TAG`, `APP_BRANCH` und `APP_COMMIT`. Ein Build von Hand zeigt die
+Zeile nur, wenn mindestens `--build-arg APP_COMMIT=...` gesetzt ist.
+
 **Bild-Optimierung (#521):** Cover laufen über den Image-Optimizer von
 Next.js (`/_next/image`), der BGG-Cover und Uploads in Kartengröße statt in
 voller Auflösung ausliefert. Welche Hosts er verarbeiten darf, wird **beim

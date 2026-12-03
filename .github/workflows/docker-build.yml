@@ -87,6 +87,10 @@ jobs:
           context: .
           file: Dockerfile
           platforms: linux/amd64
+          build-args: |
+            APP_VERSION_TAG=${{ steps.version.outputs.tag }}
+            APP_BRANCH=${{ github.ref_name }}
+            APP_COMMIT=${{ github.sha }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
