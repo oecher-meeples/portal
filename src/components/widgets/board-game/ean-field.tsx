@@ -33,8 +33,8 @@ async function searchWithFallback(titles: string[], options?: SearchOptions) {
 }
 
 /** The EAN list of a title (one EAN per edition) with add/remove, scan and
- * title search (#197, #668). The search suggests several editions at once —
- * the user ticks any number of them; EANs already owned by another title are
+ * title search (#197, #668). The search only suggests editions — nothing is
+ * added until the user ticks it; EANs already owned by another title are
  * shown but not selectable. */
 export function EanField({
   idPrefix,
@@ -87,9 +87,8 @@ export function EanField({
   }
 
   function toggleCandidate(ean: string, checked: boolean) {
-    onChange(
-      checked ? [...values, ean] : values.filter((value) => value !== ean),
-    );
+    if (checked) return addEans([ean]);
+    onChange(values.filter((value) => value !== ean));
   }
 
   function handleAddDraft() {
@@ -98,13 +97,10 @@ export function EanField({
     setDraft("");
   }
 
-  /** Übernimmt alle freien Treffer (#668); bei mehreren bleibt die Liste zum Abwählen offen. */
+  /** Treffer werden nur vorgeschlagen; übernommen wird, was angehakt wird. */
   function applyResults(results: EanSearchResult[]) {
-    setCandidates(results.length > 1 ? results : null);
+    setCandidates(results.length > 0 ? results : null);
     setMessage(results.length === 0 ? "Keine EAN gefunden." : null);
-    addEans(
-      results.filter((result) => !result.takenBy).map((result) => result.ean),
-    );
   }
 
   async function runSearch(trimmedTitle: string) {
@@ -237,7 +233,8 @@ export function EanField({
       {candidates && candidates.length > 0 && (
         <fieldset className="flex flex-col gap-1 rounded-md border p-2">
           <legend className="text-muted-foreground px-1 text-xs">
-            {candidates.length} EANs gefunden — nicht passende abwählen
+            {candidates.length === 1 ? "1 EAN" : `${candidates.length} EANs`}{" "}
+            gefunden — passende auswählen
           </legend>
           {candidates.map((candidate) => (
             <label

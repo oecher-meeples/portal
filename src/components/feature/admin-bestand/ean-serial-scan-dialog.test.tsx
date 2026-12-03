@@ -29,6 +29,7 @@ vi.mock("@/lib/ludothek/title-correction-actions", () => ({
 const EAN = "4002051694104";
 
 beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   resolveMock.mockResolvedValue({
     success: true,
     copy: { inventoryNumber: 7, boardGameId: "t", title: "Azul" },
@@ -39,16 +40,26 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
 async function openScanner() {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
   render(<EanSerialScanDialog />);
   await user.click(screen.getByRole("button", { name: "EAN-Serienscan" }));
   return user;
 }
 
-const scan = (text: string) => act(async () => detect(text));
+const detectNow = (text: string) => act(async () => detect(text));
+const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+/** Ein Code, danach die Scanpause abwarten. */
+async function scan(text: string) {
+  await detectNow(text);
+  await wait(1000);
+  await wait(1000);
+}
+const entries = () =>
+  screen.getAllByRole("listitem").map((li) => li.textContent);
 
 describe("EanSerialScanDialog (#1011)", () => {
   it("verlangt zuerst den QR-Code des Exemplars", async () => {
@@ -70,7 +81,7 @@ describe("EanSerialScanDialog (#1011)", () => {
 
     expect(resolveMock).toHaveBeenCalledTimes(1);
     expect(changeMock).toHaveBeenCalledWith("t", { add: [EAN] });
-    expect(screen.getByText(`Azul: EAN ${EAN} hinzugefügt.`)).toBeVisible();
+    expect(entries()).toEqual([`inv-7 · Azul${EAN} · hinzugefügt`]);
     expect(screen.getByText(/QR-Code eines Exemplars scannen/)).toBeVisible();
   });
 
@@ -81,7 +92,7 @@ describe("EanSerialScanDialog (#1011)", () => {
     await scan("inv-7");
     await scan(EAN);
 
-    expect(screen.getByText(/schon vorhanden — weiter/)).toBeVisible();
+    expect(entries()).toEqual([`inv-7 · Azul${EAN} · schon vorhanden`]);
   });
 
   it("pausiert bei einer Kollision und läuft nach „Verwerfen“ weiter", async () => {
@@ -98,9 +109,27 @@ describe("EanSerialScanDialog (#1011)", () => {
     expect(resolveMock).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole("button", { name: "Verwerfen" }));
-    expect(screen.getByText(`Azul: EAN ${EAN} verworfen.`)).toBeVisible();
+    expect(entries()).toEqual([`inv-7 · Azul${EAN} · verworfen`]);
+    await wait(1000);
+    await wait(1000);
     await scan("inv-8");
     expect(resolveMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("pausiert nach jedem Scan 2 Sekunden mit Countdown", async () => {
+    await openScanner();
+
+    await detectNow("inv-7");
+    expect(screen.getByRole("timer")).toHaveTextContent("in 2 s");
+    await detectNow(EAN);
+    expect(changeMock).not.toHaveBeenCalled();
+    await wait(1000);
+    expect(screen.getByRole("timer")).toHaveTextContent("in 1 s");
+    await wait(1000);
+    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    await detectNow(EAN);
+
+    expect(changeMock).toHaveBeenCalledTimes(1);
   });
 
   it("zeigt den Fehler zu einem unbekannten Exemplar", async () => {

@@ -27,8 +27,12 @@ export function CodeScanner({
   frame = true,
   stopOnDetect = false,
   onLog,
+  pauseLabel = null,
 }: {
   onDetected: (text: string) => void;
+  /** Gesetzt = Scanpause: Erkennungen werden verworfen, der Text liegt über
+   * dem Kamerabild. */
+  pauseLabel?: string | null;
   /** Diagnosezeilen des Scanners, siehe `useCodeScanner`. */
   onLog?: (line: string) => void;
   className?: string;
@@ -42,6 +46,7 @@ export function CodeScanner({
       onDetected(text);
     },
     onLog,
+    paused: pauseLabel !== null,
   });
 
   return (
@@ -74,6 +79,11 @@ export function CodeScanner({
         />
         {frame && (
           <div className="border-primary pointer-events-none absolute top-1/2 left-1/2 aspect-square h-3/4 -translate-x-1/2 -translate-y-1/2 rounded-lg border-2" />
+        )}
+        {pauseLabel !== null && (
+          <div className="absolute inset-x-0 bottom-0 bg-black/70 px-3 py-2 text-center text-sm font-semibold text-white">
+            {pauseLabel}
+          </div>
         )}
         {justDetected && (
           <div className="animate-in fade-in-0 zoom-in-75 pointer-events-none absolute inset-0 flex items-center justify-center bg-emerald-500/20 duration-150">

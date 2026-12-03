@@ -39,8 +39,9 @@ vi.mock("@/lib/ludothek/game-copies", () => ({
   updateGameCopy: (...args: unknown[]) => updateCopyMock(...args),
   deinventoriseGameCopy: vi.fn(),
 }));
+const titleForEditMock = vi.fn();
 vi.mock("@/lib/ludothek/board-games", () => ({
-  getBoardGameTitleForEdit: vi.fn(),
+  getBoardGameTitleForEdit: (...args: unknown[]) => titleForEditMock(...args),
 }));
 vi.mock("@/lib/ludothek/taxonomy/version-actions", () => ({
   getBoardGameEditions: vi.fn().mockResolvedValue([]),
@@ -56,7 +57,7 @@ vi.mock("@/lib/ludothek/ean-search", () => ({
 vi.mock("@/lib/ludothek/board-games-bgg-import", () => ({}));
 
 vi.mock("@/components/widgets/board-game/edit-board-game-title-dialog", () => ({
-  EditBoardGameTitleDialog: () => null,
+  EditBoardGameTitleDialog: () => <div>title-dialog</div>,
 }));
 vi.mock(
   "@/components/widgets/board-game/edit-board-game-exemplar-dialog",
@@ -209,7 +210,7 @@ describe("TitleCorrectionsView — Bearbeiten (#1011)", () => {
 
   it("speichert die BGG-ID beim Verlassen des Feldes", async () => {
     render(<TitleCorrectionsView rows={[NO_BGG]} />);
-    await openMenu("Carcassonne", "Bearbeiten");
+    fireEvent.click(screen.getByRole("button", { name: "Bearbeiten" }));
 
     const input = screen.getByLabelText("BGG-ID");
     fireEvent.change(input, { target: { value: "822" } });
@@ -241,7 +242,8 @@ describe("TitleCorrectionsView — Bearbeiten (#1011)", () => {
       ],
     });
     render(<TitleCorrectionsView rows={[NO_EAN]} />);
-    const user = await openMenu("Azul", "Bearbeiten");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Bearbeiten" }));
 
     const input = screen.getByPlaceholderText(
       "EAN vom Barcode auf der Schachtel",
@@ -257,6 +259,35 @@ describe("TitleCorrectionsView — Bearbeiten (#1011)", () => {
       await screen.findByRole("button", { name: "Zusammenführen" }),
     );
     expect(screen.getByText("merge-dialog:Azul:other")).toBeInTheDocument();
+  });
+
+  it("öffnet „Bearbeiten“ aus dem Titelmenü den Titel-Dialog", async () => {
+    titleForEditMock.mockResolvedValue({ title: "Azul" });
+    render(<TitleCorrectionsView rows={[NO_EAN]} />);
+
+    await openMenu("Azul", "Bearbeiten");
+
+    expect(await screen.findByText("title-dialog")).toBeInTheDocument();
+    expect(titleForEditMock).toHaveBeenCalledWith("ean");
+    expect(screen.queryByLabelText("BGG-ID")).not.toBeInTheDocument();
+  });
+
+  it("öffnet „Bearbeiten“ aus dem Exemplarmenü den Exemplar-Dialog", async () => {
+    const user = userEvent.setup();
+    const row = correctionRow({
+      title: "Azul",
+      copies: [correctionCopy({ versionId: null })],
+    });
+    render(<TitleCorrectionsView rows={[row]} />);
+
+    await user.click(
+      screen.getAllByRole("button", { name: /Aktionen für Exemplar/ })[0],
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Bearbeiten" }),
+    );
+
+    expect(screen.getByText("exemplar-dialog")).toBeInTheDocument();
   });
 
   it("öffnet „Zusammenführen mit …“ aus dem Titelmenü (#893)", async () => {

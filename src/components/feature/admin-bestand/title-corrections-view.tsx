@@ -53,7 +53,7 @@ export function TitleCorrectionsView({ rows }: { rows: CorrectionRow[] }) {
   }
 
   return (
-    <PageContainer className="gap-4">
+    <PageContainer variant="wide" className="gap-4">
       <PageHeading
         eyebrow="Bestandsverwaltung"
         title="Korrekturen"

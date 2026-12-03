@@ -26,7 +26,7 @@ describe("EanField", () => {
     ).toBeDisabled();
   });
 
-  it("applies the ean directly for exactly one hit (#197)", async () => {
+  it("suggests even a single hit and adds it when ticked", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     searchEanForBoardGameMock.mockResolvedValue({
@@ -52,10 +52,12 @@ describe("EanField", () => {
         publisher: undefined,
       }),
     );
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("checkbox"));
     expect(onChange).toHaveBeenCalledWith(["0850000576407"]);
   });
 
-  it("adds every free hit and keeps a list to deselect", async () => {
+  it("only suggests hits and adds nothing by itself", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();
     searchEanForBoardGameMock.mockResolvedValue({
@@ -81,7 +83,8 @@ describe("EanField", () => {
 
     expect(await screen.findByText(/Ark Nova \(US\)/)).toBeInTheDocument();
     expect(screen.getByText(/Ark Nova \(DE\)/)).toBeInTheDocument();
-    expect(onChange).toHaveBeenCalledWith(["0850000576407", "4056282500000"]);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("checkbox", { name: /US/ })).not.toBeChecked();
   });
 
   it("lets the user tick several suggestions and keeps earlier ones", async () => {
@@ -260,7 +263,8 @@ describe("EanField", () => {
         publisher: undefined,
       }),
     );
-    expect(onChange).toHaveBeenCalledWith(["0850000576407"]);
+    expect(await screen.findByRole("checkbox")).not.toBeChecked();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("does not auto-search when the field already has a value", () => {
@@ -359,6 +363,8 @@ describe("EanField", () => {
           { bggProductCode: undefined, publisher: undefined },
         ),
       );
+      expect(onChange).not.toHaveBeenCalled();
+      await user.click(await screen.findByRole("checkbox"));
       expect(onChange).toHaveBeenCalledWith(["4056282500000"]);
     });
 

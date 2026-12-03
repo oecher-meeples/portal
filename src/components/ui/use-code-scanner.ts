@@ -62,8 +62,11 @@ export type ScannerStatus =
 export function useCodeScanner({
   onDetected,
   onLog,
+  paused = false,
 }: {
   onDetected: (text: string) => void;
+  /** Solange gesetzt, werden Erkennungen stumm verworfen (Scanpause). */
+  paused?: boolean;
   /** Diagnosezeilen zu Kamerastart und Erkennung (#571). */
   onLog?: (line: string) => void;
 }) {
@@ -72,7 +75,9 @@ export function useCodeScanner({
   // trotzdem den aktuellen Zustand des Aufrufers.
   const onDetectedRef = useRef(onDetected);
   const onLogRef = useRef(onLog);
+  const pausedRef = useRef(paused);
   useEffect(() => {
+    pausedRef.current = paused;
     onDetectedRef.current = onDetected;
     onLogRef.current = onLog;
   });
@@ -110,6 +115,7 @@ export function useCodeScanner({
         videoRef.current,
         (result, error) => {
           if (result) {
+            if (pausedRef.current) return;
             const text = result.getText();
             const now = Date.now();
             const last = lastDetectionRef.current;

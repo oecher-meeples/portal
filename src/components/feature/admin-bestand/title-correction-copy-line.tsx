@@ -37,7 +37,7 @@ import type {
 import { cn } from "@/lib/utils/cn";
 
 const LINE_CLASS =
-  "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.75rem] items-center gap-2 py-2 tabular-nums sm:grid-cols-[8.5rem_6rem_minmax(0,1.4fr)_minmax(0,1fr)_1.75rem]";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.75rem] items-center gap-2 py-2 tabular-nums sm:grid-cols-[7.75rem_4.5rem_minmax(0,2.2fr)_minmax(0,1fr)_1.75rem]";
 const WARN_CLASS = "border-amber-500";
 
 const LANGUAGES = Object.keys(RULE_BOOK_LANGUAGE_LABELS) as RuleBookLanguage[];
@@ -201,20 +201,14 @@ export function ClubCopyLine({
   row,
   copy,
   editing,
-  toggled,
-  canToggle,
-  onToggle,
 }: {
   row: CorrectionRow;
   copy: CorrectionCopy;
   editing: boolean;
-  /** Dieses Exemplar wurde einzeln in den Bearbeiten-Modus geschaltet. */
-  toggled: boolean;
-  /** `false`, solange ohnehin alles bzw. der ganze Titel bearbeitet wird. */
-  canToggle: boolean;
-  onToggle: () => void;
 }) {
-  const [dialog, setDialog] = useState<"remove" | "version" | null>(null);
+  const [dialog, setDialog] = useState<"edit" | "remove" | "version" | null>(
+    null,
+  );
   const { run, error } = useAction();
   const save: Save = (input) => void run(() => updateGameCopy(copy.id, input));
   const name =
@@ -271,11 +265,9 @@ export function ClubCopyLine({
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Exemplar</DropdownMenuLabel>
-            {canToggle && (
-              <DropdownMenuItem onClick={onToggle}>
-                {toggled ? "Bearbeiten beenden" : "Bearbeiten"}
-              </DropdownMenuItem>
-            )}
+            <DropdownMenuItem onClick={() => setDialog("edit")}>
+              Bearbeiten
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => setDialog("remove")}>
               Deinventarisieren
             </DropdownMenuItem>
@@ -294,7 +286,7 @@ export function ClubCopyLine({
           onOpenChange={closeDialog}
         />
       )}
-      {dialog === "version" && (
+      {(dialog === "edit" || dialog === "version") && (
         <EditBoardGameExemplarDialog
           copyId={copy.id}
           boardGameId={row.id}
@@ -304,7 +296,7 @@ export function ClubCopyLine({
           valueCents={copy.valueCents}
           acquiredOn={copy.acquiredOn}
           versionId={copy.versionId}
-          startWithNewEdition
+          startWithNewEdition={dialog === "version"}
           open
           onOpenChange={closeDialog}
         />
