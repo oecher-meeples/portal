@@ -31,6 +31,7 @@ describe("VereinsspieleSection (#383)", () => {
     boardGameId: "bg-1",
     boardGameTitle: "Ark Nova",
     boardGameSlug: "ark-nova",
+    boardGameImageUrl: null,
     startedAt: new Date("2026-08-01"),
     locationChain: "",
     condition: null,
