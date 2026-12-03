@@ -15,13 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { FileField } from "@/components/ui/file-field";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ImportPreview } from "@/components/ui/import-preview";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field } from "@/components/ui/field";
 import { parseFleaMarketCsv } from "@/lib/bringbuy/csv";
@@ -120,41 +120,29 @@ export function ImportFleaMarketItemsDialog({
         />
 
         {preview && (
-          <div className="flex flex-col gap-2">
-            <p className="text-muted-foreground text-sm">
-              {preview.items.length} gültige Zeile(n), {preview.errors.length}{" "}
-              Fehler
-            </p>
-            <div className="max-h-48 overflow-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Titel</TableHead>
-                    <TableHead>Preis</TableHead>
-                    <TableHead>Beschreibung</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {preview.items.map((item, index) => (
-                    <TableRow key={`${item.title}-${index}`}>
-                      <TableCell>{item.title}</TableCell>
-                      <TableCell>{item.priceEuros} €</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {item.description ?? "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            {preview.errors.length > 0 && (
-              <ul className="text-destructive text-sm">
-                {preview.errors.map((error) => (
-                  <li key={error.line}>{error.message}</li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <ImportPreview
+            validCount={preview.items.length}
+            errors={preview.errors}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>Titel</TableHead>
+                <TableHead>Preis</TableHead>
+                <TableHead>Beschreibung</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {preview.items.map((item, index) => (
+                <TableRow key={`${item.title}-${index}`}>
+                  <TableCell>{item.title}</TableCell>
+                  <TableCell>{item.priceEuros} €</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {item.description ?? "—"}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </ImportPreview>
         )}
 
         {summary?.error && (
