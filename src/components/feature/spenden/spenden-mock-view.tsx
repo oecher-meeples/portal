@@ -1,16 +1,20 @@
 import { Card, CardTitle } from "@/components/ui/card";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { DonationAmountPicker } from "@/components/feature/spenden/donation-amount-picker";
+import { PaypalDonationCard } from "@/components/feature/spenden/paypal-donation-card";
+import { BankTransferCard } from "@/components/feature/spenden/bank-transfer-card";
+import type { ClubBankAccount } from "@/lib/donations/club-bank-account-format";
 import { PageContainer } from "@/components/ui/page-container";
-import { Field } from "@/components/ui/field";
 import { CONTRIBUTION_CATEGORY_LABELS } from "@/lib/members/contribution";
 
-const PAYPAL_DONATION_URL = "https://paypal.me/oechermeeples";
 const GAME_DONATION_MAIL = "spenden@oecher-meeples.org";
 
-export function SpendenMockView() {
+export function SpendenMockView({
+  bankAccount,
+}: {
+  /** Vereins-Bankverbindung (#784); ohne IBAN entfällt der Überweisungs-Block. */
+  bankAccount?: ClubBankAccount | null;
+}) {
   return (
     <PageContainer className="gap-6">
       <PageHeading
@@ -19,29 +23,9 @@ export function SpendenMockView() {
         description="Als gemeinnütziger Verein finanzieren wir Ludothek, Räume und Events überwiegend aus Beiträgen und Spenden."
       />
       <div className="grid gap-6 md:grid-cols-2">
-        <Card className="gap-4">
-          <CardTitle>Einmalig spenden</CardTitle>
-          <DonationAmountPicker />
-          <Field label="Name (optional)" htmlFor="donor-name">
-            <Input id="donor-name" placeholder="Für die Spendenquittung" />
-          </Field>
-          <Button
-            size="lg"
-            render={
-              <a
-                href={PAYPAL_DONATION_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              />
-            }
-          >
-            Mit PayPal spenden
-          </Button>
-          <p className="text-muted-foreground text-xs">
-            Sichere Weiterleitung zu PayPal. Es werden keine Zahlungsdaten in
-            der App gespeichert.
-          </p>
-        </Card>
+        <PaypalDonationCard />
+
+        {bankAccount && <BankTransferCard account={bankAccount} />}
 
         <Card className="gap-4">
           <CardTitle>Spiele spenden</CardTitle>

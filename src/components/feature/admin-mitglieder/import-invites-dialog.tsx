@@ -15,15 +15,19 @@ import {
 import { Button } from "@/components/ui/button";
 import { FileField } from "@/components/ui/file-field";
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ImportPreview } from "@/components/ui/import-preview";
 import { parseInviteCsv } from "@/lib/members/invite-csv";
-import { bulkImportInvites } from "@/components/feature/admin-mitglieder/invite-actions";
+import {
+  bulkImportInvites,
+  type BulkInviteResult,
+} from "@/components/feature/admin-mitglieder/invite-actions";
+import { BulkInviteSummary } from "@/components/feature/admin-mitglieder/bulk-invite-summary";
 
 /** CSV-Bulk-Einladung (#265) — Muster analog
  * `ImportFleaMarketItemsDialog`: Upload → Vorschau → Bestätigung →
@@ -36,10 +40,7 @@ export function ImportInvitesDialog() {
   const [preview, setPreview] = useState<ReturnType<
     typeof parseInviteCsv
   > | null>(null);
-  const [summary, setSummary] = useState<{
-    created: number;
-    errors: { email: string; message: string }[];
-  } | null>(null);
+  const [summary, setSummary] = useState<BulkInviteResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   function reset() {
@@ -98,51 +99,26 @@ export function ImportInvitesDialog() {
         />
 
         {preview && (
-          <div className="flex flex-col gap-2">
-            <p className="text-muted-foreground text-sm">
-              {preview.emails.length} gültige Zeile(n), {preview.errors.length}{" "}
-              Fehler
-            </p>
-            <div className="max-h-48 overflow-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>E-Mail</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {preview.emails.map((email) => (
-                    <TableRow key={email}>
-                      <TableCell>{email}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            {preview.errors.length > 0 && (
-              <ul className="text-destructive text-sm">
-                {preview.errors.map((error) => (
-                  <li key={error.line}>{error.message}</li>
-                ))}
-              </ul>
-            )}
-          </div>
+          <ImportPreview
+            validCount={preview.emails.length}
+            errors={preview.errors}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>E-Mail</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {preview.emails.map((email) => (
+                <TableRow key={email}>
+                  <TableCell>{email}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </ImportPreview>
         )}
 
-        {summary && (
-          <div className="flex flex-col gap-1">
-            <p className="text-sm">{summary.created} Einladung(en) erstellt.</p>
-            {summary.errors.length > 0 && (
-              <ul className="text-destructive text-sm">
-                {summary.errors.map((error) => (
-                  <li key={error.email}>
-                    {error.email}: {error.message}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        {summary && <BulkInviteSummary summary={summary} />}
 
         <DialogFooter>
           <Button

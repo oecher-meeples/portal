@@ -17,6 +17,7 @@ export function RangeSlider({
   onValueCommitted,
   getAriaLabel,
   className,
+  disabled,
 }: {
   min: number;
   max: number;
@@ -30,9 +31,11 @@ export function RangeSlider({
   /** e.g. `(index) => (index === 0 ? "Von" : "Bis")` — required for screen readers. */
   getAriaLabel: (index: number) => string;
   className?: string;
+  disabled?: boolean;
 }) {
   return (
     <SliderPrimitive.Root
+      disabled={disabled}
       min={min}
       max={max}
       step={step}
@@ -47,12 +50,12 @@ export function RangeSlider({
           <SliderPrimitive.Thumb
             index={0}
             getAriaLabel={getAriaLabel}
-            className="border-primary bg-background focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-[3px]"
+            className="border-foreground bg-primary focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-[3px]"
           />
           <SliderPrimitive.Thumb
             index={1}
             getAriaLabel={getAriaLabel}
-            className="border-primary bg-background focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-[3px]"
+            className="border-foreground bg-primary focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-[3px]"
           />
         </SliderPrimitive.Track>
       </SliderPrimitive.Control>
@@ -110,7 +113,7 @@ export function SingleSlider({
           )}
           <SliderPrimitive.Thumb
             getAriaLabel={getAriaLabel}
-            className="border-primary bg-background focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-[3px]"
+            className="border-foreground bg-primary focus-visible:ring-ring/50 block size-4 rounded-full border-2 shadow-sm outline-none focus-visible:ring-[3px]"
           />
         </SliderPrimitive.Track>
       </SliderPrimitive.Control>

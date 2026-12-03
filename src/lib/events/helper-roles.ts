@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
+import { deleteBlobs } from "@/lib/utils/blob-delete";
 
 export type HelperRoleActionResult = { error: string } | { success: true };
 
@@ -22,6 +23,7 @@ function isUniqueConstraintError(error: unknown) {
 export async function createHelperRole(
   name: string,
   grantsPermissionKey: string | null,
+  hasShifts = true,
 ): Promise<HelperRoleActionResult> {
   const trimmedName = name.trim();
   if (!trimmedName) {
@@ -33,6 +35,7 @@ export async function createHelperRole(
       data: {
         name: trimmedName,
         grantsPermissionKey: grantsPermissionKey || null,
+        hasShifts,
       },
     });
   } catch (error) {
@@ -52,6 +55,7 @@ export async function updateHelperRole(
   roleId: string,
   name: string,
   grantsPermissionKey: string | null,
+  hasShifts = true,
 ): Promise<HelperRoleActionResult> {
   const trimmedName = name.trim();
   if (!trimmedName) {
@@ -64,8 +68,17 @@ export async function updateHelperRole(
       data: {
         name: trimmedName,
         grantsPermissionKey: grantsPermissionKey || null,
+        hasShifts,
       },
     });
+    // Wieder planungsnötig: unbegrenzte Schichten (capacity 0) brauchen
+    // wieder mindestens eine Stelle.
+    if (hasShifts) {
+      await prisma.shift.updateMany({
+        where: { roleId, capacity: 0 },
+        data: { capacity: 1 },
+      });
+    }
   } catch (error) {
     if (isUniqueConstraintError(error)) {
       return {
@@ -95,6 +108,17 @@ export async function deleteHelperRole(
     };
   }
 
+  // Die FK sitzt an der Rolle (SetNull) — Download und Blob der Anleitung
+  // müssen hier explizit mit weg (#672).
+  const role = await prisma.helperRole.findUnique({
+    where: { id: roleId },
+    select: { guideDownload: { select: { id: true, fileKey: true } } },
+  });
+
   await prisma.helperRole.delete({ where: { id: roleId } });
+  if (role?.guideDownload) {
+    await prisma.download.delete({ where: { id: role.guideDownload.id } });
+    await deleteBlobs([role.guideDownload.fileKey]);
+  }
   return { success: true };
 }

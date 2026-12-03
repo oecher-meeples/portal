@@ -9,7 +9,7 @@ import {
   findMaxDurationBound,
   listDistinctCategories,
   listDistinctMechanics,
-} from "@/lib/ludothek/browser";
+} from "@/lib/ludothek/browser-options";
 import {
   loadFilteredLudothekGames,
   resolveLudothekBrowseContext,
@@ -18,6 +18,7 @@ import {
 import { hasUnconfirmedHoldingsForMeeple } from "@/lib/ludothek/holdings";
 import { LudothekBrowser } from "@/components/feature/ludothek/ludothek-browser";
 import { loadBoardGameTraitTextsByTrait } from "@/lib/ludothek/board-game-trait-texts";
+import { countDistinctTitles } from "@/lib/ludothek/board-game-stub";
 import { parseShortId } from "@/lib/short-id/short-id";
 import { firstString } from "@/lib/utils/search-params";
 import { buildHref } from "@/lib/utils/query-string";
@@ -42,24 +43,22 @@ export default async function LudothekPage({
   const createInventoryNumber =
     createShortId?.kind === "inv" ? createShortId.id : undefined;
   const showExplainerFilter = internal || currentEvent !== null;
-  const showPresentFilter = currentEvent !== null;
 
-  const [currentMeeple, { allGames, filtered, unitFilter }] = await Promise.all(
-    [internal ? getCurrentMeeple() : null, loadFilteredLudothekGames(context)],
-  );
+  const [currentMeeple, { allGames, filtered, unitFilter, eventFilterActive }] =
+    await Promise.all([
+      internal ? getCurrentMeeple() : null,
+      loadFilteredLudothekGames(context),
+    ]);
   const firstPage = toLudothekGamesPage(filtered, { ...context, offset: 0 });
-
-  // "Meine Ausleihen"-Filter (#290): kein eigener Bestätigen-Weg hier, nur
-  // ein Hinweis zurück zum Dashboard, wo die eigentliche Aktion sitzt.
-  const showsOwnLoans =
-    currentMeeple !== null && filters.atMeepleId === currentMeeple.id;
 
   const mechanicsOptions = listDistinctMechanics(allGames);
   const categoriesOptions = listDistinctCategories(allGames);
   const maxDurationBound = findMaxDurationBound(allGames);
 
   const [hasUnconfirmedOwnHoldings, meepleOptions] = await Promise.all([
-    showsOwnLoans ? hasUnconfirmedHoldingsForMeeple(currentMeeple.id) : false,
+    // #857: unabhängig von Filtern — kein eigener Bestätigen-Weg hier, nur
+    // ein Hinweis zurück zum Dashboard, wo die eigentliche Aktion sitzt.
+    currentMeeple ? hasUnconfirmedHoldingsForMeeple(currentMeeple.id) : false,
     internal
       ? (async () => {
           const ids = [
@@ -83,13 +82,18 @@ export default async function LudothekPage({
     <PageContainer variant="wide">
       <PageHeading
         eyebrow="Das Herzstück"
-        title={`Ludothek – ${allGames.length} Spiele`}
+        title={`Ludothek – ${countDistinctTitles(allGames)} Spiele`}
         description="Durchstöbere den Vereinsbestand und filtere nach Spieleranzahl, Dauer oder Mechanik."
       />
       {hasUnconfirmedOwnHoldings && (
-        <p className={cn(cardVariants({ size: "sm" }), "block text-sm")}>
+        <p
+          className={cn(
+            cardVariants({ size: "sm", variant: "warning" }),
+            "block text-sm",
+          )}
+        >
           Du hast noch unbestätigte Spiele.{" "}
-          <Link href="/dashboard" className="text-primary hover:underline">
+          <Link href="/dashboard" className="link-brand">
             Zum Dashboard
           </Link>
         </p>
@@ -110,14 +114,14 @@ export default async function LudothekPage({
             href={buildHref("/ludothek", rawSearchParams, {
               einheit: undefined,
             })}
-            className="text-primary hover:underline"
+            className="link-brand"
           >
             Filter entfernen
           </Link>
           {unitFilter && canManageGames && (
             <Link
               href={`/admin/einheiten/${unitFilter.unit.id}`}
-              className="text-primary hover:underline"
+              className="link-brand"
             >
               Zur Einheit
             </Link>
@@ -137,7 +141,7 @@ export default async function LudothekPage({
         maxDurationBound={maxDurationBound}
         meepleOptions={meepleOptions}
         showExplainerFilter={showExplainerFilter}
-        showPresentFilter={showPresentFilter}
+        showEventFilters={eventFilterActive}
         traitTexts={traitTexts}
         createInventoryNumber={createInventoryNumber}
       />

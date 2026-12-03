@@ -52,14 +52,32 @@ export const PERMISSIONS = [
     description: "Bankdaten entschlüsselt einsehen und exportieren",
   },
   {
-    key: "events:manage",
-    description:
-      "Events, Schichten und Regal-Zuordnungen verwalten, Flohmarkt-Artikel freigeben/Kasse bedienen außerhalb einer Kasse-Schicht",
+    key: "bank:write",
+    description: "Vereins-Bankverbindung für die Spendenseite pflegen",
   },
   {
-    key: "events:bestand",
+    key: "events:manage",
     description:
-      "Event-Ausgabe und Event-Rückgabe scannen (Regal-Zuordnung beim Verladen) — bewusst eigenständig statt games:manage (#436), engerer Scope als events:manage",
+      "Events, Schichten und die Event-Einheit verwalten, Flohmarkt-Artikel freigeben/Kasse bedienen außerhalb einer Kasse-Schicht",
+  },
+  {
+    key: "event:games",
+    description:
+      "Event-Betrieb: Spiele an Gäste herausgeben und zurücknehmen (#719)",
+  },
+  {
+    key: "event:operate",
+    description:
+      "Event-Betrieb: Spiele herausgeben und zurücknehmen, solange ein Event mit Vereinsspielen läuft (#840) — für die Rolle Meeple gedacht",
+  },
+  {
+    key: "event:stats",
+    description: "Event-Betrieb: Info und Auswertung einsehen (#719)",
+  },
+  {
+    key: "event:explainer",
+    description:
+      "Event-Betrieb: sich als Erklärbär zum laufenden Event an- und abmelden (#740)",
   },
   {
     key: "downloads:manage",
@@ -100,7 +118,7 @@ export const PERMISSIONS = [
   {
     key: "notifications:manage",
     description:
-      "Globale System-Notifications verwalten: manuelle anlegen/deaktivieren/löschen, automatisierte deaktivieren (#339)",
+      "Globale Benachrichtigungen verwalten: manuelle anlegen/deaktivieren/löschen, automatisierte deaktivieren (#339)",
   },
 ] as const;
 

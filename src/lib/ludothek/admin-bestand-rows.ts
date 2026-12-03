@@ -7,6 +7,7 @@ import {
   boardGameDisplayFields,
 } from "@/lib/ludothek/board-game-display";
 import type {
+  Prisma,
   BoardGameKind,
   BoardGameTrait,
   LanguageDependence,
@@ -27,7 +28,11 @@ import {
   type AdminBestandFilter,
 } from "@/lib/ludothek/admin-bestand-filters";
 import { formatDatePlain } from "@/lib/utils/format";
-import { memberDisplayName } from "@/lib/members/member-display-name";
+import {
+  toGameCopyAcquisition,
+  type GameCopyAcquisition,
+} from "@/lib/ludothek/game-copy-acquisition-read";
+import { holderName, holderNameWithNickname } from "@/lib/ludothek/holder-name";
 import {
   meepleEmail,
   toContactDialogMeeple,
@@ -35,7 +40,7 @@ import {
 } from "@/lib/members/contact";
 
 /** One row per physical `GameCopy` for `/admin/bestand` (#121/#198). */
-export type AdminBoardGameRow = {
+export type AdminBoardGameRow = GameCopyAcquisition & {
   /** GameCopy id. */
   id: string;
   /** BoardGame (title) id. */
@@ -44,7 +49,7 @@ export type AdminBoardGameRow = {
   boardGameSlug: string;
   title: string;
   secondaryTitle: string | null;
-  ean: string | null;
+  eans: string[];
   status: "ACTIVE" | "MAINTENANCE" | "DEINVENTARISED";
   needsCompletenessCheck: boolean;
   lastCheckedAt: string | null;
@@ -55,7 +60,7 @@ export type AdminBoardGameRow = {
    * `GameHoldingPanel`. */
   isUnconfirmed: boolean;
   /** Vorformatierte Kette (`bei X → Y`) — nur noch für den CSV-Export
-   * (`admin-bestand-csv-export-dialog.tsx`), der reinen Text statt
+   * (`bestand-export-values.ts`), der reinen Text statt
    * `ContactDialog` braucht. Die Tabellenzelle selbst nutzt stattdessen
    * `responsibleName`/`unitChain`/`responsibleContactMeeple` einzeln (analog
    * `GameCopyRow`/`LocationChainCell`, #121). */
@@ -114,17 +119,26 @@ export type AdminBoardGameRow = {
 export async function buildAdminBoardGameRows({
   showDeinventarised = false,
   filter = null,
+  extraWhere,
+  nameWithNickname = false,
 }: {
   showDeinventarised?: boolean;
   filter?: AdminBestandFilter;
+  /** Zusätzliche Bedingung — die DB-Filter des konfigurierbaren Exports (#905). */
+  extraWhere?: Prisma.GameCopyWhereInput;
+  /** Halter als „Vorname Nachname (Nickname)“ statt nur mit echtem Namen bzw.
+   * Meeple-Nickname des Verwahrers — nur für den CSV-Export (#899). */
+  nameWithNickname?: boolean;
 } = {}): Promise<AdminBoardGameRow[]> {
+  const where = gameCopyAdminWhere({ showDeinventarised, filter });
   const [copies, units] = await Promise.all([
     prisma.gameCopy.findMany({
-      where: gameCopyAdminWhere({ showDeinventarised, filter }),
+      where: extraWhere ? { AND: [where, extraWhere] } : where,
       orderBy: { boardGame: { title: "asc" } },
       include: {
         version: VERSION_DISPLAY_SELECT,
         boardGame: BOARD_GAME_DISPLAY_SELECT,
+        disputes: { where: { resolvedAt: null }, select: { id: true } },
         holdings: {
           where: { endedAt: null },
           include: {
@@ -168,10 +182,14 @@ export async function buildAdminBoardGameRows({
         copy,
         holding,
         responsibleName: holding.vereinsmitglied
-          ? memberDisplayName(holding.vereinsmitglied)
+          ? // Bestandsseite und Export sind `games:manage` (#854).
+            nameWithNickname
+            ? holderNameWithNickname(holding.vereinsmitglied)
+            : holderName(holding.vereinsmitglied, true)
           : "Vereinsmitglied",
         unitChain: "",
         contactMeepleId: holding.vereinsmitglied?.meeple?.id ?? null,
+        keeperMeepleId: null,
       };
     }
     if (!holding?.unitId) {
@@ -181,6 +199,7 @@ export async function buildAdminBoardGameRows({
         responsibleName: null,
         unitChain: "",
         contactMeepleId: null,
+        keeperMeepleId: null,
       };
     }
     const { unitChain, keeperMeepleId } = walkUnitChain(
@@ -195,6 +214,7 @@ export async function buildAdminBoardGameRows({
         : null,
       unitChain,
       contactMeepleId: keeperMeepleId,
+      keeperMeepleId,
     };
   });
 
@@ -217,7 +237,15 @@ export async function buildAdminBoardGameRows({
           shareAddress: true,
           profilePictureUrl: true,
           profilePictureVisibility: true,
-          member: { select: { email: true, slug: true } },
+          displayName: true,
+          member: {
+            select: {
+              email: true,
+              slug: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
         },
       })
     : [];
@@ -231,14 +259,37 @@ export async function buildAdminBoardGameRows({
     ]),
   );
 
+  // Nur Export (#899): auch der Verwahrer einer Einheit mit Mitgliedsnamen.
+  const keeperNameWithNicknameById = new Map(
+    nameWithNickname
+      ? contactMeeples.flatMap((m) =>
+          m.member
+            ? [
+                [
+                  m.id,
+                  holderNameWithNickname({
+                    ...m.member,
+                    meeple: { displayName: m.displayName },
+                  }),
+                ] as const,
+              ]
+            : [],
+        )
+      : [],
+  );
+
   return resolved.map(
-    ({ copy, holding, responsibleName, unitChain, contactMeepleId }) => {
+    ({ copy, holding, unitChain, contactMeepleId, keeperMeepleId, ...r }) => {
+      const responsibleName =
+        (keeperMeepleId && keeperNameWithNicknameById.get(keeperMeepleId)) ||
+        r.responsibleName;
       const zustand = holding
         ? zustandFromHoldingAndUnit(
             holding,
             holding.unit,
             copy.status,
             holding.vereinsmitglied,
+            Boolean(copy.disputes?.length),
           )
         : "nicht-erfasst";
       const boardGame = copy.boardGame;
@@ -257,6 +308,7 @@ export async function buildAdminBoardGameRows({
           Boolean(holding?.vereinsmitgliedId) && !holding?.confirmedAt,
         condition: copy.condition,
         inventoryNumber: copy.inventoryNumber,
+        ...toGameCopyAcquisition(copy),
         versionId: copy.versionId,
         ...versionDisplay(copy.version),
         ruleBookLanguages: copy.ruleBookLanguages,

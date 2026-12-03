@@ -1,6 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  ProfilePreviewProvider,
+  ProfilePreviewSwitcher,
+} from "@/components/feature/mitglied-profil/profile-preview";
 import { MeepleDatenSection } from "@/components/feature/mitglied-profil/meeple-daten-section";
 
 vi.mock("next/navigation", () => ({
@@ -32,6 +36,7 @@ afterEach(() => {
 
 const MEEPLE = {
   id: "meeple-1",
+  displayName: "Erika",
   bggUsername: "erika",
   bgaUsername: null,
   telegramHandle: null,
@@ -50,6 +55,8 @@ describe("MeepleDatenSection (#382)", () => {
     render(
       <MeepleDatenSection
         meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
         canEdit={false}
         showAddress={false}
       />,
@@ -62,7 +69,15 @@ describe("MeepleDatenSection (#382)", () => {
   });
 
   it("shows the address to the meeple themselves", () => {
-    render(<MeepleDatenSection meeple={MEEPLE} canEdit showAddress />);
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit
+        showAddress
+      />,
+    );
 
     expect(screen.getByText("Musterstraße 1")).toBeInTheDocument();
   });
@@ -70,7 +85,15 @@ describe("MeepleDatenSection (#382)", () => {
   it("saves directly on edit, no pending change", async () => {
     updateMeepleDatenMock.mockResolvedValue({ success: true });
 
-    render(<MeepleDatenSection meeple={MEEPLE} canEdit showAddress />);
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit
+        showAddress
+      />,
+    );
 
     fireEvent.click(screen.getByRole("button", { name: /bearbeiten/i }));
     fireEvent.change(screen.getByLabelText("BoardGameGeek-Username"), {
@@ -81,14 +104,63 @@ describe("MeepleDatenSection (#382)", () => {
     await screen.findByRole("button", { name: /bearbeiten/i });
     expect(updateMeepleDatenMock).toHaveBeenCalledWith(
       "meeple-1",
-      expect.objectContaining({ bggUsername: "neu" }),
+      expect.objectContaining({ bggUsername: "neu", languages: ["Deutsch"] }),
     );
+  });
+
+  it("lets the meeple change the Spitzname (#617)", async () => {
+    updateMeepleDatenMock.mockResolvedValue({ success: true });
+
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={[]}
+        languageOptions={[]}
+        canEdit
+        showAddress
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: /bearbeiten/i }));
+    expect(screen.getByLabelText("Spitzname")).toHaveValue("Erika");
+    fireEvent.change(screen.getByLabelText("Spitzname"), {
+      target: { value: "Würfelwurm" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+    await screen.findByRole("button", { name: /bearbeiten/i });
+    expect(updateMeepleDatenMock).toHaveBeenCalledWith(
+      "meeple-1",
+      expect.objectContaining({ displayName: "Würfelwurm" }),
+    );
+  });
+
+  it("shows the spoken languages (#717)", () => {
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch", "Englisch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit={false}
+        showAddress={false}
+      />,
+    );
+
+    expect(screen.getByText("Deutsch, Englisch")).toBeInTheDocument();
   });
 
   it("saves the visibility dropdown immediately (Live-Review F2)", async () => {
     updateMeepleDatenVisibilityMock.mockResolvedValue({ success: true });
 
-    render(<MeepleDatenSection meeple={MEEPLE} canEdit showAddress />);
+    render(
+      <MeepleDatenSection
+        meeple={MEEPLE}
+        languages={["Deutsch"]}
+        languageOptions={["Deutsch", "Englisch"]}
+        canEdit
+        showAddress
+      />,
+    );
 
     fireEvent.change(
       screen.getByLabelText("Sichtbarkeit der freiwilligen Angaben"),
@@ -99,5 +171,44 @@ describe("MeepleDatenSection (#382)", () => {
       "meeple-1",
       "IMMER",
     );
+  });
+});
+
+describe("MeepleDatenSection in der Profil-Vorschau (#514)", () => {
+  function renderWithSwitcher(visibility: "INTERN" | "EVENTS" | "IMMER") {
+    return render(
+      <ProfilePreviewProvider>
+        <ProfilePreviewSwitcher />
+        <MeepleDatenSection
+          meeple={{ ...MEEPLE, meepleDatenVisibility: visibility }}
+          languages={[]}
+          languageOptions={[]}
+          canEdit
+          showAddress
+        />
+      </ProfilePreviewProvider>,
+    );
+  }
+
+  it("blendet Bearbeiten und die eigene Adresse in der Vorschau aus", () => {
+    renderWithSwitcher("IMMER");
+    expect(screen.getByText("Musterstraße 1")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Meeple"));
+
+    expect(
+      screen.queryByRole("button", { name: /bearbeiten/i }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Musterstraße 1")).not.toBeInTheDocument();
+  });
+
+  it("versteckt den Bereich für Gast, wenn er nicht auf „Immer“ steht", () => {
+    renderWithSwitcher("EVENTS");
+
+    fireEvent.click(screen.getByText("Gast"));
+    expect(screen.queryByText("Meeple-Daten")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Event-Gast"));
+    expect(screen.getByText("Meeple-Daten")).toBeInTheDocument();
   });
 });

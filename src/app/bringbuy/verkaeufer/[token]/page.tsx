@@ -1,44 +1,18 @@
-import { notFound } from "next/navigation";
-import { prisma } from "@/lib/utils/prisma";
-import {
-  findExternalSellerByToken,
-  listOwnFleaMarketItems,
-} from "@/lib/bringbuy/queries";
-import {
-  createOwnFleaMarketItemWithToken,
-  updateOwnFleaMarketItemWithToken,
-} from "@/lib/bringbuy/own-items";
-import { SellerDashboardView } from "@/components/feature/bringbuy/seller-dashboard-view";
+import { PageContainer } from "@/components/ui/page-container";
+import { PageHeading } from "@/components/ui/page-heading";
 
-export default async function ExternalSellerPage({
-  params,
-}: {
-  params: Promise<{ token: string }>;
-}) {
-  const { token } = await params;
-
-  const seller = await findExternalSellerByToken(token);
-  if (!seller) {
-    notFound();
-  }
-
-  const [event, items] = await Promise.all([
-    prisma.event.findUnique({ where: { id: seller.eventId } }),
-    listOwnFleaMarketItems(seller.eventId, {
-      externalSellerId: seller.id,
-    }),
-  ]);
-  if (!event) {
-    notFound();
-  }
-
+/** Bring & Buy ist in Entwicklung (#799): Ohne Session lässt sich
+ * `admin:access` nicht prüfen, deshalb zeigt der Token-Link immer nur den
+ * Hinweis — unabhängig von der Token-Gültigkeit. */
+export default function ExternalSellerPage() {
   return (
-    <SellerDashboardView
-      eventTitle={event.title}
-      sellerLabel={seller.name}
-      items={items}
-      createItem={createOwnFleaMarketItemWithToken.bind(null, token)}
-      updateItem={updateOwnFleaMarketItemWithToken.bind(null, token)}
-    />
+    <PageContainer className="gap-6">
+      <PageHeading
+        eyebrow="Bring & Buy"
+        title="Verkäufer:innen-Bereich"
+        description="Dieser Bereich ist noch in Entwicklung und aktuell nicht verfügbar."
+        inDevelopment
+      />
+    </PageContainer>
   );
 }

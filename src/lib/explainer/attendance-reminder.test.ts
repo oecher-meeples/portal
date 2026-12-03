@@ -9,6 +9,12 @@ vi.mock("react", async (importOriginal) => ({
   cache: <T>(fn: T) => fn,
 }));
 
+const hasEventPermissionForMeeple = vi.fn();
+vi.mock("@/lib/events/event-rights", () => ({
+  hasEventPermissionForMeeple: (...args: unknown[]) =>
+    hasEventPermissionForMeeple(...args),
+}));
+
 const { EXPLAINER_ATTENDANCE_REMINDER } =
   await import("@/lib/explainer/attendance-reminder");
 
@@ -31,10 +37,12 @@ function viewer(meepleId: string | null) {
 }
 
 function arrange({
+  permitted = true,
   explainerGames = 1,
   events = [RUNNING_EVENT],
   attendingEventIds = [] as string[],
 } = {}) {
+  hasEventPermissionForMeeple.mockResolvedValue(permitted);
   prismaMock.explainerGame.count.mockResolvedValue(explainerGames);
   prismaMock.event.findMany.mockResolvedValue(events as never);
   prismaMock.explainerAttendance.findMany.mockResolvedValue(
@@ -50,13 +58,26 @@ describe("EXPLAINER_ATTENDANCE_REMINDER (#338)", () => {
       true,
     );
     expect(
-      await EXPLAINER_ATTENDANCE_REMINDER.message(viewer("m-1")),
-    ).toContain("Spieleabend");
+      await EXPLAINER_ATTENDANCE_REMINDER.placeholderValues(viewer("m-1")),
+    ).toEqual({ event: "Spieleabend" });
   });
 
   it("does not trigger for guests", async () => {
     expect(await EXPLAINER_ATTENDANCE_REMINDER.isTriggered(viewer(null))).toBe(
       false,
+    );
+  });
+
+  it("does not trigger without the event:explainer right (#740)", async () => {
+    arrange({ permitted: false });
+
+    expect(await EXPLAINER_ATTENDANCE_REMINDER.isTriggered(viewer("m-1"))).toBe(
+      false,
+    );
+    expect(hasEventPermissionForMeeple).toHaveBeenCalledWith(
+      "m-1",
+      "event:explainer",
+      "event-1",
     );
   });
 

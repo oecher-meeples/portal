@@ -344,7 +344,7 @@ Spiele, deren Standort noch nie erfasst wurde, liegen in der Einheit „Unsortie
 
 ## 5. Events und Flohmarkt
 
-`Event` ist eigenständig und losgelöst vom öffentlichen/internen ICS-Kalender-Feed (siehe ADR 0004) — der Feed bleibt Ankündigung, das Event die Betriebsgrundlage für Schichten, Erklärbären und Flohmarkt-Artikel. „Beim Event" ist kein eigener Aufenthalts-Zieltyp, sondern eine `EventShelfAssignment`: ein Regal, das dem Event zugeordnet ist. Diese Zuordnung ist rein informativ und verändert keinen `GameHolding` — sie grenzt nur ein, welche Spiele der Gäste-Bereich als „im Raum" anzeigt (Standort-Kette über `StorageUnit`-Vorfahren, siehe ADR 0005).
+`Event` ist eigenständig und losgelöst vom öffentlichen/internen ICS-Kalender-Feed (siehe ADR 0004) — der Feed bleibt Ankündigung, das Event die Betriebsgrundlage für Schichten, Erklärbären und Flohmarkt-Artikel. „Beim Event" ist kein eigener Aufenthalts-Zieltyp, sondern die Event-Einheit (`StorageUnit.eventId`): sie existiert nur bei gesetztem `Event.hasClubGames` („Vereinsspiele dabei“, #755; Ausschalten ist blockiert, solange Exemplare im Baum liegen). Spiele in ihrem Baum gelten im Gäste-Bereich als „im Raum" (Standort-Kette über `StorageUnit`-Vorfahren, siehe ADR 0005).
 
 Wer die Flohmarkt-Kasse bedienen oder Artikel freigeben darf, ergibt sich zur Laufzeit aus der Permission `events:manage` oder einer aktiven `ShiftBooking` für eine `KASSE`-Schicht des jeweiligen Events — nicht aus einer eigenen dauerhaften Permission (siehe ADR 0006, `src/lib/events/shift-rights.ts`).
 
@@ -357,13 +357,9 @@ erDiagram
         DateTime startsAt
         DateTime endsAt
         String location
-        Boolean helpersWanted
+        HelperPhase helperPhase
         String visibility "PUBLIC, INTERNAL, DRAFT"
-    }
-
-    EventShelfAssignment {
-        String eventId FK
-        String unitId FK
+        Boolean hasClubGames "Vereinsspiele dabei"
     }
 
     HelperRole {
@@ -435,8 +431,6 @@ erDiagram
         String approvedByMeepleId
     }
 
-    Event ||--o{ EventShelfAssignment : "hat"
-    StorageUnit ||--o{ EventShelfAssignment : "zugeordnet"
     Event ||--o{ EventDay : "hat"
     Event ||--o{ Shift : "hat"
     EventDay ||--o{ Shift : "an Tag"

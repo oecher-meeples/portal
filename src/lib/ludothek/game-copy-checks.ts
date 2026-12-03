@@ -5,6 +5,7 @@ import {
   GAME_ISSUE_CHECK_RESULT,
   isGameIssueKind,
 } from "@/lib/ludothek/game-issue";
+import { confirmByAction } from "@/lib/ludothek/holding-settlement";
 
 /**
  * Status-Regel nach einer Kontrolle (#599): der Status folgt der neuesten
@@ -66,6 +67,8 @@ export async function applyCheck({
         status: statusAfterCheck(result, copy.status),
       },
     });
+    // #848: wer das Spiel hat und es kontrolliert, hat es erhalten.
+    await confirmByAction(tx, gameCopyId, checkedByMeepleId);
     return check;
   });
 }

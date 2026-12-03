@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { ExplainerExperienceLevel } from "@prisma/client";
 import { ExplainerListDialogTrigger } from "@/components/widgets/explainer/explainer-list-dialog-trigger";
 import { useAction } from "@/components/ui/use-action";
-import { ExplainerLevelToggle } from "@/components/entities/explainer-level-toggle";
+import { ExplainerLevelPicker } from "@/components/entities/explainer-level-picker";
 import {
   addExplainerGame,
   removeExplainerGame,
@@ -54,26 +54,19 @@ export function ExplainerGamePanel({
         />
       </div>
 
-      {myLevel === null ? (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Ich kann das erklären</span>
-          <ExplainerLevelToggle
-            value={level}
-            onChange={handleRegister}
-            disabled={isSubmitting}
-          />
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <span className="text-sm font-medium">Du kannst das erklären</span>
-          <ExplainerLevelToggle
-            value={level}
-            onChange={handleLevelChange}
-            onDeselect={handleRemove}
-            disabled={isSubmitting}
-          />
-        </div>
-      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="text-sm font-medium">
+          {myLevel === null
+            ? "Ich kann das erklären"
+            : "Du kannst das erklären"}
+        </span>
+        <ExplainerLevelPicker
+          value={level}
+          onChange={level === null ? handleRegister : handleLevelChange}
+          onRemove={handleRemove}
+          disabled={isSubmitting}
+        />
+      </div>
       {error && <p className="text-destructive text-sm">{error}</p>}
     </Card>
   );

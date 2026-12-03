@@ -22,6 +22,9 @@ vi.mock("@/lib/explainer/queries", () => ({
 vi.mock("@/lib/events/guest-area", () => ({
   getPresentGameCopyIds: vi.fn(),
 }));
+vi.mock("@/lib/events/event-loan-open", () => ({
+  getOpenEventLoanCopyIds: vi.fn(),
+}));
 
 const { getCurrentUser } = await import("@/lib/auth/server");
 const { getSessionTier, hasPermissionInCurrentView } =
@@ -31,6 +34,9 @@ const { buildLudothekGames } = await import("@/lib/ludothek/query");
 const { buildPrivateLudothekGames } =
   await import("@/lib/ludothek/private-collection");
 const { findCurrentEvent } = await import("@/lib/events/upcoming");
+const { getPresentGameCopyIds } = await import("@/lib/events/guest-area");
+const { getOpenEventLoanCopyIds } =
+  await import("@/lib/events/event-loan-open");
 const { getAttendingExplainerBoardGameIds } =
   await import("@/lib/explainer/queries");
 const {
@@ -56,7 +62,7 @@ function game(overrides: Partial<LudothekGame> = {}): LudothekGame {
     averageRating: 8.5,
     mechanics: [],
     categories: [],
-    ean: null,
+    eans: [],
     condition: null,
     inventoryNumber: 7,
     bggId: null,
@@ -154,6 +160,7 @@ describe("loadFilteredLudothekGames (#461)", () => {
     ]);
 
     const { allGames, filtered } = await loadFilteredLudothekGames({
+      canManageGames: false,
       internal: true,
       filters: { search: "brass" },
       currentEvent: null,
@@ -174,12 +181,59 @@ describe("loadFilteredLudothekGames (#461)", () => {
     );
 
     const { filtered } = await loadFilteredLudothekGames({
+      canManageGames: false,
       internal: false,
       filters: { hasExplainer: true },
       currentEvent: { id: "event-1" } as never,
     });
 
     expect(filtered.map((g) => g.id)).toEqual(["b"]);
+  });
+});
+
+describe("loadFilteredLudothekGames — Event-Filter (#727)", () => {
+  const input = {
+    canManageGames: false,
+    internal: false,
+    filters: {},
+    currentEvent: { id: "event-1" } as never,
+  };
+
+  beforeEach(() => {
+    vi.mocked(buildLudothekGames).mockResolvedValue([
+      game({ id: "a" }),
+      game({ id: "b" }),
+      game({ id: "c" }),
+    ]);
+    vi.mocked(getOpenEventLoanCopyIds).mockResolvedValue(new Set(["b"]));
+  });
+
+  it("applies the defaults when the event unit holds copies", async () => {
+    vi.mocked(getPresentGameCopyIds).mockResolvedValue(new Set(["a", "b"]));
+
+    const result = await loadFilteredLudothekGames(input);
+
+    expect(result.eventFilterActive).toBe(true);
+    expect(result.filtered.map((g) => g.id)).toEqual(["a"]);
+  });
+
+  it("is inactive with an empty event unit — the list stays unfiltered", async () => {
+    vi.mocked(getPresentGameCopyIds).mockResolvedValue(new Set());
+
+    const result = await loadFilteredLudothekGames(input);
+
+    expect(result.eventFilterActive).toBe(false);
+    expect(result.filtered).toHaveLength(3);
+  });
+
+  it("is inactive without a running event", async () => {
+    const result = await loadFilteredLudothekGames({
+      ...input,
+      currentEvent: null,
+    });
+
+    expect(result.eventFilterActive).toBe(false);
+    expect(result.filtered).toHaveLength(3);
   });
 });
 

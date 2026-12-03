@@ -11,7 +11,7 @@ vi.mock("@/lib/ludothek/holding-actions", () => ({
 const scanReceiveGameMock = vi.fn();
 const scanPickCopyMock = vi.fn();
 vi.mock("@/lib/ludothek/scanner-actions", () => ({
-  scanReceiveGame: (id: string) => scanReceiveGameMock(id),
+  scanReceiveGame: (...args: unknown[]) => scanReceiveGameMock(...args),
   scanPickCopy: (...args: unknown[]) => scanPickCopyMock(...args),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -49,6 +49,8 @@ function outcome(id: string, inventoryNumber: number, kind = "borrow") {
 function renderSeries() {
   const ref = createRef<ScanModeHandle>();
   render(<ReceiveSeries ref={ref} />);
+  // #852: die Wahl wird einmal vor dem ersten Scan getroffen.
+  act(() => screen.getByRole("radio", { name: /Zum Ausleihen/ }).click());
   return (raw: string) => act(() => ref.current!.handleCode(raw));
 }
 
@@ -61,6 +63,22 @@ afterEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
   vi.useRealTimers();
+});
+
+describe("ReceiveSeries — Ausleihe oder Weitergabe (#852)", () => {
+  it("books nothing before a choice is made", async () => {
+    const ref = createRef<ScanModeHandle>();
+    render(<ReceiveSeries ref={ref} />);
+    scanResolveCodeMock.mockResolvedValueOnce({
+      kind: "games",
+      games: [copy("a", 1)],
+    });
+
+    await act(() => ref.current!.handleCode("inv-1"));
+
+    expect(scanReceiveGameMock).not.toHaveBeenCalled();
+    expect(screen.getByText(/Erst „Zum Ausleihen“/)).toBeInTheDocument();
+  });
 });
 
 describe("ReceiveSeries (Modus Erhalten, #538)", () => {
@@ -77,7 +95,7 @@ describe("ReceiveSeries (Modus Erhalten, #538)", () => {
     await scan("inv-2");
 
     expect(screen.getByText("Catan (inv-1) – ausgeliehen")).toBeInTheDocument();
-    expect(screen.getByText("Catan (inv-2) – übernommen")).toBeInTheDocument();
+    expect(screen.getByText("Catan (inv-2) – ausgeliehen")).toBeInTheDocument();
     expect(screen.getByText("2 Spiele erhalten")).toBeInTheDocument();
     expect(
       screen.getAllByRole("link", { name: "Zum Exemplar →" })[0],
@@ -228,7 +246,7 @@ describe("ReceiveSeries (Modus Erhalten, #538)", () => {
     await scan("4001504311892");
 
     expect(scanPickCopyMock).toHaveBeenCalledWith(["a", "b"], "receive", null);
-    expect(scanReceiveGameMock).toHaveBeenCalledWith("b");
+    expect(scanReceiveGameMock).toHaveBeenCalledWith("b", "loan");
     expect(
       screen.queryByText("Mehrere Spiele mit dieser EAN — welches?"),
     ).not.toBeInTheDocument();
@@ -253,7 +271,7 @@ describe("ReceiveSeries (Modus Erhalten, #538)", () => {
       screen.getByText("Catan (leicht bespielt)").click();
     });
 
-    expect(scanReceiveGameMock).toHaveBeenCalledWith("b");
+    expect(scanReceiveGameMock).toHaveBeenCalledWith("b", "loan");
     expect(
       await screen.findByText("Catan (leicht bespielt) (inv-2) – ausgeliehen"),
     ).toBeInTheDocument();

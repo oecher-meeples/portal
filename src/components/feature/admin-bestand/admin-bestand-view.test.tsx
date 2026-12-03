@@ -7,6 +7,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+vi.mock("@/components/widgets/board-game/hard-delete-dialog", () => ({
+  HardDeleteDialog: () => null,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -38,12 +41,12 @@ vi.mock("@/components/widgets/board-game/edit-board-game-dialog", () => ({
 vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
   GameActionsMenu: () => null,
 }));
-vi.mock(
-  "@/components/feature/admin-bestand/admin-bestand-csv-export-dialog",
-  () => ({
-    AdminBestandCsvExportDialog: () => <div>csv-export-dialog</div>,
-  }),
-);
+vi.mock("@/components/widgets/board-game/merge-board-game-dialog", () => ({
+  MergeBoardGameDialog: () => null,
+}));
+vi.mock("@/components/feature/admin-bestand/bestand-export-button", () => ({
+  BestandExportButton: () => <div>csv-export-dialog</div>,
+}));
 
 const { AdminBestandView } = await import("./admin-bestand-view");
 
@@ -54,7 +57,7 @@ const games = [
     boardGameSlug: "catan",
     title: "Catan",
     secondaryTitle: null,
-    ean: "4001504311892",
+    eans: ["4001504311892"],
     status: "ACTIVE" as const,
     needsCompletenessCheck: false,
     lastCheckedAt: null,
@@ -77,6 +80,8 @@ const games = [
     categories: [],
     condition: null,
     inventoryNumber: null,
+    valueCents: null,
+    acquiredOn: null,
     versionId: null,
     explainerVideoUrl: null,
     alternateNames: [],
@@ -97,7 +102,7 @@ const games = [
     boardGameSlug: "carcassonne",
     title: "Carcassonne",
     secondaryTitle: null,
-    ean: null,
+    eans: [],
     status: "ACTIVE" as const,
     needsCompletenessCheck: false,
     lastCheckedAt: null,
@@ -120,6 +125,8 @@ const games = [
     categories: [],
     condition: null,
     inventoryNumber: null,
+    valueCents: null,
+    acquiredOn: null,
     versionId: null,
     explainerVideoUrl: null,
     alternateNames: [],

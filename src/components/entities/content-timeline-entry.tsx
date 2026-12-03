@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Pencil } from "lucide-react";
 import type { ContentItem } from "@/lib/content/content-types";
 import { CoverMedia } from "@/components/ui/cover-media";
+import { LocationLink } from "@/components/ui/location-link";
 import { ContentTypeBadge } from "@/components/entities/content-type-badge";
 import { InternalOnlyBadge } from "@/components/entities/internal-only-badge";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,6 @@ export function ContentTimelineEntry({
           <span className="text-muted-foreground min-w-0 text-sm wrap-break-word">
             {formatDate(item.date)}
             {item.author && <> · {item.author}</>}
-            {item.location && <> · {item.location}</>}
           </span>
           {canEdit && item.id && (
             <Button
@@ -59,11 +59,21 @@ export function ContentTimelineEntry({
           )}
         </div>
       </div>
-      <CardTitle as="h3" className="text-xl tracking-tight">
-        <Link href={`/news/${item.slug}`} className="hover:text-primary">
-          {item.title}
-        </Link>
+      <CardTitle as="h3" className="text-xl tracking-tight wrap-break-word">
+        {item.placeholder ? (
+          // #678: Event-Termin als Platzhalter — kein Link.
+          item.title
+        ) : (
+          <Link href={`/news/${item.slug}`} className="hover:brand-underline">
+            {item.title}
+          </Link>
+        )}
       </CardTitle>
+      {item.location && (
+        <div className="text-sm">
+          <LocationLink location={item.location} />
+        </div>
+      )}
       <MarkdownContent body={item.body} />
     </article>
   );

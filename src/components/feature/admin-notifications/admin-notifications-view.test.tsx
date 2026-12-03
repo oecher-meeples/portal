@@ -11,18 +11,33 @@ vi.mock("@/lib/notifications/actions", () => ({
   setManualNotificationActive: vi.fn(),
   deleteManualNotification: vi.fn(),
   setAutomatedNotificationDisabled: vi.fn(),
+  updateAutomatedNotification: vi.fn(),
+  resetAutomatedNotification: vi.fn(),
 }));
 
 afterEach(cleanup);
 
+const AUTOMATED_ROW = {
+  name: "db-fill-level",
+  label: "DB-Füllstand",
+  description: "Erscheint bei hohem Füllstand.",
+  message: "Füllstand {prozent}",
+  placeholders: { prozent: "Füllstand in Prozent" },
+  audienceOverridden: false,
+  audienceRoleIds: [],
+  type: "danger" as const,
+  audienceRoles: ["Admin"],
+  closeable: "no" as const,
+  isDisabled: false,
+  isOverridden: false,
+};
+
 describe("AdminNotificationsView (#339)", () => {
   it("shows an empty-state hint when no manual notifications exist", () => {
-    render(
-      <AdminNotificationsView manual={[]} automated={[]} permissions={[]} />,
-    );
+    render(<AdminNotificationsView manual={[]} automated={[]} roles={[]} />);
 
     expect(
-      screen.getByText("Noch keine manuellen Notifications angelegt."),
+      screen.getByText("Noch keine manuellen Benachrichtigungen angelegt."),
     ).toBeInTheDocument();
   });
 
@@ -34,14 +49,14 @@ describe("AdminNotificationsView (#339)", () => {
             id: "notif-1",
             name: "Wartung",
             type: "warning",
-            audiencePermissionKey: null,
+            audienceRoles: [],
             closeable: "yes",
             message: "Geplante Wartung.",
             isActive: true,
           },
         ]}
         automated={[]}
-        permissions={[]}
+        roles={[]}
       />,
     );
 
@@ -54,12 +69,10 @@ describe("AdminNotificationsView (#339)", () => {
   });
 
   it("shows a hint instead of a table when no automated notifications are registered", () => {
-    render(
-      <AdminNotificationsView manual={[]} automated={[]} permissions={[]} />,
-    );
+    render(<AdminNotificationsView manual={[]} automated={[]} roles={[]} />);
 
     expect(
-      screen.getByText(/Aktuell keine automatisierten Notifications/),
+      screen.getByText(/Aktuell keine automatisierten Benachrichtigungen/),
     ).toBeInTheDocument();
   });
 
@@ -67,22 +80,37 @@ describe("AdminNotificationsView (#339)", () => {
     render(
       <AdminNotificationsView
         manual={[]}
-        automated={[
-          {
-            name: "db-fill-level",
-            type: "danger",
-            audiencePermissionKey: "admin:access",
-            closeable: "no",
-            isDisabled: false,
-          },
-        ]}
-        permissions={[]}
+        automated={[AUTOMATED_ROW]}
+        roles={[]}
       />,
     );
 
-    expect(screen.getByText("db-fill-level")).toBeInTheDocument();
+    expect(screen.getByText("DB-Füllstand")).toBeInTheDocument();
+    expect(
+      screen.getByText("Erscheint bei hohem Füllstand."),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Deaktivieren" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Bearbeiten" }),
+    ).toBeInTheDocument();
+    // Ohne Abweichung vom Code-Default gibt es nichts zurückzusetzen.
+    expect(screen.queryByRole("button", { name: "Zurücksetzen" })).toBeNull();
+  });
+
+  it("marks an overridden automated notification and offers a reset", () => {
+    render(
+      <AdminNotificationsView
+        manual={[]}
+        automated={[{ ...AUTOMATED_ROW, isOverridden: true }]}
+        roles={[]}
+      />,
+    );
+
+    expect(screen.getByText("(angepasst)")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Zurücksetzen" }),
     ).toBeInTheDocument();
   });
 });

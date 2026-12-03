@@ -257,7 +257,7 @@ export function LegalDocumentEditor({
                 href={pdfFileUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-primary hover:underline"
+                className="link-brand"
               >
                 ansehen
               </a>

@@ -62,7 +62,7 @@ export function ImportantLinksEditor({ links }: { links: ImportantLinkRow[] }) {
           <button
             type="button"
             className={cn(
-              "text-muted-foreground hover:border-primary/60 hover:text-primary bg-card/60 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-5 text-center text-sm transition-colors",
+              "text-muted-foreground hover:border-foreground hover:text-foreground bg-card/60 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-5 text-center text-sm transition-colors",
               LINK_TILE_CLASS,
             )}
           >

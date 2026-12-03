@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
+import { getRealSessionTier } from "@/lib/auth/session";
 import { PageViewBeacon } from "@/components/layout/page-view-beacon";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { AppShell } from "@/components/layout/app-shell";
+import { EventTestBanner } from "@/components/layout/event-test-banner";
 import { BackgroundPattern } from "@/components/layout/background-pattern";
 import { CryptoRandomUuidPolyfill } from "@/components/layout/crypto-randomuuid-polyfill";
 import "./globals.css";
@@ -33,6 +35,9 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
+  // #653: Admin-Aufrufe zählen nicht. Echte Rolle statt Preview-Ansicht; die
+  // Collect-Route bleibt anonym, der Ausschluss passiert hier beim Rendern.
+  const trackPageViews = (await getRealSessionTier()) !== "admin";
 
   return (
     <html
@@ -50,9 +55,10 @@ export default async function RootLayout({
           disableTransitionOnChange
           nonce={nonce}
         >
+          <EventTestBanner />
           <AppShell>{children}</AppShell>
         </ThemeProvider>
-        <PageViewBeacon />
+        {trackPageViews && <PageViewBeacon />}
       </body>
     </html>
   );

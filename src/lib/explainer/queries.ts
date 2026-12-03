@@ -12,6 +12,8 @@ export type ExplainerEntry = {
    * Admin-Verzeichnis) sind member-only, Viewer daher immer "meeple". */
   profilePictureUrl: string | null;
   profilePictureVisibility: ProfilePictureVisibility;
+  /** Gesprochene Sprachen (#717), alphabetisch. */
+  languages: string[];
 };
 
 /** Erklärbären for one Spiel, sorted by name — used on the Ludothek detail page. */
@@ -28,6 +30,10 @@ export async function getExplainersForGame(
           displayName: true,
           profilePictureUrl: true,
           profilePictureVisibility: true,
+          languages: {
+            orderBy: { language: { name: "asc" } },
+            select: { language: { select: { name: true } } },
+          },
         },
       },
     },
@@ -39,6 +45,7 @@ export async function getExplainersForGame(
     level: entry.level,
     profilePictureUrl: entry.meeple.profilePictureUrl,
     profilePictureVisibility: entry.meeple.profilePictureVisibility,
+    languages: entry.meeple.languages.map((entry) => entry.language.name),
   }));
 }
 
@@ -61,22 +68,35 @@ export async function getExplainerCountsForGames(
 }
 
 /**
- * BoardGame-Ids, für die gerade (während `eventId`) mind. ein anwesender
- * Erklärbär registriert ist — Gast-während-Event-Kontext des "Erklärbär
- * vorhanden"-Filters (#256). Bewusst kein Zeit-Scheduling: `ExplainerAttendance`
- * ist ein reiner "heute anwesend"-Boolean pro Event (CONTEXT.md).
+ * Meeple-Ids der Erklärbären, die heute bei `eventId` anwesend sind — eine
+ * Quelle für die Gäste-Liste (`getAttendingExplainerBoardGameIds`) und das
+ * Verzeichnis „Nur Schicht anzeigen“ (#736). Bewusst kein Zeit-Scheduling:
+ * `ExplainerAttendance` ist ein reiner „heute anwesend“-Boolean pro Event
+ * (CONTEXT.md).
  */
-export async function getAttendingExplainerBoardGameIds(
+export async function getAttendingExplainerMeepleIds(
   eventId: string,
 ): Promise<Set<string>> {
   const attendances = await prisma.explainerAttendance.findMany({
     where: { eventId },
     select: { meepleId: true },
   });
-  if (attendances.length === 0) return new Set();
+  return new Set(attendances.map((a) => a.meepleId));
+}
+
+/**
+ * BoardGame-Ids, für die gerade (während `eventId`) mind. ein anwesender
+ * Erklärbär registriert ist — Gast-während-Event-Kontext des "Erklärbär
+ * vorhanden"-Filters (#256).
+ */
+export async function getAttendingExplainerBoardGameIds(
+  eventId: string,
+): Promise<Set<string>> {
+  const meepleIds = await getAttendingExplainerMeepleIds(eventId);
+  if (meepleIds.size === 0) return new Set();
 
   const games = await prisma.explainerGame.findMany({
-    where: { meepleId: { in: attendances.map((a) => a.meepleId) } },
+    where: { meepleId: { in: [...meepleIds] } },
     select: { boardGameId: true },
   });
 

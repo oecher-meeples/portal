@@ -2,15 +2,21 @@ import fs from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// unstable_cache braucht die Next-Laufzeit — im Test direkt durchreichen (#977).
+vi.mock("next/cache", () => ({
+  unstable_cache: <T extends (...args: never[]) => unknown>(fn: T) => fn,
+}));
 vi.mock("@/lib/content/content", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/content/content")>()),
   getAllContent: vi.fn(),
+  findPublishedPostSlugs: vi.fn().mockResolvedValue(new Set()),
 }));
 vi.mock("@/lib/events/upcoming", () => ({
-  findPublicUpcomingEvents: vi.fn().mockResolvedValue([]),
+  findCalendarUpcomingEvents: vi.fn().mockResolvedValue([]),
 }));
 
-const { getAllContent } = await import("@/lib/content/content");
+const { findPublishedPostSlugs, getAllContent } =
+  await import("@/lib/content/content");
 const {
   fetchInternalEvents,
   fetchPublicEvents,
@@ -37,6 +43,25 @@ describe("parseCalendarEvents", () => {
       date: "2026-08-10",
       location: "Vereinsheim Aachen",
     });
+  });
+
+  it("wandelt HTML-Beschreibungen in Markdown/Klartext um (#694)", () => {
+    const ics = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:html-1",
+      "DTSTART:20260810T180000Z",
+      "SUMMARY:Test",
+      'DESCRIPTION:Mehr: <a href="https://example.org/x">hier</a><br>Bis dann',
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    const [event] = parseCalendarEvents(ics, { now: REFERENCE_NOW });
+
+    // Umbrüche bleiben erhalten (#1007).
+    expect(event.body).toBe("Mehr: [hier](https://example.org/x)  \nBis dann");
+    expect(event.excerpt).toBe("Mehr: hier\nBis dann");
   });
 
   // #10 (Folgefehler beim Live-Test): Ganztägige ICS-Events
@@ -93,6 +118,56 @@ describe("getAllContentWithCalendar", () => {
       "2026-08-01",
       "2026-06-01",
     ]);
+  });
+
+  it("marks calendar events as non-clickable placeholders (#904)", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(REFERENCE_NOW);
+    try {
+      vi.mocked(getAllContent).mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+      process.env.PUBLIC_CALENDAR_ICS_URL = "https://example.org/public.ics";
+      mockFetchOnce(true, FIXTURE);
+
+      const { items } = await getAllContentWithCalendar();
+
+      const calendarItems = items.filter((item) =>
+        item.slug.startsWith("kalender-"),
+      );
+      expect(calendarItems.length).toBeGreaterThan(0);
+      expect(calendarItems.every((item) => item.placeholder === true)).toBe(
+        true,
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("drops a calendar event that already has a published post, so only the clickable post shows (#904)", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(REFERENCE_NOW);
+    try {
+      vi.mocked(getAllContent).mockResolvedValue({
+        items: [],
+        nextCursor: null,
+      });
+      vi.mocked(findPublishedPostSlugs).mockResolvedValueOnce(
+        new Set(["kalender-event-1@google.com"]),
+      );
+      process.env.PUBLIC_CALENDAR_ICS_URL = "https://example.org/public.ics";
+      mockFetchOnce(true, FIXTURE);
+
+      const { items } = await getAllContentWithCalendar();
+
+      expect(items.map((item) => item.slug)).not.toContain(
+        "kalender-event-1@google.com",
+      );
+      expect(items.length).toBeGreaterThan(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("includes internal ICS-Termine, marked internal (#208)", async () => {
@@ -323,5 +398,50 @@ describe("fetchPublicEvents", () => {
 
     expect(publicEvents).toHaveLength(2);
     expect(internalEvents).toEqual([]);
+  });
+});
+
+describe("getCalendarDbEvents (#678)", () => {
+  const BASE = {
+    slug: "spieletag",
+    title: "Spieletag",
+    startsAt: new Date("2026-10-10T10:00:00Z"),
+    endsAt: new Date("2026-10-11T18:00:00Z"),
+    location: "Vereinsheim",
+  };
+
+  async function eventsFor(visibilities: ("DRAFT" | "INTERNAL" | "PUBLIC")[]) {
+    const { findCalendarUpcomingEvents } = await import("@/lib/events/upcoming");
+    vi.mocked(findCalendarUpcomingEvents).mockResolvedValue(
+      visibilities.map((visibility) => ({
+        ...BASE,
+        slug: `e-${visibility}`,
+        visibility,
+      })) as never,
+    );
+    const { getCalendarDbEvents } = await import("@/lib/content/calendar");
+    return getCalendarDbEvents();
+  }
+
+  it("never lists an Entwurf event", async () => {
+    expect(await eventsFor(["DRAFT"])).toEqual([]);
+  });
+
+  it("marks Intern as internal (visible to Meeples only downstream) and Öffentlich as public", async () => {
+    const items = await eventsFor(["INTERNAL", "PUBLIC"]);
+
+    expect(items.map((item) => [item.slug, item.internal])).toEqual([
+      ["event-e-INTERNAL", true],
+      ["event-e-PUBLIC", false],
+    ]);
+  });
+
+  it("returns non-clickable placeholders with range and location, no id", async () => {
+    const [item] = await eventsFor(["PUBLIC"]);
+
+    expect(item.placeholder).toBe(true);
+    expect(item.id).toBeUndefined();
+    expect(item.excerpt).toContain("Vereinsheim");
+    expect(item.title).toBe("Spieletag");
   });
 });

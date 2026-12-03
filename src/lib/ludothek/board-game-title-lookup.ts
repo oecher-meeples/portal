@@ -4,8 +4,12 @@ import {
   type LanguageDependence,
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
-import { isValidEan, normaliseEan } from "@/lib/inventory/ean";
+import {
+  addBoardGameEans,
+  normaliseAndValidateEans,
+} from "@/lib/ludothek/board-game-eans";
 import { uniqueSlug } from "@/lib/utils/slug";
+import { isCatalogStub } from "@/lib/ludothek/board-game-stub";
 import {
   type ContributorInput,
   linkContributors,
@@ -34,8 +38,12 @@ export type BoardGameTitleInput = {
   /** Zweiter Titel neben `title` — z. B. eine deutsche Übersetzung neben
    * einem englischen Haupttitel (#203). */
   secondaryTitle?: string | null;
+  /** Nur beim Bearbeiten: Namen aus dem BGG-Abgleich, die als Alternativtitel
+   * erhalten bleiben, sofern sie nicht primär oder sekundär sind (#883). */
+  keepAsAlternateNames?: string[];
   bggId?: number | null;
-  ean?: string | null;
+  /** Alle EANs des Titels (eine je Edition), global eindeutig (#668). */
+  eans?: string[];
   minPlayers?: number | null;
   maxPlayers?: number | null;
   playTimeMinutes?: number | null;
@@ -89,7 +97,6 @@ export function toBoardGameTitleData(input: BoardGameTitleInput) {
   return {
     secondaryTitle: input.secondaryTitle || null,
     bggId: input.bggId ?? null,
-    ean: input.ean ? normaliseEan(input.ean) : null,
     minPlayers: input.minPlayers ?? null,
     maxPlayers: input.maxPlayers ?? null,
     playTimeMinutes: input.playTimeMinutes ?? null,
@@ -115,7 +122,7 @@ export function validateBoardGameTitleInput(
   if (!input.title) {
     return { message: "Bitte einen Titel angeben." };
   }
-  if (input.ean && !isValidEan(input.ean)) {
+  if (normaliseAndValidateEans(input.eans).invalid.length > 0) {
     return {
       message: "Diese EAN ist ungültig. Bitte die Prüfziffer kontrollieren.",
       invalidEan: true,
@@ -135,6 +142,31 @@ export async function uniqueBoardGameSlug(tx: Tx, title: string) {
   );
 }
 
+/** Mitwirkende und Tags eines frisch angelegten bzw. aufgewerteten Titels:
+ * BGG-IDs haben Vorrang, sonst die reinen Namenslisten. */
+async function linkTitleRelations(
+  tx: Tx,
+  boardGameId: string,
+  input: BoardGameTitleInput,
+) {
+  if (input.contributors?.length) {
+    await linkContributors(tx, boardGameId, input.contributors);
+  } else {
+    await replaceAuthorIllustratorLinksByName(tx, boardGameId, {
+      author: input.author ?? [],
+      illustrator: input.illustrator ?? [],
+    });
+  }
+  if (input.tags?.length) {
+    await linkTags(tx, boardGameId, input.tags);
+  } else {
+    await replaceTitleTagsByLabel(tx, boardGameId, {
+      mechanics: input.mechanics ?? [],
+      categories: input.categories ?? [],
+    });
+  }
+}
+
 /** Finds the title by `bggId` (the one reliable product identity) or creates it. */
 export async function findOrCreateBoardGameTitle(
   input: BoardGameTitleInput,
@@ -145,9 +177,45 @@ export async function findOrCreateBoardGameTitle(
       where: { bggId: input.bggId },
     });
     if (existing) {
-      await linkContributors(tx, existing.id, input.contributors ?? []);
-      await linkTags(tx, existing.id, input.tags ?? []);
-      return existing;
+      // Ein Stub (#637) wird aufgewertet, sobald der Aufrufer vollständige
+      // Daten liefert; ein bereits vollständiger Titel bleibt unverändert.
+      const upgrade = isCatalogStub(existing) && !isCatalogStub(input);
+      // Ein vollständiger Titel bekommt nur fehlende Anzeigefelder ergänzt
+      // (z. B. das Bild, das ein früherer Fallback-Import nicht kannte).
+      const gaps = {
+        ...(!existing.imageUrl && input.imageUrl
+          ? { imageUrl: input.imageUrl }
+          : {}),
+        ...(existing.yearPublished == null && input.yearPublished != null
+          ? { yearPublished: input.yearPublished }
+          : {}),
+        ...(existing.averageRating == null && input.averageRating != null
+          ? { averageRating: input.averageRating }
+          : {}),
+      };
+      const title = upgrade
+        ? await tx.boardGame.update({
+            where: { id: existing.id },
+            data: { title: input.title, ...toBoardGameTitleData(input) },
+          })
+        : Object.keys(gaps).length > 0
+          ? await tx.boardGame.update({
+              where: { id: existing.id },
+              data: gaps,
+            })
+          : existing;
+      await addBoardGameEans(
+        tx,
+        existing.id,
+        normaliseAndValidateEans(input.eans).eans,
+      );
+      if (upgrade) {
+        await linkTitleRelations(tx, existing.id, input);
+      } else {
+        await linkContributors(tx, existing.id, input.contributors ?? []);
+        await linkTags(tx, existing.id, input.tags ?? []);
+      }
+      return title;
     }
   }
 
@@ -155,21 +223,11 @@ export async function findOrCreateBoardGameTitle(
   const created = await tx.boardGame.create({
     data: { title: input.title, slug, ...toBoardGameTitleData(input) },
   });
-  if (input.contributors?.length) {
-    await linkContributors(tx, created.id, input.contributors);
-  } else {
-    await replaceAuthorIllustratorLinksByName(tx, created.id, {
-      author: input.author ?? [],
-      illustrator: input.illustrator ?? [],
-    });
-  }
-  if (input.tags?.length) {
-    await linkTags(tx, created.id, input.tags);
-  } else {
-    await replaceTitleTagsByLabel(tx, created.id, {
-      mechanics: input.mechanics ?? [],
-      categories: input.categories ?? [],
-    });
-  }
+  await addBoardGameEans(
+    tx,
+    created.id,
+    normaliseAndValidateEans(input.eans).eans,
+  );
+  await linkTitleRelations(tx, created.id, input);
   return created;
 }

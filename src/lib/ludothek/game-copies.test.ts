@@ -140,9 +140,12 @@ describe("getSuggestedInventoryNumber", () => {
     expect(await getSuggestedInventoryNumber()).toBe(1);
   });
 
-  it("rejects a non-integer inventoryNumber before touching the db (#543)", async () => {
+  it("rejects a non-integer inventoryNumber before writing (#543)", async () => {
     getCurrentUserMock.mockResolvedValue({ id: "user-1" });
     mockPermissionKeys("all");
+    prismaMock.gameCopy.findUnique.mockResolvedValue({
+      boardGameId: "game-1",
+    } as never);
 
     const result = await updateGameCopy("copy-1", {
       inventoryNumber: Number.NaN,
@@ -255,6 +258,10 @@ describe("updateGameCopy", () => {
   it("rejects an inventoryNumber already used by another copy (#270)", async () => {
     getCurrentUserMock.mockResolvedValue({ id: "user-1" });
     mockPermissionKeys("all");
+    prismaMock.gameCopy.findUnique.mockResolvedValue({
+      boardGameId: "game-1",
+      inventoryNumber: null,
+    } as never);
     prismaMock.gameCopy.findFirst.mockResolvedValue({ id: "other" } as never);
 
     const result = await updateGameCopy("copy-1", { inventoryNumber: 12 });
@@ -280,7 +287,7 @@ describe("updateGameCopy", () => {
     expect(result).toEqual({ success: true });
     expect(prismaMock.gameCopy.update).toHaveBeenCalledWith({
       where: { id: "copy-1" },
-      data: { condition: null, inventoryNumber: 12 },
+      data: { inventoryNumber: 12 },
       include: { boardGame: { select: { slug: true } } },
     });
   });
@@ -390,7 +397,7 @@ describe("deinventoriseGameCopy", () => {
 });
 
 describe("requestCompletenessCheck", () => {
-  it("rejects when the user lacks the games:manage permission", async () => {
+  it("rejects without ludothek:borrow", async () => {
     getCurrentUserMock.mockResolvedValue({ id: "user-1" });
     mockPermissionKeys([]);
 
@@ -398,6 +405,16 @@ describe("requestCompletenessCheck", () => {
 
     expect(result).toEqual({ error: "Keine Berechtigung." });
     expect(prismaMock.gameCopy.update).not.toHaveBeenCalled();
+  });
+
+  it("is open to every meeple with ludothek:borrow (#850)", async () => {
+    getCurrentUserMock.mockResolvedValue({ id: "user-1" });
+    mockPermissionKeys(["ludothek:borrow"]);
+
+    expect(await requestCompletenessCheck("copy-1")).toEqual({
+      success: true,
+      alreadyMarked: false,
+    });
   });
 
   it("sets the completeness-check flag", async () => {

@@ -11,7 +11,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { TextField } from "@/components/ui/field";
+import { Field, TextField } from "@/components/ui/field";
+import { CreatableMultiSelect } from "@/components/ui/creatable-multi-select";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useAction } from "@/components/ui/use-action";
@@ -24,10 +25,15 @@ import {
   updateMeepleDaten,
   updateMeepleDatenVisibility,
 } from "@/components/feature/mitglied-profil/meeple-daten-actions";
+import { MAX_DISPLAY_NAME_LENGTH } from "@/lib/members/display-name-rules";
+import { MAX_LANGUAGE_NAME_LENGTH } from "@/lib/members/language-name";
+import { useProfilePreview } from "@/components/feature/mitglied-profil/profile-preview";
+import { isVisibleInPreview } from "@/lib/members/profile-preview";
 import { ProfilePictureUpload } from "@/components/feature/mitglied-profil/profile-picture-upload";
 
 export type MeepleDatenMeeple = {
   id: string;
+  displayName: string;
   bggUsername: string | null;
   bgaUsername: string | null;
   telegramHandle: string | null;
@@ -46,6 +52,7 @@ export type MeepleDatenMeeple = {
 };
 
 type MeepleDatenForm = {
+  displayName: string;
   bggUsername: string;
   bgaUsername: string;
   telegramHandle: string;
@@ -54,10 +61,15 @@ type MeepleDatenForm = {
   address: string;
   shareAddress: boolean;
   doorbellNote: string;
+  languages: string[];
 };
 
-function toForm(meeple: MeepleDatenMeeple): MeepleDatenForm {
+function toForm(
+  meeple: MeepleDatenMeeple,
+  languages: string[],
+): MeepleDatenForm {
   return {
+    displayName: meeple.displayName,
     bggUsername: meeple.bggUsername ?? "",
     bgaUsername: meeple.bgaUsername ?? "",
     telegramHandle: meeple.telegramHandle ?? "",
@@ -66,6 +78,7 @@ function toForm(meeple: MeepleDatenMeeple): MeepleDatenForm {
     address: meeple.address ?? "",
     shareAddress: meeple.shareAddress,
     doorbellNote: meeple.doorbellNote ?? "",
+    languages,
   };
 }
 
@@ -75,17 +88,30 @@ function toForm(meeple: MeepleDatenMeeple): MeepleDatenForm {
  * Änderungsantrag: keine Vereins-Stammdaten. */
 export function MeepleDatenSection({
   meeple,
-  canEdit,
-  showAddress,
+  languages,
+  languageOptions,
+  canEdit: canEditProfile,
+  showAddress: showAddressProfile,
 }: {
   meeple: MeepleDatenMeeple;
+  /** Vom Meeple gesprochene Sprachen (#717). */
+  languages: string[];
+  /** Alle auswählbaren Sprachen. */
+  languageOptions: string[];
   /** Meeple selbst oder `members:manage`. */
   canEdit: boolean;
   /** `shareAddress` freigegeben, oder der Betrachter ist der Meeple selbst. */
   showAddress: boolean;
 }) {
+  // #514: In der Profil-Vorschau sieht man den Bereich wie die gewählte
+  // Stufe — ohne Bearbeiten, Sichtbarkeits-Auswahl und eigene Adresse.
+  const { tier, isPreview } = useProfilePreview();
+  const canEdit = canEditProfile && !isPreview;
+  const showAddress = isPreview ? meeple.shareAddress : showAddressProfile;
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState<MeepleDatenForm>(() => toForm(meeple));
+  const [form, setForm] = useState<MeepleDatenForm>(() =>
+    toForm(meeple, languages),
+  );
   const [visibility, setVisibility] = useState<ProfilePictureVisibility>(
     meeple.meepleDatenVisibility,
   );
@@ -95,7 +121,7 @@ export function MeepleDatenSection({
   const { run: runVisibility, error: visibilityError } = useAction();
 
   function startEdit() {
-    setForm(toForm(meeple));
+    setForm(toForm(meeple, languages));
     setEditing(true);
   }
 
@@ -107,6 +133,8 @@ export function MeepleDatenSection({
     setVisibility(next);
     await runVisibility(() => updateMeepleDatenVisibility(meeple.id, next));
   }
+
+  if (!isVisibleInPreview(tier, visibility)) return null;
 
   return (
     <Card className="gap-4">
@@ -158,13 +186,27 @@ export function MeepleDatenSection({
 
       <ProfilePictureUpload
         meepleId={meeple.id}
-        profilePictureUrl={meeple.profilePictureUrl}
+        profilePictureUrl={
+          isVisibleInPreview(tier, meeple.profilePictureVisibility)
+            ? meeple.profilePictureUrl
+            : null
+        }
         visibility={meeple.profilePictureVisibility}
         canEdit={canEdit}
       />
 
-      {editing ? (
+      {editing && canEdit ? (
         <div className="flex flex-col gap-4">
+          <TextField
+            id="meeple-display-name"
+            label="Spitzname"
+            hint="Leer lassen für „Vorname N.“."
+            maxLength={MAX_DISPLAY_NAME_LENGTH}
+            value={form.displayName}
+            onChange={(e) =>
+              setForm((p) => ({ ...p, displayName: e.target.value }))
+            }
+          />
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               id="meeple-bgg"
@@ -215,6 +257,19 @@ export function MeepleDatenSection({
               }
             />
           </div>
+          <Field label="Gesprochene Sprachen" htmlFor="meeple-languages">
+            <CreatableMultiSelect
+              id="meeple-languages"
+              options={languageOptions}
+              value={form.languages}
+              onValueChange={(next) =>
+                setForm((p) => ({ ...p, languages: next }))
+              }
+              placeholder="Sprachen auswählen"
+              addPlaceholder="Weitere Sprache"
+              maxLength={MAX_LANGUAGE_NAME_LENGTH}
+            />
+          </Field>
           <TextField
             id="meeple-address"
             label="Adresse"
@@ -252,6 +307,10 @@ export function MeepleDatenSection({
       ) : (
         <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
           <div>
+            <dt className="text-muted-foreground">Spitzname</dt>
+            <dd>{meeple.displayName}</dd>
+          </div>
+          <div>
             <dt className="text-muted-foreground">BoardGameGeek</dt>
             <dd>{meeple.bggUsername ?? "—"}</dd>
           </div>
@@ -270,6 +329,10 @@ export function MeepleDatenSection({
           <div>
             <dt className="text-muted-foreground">Discord</dt>
             <dd>{meeple.discordHandle ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Sprachen</dt>
+            <dd>{languages.length > 0 ? languages.join(", ") : "—"}</dd>
           </div>
           <div>
             <dt className="text-muted-foreground">Klingelschild</dt>

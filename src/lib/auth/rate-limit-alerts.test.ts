@@ -3,40 +3,60 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { getRateLimitAlerts } = await import("./rate-limit-alerts");
+const { getActiveLoginLocks } = await import("./rate-limit-alerts");
+
+const NOW = new Date("2026-12-01T12:00:00Z");
 
 beforeEach(() => {
   prismaMock.rateLimitAttempt.findMany.mockResolvedValue([]);
+  prismaMock.authUser.findMany.mockResolvedValue([]);
+  prismaMock.member.findMany.mockResolvedValue([]);
 });
 
-describe("getRateLimitAlerts", () => {
-  it("returns nothing when no key is flagged", async () => {
-    expect(await getRateLimitAlerts()).toEqual([]);
+describe("getActiveLoginLocks (#858)", () => {
+  it("asks only for login locks at the cap that still apply", async () => {
+    await getActiveLoginLocks(NOW);
+
+    expect(prismaMock.rateLimitAttempt.findMany).toHaveBeenCalledWith({
+      where: {
+        key: { startsWith: "login:email:" },
+        currentCooldownSecs: 28800,
+        lastFailedAt: { gt: new Date("2026-12-01T04:00:00Z") },
+      },
+      select: { key: true, failCount: true, manuallyLockedAt: true },
+    });
   });
 
-  it("labels a login key that hit the 8h cap", async () => {
+  it("names the account and carries no IP", async () => {
     prismaMock.rateLimitAttempt.findMany.mockResolvedValue([
-      { key: "login:email:evil@example.com" },
+      {
+        key: "login:email:ben@x.de",
+        failCount: 17,
+        manuallyLockedAt: null,
+      },
+    ] as never);
+    prismaMock.authUser.findMany.mockResolvedValue([
+      { id: "u1", name: "Ben", email: "ben@x.de" },
     ] as never);
 
-    expect(await getRateLimitAlerts()).toEqual([
+    expect(await getActiveLoginLocks(NOW)).toEqual([
       {
-        kind: "login-cap",
-        label: "Login-Sperre (8h) erreicht: evil@example.com",
+        email: "ben@x.de",
+        name: "Ben",
+        failCount: 17,
+        hasAccount: true,
+        isManuallyLocked: false,
       },
     ]);
   });
 
-  it("labels an iban-reveal key over the limit", async () => {
+  it("falls back to the e-mail without a matching account", async () => {
     prismaMock.rateLimitAttempt.findMany.mockResolvedValue([
-      { key: "iban-reveal:meeple-1" },
+      { key: "login:email:evil@x.de", failCount: 30, manuallyLockedAt: null },
     ] as never);
 
-    expect(await getRateLimitAlerts()).toEqual([
-      {
-        kind: "iban-reveal-limit",
-        label: "IBAN-Abruf-Limit überschritten (Meeple-ID meeple-1)",
-      },
-    ]);
+    const [lock] = await getActiveLoginLocks(NOW);
+
+    expect(lock).toMatchObject({ name: "evil@x.de", hasAccount: false });
   });
 });

@@ -1,61 +1,52 @@
 "use client";
 
 import type { ComponentType } from "react";
-import type { RuleBookLanguage } from "@prisma/client";
 import { DeinventoriseBoardGameDialog } from "@/components/widgets/board-game/deinventorise-board-game-dialog";
+import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import { EditBoardGameExemplarDialog } from "@/components/widgets/board-game/edit-board-game-exemplar-dialog";
 import {
-  AcceptReturnDialog,
   BorrowGameDialog,
   GiveToMeepleDialog,
-  RelocateGameDialog,
+  ReceiveGameDialog,
+  UnitTargetDialog,
 } from "@/components/widgets/game-holding/holding-mini-dialogs";
+import {
+  ExternalGiveDialog,
+  LendToMemberDialog,
+  RecordCheckDialog,
+  RequestCheckDialog,
+} from "@/components/widgets/game-holding/copy-extra-dialogs";
 import {
   COPY_ACTION_LABELS,
   type CopyActionKey,
+  type GameActionsCopy,
 } from "@/lib/ludothek/copy-actions";
-import type { GameZustand } from "@/lib/ludothek/holdings";
+import { copyLabelFor } from "@/lib/ludothek/copy-label";
 
-export type GameActionsCopy = {
-  id: string;
-  zustand: GameZustand;
-  locationChain: string;
-  condition: string | null;
-  ruleBookLanguages: RuleBookLanguage[];
-  /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543). */
-  inventoryNumber: number | null;
-  /** Edition (BGG-Version) des Exemplars - Vorbelegung im Exemplar-Editor. */
-  versionId?: string | null;
-  /** Whether the current session holds this copy right now — gates
-   * "Weitergeben" for the non-ambiguous case (#128). Omitted callers keep
-   * showing it unconditionally, matching the previous behaviour. */
-  isMine?: boolean;
-};
-
-/** Aktionen mit eigenem Dialog — „Prüfung anfordern" läuft ohne Dialog. */
-export type DialogCopyAction = Exclude<CopyActionKey, "completeness-check">;
-
-/** Mini-Dialog je Aufenthalts-Aktion — alle mit derselben Signatur. */
-const AUFENTHALT_DIALOGS: Partial<
+/** Mini-Dialoge mit derselben Signatur. */
+const SIMPLE_DIALOGS: Partial<
   Record<
-    DialogCopyAction,
+    CopyActionKey,
     ComponentType<{
       gameCopyId: string;
+      copyLabel?: string;
       open: boolean;
       onOpenChange: (open: boolean) => void;
     }>
   >
 > = {
   borrow: BorrowGameDialog,
+  "lend-member": LendToMemberDialog,
   give: GiveToMeepleDialog,
-  return: AcceptReturnDialog,
-  relocate: RelocateGameDialog,
+  "give-external": ExternalGiveDialog,
+  receive: ReceiveGameDialog,
+  "check-request": RequestCheckDialog,
 };
 
 /**
  * Der geöffnete Dialog einer Exemplar-Aktion — geteilt von `GameActionsMenu`
- * (Exemplar-Liste) und `GameCopyQuickActions` (Detailseite mit
- * vorausgewähltem Exemplar, #548), damit beide dieselben Dialoge öffnen.
+ * und `GameCopyQuickActions`, damit beide dieselben Dialoge öffnen. Jede
+ * Aktion bucht erst nach Bestätigung hier.
  */
 export function CopyActionDialog({
   action,
@@ -64,17 +55,27 @@ export function CopyActionDialog({
   boardGameTitle,
   onOpenChange,
 }: {
-  action: DialogCopyAction;
+  action: CopyActionKey;
   copy: GameActionsCopy;
   boardGameId: string;
   boardGameTitle: string;
   onOpenChange: (open: boolean) => void;
 }) {
-  const AufenthaltDialog = AUFENTHALT_DIALOGS[action];
-  if (AufenthaltDialog) {
-    return (
-      <AufenthaltDialog gameCopyId={copy.id} open onOpenChange={onOpenChange} />
-    );
+  const shared = {
+    gameCopyId: copy.id,
+    copyLabel: copyLabelFor(copy.inventoryNumber),
+    open: true,
+    onOpenChange,
+  };
+  const SimpleDialog = SIMPLE_DIALOGS[action];
+  if (SimpleDialog) return <SimpleDialog {...shared} />;
+
+  if (action === "store" || action === "relocate") {
+    return <UnitTargetDialog {...shared} action={action} />;
+  }
+
+  if (action === "check-record") {
+    return <RecordCheckDialog {...shared} gameTitle={boardGameTitle} />;
   }
 
   if (action === "condition") {
@@ -84,9 +85,24 @@ export function CopyActionDialog({
         condition={copy.condition}
         ruleBookLanguages={copy.ruleBookLanguages}
         inventoryNumber={copy.inventoryNumber}
+        valueCents={copy.valueCents}
+        acquiredOn={copy.acquiredOn}
         boardGameId={boardGameId}
         versionId={copy.versionId}
         triggerLabel={COPY_ACTION_LABELS.condition}
+        open
+        onOpenChange={onOpenChange}
+      />
+    );
+  }
+
+  if (action === "delete") {
+    return (
+      <HardDeleteDialog
+        kind="copy"
+        id={copy.id}
+        title={boardGameTitle}
+        copyLabel={copyLabelFor(copy.inventoryNumber)}
         open
         onOpenChange={onOpenChange}
       />

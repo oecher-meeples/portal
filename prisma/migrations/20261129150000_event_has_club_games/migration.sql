@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "hasClubGames" BOOLEAN NOT NULL DEFAULT false;

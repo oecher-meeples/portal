@@ -3,13 +3,13 @@
 import { prisma } from "@/lib/utils/prisma";
 import { toResult } from "@/lib/utils/action-result";
 import {
-  borrowGame,
-  confirmHolding,
   handOverGame,
   HoldingConflictError,
   relocateGame,
   returnGame,
 } from "@/lib/ludothek/holdings";
+import { receiveGame } from "@/lib/ludothek/holding-receive";
+import type { HandoverMode } from "@/lib/ludothek/handover-mode";
 import { handOverToExternal } from "@/lib/ludothek/holdings-external";
 import {
   ANONYMER_MEEPLE_NAME,
@@ -22,7 +22,6 @@ import {
   toResultAndRevalidate,
 } from "@/lib/ludothek/holding-actions-shared";
 import {
-  decideReceive,
   decideTransfer,
   pickCopyForMode,
   type ReceiveDecision,
@@ -84,53 +83,22 @@ function outcomeFor<O extends ReceiveDecision | TransferDecision>(
   };
 }
 
-/** Modus „Erhalten": das gescannte Exemplar landet bestätigt bei mir. */
-export async function scanReceiveGame(gameCopyId: string) {
+/** „Erhalten" (#852): das Exemplar landet bestätigt bei mir, als Ausleihe
+ * oder zur Weitergabe — Serie, Einzel-Scan, Menü und Dialog. */
+export async function scanReceiveGame(gameCopyId: string, mode: HandoverMode) {
   const { meeple, member } = await requireActingMeeple();
 
   return toResultAndRevalidate(
     async (): Promise<ScannerOutcome<ReceiveDecision>> => {
       const own = requireOwnMember(member);
       const copy = await loadCopy(gameCopyId);
-      const decision = decideReceive(copy, { memberId: own.id });
-      const recordedByMeepleId = meeple.id;
-
-      switch (decision) {
-        case "already-mine":
-          return outcomeFor(copy, decision, copy.holding);
-        case "confirm":
-          return outcomeFor(
-            copy,
-            decision,
-            await confirmHolding({
-              holdingId: copy.holding!.id,
-              confirmingVereinsmitgliedId: own.id,
-            }),
-          );
-        case "borrow":
-          return outcomeFor(
-            copy,
-            decision,
-            await borrowGame({
-              gameCopyId,
-              vereinsmitgliedId: own.id,
-              recordedByMeepleId,
-              isSelf: true,
-            }),
-          );
-        case "handover":
-        case "take-over-return":
-          return outcomeFor(
-            copy,
-            decision,
-            await handOverGame({
-              gameCopyId,
-              toVereinsmitgliedId: own.id,
-              recordedByMeepleId,
-              isSelf: true,
-            }),
-          );
-      }
+      const { decision, holding } = await receiveGame({
+        gameCopyId,
+        memberId: own.id,
+        recordedByMeepleId: meeple.id,
+        mode,
+      });
+      return outcomeFor(copy, decision, holding);
     },
   );
 }

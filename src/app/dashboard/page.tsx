@@ -1,15 +1,21 @@
+import { listDisputesReturnedTo } from "@/lib/ludothek/holding-disputes-read";
 import { requireMember, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { getInternalContent } from "@/lib/content/content";
+import { countOpenLfgPostsOnWantToPlay } from "@/lib/content/lfg";
 import { listImportantLinks } from "@/lib/links/links";
+import { loadOwnPrivateCollectionDialogData } from "@/lib/ludothek/own-private-collection-dialog-data";
 import {
   buildResignationNotice,
   countUpcomingShiftBookings,
   summariseMemberHoldings,
 } from "@/lib/members/dashboard";
+import { countUnconfirmedOwnBookings } from "@/lib/events/own-bookings";
 import { findOpenHelperRequestEvent } from "@/lib/events/upcoming";
+import { countWantedGamesWithoutMyLevel } from "@/lib/explainer/game-list-queries";
 import { DashboardView } from "@/components/feature/dashboard/dashboard-view";
 import { formatDatePlain } from "@/lib/utils/format";
+import { findContactPeople } from "@/lib/members/recorded-by";
 
 export default async function DashboardPage() {
   const { user, meeple, membershipState } = await requireMember();
@@ -21,10 +27,12 @@ export default async function DashboardPage() {
     units,
     ownOpenLfgCount,
     shiftBookings,
-    totalOpenLfgCount,
-    activeMarketListingCount,
+    wishlistLfgCount,
     importantLinks,
     openHelperRequestEvent,
+    wantedExplainerGamesCount,
+    unconfirmedShiftCount,
+    privateCollection,
   ] = await Promise.all([
     prisma.member.findUnique({
       where: { meepleId: meeple.id },
@@ -34,7 +42,11 @@ export default async function DashboardPage() {
     prisma.gameHolding.findMany({
       where: { endedAt: null },
       include: {
-        gameCopy: { include: { boardGame: { select: { title: true } } } },
+        gameCopy: {
+          include: {
+            boardGame: { select: { title: true, slug: true, imageUrl: true } },
+          },
+        },
       },
     }),
     prisma.storageUnit.findMany({
@@ -47,10 +59,12 @@ export default async function DashboardPage() {
       where: { meepleId: meeple.id },
       select: { meepleId: true, shift: { select: { targetEndsAt: true } } },
     }),
-    prisma.lfgPost.count({ where: { closedAt: null } }),
-    prisma.marketListing.count(),
+    countOpenLfgPostsOnWantToPlay(meeple.id),
     listImportantLinks(),
     findOpenHelperRequestEvent(),
+    countWantedGamesWithoutMyLevel(meeple.id),
+    countUnconfirmedOwnBookings(meeple.id),
+    loadOwnPrivateCollectionDialogData(meeple.id),
   ]);
 
   const canManageLinks = await hasPermissionInCurrentView(
@@ -63,8 +77,8 @@ export default async function DashboardPage() {
     shiftBookings,
   );
 
-  const gameTitleByHoldingId = new Map(
-    holdings.map((h) => [h.id, h.gameCopy.boardGame.title]),
+  const boardGameByHoldingId = new Map(
+    holdings.map((h) => [h.id, h.gameCopy.boardGame]),
   );
   const summary = summariseMemberHoldings(
     meeple.id,
@@ -78,6 +92,15 @@ export default async function DashboardPage() {
     member?.membershipEndsAt ?? null,
     summary.ownLoans.length + summary.ownUnitContents.length,
   );
+  const disputes = member ? await listDisputesReturnedTo(member.id) : [];
+  // #958: wer die offene Weitergabe gebucht hat und wann.
+  const holdingById = new Map(holdings.map((h) => [h.id, h]));
+  const bookers = await findContactPeople(
+    summary.unconfirmedHoldings.flatMap((h) => {
+      const recorder = holdingById.get(h.id)?.recordedByMeepleId;
+      return recorder ? [recorder] : [];
+    }),
+  );
   const resignationNoticeView = resignationNotice
     ? {
         endsAt: formatDatePlain(resignationNotice.endsAt),
@@ -90,25 +113,32 @@ export default async function DashboardPage() {
       user={user}
       meepleId={meeple.id}
       internalNews={internalNews}
+      privateCollection={privateCollection}
       ownLoansCount={summary.ownLoans.length}
       ownUnitContentsCount={summary.ownUnitContents.length}
-      unconfirmedHandovers={summary.unconfirmedHandovers.map((h) => ({
-        id: h.id,
-        gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
-      }))}
-      unconfirmedReturns={summary.unconfirmedReturns.map((h) => ({
-        id: h.id,
-        gameTitle: gameTitleByHoldingId.get(h.id) ?? "",
-      }))}
+      unconfirmedHoldings={summary.unconfirmedHoldings.map((h) => {
+        const boardGame = boardGameByHoldingId.get(h.id)!;
+        const row = holdingById.get(h.id);
+        return {
+          id: h.id,
+          bookedBy: row ? (bookers.get(row.recordedByMeepleId) ?? null) : null,
+          bookedAt: row?.startedAt,
+          gameTitle: boardGame.title,
+          boardGameSlug: boardGame.slug,
+          imageUrl: boardGame.imageUrl,
+        };
+      })}
+      disputes={disputes}
       ownOpenLfgCount={ownOpenLfgCount}
       upcomingShiftCount={upcomingShiftCount}
-      totalOpenLfgCount={totalOpenLfgCount}
-      activeMarketListingCount={activeMarketListingCount}
+      wishlistLfgCount={wishlistLfgCount}
       importantLinks={importantLinks}
       canManageLinks={canManageLinks}
       resignationNotice={resignationNoticeView}
       isAusgetreten={membershipState === "ausgetreten"}
       openHelperRequestEvent={openHelperRequestEvent}
+      wantedExplainerGamesCount={wantedExplainerGamesCount}
+      unconfirmedShiftCount={unconfirmedShiftCount}
     />
   );
 }

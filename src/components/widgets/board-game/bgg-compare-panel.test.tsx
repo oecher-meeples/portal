@@ -19,6 +19,7 @@ const BGG_DATA: BggGameData = {
   playTimeMinutes: 150,
   weight: 3.7,
   averageRating: 8.5,
+  usersRated: null,
   imageUrl: "https://cf.geekdo-images.com/full.jpg",
   description: "Baue einen modernen Zoo.",
   mechanics: ["Kartenspiel", "Engine-Building"],
@@ -42,8 +43,10 @@ const BGG_DATA: BggGameData = {
 const FORM: BoardGameFormValues = {
   title: "Arche Nova",
   secondaryTitle: "",
-  ean: "",
+  eans: [],
   condition: "",
+  value: "",
+  acquiredOn: "",
   kind: BoardGameKind.BOARDGAME,
   bggId: "342942",
   minPlayers: "1",
@@ -76,6 +79,7 @@ function renderPanel(
     bggData?: BggGameData;
     onChange?: (patch: Partial<BoardGameFormValues>) => void;
     onDone?: () => void;
+    onTitlesDecided?: (titles: string[]) => void;
   } = {},
 ) {
   const form = overrides.form ?? FORM;
@@ -87,6 +91,7 @@ function renderPanel(
       compareStatus={compareBoardGameWithBgg(form, bggData)}
       onChange={overrides.onChange ?? vi.fn()}
       onDone={overrides.onDone ?? vi.fn()}
+      onTitlesDecided={overrides.onTitlesDecided ?? vi.fn()}
     />,
   );
 }
@@ -120,6 +125,55 @@ describe("BggComparePanel", () => {
 
     expect(onChange).toHaveBeenCalledWith({ title: "Ark Nova" });
     expect(screen.getByText("Keine Abweichungen mehr.")).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "„Ark Nova“ primär, „Arche Nova“ sekundär",
+      { title: "Ark Nova", secondaryTitle: "Arche Nova" },
+    ],
+    [
+      "„Arche Nova“ primär, „Ark Nova“ sekundär",
+      { secondaryTitle: "Ark Nova" },
+    ],
+  ])("assigns both titles: %s (#883)", async (name, patch) => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderPanel({ onChange });
+
+    await user.click(screen.getByRole("button", { name }));
+
+    expect(onChange).toHaveBeenCalledWith(patch);
+    expect(screen.getByText("Keine Abweichungen mehr.")).toBeInTheDocument();
+  });
+
+  it.each([
+    "Titel: bisherigen Wert behalten",
+    "Titel: BGG-Wert übernehmen",
+    "„Ark Nova“ primär, „Arche Nova“ sekundär",
+  ])("hands over every candidate title: %s (#883)", async (name) => {
+    const user = userEvent.setup();
+    const onTitlesDecided = vi.fn();
+    renderPanel({
+      form: { ...FORM, secondaryTitle: "Zoo-Spiel" },
+      onTitlesDecided,
+    });
+
+    await user.click(screen.getByRole("button", { name }));
+
+    expect(onTitlesDecided).toHaveBeenCalledWith([
+      "Arche Nova",
+      "Zoo-Spiel",
+      "Ark Nova",
+    ]);
+  });
+
+  it("names the existing secondary title (#883)", () => {
+    renderPanel({ form: { ...FORM, secondaryTitle: "Zoo-Spiel" } });
+
+    expect(
+      screen.getByText(/Bisheriger Sekundärtitel: „Zoo-Spiel“/),
+    ).toBeInTheDocument();
   });
 
   it("keeps the old value without patching the form, and still removes the row", async () => {
@@ -176,6 +230,35 @@ describe("BggComparePanel", () => {
     expect(onChange).toHaveBeenCalledWith({
       kind: BoardGameKind.BOARDGAME_EXPANSION,
     });
+  });
+
+  it("fills only empty fields and keeps the overwriting rows (#887)", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    renderPanel({
+      form: { ...FORM, minPlayers: "", description: "" },
+      onChange,
+    });
+
+    const fill = screen.getByRole("button", {
+      name: "Leere Felder überschreiben",
+    });
+    await user.click(fill);
+
+    expect(onChange.mock.calls).toEqual([
+      [{ minPlayers: "1" }],
+      [{ description: "Baue einen modernen Zoo." }],
+    ]);
+    // Der Titel hat schon einen Wert und bleibt zur Entscheidung stehen.
+    expect(
+      screen.getByRole("button", { name: "Titel: BGG-Wert übernehmen" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Spieler von: BGG-Wert übernehmen",
+      }),
+    ).not.toBeInTheDocument();
+    expect(fill).toBeDisabled();
   });
 
   it("calls onDone when 'Fertig' is clicked", async () => {

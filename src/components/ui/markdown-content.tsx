@@ -7,8 +7,8 @@ import { cn } from "@/lib/utils/cn";
  * sichtbares Styling für alle Standard-Elemente. Ein Ort statt Duplikaten in
  * post-detail-view.tsx / post-form.tsx / content-timeline-entry.tsx (#319). */
 const MARKDOWN_CLASSES = cn(
-  "flex flex-col gap-4 text-base leading-relaxed",
-  "[&_a]:text-primary [&_a]:underline",
+  "flex flex-col gap-4 text-base leading-relaxed wrap-break-word",
+  "[&_a]:link-brand",
   "[&_strong]:font-semibold",
   "[&_h1]:font-serif [&_h1]:text-2xl [&_h1]:font-bold [&_h1]:tracking-tight",
   "[&_h2]:font-serif [&_h2]:text-xl [&_h2]:font-bold [&_h2]:tracking-tight",
@@ -34,7 +34,21 @@ export function MarkdownContent({
 }) {
   return (
     <div className={cn(MARKDOWN_CLASSES, className)}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{body}</ReactMarkdown>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          img: ({ src, alt }) => (
+            // eslint-disable-next-line @next/next/no-img-element -- /api/blog-images (#671), nicht der next/image-Loader
+            <img
+              src={typeof src === "string" ? src : undefined}
+              alt={alt ?? ""}
+              loading="lazy"
+            />
+          ),
+        }}
+      >
+        {body}
+      </ReactMarkdown>
     </div>
   );
 }

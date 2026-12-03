@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { cardVariants } from "@/components/ui/card";
 import { useAction } from "@/components/ui/use-action";
 import { PageHeading } from "@/components/ui/page-heading";
@@ -33,9 +34,20 @@ import {
   type HelperRoleOption,
   type OwnAvailability,
 } from "@/components/feature/helfer/helper-availability-form";
+import {
+  HelperGuideDownloads,
+  type HelperGuideLink,
+} from "@/components/feature/helfer/helper-guide-downloads";
+import { FilterResetRow } from "@/components/ui/filter-reset-row";
+import { HelferCalendar } from "@/components/feature/helfer/helfer-calendar";
 import { PageContainer } from "@/components/ui/page-container";
 import {
-  formatDateMedium,
+  collectHelperDayKeys,
+  filterEventsByDay,
+} from "@/lib/events/helfer-days";
+import {
+  formatDate,
+  formatEventDateRange,
   formatWeekdayDateTimeRange,
 } from "@/lib/utils/format";
 
@@ -56,9 +68,12 @@ export type HelferEventGroup = {
   id: string;
   title: string;
   startsAt: string;
+  endsAt: string | null;
   location: string | null;
   days: EventDayOption[];
   isAttendingAsExplainer: boolean;
+  /** `event:explainer` (dauerhaft oder Helferrolle) und Event läuft — nur dann darf man sich anmelden (#740). */
+  canMarkAttendance: boolean;
   /** #338: das An-/Abmelde-Banner ist sonst schon Tage vor Eventbeginn
    * sichtbar, sobald der Helferplan-Akkordeon-Eintrag existiert. */
   isCurrentlyRunning: boolean;
@@ -69,15 +84,19 @@ export function HelferView({
   dayRolesByDayId,
   ownAvailabilityByDayId,
   assignedShifts,
+  guides,
   isExplainer,
 }: {
   events: HelferEventGroup[];
   dayRolesByDayId: Record<string, HelperRoleOption[]>;
   ownAvailabilityByDayId: Record<string, OwnAvailability>;
   assignedShifts: HelferShiftRow[];
+  guides: HelperGuideLink[];
   isExplainer: boolean;
 }) {
   const { run, pending: isPending, error } = useAction();
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const visibleEvents = filterEventsByDay(events, selectedDate);
 
   return (
     <PageContainer className="gap-6">
@@ -87,72 +106,100 @@ export function HelferView({
         description="Melde deine Verfügbarkeit und bestätige zugewiesene Schichten."
       />
 
+      <HelperGuideDownloads guides={guides} />
+
       {events.length === 0 ? (
         <p className="text-muted-foreground text-sm">
           Aktuell ist kein Event geplant.
         </p>
       ) : (
-        <Accordion defaultValue={[events[0].id]}>
-          {events.map((event) => (
-            <AccordionItem
-              key={event.id}
-              value={event.id}
-              className={cardVariants({ size: "flush" })}
-            >
-              <AccordionTrigger className="hover:bg-muted/50 rounded-none px-4 py-3 hover:no-underline">
-                <span className="flex flex-wrap items-baseline gap-2 text-left">
-                  <span className="font-serif text-base font-bold">
-                    {event.title}
-                  </span>
-                  <span className="text-muted-foreground text-xs">
-                    {formatDateMedium(event.startsAt)}
-                    {event.location ? ` · ${event.location}` : ""}
-                  </span>
-                </span>
-              </AccordionTrigger>
-              <AccordionPanel>
-                <div className="flex flex-col px-4">
-                  {event.days.map((day) => (
-                    <HelperAvailabilityForm
-                      key={day.id}
-                      day={day}
-                      dayRoles={dayRolesByDayId[day.id] ?? []}
-                      own={ownAvailabilityByDayId[day.id] ?? null}
-                    />
-                  ))}
-
-                  {isExplainer && event.isCurrentlyRunning && (
-                    <div className="bg-primary/10 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md p-3 text-sm">
-                      <span>
-                        {event.isAttendingAsExplainer
-                          ? "Du bist zu diesem Event als Erklärbär angemeldet."
-                          : "Du kannst dich für dieses Event als Erklärbär anmelden."}
+        <div className="grid gap-6 lg:grid-cols-[1fr_20rem]">
+          <div className="min-w-0 lg:order-1">
+            <Accordion defaultValue={[events[0].id]}>
+              {visibleEvents.map((event) => (
+                <AccordionItem
+                  key={event.id}
+                  value={event.id}
+                  className={cardVariants({ size: "flush" })}
+                >
+                  <AccordionTrigger className="hover:bg-muted/50 rounded-none px-4 py-3 hover:no-underline">
+                    <span className="flex flex-wrap items-baseline gap-2 text-left">
+                      <span className="font-serif text-base font-bold">
+                        {event.title}
                       </span>
-                      <Button
-                        size="sm"
-                        variant={
-                          event.isAttendingAsExplainer ? "outline" : "default"
-                        }
-                        disabled={isPending}
-                        onClick={() =>
-                          run(() =>
-                            event.isAttendingAsExplainer
-                              ? markNotAttending(event.id)
-                              : markAttending(event.id),
-                          )
-                        }
-                      >
-                        {event.isAttendingAsExplainer
-                          ? "Abmelden"
-                          : "Ich bin da"}
-                      </Button>
+                      <span className="text-muted-foreground text-xs">
+                        {formatEventDateRange(event.startsAt, event.endsAt)}
+                        {event.location ? ` · ${event.location}` : ""}
+                      </span>
+                    </span>
+                  </AccordionTrigger>
+                  <AccordionPanel>
+                    <div className="flex flex-col px-4">
+                      {event.days.map((day) => (
+                        <HelperAvailabilityForm
+                          key={day.id}
+                          day={day}
+                          dayRoles={dayRolesByDayId[day.id] ?? []}
+                          own={ownAvailabilityByDayId[day.id] ?? null}
+                        />
+                      ))}
+
+                      {isExplainer &&
+                        event.isCurrentlyRunning &&
+                        (event.canMarkAttendance ||
+                          event.isAttendingAsExplainer) && (
+                          <div className="bg-primary/10 mt-3 flex flex-wrap items-center justify-between gap-3 rounded-md p-3 text-sm">
+                            <span>
+                              {event.isAttendingAsExplainer
+                                ? "Du bist zu diesem Event als Erklärbär angemeldet."
+                                : "Du kannst dich für dieses Event als Erklärbär anmelden."}
+                            </span>
+                            <Button
+                              size="sm"
+                              variant={
+                                event.isAttendingAsExplainer
+                                  ? "outline"
+                                  : "default"
+                              }
+                              disabled={isPending}
+                              onClick={() =>
+                                run(() =>
+                                  event.isAttendingAsExplainer
+                                    ? markNotAttending(event.id)
+                                    : markAttending(event.id),
+                                )
+                              }
+                            >
+                              {event.isAttendingAsExplainer
+                                ? "Abmelden"
+                                : "Ich bin da"}
+                            </Button>
+                          </div>
+                        )}
                     </div>
-                  )}
-                </div>
-              </AccordionPanel>
-            </AccordionItem>
-          ))}
-        </Accordion>
+                  </AccordionPanel>
+                </AccordionItem>
+              ))}
+            </Accordion>
+          </div>
+          <div className="lg:order-2">
+            {/* Platz immer reserviert (min-h-5 = eine Textzeile), damit der
+                Kalender beim Filtern nicht springt (#933). */}
+            <div className="mb-3 min-h-5">
+              {selectedDate && (
+                <FilterResetRow
+                  value={formatDate(selectedDate)}
+                  onReset={() => setSelectedDate(null)}
+                />
+              )}
+            </div>
+            <HelferCalendar
+              dayKeys={collectHelperDayKeys(events)}
+              selectedDate={selectedDate}
+              onSelectDate={setSelectedDate}
+            />
+          </div>
+        </div>
       )}
 
       {assignedShifts.length > 0 && (

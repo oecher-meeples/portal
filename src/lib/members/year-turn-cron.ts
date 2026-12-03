@@ -9,20 +9,24 @@ import { memberDisplayName } from "@/lib/members/member-display-name";
 import { sendTransactionalEmail } from "@/lib/newsletter/mailer";
 import { applyAusgetretenRole } from "@/lib/auth/ausgetreten-role";
 import { escapeHtml } from "@/lib/utils/escape-html";
+import { deleteOldClosedHoldings } from "@/lib/ludothek/holding-retention";
 
 type BlockedMember = { memberId: string; displayName: string };
 
 export type YearTurnCronSummary = {
   stufe2: { anonymised: number; blocked: BlockedMember[] };
   stufe3: { deleted: number; blocked: BlockedMember[] };
+  /** Retention abgeschlossener Aufenthalte (#602); `error` statt Abbruch. */
+  holdings: { deleted: number; eventUnitsDeleted?: number; error?: string };
 };
 
-/** Jahreswechsel-Cron (2.1., 02:00, #331) — läuft einmal jährlich, einziger
- * Anonymisierungs-/Retention-Mechanismus (#396: der ältere, inaktive
- * `retention.ts` ist entfernt). Zwei unabhängige Prüfungen:
+/** Jahreswechsel-Aufräum-Job (2.1., 02:00, #331/#602) — läuft einmal jährlich,
+ * einziger Anonymisierungs-/Retention-Mechanismus (#396: der ältere, inaktive
+ * `retention.ts` ist entfernt). Drei unabhängige Schritte:
  * (a) heuer fälliges `membershipEndsAt` + keine offenen Ausleihen → Stufe 2,
  * (b) 12 Monate seit `membershipEndsAt` vorbei + keine offenen Ausleihen →
- * Stufe 3. Blockierte Fälle (offene Ausleihen) landen in einer Sammel-Mail. */
+ * Stufe 3, (c) abgeschlossene Aufenthalte älter als 1 Jahr löschen (#602).
+ * Blockierte Fälle (offene Ausleihen) landen in einer Sammel-Mail. */
 export async function runYearTurnCron(
   now: Date = new Date(),
 ): Promise<YearTurnCronSummary> {
@@ -79,9 +83,21 @@ export async function runYearTurnCron(
     await sendYearTurnBlockedMail(stufe2Blocked, stufe3Blocked);
   }
 
+  // Zuletzt und isoliert: ein Fehler hier darf Stufe 2/3 nicht kippen.
+  let holdings: YearTurnCronSummary["holdings"];
+  try {
+    holdings = await deleteOldClosedHoldings(now);
+  } catch (error) {
+    holdings = {
+      deleted: 0,
+      error: error instanceof Error ? error.message : String(error),
+    };
+  }
+
   return {
     stufe2: { anonymised: stufe2Anonymised, blocked: stufe2Blocked },
     stufe3: { deleted: stufe3Deleted, blocked: stufe3Blocked },
+    holdings,
   };
 }
 

@@ -5,7 +5,9 @@ import { Pencil } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
-import { updateBoardGame } from "@/lib/ludothek/board-games";
+import { TitleConflictPanel } from "@/components/widgets/board-game/title-conflict-panel";
+import { useTitleConflicts } from "@/components/widgets/board-game/use-title-conflicts";
+import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { previewBggImport } from "@/lib/ludothek/board-games-bgg-import";
 import { parseBggId } from "@/lib/ludothek/bgg-id";
 import { compareBoardGameWithBgg } from "@/lib/ludothek/board-game-bgg-compare";
@@ -16,6 +18,7 @@ import {
   boardGameToFormValues,
   type BoardGameFormValues,
   type BoardGameRecord,
+  onlyValidEans,
 } from "@/components/widgets/board-game/board-game-form-values";
 import type { BggGameData } from "@/lib/bgg/client";
 
@@ -41,8 +44,13 @@ export function EditBoardGameTitleDialog({
   mechanicsOptions,
   triggerClassName,
   showLabel = false,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   game: EditableBoardGameTitle;
+  /** Von außen gesteuert (z. B. aus einem „…“-Menü), dann ohne Trigger. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Every distinct mechanic already in the Bestand — Autocomplete-Vorschläge
    * für das Mechaniken-Multiselect (#124). */
   mechanicsOptions?: string[];
@@ -62,10 +70,22 @@ export function EditBoardGameTitleDialog({
   const [isComparing, setIsComparing] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
   const [contributorsValid, setContributorsValid] = useState(true);
+  const [decidedTitles, setDecidedTitles] = useState<string[]>([]);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
+  /** Titel, mit dem nach einer Kollision zusammengeführt wird (#892). */
+  const [mergeWithId, setMergeWithId] = useState<string | null>(null);
 
   function patchForm(patch: Partial<BoardGameFormValues>) {
     setForm((prev) => ({ ...prev, ...patch }));
   }
+
+  const titleConflicts = useTitleConflicts({
+    boardGameId: game.boardGameId,
+    form,
+    onChange: patchForm,
+  });
 
   function resetCompare() {
     setBggCompareData(null);
@@ -105,51 +125,67 @@ export function EditBoardGameTitleDialog({
    * mit gelöschter EAN; abgebrochen, bleibt der Fehler stehen (Formular
    * offen zur Korrektur). */
   async function handleUpdate() {
-    const result = await updateBoardGame(
-      game.boardGameId,
-      boardGameFormToTitleInput(form),
-    );
+    const input = {
+      ...boardGameFormToTitleInput(form),
+      keepAsAlternateNames: decidedTitles,
+    };
+    const result = await titleConflicts.save(input);
     if (
       result &&
       "invalidEan" in result &&
       result.invalidEan &&
       window.confirm(`${result.error}\n\nEAN löschen und speichern?`)
     ) {
-      return updateBoardGame(game.boardGameId, {
-        ...boardGameFormToTitleInput(form),
-        ean: "",
+      return titleConflicts.save({
+        ...input,
+        eans: onlyValidEans(form.eans),
       });
     }
     return result;
   }
 
+  function reset() {
+    setForm(toFormValues(game));
+    resetCompare();
+    titleConflicts.reset();
+    setDecidedTitles([]);
+    setMergeWithId(null);
+  }
+
   return (
     <ActionDialog
       trigger={
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Titel bearbeiten"
-          className={cn("group/edit-title gap-1.5", triggerClassName)}
-        >
-          <Pencil className="size-4" />
-          <span
-            className={cn(!showLabel && "hidden group-hover/edit-title:inline")}
+        controlledOpen !== undefined ? undefined : (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label="Titel bearbeiten"
+            className={cn("group/edit-title gap-1.5", triggerClassName)}
           >
-            Titel bearbeiten
-          </span>
-        </Button>
+            <Pencil className="size-4" />
+            <span
+              className={cn(
+                !showLabel && "hidden group-hover/edit-title:inline",
+              )}
+            >
+              Titel bearbeiten
+            </span>
+          </Button>
+        )
       }
       title="Titel bearbeiten"
       description="Stammdaten korrigieren, u. a. das automatisch übernommene Erklärvideo."
       contentClassName="sm:max-w-4xl"
       submitLabel="Speichern"
-      canSubmit={form.title.trim().length > 0 && contributorsValid}
+      canSubmit={
+        form.title.trim().length > 0 &&
+        contributorsValid &&
+        !titleConflicts.conflict
+      }
       action={handleUpdate}
-      onReset={() => {
-        setForm(toFormValues(game));
-        resetCompare();
-      }}
+      open={open}
+      onOpenChange={setOpen}
+      onReset={reset}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -173,13 +209,23 @@ export function EditBoardGameTitleDialog({
           <p className="text-destructive text-sm">{compareError}</p>
         )}
 
-        {bggCompareData && compareStatus ? (
+        {titleConflicts.conflict ? (
+          <TitleConflictPanel
+            key={`${titleConflicts.conflict.field}-${titleConflicts.conflict.value}`}
+            conflict={titleConflicts.conflict}
+            onResolve={titleConflicts.resolve}
+            onMerge={() => setMergeWithId(titleConflicts.conflict!.owner.id)}
+          />
+        ) : bggCompareData && compareStatus ? (
           <BggComparePanel
             bggData={bggCompareData}
             form={form}
             compareStatus={compareStatus}
             onChange={patchForm}
             onDone={resetCompare}
+            onTitlesDecided={(titles) =>
+              setDecidedTitles((prev) => [...prev, ...titles])
+            }
           />
         ) : (
           <EditBoardGameTitle
@@ -193,6 +239,20 @@ export function EditBoardGameTitleDialog({
           />
         )}
       </div>
+      {mergeWithId && (
+        <MergeBoardGameDialog
+          boardGameId={game.boardGameId}
+          boardGameTitle={form.title || game.title}
+          otherId={mergeWithId}
+          open
+          onOpenChange={(next) => !next && setMergeWithId(null)}
+          // Der bearbeitete Titel kann gelöscht sein: Dialog schließen.
+          onMerged={() => {
+            setOpen(false);
+            reset();
+          }}
+        />
+      )}
     </ActionDialog>
   );
 }

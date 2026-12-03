@@ -89,6 +89,24 @@ describe("resolveShortId — units", () => {
     });
   });
 
+  it("resolves the event unit's box code regardless of the unit kind (#738)", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: "unit-event",
+      kind: "EVENT",
+    } as never);
+
+    const result = await resolveShortId("box-0007", GUEST);
+
+    expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
+      where: { code: "OM-BOX-0007" },
+      select: { id: true },
+    });
+    expect(result).toEqual({
+      kind: "redirect",
+      href: "/ludothek?einheit=box-0007",
+    });
+  });
+
   it("sends a manager to the unit create dialog for an unknown code", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue(null);
 

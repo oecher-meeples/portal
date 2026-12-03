@@ -32,6 +32,12 @@ enum BankDataAccessKind {
   CSV_EXPORT
 }
 
+/// Art einer Notfall-Löschung (#796).
+enum GameDeletionKind {
+  COPY
+  TITLE
+}
+
 enum GameInventoryStatus {
   ACTIVE
   MAINTENANCE
@@ -169,6 +175,14 @@ enum DownloadStatus {
   PUBLIC
   INTERNAL
   OFFLINE
+}
+
+/// Phase der Helferplanung eines Events (#676) — jede Phase schließt die
+/// vorherige ein.
+enum HelperPhase {
+  PLANNING
+  SEEKING
+  CONFIRMATION_REQUESTED
 }
 
 enum EventVisibility {
@@ -357,6 +371,12 @@ model Meeple {
    * Flag bleibt die Collection unsichtbar, auch wenn Einträge existieren.
    */
   privateCollectionVisible  Boolean                  @default(false)
+  /// Opt-in (#637): beim manuellen BGG-Import zusätzlich die „Want to Play"-
+  /// Liste nach `game_want_to_play` übernehmen (nur hinzufügend). Die Einträge
+  /// sind danach für eingeloggte Meeple sichtbar.
+  importWantToPlay          Boolean                  @default(false)
+  /// Opt-in (#632-Folge): „For Trade"-Markierungen anderen Meeple zeigen.
+  shareForTrade             Boolean                  @default(false)
   /**
    * Opt-in: täglicher Digest-Newsletter über neue Marktplatz-Angebote
    * (`MarketListing`, #254). Bewusst ein eigenes Flag statt einer Kategorie
@@ -387,30 +407,38 @@ model Meeple {
   createdAt                 DateTime                 @default(now())
   updatedAt                 DateTime                 @updatedAt
 
-  bankDataAccessesMade     BankDataAccessLog[]          @relation("BankDataAccessActor")
-  bankDataAccessesReceived BankDataAccessLog[]          @relation("BankDataAccessSubject")
-  keptUnits                StorageUnit[]                @relation("StorageUnitKeeper")
-  recordedUnitMoves        StorageUnitMove[]            @relation("StorageUnitMoveRecorder")
-  movedUnitsAsKeeper       StorageUnitMove[]            @relation("StorageUnitMoveKeeper")
-  recordedHoldings         GameHolding[]                @relation("GameHoldingRecorder")
-  gameCopyChecks           GameCopyCheck[]              @relation("GameCopyCheckChecker")
-  lfgPosts                 LfgPost[]                    @relation("LfgPostCreator")
-  lfgParticipations        LfgParticipant[]             @relation("LfgParticipantMeeple")
-  lfgGuestsAdded           LfgParticipant[]             @relation("LfgParticipantAddedBy")
-  lfgAttachments           LfgAttachment[]              @relation("LfgAttachmentUploadedBy")
-  shiftBookings            ShiftBooking[]               @relation("ShiftBookingMeeple")
-  helperAvailabilities     HelperAvailability[]         @relation("HelperAvailabilityMeeple")
-  explainerGames           ExplainerGame[]              @relation("ExplainerGameMeeple")
-  explainerAttendances     ExplainerAttendance[]        @relation("ExplainerAttendanceMeeple")
-  fleaMarketItems          FleaMarketItem[]             @relation("FleaMarketItemSeller")
-  sparePartListingsKept    SparePartListing[]           @relation("SparePartListingKeeper")
-  marketListings           MarketListing[]              @relation("MarketListingSeller")
-  privateGameCollection    PrivateGameCollectionEntry[] @relation("PrivateGameCollectionEntryMeeple")
-  deletionRequests         DeletionRequest[]            @relation("DeletionRequestMeeple")
-  privateEventLoansOffered PrivateEventLoan[]           @relation("PrivateEventLoanOwner")
-  privateEventLoansIssued  PrivateEventLoan[]           @relation("PrivateEventLoanIssuedBy")
-  newsletterSubscription   NewsletterSubscriber?
-  member                   Member?
+  bankDataAccessesMade        BankDataAccessLog[]          @relation("BankDataAccessActor")
+  bankDataAccessesReceived    BankDataAccessLog[]          @relation("BankDataAccessSubject")
+  gameDeletionsMade           GameDeletionLog[]            @relation("GameDeletionActor")
+  keptUnits                   StorageUnit[]                @relation("StorageUnitKeeper")
+  recordedUnitMoves           StorageUnitMove[]            @relation("StorageUnitMoveRecorder")
+  movedUnitsAsKeeper          StorageUnitMove[]            @relation("StorageUnitMoveKeeper")
+  recordedHoldings            GameHolding[]                @relation("GameHoldingRecorder")
+  gameCopyChecks              GameCopyCheck[]              @relation("GameCopyCheckChecker")
+  rejectedDisputes            GameHoldingDispute[]         @relation("GameDisputeRejecter")
+  resolvedDisputes            GameHoldingDispute[]         @relation("GameDisputeResolver")
+  lfgPosts                    LfgPost[]                    @relation("LfgPostCreator")
+  lfgParticipations           LfgParticipant[]             @relation("LfgParticipantMeeple")
+  lfgGuestsAdded              LfgParticipant[]             @relation("LfgParticipantAddedBy")
+  lfgAttachments              LfgAttachment[]              @relation("LfgAttachmentUploadedBy")
+  shiftBookings               ShiftBooking[]               @relation("ShiftBookingMeeple")
+  helperAvailabilities        HelperAvailability[]         @relation("HelperAvailabilityMeeple")
+  explainerGames              ExplainerGame[]              @relation("ExplainerGameMeeple")
+  languages                   MeepleLanguage[]
+  explainerAttendances        ExplainerAttendance[]        @relation("ExplainerAttendanceMeeple")
+  fleaMarketItems             FleaMarketItem[]             @relation("FleaMarketItemSeller")
+  sparePartListingsKept       SparePartListing[]           @relation("SparePartListingKeeper")
+  marketListings              MarketListing[]              @relation("MarketListingSeller")
+  privateGameCollection       PrivateGameCollectionEntry[] @relation("PrivateGameCollectionEntryMeeple")
+  privateCollectionImportJobs PrivateCollectionImportJob[]
+  wantToPlayMarks             GameWantToPlay[]
+  deletionRequests            DeletionRequest[]            @relation("DeletionRequestMeeple")
+  privateEventLoansOffered    PrivateEventLoan[]           @relation("PrivateEventLoanOwner")
+  privateEventLoansIssued     PrivateEventLoan[]           @relation("PrivateEventLoanIssuedBy")
+  eventLoansIssued            EventLoan[]                  @relation("EventLoanIssuedBy")
+  eventLoansReturned          EventLoan[]                  @relation("EventLoanReturnedBy")
+  newsletterSubscription      NewsletterSubscriber?
+  member                      Member?
 
   @@map("meeples")
 }
@@ -455,7 +483,10 @@ model Member {
   /// `Meeple.joinedAt` (Anlagedatum des Portal-Kontos): fallen bei
   /// Erwachsenen zufällig zusammen, nicht bei Kindern ohne eigenen Login
   /// (#373). Backfill für Bestand: `createdAt` (siehe Migration).
-  joinedAt                DateTime  @default(now())
+  /// `null` = unbekannt (#611, Mitgliederimport ohne Beitrittsdatum) — bewusst
+  /// ohne `@default(now())`, damit der Import wirklich `null` schreibt;
+  /// `createMember()` setzt den Wert ausdrücklich (Standard: heute).
+  joinedAt                DateTime?
   resignedAt              DateTime?
   membershipEndsAt        DateTime?
   meepleId                String?   @unique
@@ -465,6 +496,8 @@ model Member {
   /// = noch nie erzeugt oder widerrufen, kein Vorab-Backfill für Altbestand.
   calendarTokenHash       String?   @unique
   calendarTokenCreatedAt  DateTime?
+  /// Anzahl Ausleihen dieses Vereinsmitglieds (#602), siehe `BoardGame.loanCount`.
+  loanCount               Int       @default(0)
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
 
@@ -611,6 +644,34 @@ model BankDataAccessLog {
   @@map("bank_data_access_logs")
 }
 
+/// Audit-Spur der Notfall-Löschungen von Spieletiteln und Exemplaren (#796),
+/// Muster `BankDataAccessLog`: Akteur + Zeitpunkt + Art. Titel und
+/// Inventarnummer stehen als Klartext-Snapshot da, weil die gelöschte Zeile
+/// keine Referenz mehr trägt. Wird in derselben Transaktion wie die Löschung
+/// geschrieben. Der Akteur bleibt als Name erhalten, wenn sein Konto später
+/// entfällt.
+model GameDeletionLog {
+  id                String           @id @default(cuid())
+  deletedByMeepleId String?
+  deletedByName     String
+  kind              GameDeletionKind
+  /// Titel des Spiels (bei `COPY` des Titels, zu dem das Exemplar gehörte).
+  title             String
+  /// Inventarnummer des gelöschten Exemplars (nur bei `COPY`).
+  inventoryNumber   Int?
+  /// Mit gelöscht: Exemplare (nur `TITLE`), Aufenthalte, Prüfungen, Event-Ausleihen.
+  copiesCount       Int              @default(0)
+  holdingsCount     Int              @default(0)
+  checksCount       Int              @default(0)
+  eventLoansCount   Int              @default(0)
+  at                DateTime         @default(now())
+
+  deletedBy Meeple? @relation("GameDeletionActor", fields: [deletedByMeepleId], references: [id], onDelete: SetNull)
+
+  @@index([at])
+  @@map("game_deletion_logs")
+}
+
 /// Generischer Rate-Limiter-Zustand (#326) — Postgres statt eines eigenen
 /// Redis/KV-Diensts (siehe Issue für Begründung). `key` kodiert Zweck +
 /// Schlüssel, z. B. `"login:ip:<ip>"`, `"login:email:<email>"`,
@@ -700,9 +761,28 @@ model Post {
   dispatchJobs     NewsletterDispatchJob[]
   instagramDetails PostInstagramDetails?
   surveyDetails    PostSurveyDetails?
+  images           PostImage[]
 
   @@index([type, internal, date])
   @@map("posts")
+}
+
+/// Per Upload eingebettetes Bild eines Beitrags (#671). Der Body verweist per
+/// `/api/blog-images/<id>` darauf. `postId` ist bis zum ersten Speichern des
+/// Beitrags `null` (hochgeladen, noch nicht verknüpft); unverknüpfte Bilder
+/// räumt der tägliche Cron auf. Die Datei liegt im privaten S3-Präfix
+/// `blog-images/`, ausgeliefert wird sie nur über die Route mit
+/// Sichtbarkeitsprüfung.
+model PostImage {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  postId    String?
+  createdAt DateTime @default(now())
+
+  post Post? @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+  @@map("post_images")
 }
 
 /// Ergebnis-/Status-Felder eines Instagram-Crossposts, ausgelagert aus `Post`
@@ -787,6 +867,59 @@ model NewsletterDispatchJob {
   @@map("newsletter_dispatch_jobs")
 }
 
+enum PrivateCollectionImportStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+}
+
+/// Queue für den privaten BGG-Collection-Import (#632) — der Import dauert
+/// pro Spiel eine BGG-Drosselzeit, die Server Action reiht nur ein und kehrt
+/// sofort zurück. Abgearbeitet per `after()` direkt nach dem Klick, als
+/// Fallback (Neustart, Absturz) minütlich vom Cron `private-collection-import`.
+model PrivateCollectionImportJob {
+  id              String                        @id @default(cuid())
+  meepleId        String
+  status          PrivateCollectionImportStatus @default(PENDING)
+  importedCount   Int?
+  error           String?
+  /// Want-to-Play-Teil (#637): Anzahl übernommener Titel bzw. Fehler, wenn nur
+  /// dieser Teil scheiterte (Job bleibt dann `DONE`).
+  wantToPlayCount Int?
+  wantToPlayError String?
+  requestedAt     DateTime                      @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+
+  meeple Meeple @relation(fields: [meepleId], references: [id], onDelete: Cascade)
+
+  @@index([status, requestedAt])
+  @@index([meepleId, requestedAt])
+  @@map("private_collection_import_jobs")
+}
+
+/// Manuell gesetzte „Ich will das auch spielen"-Markierung auf der
+/// Spieledetailseite (#632-Folge). Bewusst getrennt von
+/// `PrivateGameCollectionEntry`: das sind besessene BGG-Importe, die bei jedem
+/// Import gelöscht und neu angelegt werden und in der Ludothek als
+/// Privatbesitz erscheinen — eine Wunschmarkierung ist weder das eine noch das
+/// andere. Einträge sind für eingeloggte Meeple sichtbar, ohne weitere Freigabe
+/// (manuell gesetzt oder per BGG-Import mit `importWantToPlay`).
+model GameWantToPlay {
+  id          String   @id @default(cuid())
+  meepleId    String
+  boardGameId String
+  createdAt   DateTime @default(now())
+
+  meeple    Meeple    @relation(fields: [meepleId], references: [id], onDelete: Cascade)
+  boardGame BoardGame @relation(fields: [boardGameId], references: [id], onDelete: Cascade)
+
+  @@unique([meepleId, boardGameId])
+  @@index([boardGameId])
+  @@map("game_want_to_play")
+}
+
 model Invite {
   id              String    @id @default(cuid())
   token           String    @unique
@@ -816,6 +949,48 @@ model InviteSettings {
   updatedAt   DateTime @updatedAt
 
   @@map("invite_settings")
+}
+
+/// Sprache, die Meeple sprechen können (#717). Auswahlliste für alle; neue
+/// Einträge entstehen per Freitext im Profil, der Vorstand pflegt sie in den
+/// Einstellungen (anlegen, umbenennen, löschen — Löschen cascadiert).
+model Language {
+  id      String           @id @default(cuid())
+  name    String           @unique
+  meeples MeepleLanguage[]
+
+  @@map("languages")
+}
+
+model MeepleLanguage {
+  meepleId   String
+  languageId String
+  meeple     Meeple   @relation(fields: [meepleId], references: [id], onDelete: Cascade)
+  language   Language @relation(fields: [languageId], references: [id], onDelete: Cascade)
+
+  @@id([meepleId, languageId])
+  @@map("meeple_languages")
+}
+
+/// Singleton row for global site settings — always exactly one row, fixed id
+/// (Muster `InviteSettings`).
+model SiteSettings {
+  id                String   @id @default("singleton")
+  /// Schichtgröße des Schichtplans in Minuten (#768).
+  shiftSizeMinutes  Int      @default(120)
+  /// Anzahl der Termine in „Nächste Termine“ der Ansicht „Alle“ auf /news (#979).
+  newsUpcomingCount Int      @default(3)
+  /// Objekt-Key des Willkommensbilds der Startseite (#704), null = Logo.
+  heroImageKey      String?
+  /// Öffentliche Vereins-Bankverbindung der Spendenseite (#784), alles null =
+  /// kein Überweisungs-Block. Bewusst unverschlüsselt (öffentliche Angabe),
+  /// anders als die Mitglieder-IBAN (ADR 0003).
+  bankAccountHolder String?
+  bankIban          String?
+  bankBic           String?
+  updatedAt         DateTime @updatedAt
+
+  @@map("site_settings")
 }
 
 /// A member-initiated change to sensitive `Member` data that needs a second
@@ -871,8 +1046,6 @@ model BoardGame {
   slug               String              @unique
   /// The single reliable product identity; unique now that copies live in GameCopy.
   bggId              Int?                @unique
-  /// The manufacturer barcode identifies the product, not the single copy — never unique.
-  ean                String?
   minPlayers         Int?
   maxPlayers         Int?
   playTimeMinutes    Int?
@@ -905,6 +1078,15 @@ model BoardGame {
   /// Freier Admin-Hinweis je Titel (z. B. "App zwingend nötig") — nicht aus
   /// BGG automatisch befüllt, Titel-Ebene (nicht `GameCopy`).
   notes              String?
+  /// „Erklärer gesucht" (#660): globales Flag, vom Vorstand (`events:manage`)
+  /// gesetzt, ohne Event-Bezug. Steuert den Filter „Gesucht" der Erklärbären-Seite.
+  explainerWanted    Boolean             @default(false)
+  /// Ausleih-Zähler (#602): hochgezählt in `recordLoan()`, überlebt die
+  /// Retention der Roh-`GameHolding`-Zeilen. Zählregel = `isLoanHolding`.
+  loanCount          Int                 @default(0)
+  lastLoanedAt       DateTime?
+  /// Ausleihen je Wochentag (Index 0 = Sonntag … 6 = Samstag, Europe/Berlin).
+  loansByWeekday     Int[]               @default([0, 0, 0, 0, 0, 0, 0])
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
@@ -914,16 +1096,31 @@ model BoardGame {
   expansionCollections     GameCollection[]             @relation("ExpansionCollections")
   sparePartListings        SparePartListing[]
   privateCollectionEntries PrivateGameCollectionEntry[]
+  wantToPlayMarks          GameWantToPlay[]
   lfgPosts                 LfgPost[]
   marketListings           MarketListing[]
   alternateNames           BoardGameAlternateName[]     @relation("BoardGameAlternateNames")
   privateEventLoans        PrivateEventLoan[]
+  eventLoans               EventLoan[]
   contributors             BoardGameContributor[]
   tags                     BoardGameTag[]
   versions                 BoardGameVersion[]
+  eans                     BoardGameEan[]
 
-  @@index([ean])
   @@map("board_games")
+}
+
+/// One barcode of a title (one per edition/version). Globally unique: an EAN
+/// belongs to exactly one title (#668, supersedes the "EAN not unique" part of ADR 0001).
+model BoardGameEan {
+  id          String    @id @default(cuid())
+  boardGameId String
+  ean         String    @unique
+  createdAt   DateTime  @default(now())
+  boardGame   BoardGame @relation(fields: [boardGameId], references: [id], onDelete: Cascade)
+
+  @@index([boardGameId])
+  @@map("board_game_eans")
 }
 
 /// Pro-Trait editierbare Anzeige-Texte, von games:manage im Admin-Bereich
@@ -1097,16 +1294,25 @@ model GameCopy {
   /// automatisch lückenloses Nummernschema wie `codes.ts` (#270). Im
   /// QR-Short-ID-Slug als `inv-<n>`.
   inventoryNumber        Int?                @unique
+  /// Wert des Exemplars in Cent (#615) — Cent statt Euro, damit 24,99 € nicht
+  /// gerundet wird. `null` = unbekannt. Bleibt beim Deinventarisieren
+  /// erhalten, zählt dann aber nicht zum Bestandswert.
+  valueCents             Int?
+  /// Wann der Verein das Exemplar erhalten hat (#615) — reines Datum,
+  /// `null` = unbekannt. Unabhängig von `createdAt` (Erfassung im Portal).
+  acquiredOn             DateTime?           @db.Date
   status                 GameInventoryStatus @default(ACTIVE)
   archivedAt             DateTime?
   archivedReason         String?
   createdAt              DateTime            @default(now())
   updatedAt              DateTime            @updatedAt
 
-  boardGame BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
-  version   BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
-  holdings  GameHolding[]
-  checks    GameCopyCheck[]
+  boardGame  BoardGame            @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
+  version    BoardGameVersion?    @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  holdings   GameHolding[]
+  checks     GameCopyCheck[]
+  disputes   GameHoldingDispute[]
+  eventLoans EventLoan[]
 
   @@index([boardGameId])
   @@index([versionId])
@@ -1186,23 +1392,26 @@ model MarketListing {
 /// demo (step 12) — not a real BGG sync, see the plan's BGG-blocked note.
 /// References the shared title (BoardGame); no GameCopy exists for private ownership.
 model PrivateGameCollectionEntry {
-  id          String   @id @default(cuid())
-  meepleId    String
-  boardGameId String
+  id                     String   @id @default(cuid())
+  meepleId               String
+  boardGameId            String
   /// Optionale Edition dieses Privateintrags — ohne Version bleiben Verlag
   /// und Sprache leer.
-  versionId   String?
-  syncedAt    DateTime
+  versionId              String?
+  syncedAt               DateTime
   /// Persönliche BGG-Bewertung (`stats.rating`), `null` wenn unbewertet.
-  rating      Float?
+  rating                 Float?
   /// BGG-Collection-Status-Flags dieses Titels (nur die zwei, die die
   /// Übersicht anzeigt — andere Stati werden beim Sync ignoriert).
-  forTrade    Boolean  @default(false)
-  wantToPlay  Boolean  @default(false)
+  forTrade               Boolean  @default(false)
+  /// Vereinsweit eindeutige Nummer für private Exemplare (`pinv-<Nr>`), bleibt
+  /// beim BGG-Re-Import über die `boardGameId` erhalten.
+  privateInventoryNumber Int      @unique @default(autoincrement())
 
-  meeple    Meeple            @relation("PrivateGameCollectionEntryMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
-  boardGame BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
-  version   BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  eventLoans EventLoan[]
+  meeple     Meeple            @relation("PrivateGameCollectionEntryMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
+  boardGame  BoardGame         @relation(fields: [boardGameId], references: [id], onDelete: Restrict)
+  version    BoardGameVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
 
   @@unique([meepleId, boardGameId])
   @@index([meepleId])
@@ -1225,31 +1434,38 @@ model GameCollection {
 /// A QR-labelled physical container: a box that travels as a whole, or a club-owned shelf.
 /// Units can nest (box in shelf) and end up with a keeper (see CONTEXT.md).
 model StorageUnit {
-  id             String          @id @default(cuid())
-  code           String          @unique
-  kind           StorageUnitKind
-  label          String
-  parentUnitId   String?
-  keeperMeepleId String?
+  id                String          @id @default(cuid())
+  code              String          @unique
+  kind              StorageUnitKind
+  label             String
+  parentUnitId      String?
+  keeperMeepleId    String?
   /// Free text, only meaningful where no parent unit exists. Independent of the keeper.
-  locationNote   String?
+  locationNote      String?
   /// Feste Regal-Kategorie (#276), manuell vom Admin vergeben — `null`, bis
   /// jemand sie setzt. Kein Bezug zu `kind`; auch eine `BOX` kann eine
   /// Kategorie tragen.
-  category       ShelfCategory?
-  retiredAt      DateTime?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  category          ShelfCategory?
+  retiredAt         DateTime?
+  /// Gesetzt bei der automatisch verwalteten Event-Einheit (#718).
+  eventId           String?         @unique
+  /// Für dieses Event angelegtes Event-Regal (#756); `null` bei Dauer-Einheiten,
+  /// die nur per Umlagerung am Event hängen.
+  createdForEventId String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
 
-  parentUnit            StorageUnit?           @relation("StorageUnitTree", fields: [parentUnitId], references: [id], onDelete: SetNull)
-  childUnits            StorageUnit[]          @relation("StorageUnitTree")
-  keeper                Meeple?                @relation("StorageUnitKeeper", fields: [keeperMeepleId], references: [id], onDelete: SetNull)
-  moves                 StorageUnitMove[]
-  holdings              GameHolding[]
-  eventShelfAssignments EventShelfAssignment[]
+  event           Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdForEvent Event?            @relation("EventCreatedUnits", fields: [createdForEventId], references: [id], onDelete: SetNull)
+  parentUnit      StorageUnit?      @relation("StorageUnitTree", fields: [parentUnitId], references: [id], onDelete: SetNull)
+  childUnits      StorageUnit[]     @relation("StorageUnitTree")
+  keeper          Meeple?           @relation("StorageUnitKeeper", fields: [keeperMeepleId], references: [id], onDelete: SetNull)
+  moves           StorageUnitMove[]
+  holdings        GameHolding[]
 
   @@index([parentUnitId])
   @@index([keeperMeepleId])
+  @@index([createdForEventId])
   @@map("storage_units")
 }
 
@@ -1293,15 +1509,19 @@ model GameHolding {
   confirmedAt        DateTime?
   recordedByMeepleId String
   note               String?
+  /// Wann diese Ausleihe in die Zähler eingegangen ist (ADR-0019) — leer,
+  /// solange nicht gezählt, und immer leer, wenn es keine Ausleihe ist.
+  loanCountedAt      DateTime?
 
-  gameCopy        GameCopy     @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
-  unit            StorageUnit? @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  gameCopy        GameCopy            @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
+  unit            StorageUnit?        @relation(fields: [unitId], references: [id], onDelete: Restrict)
   // SetNull statt Restrict (Stand Paket 5): Stufe 3 der Anonymisierung (#331)
   // löscht die `Member`-Zeile 12 Monate nach Austritt hart — die Historie
   // (auch abgeschlossene Aufenthalte) bleibt lesbar, nur der Personenbezug
   // fällt weg, exakt wie bei `Post.author` in `anonymisation.ts`.
-  vereinsmitglied Member?      @relation("GameHoldingMember", fields: [vereinsmitgliedId], references: [id], onDelete: SetNull)
-  recordedBy      Meeple       @relation("GameHoldingRecorder", fields: [recordedByMeepleId], references: [id], onDelete: Cascade)
+  vereinsmitglied Member?             @relation("GameHoldingMember", fields: [vereinsmitgliedId], references: [id], onDelete: SetNull)
+  recordedBy      Meeple              @relation("GameHoldingRecorder", fields: [recordedByMeepleId], references: [id], onDelete: Cascade)
+  dispute         GameHoldingDispute?
 
   @@index([gameCopyId, endedAt])
   @@index([unitId])
@@ -1324,26 +1544,32 @@ model Event {
   /// from the self-service Kleinanzeigen/Ersatzteillager market, which is
   /// always open and not tied to a specific event.
   hasBringAndBuyMarket Boolean         @default(false)
-  /// Gilt für das ganze Event, nicht pro Tag (#155) — schaltet die
-  /// Dashboard-Karte für Meeples frei und den "Helferplan"-Nav-Eintrag
-  /// (nur solange das Event noch kommt, siehe hasOpenHelperRequest()).
-  helpersWanted        Boolean         @default(false)
+  /// Helfersichtbarkeit (#676), gilt für das ganze Event: Planungsphase →
+  /// Helfer gesucht (Verfügbarkeit melden, Helferplan-Nav, Dashboard-Karte)
+  /// → Bestätigung angefragt (Zuweisungen sichtbar). Kumulativ, siehe
+  /// lib/events/helper-phase.ts.
+  helperPhase          HelperPhase     @default(PLANNING)
   /// Entwurf: nur für events:manage sichtbar. Intern: zusätzlich für
   /// eingeloggte Meeples. Öffentlich: für alle, inkl. Gäste-Bereich und
   /// öffentlicher Termine-Seite (/news). Default DRAFT — ein Event wird erst
   /// nach bewusster Freigabe sichtbar, siehe lib/events/visibility.ts.
   visibility           EventVisibility @default(DRAFT)
+  /// „Vereinsspiele dabei“ (#755): nur dann bekommt das Event eine Event-Einheit
+  /// (Umlagerung, „im Raum“, Event-Verleih).
+  hasClubGames         Boolean         @default(false)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
+  createdUnits              StorageUnit[]              @relation("EventCreatedUnits")
   days                      EventDay[]
   shifts                    Shift[]
-  shelfAssignments          EventShelfAssignment[]
   explainerAttendances      ExplainerAttendance[]
   fleaMarketItems           FleaMarketItem[]
   fleaMarketExternalSellers FleaMarketExternalSeller[]
   fleaMarketCarts           FleaMarketCart[]
   privateEventLoans         PrivateEventLoan[]
+  eventLoans                EventLoan[]
+  storageUnit               StorageUnit?
 
   @@map("events")
 }
@@ -1368,19 +1594,6 @@ model EventDay {
   @@map("event_days")
 }
 
-/// Which shelves are set up at an event. Purely informational — it never changes a
-/// GameHolding, it only narrows what the guest area shows as "im Raum" (see CONTEXT.md).
-model EventShelfAssignment {
-  eventId String
-  unitId  String
-
-  event Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  unit  StorageUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
-
-  @@id([eventId, unitId])
-  @@map("event_shelf_assignments")
-}
-
 /// A time slot with a fixed type and capacity within an event, self-service bookable
 /// by members. Booking a KASSE shift grants time-bound flea market rights (ADR 0006).
 /// Global, admin-definable helper role (ADR-0012) — replaces the former fixed
@@ -1392,13 +1605,39 @@ model HelperRole {
   id                  String   @id @default(cuid())
   name                String   @unique
   grantsPermissionKey String?
+  /// `false` = Listen-Rolle (Erklärer/Aufbau/Abbau, #697): keine zeitgenaue
+  /// Planung im Schichtplan-Grid, ihre Schichten haben `capacity = 0`
+  /// (= unbegrenzt) und der Export listet die Namen aus den Verfügbarkeiten.
+  hasShifts           Boolean  @default(true)
   createdAt           DateTime @default(now())
   updatedAt           DateTime @updatedAt
+
+  /// Optionale Anleitung (PDF) als internes `Download` (#672) — erscheint
+  /// zusätzlich auf /downloads. SetNull: ein Löschen auf /downloads lässt die
+  /// Rolle bestehen; beim Löschen der Rolle entfernt die Action den Download.
+  guideDownloadId String?   @unique
+  guideDownload   Download? @relation(fields: [guideDownloadId], references: [id], onDelete: SetNull)
 
   shifts              Shift[]
   availabilityChoices HelperAvailabilityRole[]
 
   @@map("helper_roles")
+}
+
+/// Gast-Helfer (#698): Person ohne Portal-Account, per CSV-Import mit
+/// Verfügbarkeit angelegt. `nameKey` = normalisierter Name (getrimmt,
+/// Whitespace gekürzt, kleingeschrieben) und eindeutig; `name` = erste
+/// Schreibweise.
+model Guest {
+  id        String   @id @default(cuid())
+  name      String
+  nameKey   String   @unique
+  createdAt DateTime @default(now())
+
+  availabilities HelperAvailability[]
+  bookings       ShiftBooking[]
+
+  @@map("guests")
 }
 
 /// Ein Meeple meldet sich für einen Event-Tag als Helfer verfügbar (#156) —
@@ -1409,18 +1648,25 @@ model HelperRole {
 /// eine Zusage pro Tag (`@@unique`); erneutes Absenden ersetzt sie.
 model HelperAvailability {
   id        String   @id @default(cuid())
-  meepleId  String
+  /// Genau eines von `meepleId`/`guestId` ist gesetzt (#698); Vorrang hat
+  /// `meepleId` (siehe `lib/events/helper-identity.ts`), kein CHECK.
+  meepleId  String?
+  guestId   String?
   dayId     String
   startsAt  DateTime
   endsAt    DateTime
+  /// Freier Hinweis der Person für die Planung (#700), max. 250 Zeichen.
+  comment   String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  meeple Meeple                   @relation("HelperAvailabilityMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
+  meeple Meeple?                  @relation("HelperAvailabilityMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
+  guest  Guest?                   @relation(fields: [guestId], references: [id], onDelete: Cascade)
   day    EventDay                 @relation(fields: [dayId], references: [id], onDelete: Cascade)
   roles  HelperAvailabilityRole[]
 
   @@unique([meepleId, dayId])
+  @@unique([guestId, dayId])
   @@map("helper_availabilities")
 }
 
@@ -1436,9 +1682,9 @@ model HelperAvailabilityRole {
 }
 
 /// Bedarfs-Container (#153): Rolle + Event-Tag + Stellenzahl (`capacity`,
-/// parallele Plätze) + eigener Ziel-Zeitraum, den der Admin frei setzt —
-/// unabhängig vom Event-Start/-Ende, wegen Auf-/Abbau außerhalb der
-/// eigentlichen Veranstaltungszeit. `targetStartsAt`/`targetEndsAt` sind
+/// parallele Plätze) + eigener Ziel-Zeitraum, den der Admin setzt —
+/// innerhalb der Öffnungszeit des Tages (`EventDay.startsAt`/`endsAt`) ±1 h
+/// Puffer für Auf-/Abbau (#920, `shiftBoundsFor`), ohne Öffnungszeit ganztägig. `targetStartsAt`/`targetEndsAt` sind
 /// (noch) das einzige Zeitfenster, gegen das `hasRoleGrantedPermission` und
 /// `findActiveShiftEvent` prüfen — individuelle, verschiebbare
 /// Zuweisungs-Zeitblöcke pro `ShiftBooking` kommen erst mit dem
@@ -1478,7 +1724,9 @@ model Shift {
 model ShiftBooking {
   id          String    @id @default(cuid())
   shiftId     String
-  meepleId    String
+  /// Genau eines von `meepleId`/`guestId` (#698), Vorrang `meepleId`.
+  meepleId    String?
+  guestId     String?
   startsAt    DateTime
   endsAt      DateTime
   confirmedAt DateTime?
@@ -1488,13 +1736,15 @@ model ShiftBooking {
   slotIndex   Int?
   createdAt   DateTime  @default(now())
 
-  shift  Shift  @relation(fields: [shiftId], references: [id], onDelete: Cascade)
-  meeple Meeple @relation("ShiftBookingMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
+  shift  Shift   @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  meeple Meeple? @relation("ShiftBookingMeeple", fields: [meepleId], references: [id], onDelete: Cascade)
+  guest  Guest?  @relation(fields: [guestId], references: [id], onDelete: Cascade)
 
   // Kein @@id([shiftId, meepleId]) mehr — ein Meeple kann in derselben Schicht
   // mehrfach mit unterschiedlichen, nicht überlappenden Zeitblöcken
   // eingetragen sein (z. B. eine Pausenablösung durch dieselbe Person).
   @@index([shiftId, meepleId])
+  @@index([shiftId, guestId])
   @@map("shift_bookings")
 }
 
@@ -1659,6 +1909,8 @@ model Download {
   /// have nothing to do with the file's content. See #201.
   fileUpdatedAt DateTime       @default(now())
 
+  helperRoleGuide HelperRole?
+
   @@index([status])
   @@map("downloads")
 }
@@ -1718,21 +1970,21 @@ enum SystemNotificationCloseable {
 }
 
 /// Manuell über die Admin-CRUD-Seite verwaltete System-Notification (#339).
-/// `audiencePermissionKey` null = für alle sichtbar (auch Gäste); gesetzt =
-/// nur für Meeple mit dieser Berechtigung (konsistent mit bestehendem RBAC,
-/// kein eigenes Rollen-Konzept). Automatisierte Notifications (Code-Registry,
+/// `audienceRoleIds` leer = für alle sichtbar (auch Gäste); gesetzt = nur für
+/// Meeple, die aktuell mindestens eine dieser Rollen halten (#777; bewusst
+/// ohne FK — eine gelöschte Rolle lässt die ID wirkungslos). Automatisierte Notifications (Code-Registry,
 /// z. B. DB-Füllstand) leben bewusst nicht hier, sondern nur ihr
 /// Deaktivierungs-Flag in `AutomatedNotificationDisable` — der Code bleibt
 /// bei einer Deaktivierung unverändert.
 model SystemNotification {
-  id                    String                      @id @default(cuid())
-  name                  String
-  type                  SystemNotificationType
-  audiencePermissionKey String?
-  closeable             SystemNotificationCloseable
-  message               String
-  isActive              Boolean                     @default(true)
-  createdAt             DateTime                    @default(now())
+  id              String                      @id @default(cuid())
+  name            String
+  type            SystemNotificationType
+  audienceRoleIds String[]                    @default([])
+  closeable       SystemNotificationCloseable
+  message         String
+  isActive        Boolean                     @default(true)
+  createdAt       DateTime                    @default(now())
 
   @@map("system_notifications")
 }
@@ -1747,6 +1999,37 @@ model AutomatedNotificationDisable {
   disabledAt DateTime @default(now())
 
   @@map("automated_notification_disables")
+}
+
+/// Inhaltliche Überschreibung einer automatisierten Notification (#778): der
+/// Code (`registry.ts`) liefert Default-Texte und die Auslösebedingung, diese
+/// Zeile nur die vom Admin geänderten Felder. `null` = Code-Default;
+/// `audienceOverridden` schaltet `audienceRoleIds` (leer = alle) scharf. `name`
+/// ist der stabile Registry-Key.
+model AutomatedNotificationOverride {
+  name               String   @id
+  displayName        String?
+  description        String?
+  message            String?
+  audienceOverridden Boolean  @default(false)
+  audienceRoleIds    String[]
+  updatedAt          DateTime @updatedAt
+
+  @@map("automated_notification_overrides")
+}
+
+/// Protokoll eines Cron-Laufs (#714): `summary` nimmt die Job-Zusammenfassung
+/// unverändert auf, `error` den Fehlertext bei einem fehlgeschlagenen Lauf.
+/// Pro `jobName` bleiben nur die letzten Läufe (siehe `cron-run-log.ts`).
+model CronRunLog {
+  id      String   @id @default(cuid())
+  jobName String
+  runAt   DateTime @default(now())
+  summary Json?
+  error   String?
+
+  @@index([jobName, runAt])
+  @@map("cron_run_logs")
 }
 
 /// Ein Seitenaufruf fürs selbstgehostete In-App-Tracking (Ersatz für Vercel
@@ -1769,4 +2052,62 @@ model PageView {
 
   @@index([createdAt])
   @@map("page_views")
+}
+
+/// Personenfreier Schnellverleih an Event-Gäste (#721), getrennt von
+/// `GameHolding`. Genau eins von `gameCopyId`/`privateEntryId` (CHECK im SQL).
+model EventLoan {
+  id                 String    @id @default(cuid())
+  eventId            String
+  boardGameId        String
+  gameCopyId         String?
+  privateEntryId     String?
+  issuedAt           DateTime  @default(now())
+  returnedAt         DateTime?
+  issuedByMeepleId   String
+  returnedByMeepleId String?
+
+  event        Event                       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  boardGame    BoardGame                   @relation(fields: [boardGameId], references: [id], onDelete: Cascade)
+  gameCopy     GameCopy?                   @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
+  privateEntry PrivateGameCollectionEntry? @relation(fields: [privateEntryId], references: [id], onDelete: SetNull)
+  issuedBy     Meeple                      @relation("EventLoanIssuedBy", fields: [issuedByMeepleId], references: [id], onDelete: Restrict)
+  returnedBy   Meeple?                     @relation("EventLoanReturnedBy", fields: [returnedByMeepleId], references: [id], onDelete: SetNull)
+
+  @@index([eventId, returnedAt])
+  @@index([boardGameId])
+  @@index([gameCopyId])
+  @@index([privateEntryId])
+  @@map("event_loans")
+}
+
+/// Wie ein Klärungsfall abgeschlossen wurde (#856).
+enum GameDisputeResolution {
+  ASSIGNED
+  STORED
+  DEINVENTARISED
+}
+
+/// Abgelehnte Buchung (#856): eigene Tabelle statt meist leerer Spalten an
+/// `GameHolding`. Solange `resolvedAt` leer ist, ist das Exemplar „ungeklärt".
+model GameHoldingDispute {
+  id                 String                 @id @default(cuid())
+  /// Der abgelehnte Aufenthalt.
+  holdingId          String                 @unique
+  gameCopyId         String
+  rejectedByMeepleId String
+  rejectedAt         DateTime               @default(now())
+  reason             String?
+  resolvedAt         DateTime?
+  resolvedByMeepleId String?
+  resolution         GameDisputeResolution?
+  resolutionNote     String?
+
+  holding    GameHolding @relation(fields: [holdingId], references: [id], onDelete: Cascade)
+  gameCopy   GameCopy    @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
+  rejectedBy Meeple      @relation("GameDisputeRejecter", fields: [rejectedByMeepleId], references: [id], onDelete: Cascade)
+  resolvedBy Meeple?     @relation("GameDisputeResolver", fields: [resolvedByMeepleId], references: [id], onDelete: SetNull)
+
+  @@index([gameCopyId, resolvedAt])
+  @@map("game_holding_disputes")
 }

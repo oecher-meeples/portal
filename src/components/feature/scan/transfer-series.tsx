@@ -2,8 +2,14 @@
 
 import { useEffect, useImperativeHandle, useState, type Ref } from "react";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import { SCAN_ACTION_DESCRIPTIONS } from "@/lib/ludothek/scanner-modes";
 import { IdCombobox } from "@/components/ui/id-combobox";
-import { PillToggle } from "@/components/ui/pill-toggle";
+import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
+import {
+  GIVE_MODE_DESCRIPTIONS,
+  type HandoverMode,
+} from "@/lib/ludothek/handover-mode";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/field";
@@ -44,13 +50,7 @@ type MeepleTarget = {
 /** #540: Weitergabe an das Sammelkonto „Anonymer Meeple" mit Namen. */
 type ExternalTarget = { kind: "external"; externalName: string };
 type Target = UnitTarget | MeepleTarget | ExternalTarget;
-type Intent = "handover" | "return";
 type UnitOption = { id: string; code: string; label: string };
-
-const INTENT_OPTIONS = [
-  { value: "handover" as const, label: "Weitergeben" },
-  { value: "return" as const, label: "Zurückgeben" },
-];
 
 function toUnitTarget(unit: UnitOption): UnitTarget {
   return { kind: "unit", unitId: unit.id, code: unit.code, label: unit.label };
@@ -71,13 +71,16 @@ function sameTarget(a: Target, b: Target) {
   );
 }
 
-function toScannerTarget(target: Target, intent: Intent): ScannerTarget {
+function toScannerTarget(
+  target: Target,
+  mode: HandoverMode | null,
+): ScannerTarget {
   if (target.kind === "unit") return { kind: "unit", unitId: target.unitId };
   if (target.kind === "external") return target;
   return {
     kind: "meeple",
     meepleId: target.meepleId,
-    intent,
+    intent: mode === "pass" ? "return" : "handover",
     viaTargetQrScan: target.viaTargetQrScan,
   };
 }
@@ -101,7 +104,8 @@ export function TransferSeries({
   initialUnitId?: string | null;
 }) {
   const [target, setTarget] = useState<Target | null>(null);
-  const [intent, setIntent] = useState<Intent>("handover");
+  // #852: bei einer Person als Ziel Pflicht, ohne Vorauswahl.
+  const [handoverMode, setHandoverMode] = useState<HandoverMode | null>(null);
   const [pendingTarget, setPendingTarget] = useState<Target | null>(null);
   /** Inhalt einer gescannten Einheit, solange die Rückfrage offen ist —
    * „Alle Spiele übergeben" bucht genau diese an das aktuelle Ziel. */
@@ -114,12 +118,15 @@ export function TransferSeries({
 
   const series = useScanSeries({
     mode: "transfer",
-    target: target ? toScannerTarget(target, intent) : null,
+    target: target ? toScannerTarget(target, handoverMode) : null,
     book: async (game) => {
       if (!target) return info("Erst Ziel scannen oder wählen.");
+      if (target.kind === "meeple" && !handoverMode) {
+        return info("Erst „Zum Ausleihen“ oder „Zur Weitergabe“ wählen.");
+      }
       const result = await scanTransferGame(
         game.id,
-        toScannerTarget(target, intent),
+        toScannerTarget(target, handoverMode),
       );
       return resultBooking(game, result, ({ outcome, confirmed }) => {
         const verb = TRANSFER_OUTCOME_LABELS[outcome];
@@ -207,7 +214,7 @@ export function TransferSeries({
         ? { tone: "error", text: `${targetName(unit)} – ${result.error}` }
         : {
             tone: "success",
-            text: `Einheit ${targetName(unit)} → ${targetName(into)} eingelagert`,
+            text: `${targetName(unit)} → ${targetName(into)} hineingelagert`,
           },
     );
   }
@@ -248,9 +255,11 @@ export function TransferSeries({
           <span>
             Ziel: <strong>{targetName(target)}</strong>
           </span>
-          <Button size="sm" variant="outline" onClick={() => setTarget(null)}>
-            Ziel ändern
-          </Button>
+          <Explained text={SCAN_ACTION_DESCRIPTIONS.changeTarget}>
+            <Button size="sm" variant="outline" onClick={() => setTarget(null)}>
+              Ziel ändern
+            </Button>
+          </Explained>
         </div>
       ) : (
         <div className="flex flex-col gap-2">
@@ -290,14 +299,16 @@ export function TransferSeries({
               />
             </div>
           ) : (
-            <Button
-              size="sm"
-              variant="outline"
-              className="w-fit"
-              onClick={() => void loadPickers()}
-            >
-              Ziel manuell wählen
-            </Button>
+            <Explained text={SCAN_ACTION_DESCRIPTIONS.pickTarget}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-fit"
+                onClick={() => void loadPickers()}
+              >
+                Ziel manuell wählen
+              </Button>
+            </Explained>
           )}
         </div>
       )}
@@ -310,22 +321,24 @@ export function TransferSeries({
           value={externalName}
           onChange={(event) => changeExternalName(event.target.value)}
         />
-        <Label htmlFor="external-toggle" className="font-normal">
-          <Switch
-            id="external-toggle"
-            checked={target?.kind === "external"}
-            disabled={!externalName.trim()}
-            onCheckedChange={toggleExternal}
-          />
-          An {ANONYMER_MEEPLE_NAME} weitergeben
-        </Label>
+        <Explained text={SCAN_ACTION_DESCRIPTIONS.external}>
+          <Label htmlFor="external-toggle" className="font-normal">
+            <Switch
+              id="external-toggle"
+              checked={target?.kind === "external"}
+              disabled={!externalName.trim()}
+              onCheckedChange={toggleExternal}
+            />
+            An {ANONYMER_MEEPLE_NAME} weitergeben
+          </Label>
+        </Explained>
       </div>
 
       {target?.kind === "meeple" && (
-        <PillToggle
-          options={INTENT_OPTIONS}
-          value={intent}
-          onChange={setIntent}
+        <HandoverModeChoice
+          value={handoverMode}
+          onChange={setHandoverMode}
+          descriptions={GIVE_MODE_DESCRIPTIONS}
         />
       )}
 
@@ -337,28 +350,37 @@ export function TransferSeries({
           </p>
           <div className="flex flex-wrap gap-2">
             {pendingContents.length > 0 && (
-              <Button
-                size="sm"
-                onClick={() => void transferAll(pendingContents)}
-              >
-                Alle {spieleCount(pendingContents.length)} übergeben
-              </Button>
+              <Explained text={SCAN_ACTION_DESCRIPTIONS.transferAll}>
+                <Button
+                  size="sm"
+                  onClick={() => void transferAll(pendingContents)}
+                >
+                  {target.kind === "unit"
+                    ? `Alle Spiele aus ${targetName(pendingTarget)} nach ${targetName(target)} umlagern (${pendingContents.length})`
+                    : `Alle ${spieleCount(pendingContents.length)} übergeben`}
+                </Button>
+              </Explained>
             )}
-            <Button
-              size="sm"
-              variant={pendingContents.length > 0 ? "outline" : "default"}
-              onClick={() => void applyTarget(pendingTarget)}
-            >
-              Ziel wechseln
-            </Button>
-            {pendingTarget.kind === "unit" && target.kind === "unit" && (
+            <Explained text={SCAN_ACTION_DESCRIPTIONS.switchTarget}>
               <Button
                 size="sm"
-                variant="outline"
-                onClick={() => void einlagern(pendingTarget, target)}
+                variant={pendingContents.length > 0 ? "outline" : "default"}
+                onClick={() => void applyTarget(pendingTarget)}
               >
-                {pendingTarget.code} in {target.code} einlagern
+                Ziel wechseln
               </Button>
+            </Explained>
+            {pendingTarget.kind === "unit" && target.kind === "unit" && (
+              <Explained text={SCAN_ACTION_DESCRIPTIONS.nestUnit}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => void einlagern(pendingTarget, target)}
+                >
+                  {targetName(pendingTarget)} in {targetName(target)}{" "}
+                  hineinlagern
+                </Button>
+              </Explained>
             )}
             <Button
               size="sm"

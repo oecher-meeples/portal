@@ -9,9 +9,17 @@ vi.mock("@/lib/auth/action-guards", async () =>
   ),
 );
 
+const syncEventUnitMock = vi.fn();
+const eventUnitHasGamesMock = vi.fn();
+vi.mock("@/lib/ludothek/event-unit-lifecycle", () => ({
+  syncEventUnit: (...args: unknown[]) => syncEventUnitMock(...args),
+  eventUnitHasGames: (...args: unknown[]) => eventUnitHasGamesMock(...args),
+}));
+
 const requirePermissionMock = vi.fn();
 
-const { createEvent, updateEvent, deleteEvent } = await import("./actions");
+const { createEvent, updateEvent, deleteEvent, setEventHelperPhase } =
+  await import("./actions");
 
 class ForbiddenError extends Error {}
 
@@ -39,6 +47,105 @@ describe("without the events:manage permission", () => {
     expect(prismaMock.event.create).not.toHaveBeenCalled();
     expect(prismaMock.event.update).not.toHaveBeenCalled();
     expect(prismaMock.event.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe("hasClubGames flag (#755)", () => {
+  it("defaults to false on create and passes the flag on update", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.create.mockResolvedValue({ id: "e", slug: "s" } as never);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await createEvent(VALID_INPUT);
+    expect(prismaMock.event.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ hasClubGames: false }),
+    });
+
+    await updateEvent("e", { ...VALID_INPUT, hasClubGames: true });
+    expect(prismaMock.event.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ hasClubGames: true }),
+      }),
+    );
+  });
+
+  it("leaves the flag untouched on update when not given", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await updateEvent("e", VALID_INPUT);
+
+    const { data } = prismaMock.event.update.mock.calls.at(-1)![0] as {
+      data: Record<string, unknown>;
+    };
+    expect(data).not.toHaveProperty("hasClubGames");
+  });
+});
+
+describe("disabling hasClubGames (#755)", () => {
+  it("is rejected while games are in the event unit tree", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: true,
+    } as never);
+    eventUnitHasGamesMock.mockResolvedValue({
+      hasGames: true,
+      unitId: "unit-event",
+    });
+
+    const result = await updateEvent("e", {
+      ...VALID_INPUT,
+      hasClubGames: false,
+    });
+
+    expect(result).toMatchObject({
+      error: expect.stringContaining("umgelagert"),
+      moveGamesHref: "/scan?modus=uebergeben&ziel=unit-event",
+    });
+    expect(prismaMock.event.update).not.toHaveBeenCalled();
+  });
+
+  it("is allowed when the event unit tree is empty", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: true,
+    } as never);
+    eventUnitHasGamesMock.mockResolvedValue({ hasGames: false, unitId: "u" });
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    const result = await updateEvent("e", {
+      ...VALID_INPUT,
+      hasClubGames: false,
+    });
+
+    expect(result).toEqual({ success: true });
+  });
+
+  it("does not check games when the flag was already off", async () => {
+    prismaMock.event.findUnique.mockResolvedValue({
+      id: "e",
+      hasClubGames: false,
+    } as never);
+    prismaMock.event.update.mockResolvedValue({ id: "e" } as never);
+
+    await updateEvent("e", { ...VALID_INPUT, hasClubGames: false });
+
+    expect(eventUnitHasGamesMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("event unit sync (#718)", () => {
+  it("syncs the event unit after create and update", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    const event = { id: "event-1", slug: "spieletag-herbst", title: "T" };
+    prismaMock.event.create.mockResolvedValue(event as never);
+    prismaMock.event.update.mockResolvedValue(event as never);
+
+    await createEvent(VALID_INPUT);
+    await updateEvent("event-1", VALID_INPUT);
+
+    expect(syncEventUnitMock).toHaveBeenCalledTimes(2);
+    expect(syncEventUnitMock).toHaveBeenCalledWith(event);
   });
 });
 
@@ -131,14 +238,24 @@ describe("createEvent", () => {
 
     expect(prismaMock.eventDay.createMany).toHaveBeenCalledWith({
       data: [
-        { eventId: "event-1", date: new Date("2026-10-10T00:00:00Z") },
-        { eventId: "event-1", date: new Date("2026-10-11T00:00:00Z") },
+        {
+          eventId: "event-1",
+          date: new Date("2026-10-10T00:00:00Z"),
+          startsAt: new Date("2026-10-10T08:00:00Z"),
+          endsAt: new Date("2026-10-10T20:00:00Z"),
+        },
+        {
+          eventId: "event-1",
+          date: new Date("2026-10-11T00:00:00Z"),
+          startsAt: new Date("2026-10-11T08:00:00Z"),
+          endsAt: new Date("2026-10-11T20:00:00Z"),
+        },
       ],
       skipDuplicates: true,
     });
   });
 
-  it("defaults helpersWanted to false when omitted (#155)", async () => {
+  it("defaults helperPhase to PLANNING when omitted (#155)", async () => {
     prismaMock.event.findUnique.mockResolvedValue(null);
     prismaMock.event.create.mockResolvedValue({
       id: "event-1",
@@ -148,21 +265,7 @@ describe("createEvent", () => {
     await createEvent(VALID_INPUT);
 
     expect(prismaMock.event.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ helpersWanted: false }),
-    });
-  });
-
-  it("stores helpersWanted when set (#155)", async () => {
-    prismaMock.event.findUnique.mockResolvedValue(null);
-    prismaMock.event.create.mockResolvedValue({
-      id: "event-1",
-      slug: "spieletag-herbst",
-    } as never);
-
-    await createEvent({ ...VALID_INPUT, helpersWanted: true });
-
-    expect(prismaMock.event.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ helpersWanted: true }),
+      data: expect.objectContaining({ helperPhase: "PLANNING" }),
     });
   });
 
@@ -246,32 +349,29 @@ describe("updateEvent", () => {
 describe("deleteEvent", () => {
   it("rejects deleting an event that still has shifts", async () => {
     prismaMock.shift.count.mockResolvedValue(1);
-    prismaMock.eventShelfAssignment.count.mockResolvedValue(0);
     prismaMock.fleaMarketItem.count.mockResolvedValue(0);
 
     const result = await deleteEvent("event-1");
 
     expect(result).toEqual({
       error:
-        "Dieses Event hat noch Schichten, Regal-Zuordnungen oder Flohmarkt-Artikel — erst diese entfernen.",
+        "Dieses Event hat noch Schichten oder Flohmarkt-Artikel — erst diese entfernen.",
     });
     expect(prismaMock.event.delete).not.toHaveBeenCalled();
   });
 
-  it("rejects deleting an event that still has shelf assignments or flea market items", async () => {
+  it("rejects deleting an event that still has flea market items", async () => {
     prismaMock.shift.count.mockResolvedValue(0);
-    prismaMock.eventShelfAssignment.count.mockResolvedValue(1);
-    prismaMock.fleaMarketItem.count.mockResolvedValue(0);
+    prismaMock.fleaMarketItem.count.mockResolvedValue(1);
 
     const result = await deleteEvent("event-1");
 
-    expect(result.error).toMatch(/Schichten, Regal-Zuordnungen/);
+    expect(result.error).toMatch(/Flohmarkt-Artikel/);
     expect(prismaMock.event.delete).not.toHaveBeenCalled();
   });
 
   it("deletes an event without any dependents", async () => {
     prismaMock.shift.count.mockResolvedValue(0);
-    prismaMock.eventShelfAssignment.count.mockResolvedValue(0);
     prismaMock.fleaMarketItem.count.mockResolvedValue(0);
     prismaMock.event.delete.mockResolvedValue({} as never);
 
@@ -281,5 +381,75 @@ describe("deleteEvent", () => {
     expect(prismaMock.event.delete).toHaveBeenCalledWith({
       where: { id: "event-1" },
     });
+  });
+});
+
+describe("setEventHelperPhase (#676)", () => {
+  it("requires events:manage and changes nothing without it", async () => {
+    requirePermissionMock.mockRejectedValue(new ForbiddenError("/403"));
+
+    await expect(
+      setEventHelperPhase("event-1", "CONFIRMATION_REQUESTED"),
+    ).rejects.toThrow(ForbiddenError);
+    expect(prismaMock.event.update).not.toHaveBeenCalled();
+  });
+
+  it("writes the phase to the event", async () => {
+    prismaMock.event.update.mockResolvedValue({} as never);
+
+    const result = await setEventHelperPhase(
+      "event-1",
+      "CONFIRMATION_REQUESTED",
+    );
+
+    expect(result).toEqual({ success: true });
+    expect(prismaMock.event.update).toHaveBeenCalledWith({
+      where: { id: "event-1" },
+      data: { helperPhase: "CONFIRMATION_REQUESTED" },
+    });
+  });
+
+  it("does not touch bookings when switching back (confirmedAt is kept)", async () => {
+    prismaMock.event.update.mockResolvedValue({} as never);
+
+    await setEventHelperPhase("event-1", "SEEKING");
+
+    expect(prismaMock.shiftBooking.updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects an unknown phase", async () => {
+    const result = await setEventHelperPhase("event-1", "BOGUS" as never);
+
+    expect(result).toEqual({ error: "Ungültige Helfersichtbarkeit." });
+    expect(prismaMock.event.update).not.toHaveBeenCalled();
+  });
+});
+
+describe("event helper phase defaults (#680)", () => {
+  it("createEvent starts as Entwurf and Planungsphase", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.create.mockResolvedValue({
+      id: "event-1",
+      slug: "spieletag-herbst",
+    } as never);
+
+    await createEvent(VALID_INPUT);
+
+    expect(prismaMock.event.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        visibility: "DRAFT",
+        helperPhase: "PLANNING",
+      }),
+    });
+  });
+
+  it("updateEvent leaves the helper phase to setEventHelperPhase", async () => {
+    prismaMock.event.findUnique.mockResolvedValue(null);
+    prismaMock.event.update.mockResolvedValue({} as never);
+
+    await updateEvent("event-1", VALID_INPUT);
+
+    const call = prismaMock.event.update.mock.calls[0][0];
+    expect(call.data).not.toHaveProperty("helperPhase");
   });
 });

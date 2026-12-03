@@ -1,6 +1,12 @@
 "use server";
 
-import { getAllContentWithCalendar } from "@/lib/content/calendar";
+import { revalidatePath, updateTag } from "next/cache";
+import {
+  ICS_FEED_CACHE_TAG,
+  getAllContentWithCalendar,
+  getCalendarLastUpdated,
+  probeCalendarFeeds,
+} from "@/lib/content/calendar";
 import { NEWS_PAGE_SIZE } from "@/lib/content/content-types";
 import {
   filterVisibleNews,
@@ -75,4 +81,25 @@ export async function subscribeOwnInternalCalendar() {
  */
 export async function verifyLinkedEventOrUnpublish(postId: string) {
   return verifyLinkedEventOrUnpublishImpl(postId);
+}
+
+/**
+ * Stößt die Kalender-Synchronisation manuell an (#977): leert den Cache der
+ * ICS-Feeds und holt sie neu. Nur `events:manage`. Ist ein Feed gerade nicht
+ * erreichbar, bleibt der bisherige gecachte Stand unangetastet.
+ */
+export async function refreshCalendarFeed() {
+  const actor = await findActionActor("events:manage");
+  if (!actor) return { error: "Keine Berechtigung." } as const;
+  if (!(await probeCalendarFeeds())) {
+    return {
+      error:
+        "Der Kalender-Feed ist gerade nicht erreichbar. Der bisherige Stand bleibt erhalten.",
+    } as const;
+  }
+
+  updateTag(ICS_FEED_CACHE_TAG);
+  const lastUpdated = await getCalendarLastUpdated();
+  revalidatePath("/news");
+  return { success: true as const, lastUpdated };
 }

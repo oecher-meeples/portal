@@ -16,6 +16,21 @@ vi.mock("@/components/feature/ludothek/actions", () => ({
   loadMoreLudothekGames: vi.fn(),
 }));
 vi.mock("@/lib/auth/server", () => ({ getCurrentUser: vi.fn() }));
+// Das ⋮-Menü lädt Rechte und Exemplar-Daten selbst (#849).
+vi.mock("@/lib/ludothek/copy-action-data", () => ({
+  loadCopyActionData: async (ids: string[]) => ({
+    context: { canBorrow: true, canManageGames: true },
+    copies: ids.map((id) => ({
+      id,
+      zustand: "frei",
+      locationChain: "Regal A",
+      isMine: false,
+      isUnconfirmed: false,
+      isPassOnly: false,
+      needsCheck: false,
+    })),
+  }),
+}));
 vi.mock("@/lib/auth/permissions", () => ({
   requirePermission: vi.fn(),
   hasPermission: vi.fn(),
@@ -79,7 +94,7 @@ function game(overrides: Partial<LudothekGame> = {}): LudothekGame {
     averageRating: 8.5,
     mechanics: [],
     categories: [],
-    ean: null,
+    eans: [],
     condition: null,
     inventoryNumber: null,
     bggId: null,

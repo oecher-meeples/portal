@@ -1,19 +1,13 @@
-import { requireAdmin } from "@/lib/auth/session";
-import {
-  getAnalyticsOverview,
-  parseAnalyticsWindow,
-} from "@/lib/analytics/queries";
-import { AdminAnalyticsView } from "@/components/feature/admin-analytics/admin-analytics-view";
+import { redirect } from "next/navigation";
 
-export default async function AdminAnalyticsPage({
+/** #802: Die Auswertung der Seitenaufrufe ist Teil von „Statistiken“. Alte
+ * Lesezeichen mit `?tage=` landen im gleichen Zeitfenster. */
+export default async function AdminAnalyticsRedirectPage({
   searchParams,
 }: {
   searchParams: Promise<{ tage?: string }>;
 }) {
-  await requireAdmin();
-
   const { tage } = await searchParams;
-  const overview = await getAnalyticsOverview(parseAnalyticsWindow(tage));
-
-  return <AdminAnalyticsView overview={overview} />;
+  const query = tage ? `?tage=${encodeURIComponent(tage)}` : "";
+  redirect(`/statistiken${query}#seitenaufrufe`);
 }

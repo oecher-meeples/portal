@@ -4,6 +4,8 @@ import type {
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { findUnitAncestor } from "@/lib/ludothek/unit-chain";
+import { getOpenEventLoanCopyIds } from "@/lib/events/event-loan-open";
+import { findNextReturnAt } from "@/lib/events/event-loan-queries";
 import {
   getGameCopyIdsInUnitTree,
   loadOpenHoldingUnitByGame,
@@ -50,20 +52,15 @@ export function findAssignedAncestor(
 }
 
 /**
- * Die Event-`StorageUnit` für `eventId` (#273) — `null`, solange noch
- * niemand ein Exemplar dorthin gebucht hat (die Unit wird lazy per
- * `ensureEventUnit()` erzeugt, nicht hier). Ersetzt `EventShelfAssignment`
- * als Grundlage der "im Raum"-Frage für dieses gesamte Modul.
+ * Die Event-`StorageUnit` für `eventId` (#273, #718) — über `eventId`
+ * gefunden, `null`, solange das Event (noch) keine Einheit hat: Entwurf,
+ * beendet und aufgeräumt. Grundlage der "im Raum"-Frage für dieses gesamte Modul.
  */
-async function resolveEventUnitId(eventId: string): Promise<string | null> {
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
-    select: { slug: true },
-  });
-  if (!event) return null;
-
+export async function resolveEventUnitId(
+  eventId: string,
+): Promise<string | null> {
   const unit = await prisma.storageUnit.findUnique({
-    where: { code: `OM-EVENT-${event.slug}` },
+    where: { eventId },
     select: { id: true },
   });
   return unit?.id ?? null;
@@ -198,26 +195,31 @@ export async function getAttendingExplainers(
 }
 
 /**
- * "Was ist gerade frei" (2.10/3.8) — Zustand "frei" AND "im Raum", filtered by
- * player count. Builds on the existing Ludothek filter logic, no duplicate.
+ * "Was ist gerade frei" (2.10/3.8) — "im Raum" und ohne offene Event-Leihe
+ * (#722; der clubinterne `zustand` spielt im Event keine Rolle), nach
+ * Spielerzahl gefiltert. Baut auf der bestehenden Ludothek-Filterlogik auf.
  */
 export async function getFreeGamesInRoom(
   eventId: string,
   filters: LudothekFilters,
 ): Promise<LudothekGame[]> {
-  const [eventUnitId, parentById, holdingUnitByGame] = await Promise.all([
-    resolveEventUnitId(eventId),
-    loadUnitParents(),
-    loadOpenHoldingUnitByGame(),
-  ]);
+  const [eventUnitId, parentById, holdingUnitByGame, openLoanCopyIds] =
+    await Promise.all([
+      resolveEventUnitId(eventId),
+      loadUnitParents(),
+      loadOpenHoldingUnitByGame(),
+      getOpenEventLoanCopyIds(eventId),
+    ]);
   if (!eventUnitId) return [];
   const assignedUnitIds = new Set([eventUnitId]);
 
   // #526: erst die Exemplare im Raum bestimmen, dann nur diese laden — nicht
   // den ganzen Bestand für einen anschließenden Filter.
   const inRoomCopyIds = [...holdingUnitByGame]
-    .filter(([, unitId]) =>
-      unitOrAncestorAssigned(unitId, assignedUnitIds, parentById),
+    .filter(
+      ([gameCopyId, unitId]) =>
+        !openLoanCopyIds.has(gameCopyId) &&
+        unitOrAncestorAssigned(unitId, assignedUnitIds, parentById),
     )
     .map(([gameCopyId]) => gameCopyId);
   if (inRoomCopyIds.length === 0) return [];
@@ -225,7 +227,7 @@ export async function getFreeGamesInRoom(
   const games = await buildLudothekGames({
     where: { id: { in: inRoomCopyIds } },
   });
-  return filterLudothekGames(games, { ...filters, zustand: "frei" });
+  return filterLudothekGames(games, { ...filters, zustand: undefined });
 }
 
 export type GuestCopyAvailability =
@@ -233,16 +235,18 @@ export type GuestCopyAvailability =
   | {
       kind: "event";
       total: number;
-      /** Present at the event ("im Raum", via Regal-Zuordnung). */
+      /** Present at the event ("im Raum", in the event unit tree). */
       inRoom: number;
-      /** Of those, not currently loaned out. */
+      /** Of those, without an open event loan (#722). */
       available: number;
+      /** Früheste vorhergesagte Rückkehr der verliehenen Exemplare, sonst `null`. */
+      nextReturnAt: Date | null;
       shelfLabels: string[];
     };
 
 /**
  * A title's copy count for guests (2.10) — plain by default, or "X von Y
- * verfügbar (Regal …)" once an event is running and at least one copy is
+ * verfügbar (Regal …)" (verfügbar = im Raum, ohne offene Event-Leihe, #722) once an event is running and at least one copy is
  * assigned to a shelf there (#121). No per-copy zustand/standort leaks to
  * guests, only this aggregate.
  */
@@ -253,13 +257,19 @@ export async function getGuestCopyAvailability(
   const total = copies.length;
   if (!eventId || total === 0) return { kind: "plain", total };
 
-  const [eventUnitId, parentById, unitLabelById, holdingUnitByGame] =
-    await Promise.all([
-      resolveEventUnitId(eventId),
-      loadUnitParents(),
-      loadUnitLabels(),
-      loadOpenHoldingUnitByGame(),
-    ]);
+  const [
+    eventUnitId,
+    parentById,
+    unitLabelById,
+    holdingUnitByGame,
+    openLoanCopyIds,
+  ] = await Promise.all([
+    resolveEventUnitId(eventId),
+    loadUnitParents(),
+    loadUnitLabels(),
+    loadOpenHoldingUnitByGame(),
+    getOpenEventLoanCopyIds(eventId),
+  ]);
   if (!eventUnitId) return { kind: "plain", total };
   const assignedUnitIds = new Set([eventUnitId]);
 
@@ -282,8 +292,15 @@ export async function getGuestCopyAvailability(
   if (inRoom.length === 0) return { kind: "plain", total };
 
   const available = inRoom.filter(
-    (entry) => entry.copy.zustand === "frei",
+    (entry) => !openLoanCopyIds.has(entry.copy.id),
   ).length;
+  const nextReturnAt =
+    available < inRoom.length
+      ? await findNextReturnAt(
+          eventId,
+          inRoom.map((entry) => entry.copy.id),
+        )
+      : null;
   const shelfLabels = [...new Set(inRoom.map((entry) => entry.shelfLabel))];
 
   return {
@@ -291,6 +308,7 @@ export async function getGuestCopyAvailability(
     total,
     inRoom: inRoom.length,
     available,
+    nextReturnAt,
     shelfLabels,
   };
 }

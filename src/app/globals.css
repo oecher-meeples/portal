@@ -72,7 +72,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: #e5e5e5;
   --input: #e5e5e5;
-  --ring: #ffde00;
+  --ring: #000000; /* Gelb auf Weiß hat nur ~1,3:1 — Fokus braucht ≥3:1 */
   /* #10: Kalender-Termin-Punkte — bewusst weder Schwarz/Weiß (background/
      foreground) noch Gelb (primary/accent/ring), damit sie sich auf beiden
      Hintergründen und von den übrigen Markierungen abheben. */
@@ -91,7 +91,7 @@
   --sidebar-accent: #f5f5f5;
   --sidebar-accent-foreground: #000000;
   --sidebar-border: #e5e5e5;
-  --sidebar-ring: #ffde00;
+  --sidebar-ring: #000000;
 }
 
 .dark {
@@ -132,6 +132,27 @@
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #262626;
   --sidebar-ring: #ffde00;
+}
+
+/* Vereinsfarben Gelb/Schwarz: Gelb ist nur Fläche oder Unterstreichung, nie
+   Textfarbe auf Weiß (~1,3:1). */
+@utility brand-underline {
+  text-decoration-line: underline;
+  text-decoration-color: var(--primary);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+@utility link-brand {
+  color: var(--foreground);
+  text-decoration-line: underline;
+  text-decoration-color: var(--primary);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  &:hover {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
 }
 
 @layer base {

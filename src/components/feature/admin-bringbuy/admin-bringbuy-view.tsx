@@ -120,7 +120,8 @@ export function AdminBringBuyView({
       <PageHeading
         eyebrow="Flohmarkt"
         title="Bring & Buy – Kassenansicht"
-        description="Artikel freigeben, Status wechseln und per Code suchen — Zugriff über events:manage oder eine aktive Kasse-Schicht."
+        inDevelopment
+        description="Artikel freigeben, Status wechseln und per Code suchen — Zugriff nur mit admin:access."
         action={<ImportFleaMarketItemsDialog events={events} />}
       />
 
@@ -256,7 +257,7 @@ function CashierItemRow({
         {canSelect && (
           <input
             type="checkbox"
-            className="accent-primary size-4"
+            className="accent-foreground size-4"
             checked={selected}
             onChange={onToggleSelected}
             aria-label={`${item.title} in den Warenkorb`}

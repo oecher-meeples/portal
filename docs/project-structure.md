@@ -46,8 +46,9 @@ src/lib/
 │               Kassenansicht als auch die neue Verkäufer-Registrierungsseite (`feature/bringbuy`) darauf zugreifen
 │               und die Layer-Regel keinen Cross-Feature-Import erlaubt (#266). Lesefunktionen ohne Guard (Token-Lookup,
 │               eigene Artikel, reservierte Warenkörbe) liegen in `queries.ts` **ohne** `"use server"` (#519)
-├── content/    News/Content (`CONTENT_TYPE_LABELS` in `content-types.ts`; inkl. `Post.status` DRAFT/PUBLISHED — Entwürfe werden aus jeder öffentlichen/internen Query gefiltert), LFG
-├── events/     Events, Schichten, Kapazität, Schicht-Labels
+├── content/    News/Content (`CONTENT_TYPE_LABELS` in `content-types.ts`; inkl. `Post.status` DRAFT/PUBLISHED — Entwürfe werden aus jeder öffentlichen/internen Query gefiltert), LFG.
+│               **Beitragsbilder (#671):** Modell `PostImage` (`postId` nullable bis zum ersten Speichern, `onDelete: Cascade`), Datei im privaten S3-Präfix `blog-images/`. `post-images.ts` (`postImageUrl`/`extractPostImageIds`/`canViewPostImage`, Body speichert `![Alt](/api/blog-images/<id>)`), `post-images-sync.ts` (`syncPostImages` verknüpft beim Speichern und löscht nicht mehr referenzierte Bilder, `deletePostWithImages`), `post-images-cleanup.ts` (täglicher Cron löscht unverknüpfte Bilder > 24 h). Ausgeliefert nur über `app/api/blog-images/[id]/route.ts` (Sichtbarkeit wie der Beitrag, sonst 404; `?format=jpeg` für Instagram). Newsletter bettet Bilder als `cid:`-Anhänge ein (`lib/newsletter/post-email-body.ts`), Instagram baut aus Cover + Body-Bildern ein Karussell (max. 10, `lib/instagram/queue.ts`). Upload-Actions: `feature/admin-news/post-image-actions.ts`, UI: `post-image-field.tsx`. LFG
+├── events/     Events, Schichten, Kapazität, Schicht-Labels. **Helfersichtbarkeit (#676):** `helper-phase.ts` (`HelperPhase`-Labels, `isHelperPhaseAtLeast`, `helperPhasesAtLeast` für Prisma-Filter). `own-bookings.ts` ist die eine Definition "eigene sichtbare Zuweisung" (`/helfer` + Dashboard-Card, #682). `booking-availability.ts` (`isWithinAvailability`, #684), `planning-status.ts` (Event-Cards im Admin-Dashboard, #681; Prozent via `computeCoveragePercent` in `shift-plan.ts`), `shift-capacity.ts` (`computeShiftFillStatus`: "voll" nur lückenfrei, #677), `helper-role-guide.ts` (PDF-Anleitung je Helferrolle als internes `Download`, #672), `helfer-days.ts` (Tagesfilter/Schichtzeit-Grenzen, #674), `shift-defaults.ts` (Default-Ziel-Zeitraum je Tag), `shift-matrix.ts` (Tag×Rolle-Matrix-Diff + Gruppierung nach Tag, #693), `helper-overview.ts` (Helfer-Übersicht: Gruppierung je Person + Auslastung je Tag, #692), `helper-identity.ts` (Meeple-oder-Gast-Identität: `helperKey`/`isGuest`/`helperDisplayName` mit „ (Gast)", Vorrang `meepleId`, #698), `guest-import-csv.ts` + `guest-import.ts` (CSV-Import von Gast-Helfern: Parser im Browser, Upsert über `Guest.nameKey`, #698), `shift-plan-export.ts` (Seitenmodell des Schichtplan-Exports: verschmolzene Blöcke, graue Felder, Rollen ohne Schichtplanung mit `capacity = 0`) + `shift-plan-pdf.ts` (PDF-Rendering mit `pdf-lib`, A4 quer, serverseitig statt Headless-Browser, #697)
 ├── inventory/  Code-Format (OM-BOX-…), Bestandsregeln, Ersatzteillager-Schreibseite (`spare-part-listings.ts`) und -Leseseite (`spare-parts.ts`)
 ├── legal/      Rechtliches-Dokumente (Satzung/Datenschutz/Impressum/Beitragsordnung, feste Slugs): PDF-Text-Extraktion
 │               ohne Gliederungslogik (`pdf-extract.ts`, via `unpdf`), Zod-Validierung der `sections`-Json-Spalte in `actions.ts`
@@ -64,6 +65,8 @@ src/lib/
 │               │                      geteilt von `app/ludothek/page.tsx` und `loadMoreLudothekGames` (`feature/ludothek/actions.ts`)
 │               ├── board-game-versions.ts BGG-Versionen auswerten: deutsche bevorzugen, Verlag/Product-Code auflösen, BGG-Version → `VersionInput`
 │               ├── edition-language.ts BGG-Sprachname → Flaggen-Ländercode (Anzeige über `entities/edition-flag.tsx`)
+│               ├── board-game-eans.ts  EANs je Titel (#668, ADR 0016): Normalisieren/Validieren, `eanWhere()` für jeden EAN-Lookup, `assertEansAvailable`/`rethrowEanConflict` (eine EAN = ein Titel), `replaceBoardGameEans`
+│               ├── ean-search.ts       Quellen-Reihenfolge der Titelsuche: Spielemeta → UPCitemdb-Fallback, markiert vergebene EANs (`takenBy`); Kern in `ean-candidates.ts` (auch `findFreeEans` für den Massenimport)
 │               ├── holdings.ts         Zustandsübergänge (ausleihen, weitergeben, zurückgeben) — auf `GameCopy`
 │               ├── holdings-external.ts Übergänge mit externem Ziel (#333): an extern weitergeben/ausgeben, Umbuchen, Rückgabe-von-extern-Bestätigung
 │               ├── holdings-lookup.ts  Leseseite (Zustand inkl. verfügbar/nicht-verfügbar, Scan auflösen, Verantwortliche)
@@ -72,6 +75,7 @@ src/lib/
 │               ├── holding-actions.ts  Server Actions über den internen Übergängen
 │               ├── holding-actions-external.ts Server Actions über den externen Übergängen (#333a/b, Umbuchen, Member-Picker)
 │               ├── board-game-display.ts  `BOARD_GAME_DISPLAY_SELECT` + `boardGameDisplayFields()` — Titel-Anzeigefelder, geteilt von `query.ts`, `private-collection.ts`, `admin-bestand-rows.ts` (#526)
+│               ├── bestand-export-*.ts  Bestands-Export (#905): `-config` (Spaltenkatalog, Filter, Normalisierung, localStorage, clientsicher), `-edit` (reine Änderungen am Dialog-State), `-values` (Wert je Spalte), `-rows` (filtern + sortieren, eine Tabelle für Vorschau und CSV), `-sort`; `bestand-csv.ts` hält nur die Actions
 │               ├── unit-chain.ts       Einzige Stelle des Kettenaufstiegs: `MAX_UNIT_CHAIN_DEPTH`, `walkUnitChain`, `unitChainLabel`, `findUnitAncestor`
 │               ├── board-game-kind.ts  `BOARD_GAME_KIND_LABELS` (Basisspiel/Erweiterung)
 │               ├── holding-actions-shared.ts   Von `holding-actions*.ts` und `scanner-actions.ts` geteilte interne Helfer (reine Datei-Größen-Trennung)
@@ -86,22 +90,35 @@ src/lib/
 │               ├── copy-history.ts     Historien fürs Exemplar-Akkordeon (`loadCopyHistories`): Aufenthalte pro Exemplar `take: 16` (15 gezeigt + „ältere"-Flag) + Kontrollen
 │               ├── game-copies.ts      Exemplar-CRUD: weiteres Exemplar anlegen, bearbeiten, deinventarisieren, Vollständigkeitsprüfung anfordern (einzeln oder `markUnitForCompletenessCheck` für die direkten Inhalte einer Einheit, #563)
 │               ├── browser.ts          Ludothek-Filter, Suche, öffentliche/interne Spielform (inkl. `kind`/Erweiterungs-Referenzen)
+│               ├── browser-options.ts  Filter-Optionen: distinct Mechaniken/Kategorien, Dauer-Slider-Grenze
+│               ├── filter-registry.ts  Zentrale Definition der Ludothek-Filter (Label, Standard-Sichtbarkeit, „per URL aktiv“) für Zahnrad-Dialog und Panel (#578)
+│               ├── range-match.ts      `matchesValueRange` — gemeinsamer Von/Bis-Test für Jahr, Bewertung, Komplexität (#805)
 │               ├── query.ts            Bulk-Query für die Ludothek-Browser/Detailseite (ein Eintrag pro Exemplar, Titel-Felder aus `boardGame`-Relation, kein N+1)
 │               ├── bgg-id.ts           Parsing: BGG-ID, Mechaniken-Liste (Formularfeld ↔ String[])
 │               ├── storage-units.ts    Aufbewahrungseinheiten-CRUD (Code explizit oder `nextUnitCode`, Code-Lookup) — von `admin-einheiten` **und** dem Standort-Feld im Create-Dialog gebraucht, deshalb hier statt in `components/feature/`
 │               └── private-collection.ts  Crowdsourced-Suche über `PrivateGameCollectionEntry` — nie im öffentlichen Pfad (`toPublicGame`)
 ├── markt/      Kleinanzeigen-Marktplatz: Anzeigen-Form, Preis-/Zustand-Filter über `searchParams`
+├── spielemeta/ Client der Spielemeta-API (`client.ts`, #668): EAN-Titelsuche + EAN-Lookup, Bearer-Key `EAN_API_KEY`, Fehler als `SpielemetaError`
 ├── short-id/   QR-Short-IDs (Epic #542, `https://short.oecher-meeples.org/id/<präfix>-<id>`): Präfix-Registry, `buildShortIdUrl`/
 │               `parseShortId` (ignoriert alles vor `/id/`), Einheiten-Code-Mapping `box-0001` ↔ `OM-BOX-0001` (`short-id.ts`, rein,
 │               client-sicher); Router-Ziel je Präfix und Recht (`resolve.ts`, `resolveShortId`)
 ├── statistics/ Anonymisierte Auswertungen — Verleih (`loan-stats.ts`), Bestand (`inventory-stats.ts`), Exemplar-Kontrollen pro Berliner Monat (`check-stats.ts`, #599) — reine Zählwerte, keine Meeple-Referenzen
 ├── members/    Mitglieder, Mitgliedsstatus, Direktkontakt-Links (`contact.ts`), `memberFullName()` (`member-display-name.ts`),
-│               `revalidateMemberProfile()` (`revalidate-profile.ts`), IBAN-Reveal-Actions (`iban-reveal-actions.ts`)
+│               `revalidateMemberProfile()` (`revalidate-profile.ts`), IBAN-Reveal-Actions (`iban-reveal-actions.ts`),
+│               Einladungsmail (`invite-mail.ts`, #613 — liefert den Fehler zurück statt zu werfen),
+│               eine E-Mail-Adresse pro Person (`member-email.ts`, #614: Konflikt-Check, Login-E-Mail zieht mit),
+│               Mitgliederimport (#611): `member-import-csv.ts` (Dekodierung UTF-8 → Windows-1252 + Parser, rein, läuft im Browser),
+│               `member-import-types.ts` (Vorschau- und Entscheidungstypen),
+│               `member-import-families.ts` (Familien aus E-Mail-Gruppen + Verschiebungen, Namensvorschlag, rein),
+│               `member-import-decisions.ts` (Zuordnungsregeln, rein — live im Client und erneut auf dem Server),
+│               `member-import-preview.ts` (Abgleich mit dem Bestand, `findEmailOwners()` als Batch-Gegenstück zu `findMemberEmailConflict()`),
+│               `member-import-commit.ts` (eine Transaktion, Logs ohne Zeileninhalte);
+│               `listMissingInviteCandidates()` in `members-without-login.ts` (#622, die jüngste Einladung entscheidet)
 ├── instagram/  Cross-Posting
-├── newsletter/ SMTP-Mailer (`mailer.ts`, nodemailer, No-op ohne `SMTP_HOST`), Abonnenten beider Quellen — anonym mit Double-Opt-in
+├── newsletter/ SMTP-Mailer (`mailer.ts`, nodemailer, ohne `SMTP_HOST` → `MailerError`, #612), Abonnenten beider Quellen — anonym mit Double-Opt-in
 │               und Meeple-Profil-Toggle ohne Double-Opt-in (`subscribers.ts`) —, Versand-Queue
 │               analog zur Instagram-Queue (`dispatch.ts`), deutsche Kategorie-Labels (`labels.ts`)
-└── utils/      Fachfrei: cn(), Datums-Formatter, nav-config, prisma-Client, `use-blob-upload.ts` (geteilter Blob-Upload-Hook, Browser → SeaweedFS per Presigned POST), `search-params.ts`,
+└── utils/      Fachfrei: cn(), Datums-Formatter, nav-config (Menüeinträge, Rechte-Filter) und `nav-groups.ts` (Themengruppen in „Administration“ mit Eltern-Seiten unter `/admin/bereich/<gruppe>`, aktiver Eintrag), prisma-Client, `use-blob-upload.ts` (geteilter Blob-Upload-Hook, Browser → SeaweedFS per Presigned POST), `search-params.ts`,
                 `require-env.ts` (Pflicht-Env-Var mit klarer Fehlermeldung statt `!`), `s3.ts` (S3-Client für SeaweedFS, `putBlob()` → Key),
                 `blob-url.ts` (Public-URL ↔ Key, Endpoint/Bucket, ohne SDK/`server-only`), `blob-access.ts` (#112: `PUBLIC_BLOB_PREFIXES`, `signedBlobUrl()`
                 (synchrone SigV4-Signatur, 1 h), `toStoredBlobRef()` (Client-Verweis → Key mit Präfixprüfung)); die Prisma-Result-Extension in `prisma.ts`
@@ -109,7 +126,7 @@ src/lib/
                 als signierte URL, `DbClient` ersetzt `PrismaClient | Prisma.TransactionClient`,
                 `blob-upload-token.ts` (Presigned-POST-Upload-Grant mit Größen-/Typ-Policy), `blob-delete.ts` (Blob-Löschung, mehrfach genutzt),
                 `action-result.ts` (`toResult`/`actionErrorMessage`/`UserFacingError` — catch-all für Server Actions mit `unstable_rethrow`),
-                `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`)
+                `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`), `cron-run-log.ts` (`withCronRunLog(job, run)` protokolliert jeden Cron-Lauf, #714)
 ```
 
 Deutschsprachige **Labels** für Domänen-Enums (`MEMBERSHIP_STATE_LABELS`, `SHIFT_TYPE_LABELS`, …) liegen hier — sie sind Fachvokabular. Wie ein Zustand **aussieht** (Farbe/Tone) liegt dagegen in `components/entities/`.
@@ -123,8 +140,10 @@ Design-System-Bausteine (shadcn-Stil auf Base-UI) plus fachfreie Bausteine mit V
 | Baustein | Zweck |
 | --- | --- |
 | `button`, `input`, `label`, `textarea`, `dialog`, `table`, `tabs`, `badge`, `avatar`, `tooltip`, `separator`, `dropdown-menu` | Primitives |
-| `card.tsx` | **Einzige Card-Hülle des Portals** (#580): `Card` im Portalstil (`rounded-lg`, `border`, `p-5`), `size="sm"` (`p-4`) / `"flush"` (ohne Padding, für `divide-y`-Listen, Tabellen, Accordions), `variant="destructive"`, `layout="tile"` (zentrierte Icon-Kachel). `CardHeader` + `CardAction` stellen Aktionen per Container-Query unter Titel/Beschreibung, wenn der Kopf schmaler als `@md` ist. `CardTitle` rendert `<h2>` (`as="h3"` möglich). Für Hüllen, die kein `div` sind (`Link`, `form`, `li`, Accordion-Root), liefert `cardVariants({ … })` dieselben Klassen. Bewusst eigene Bausteine bleiben: `game-list-row` (randlose Listenzeile) und Innen-/Overlay-Flächen. |
+| `card.tsx` | **Einzige Card-Hülle des Portals** (#580): `Card` im Portalstil (`rounded-lg`, `border`, `p-5`), `size="sm"` (`p-4`) / `"flush"` (ohne Padding, für `divide-y`-Listen, Tabellen, Accordions), `variant="warning"` (gelb, Hinweise mit Handlungsbedarf, #857), `"destructive"` und `"success"` (grün, #876), `layout="tile"` (zentrierte Icon-Kachel). `CardHeader` + `CardAction` stellen Aktionen per Container-Query unter Titel/Beschreibung, wenn der Kopf schmaler als `@md` ist. `CardTitle` rendert `<h2>` (`as="h3"` möglich). Für Hüllen, die kein `div` sind (`Link`, `form`, `li`, Accordion-Root), liefert `cardVariants({ … })` dieselben Klassen. Bewusst eigene Bausteine bleiben: `game-list-row` (randlose Listenzeile) und Innen-/Overlay-Flächen. |
+| `filter-reset-row.tsx` | `FilterResetRow` — „Gefiltert auf … · Alle anzeigen“-Zeile für aktive Filter (`/news`, Helferplan) |
 | `field.tsx` | `Field` / `TextField` / `TextAreaField` — Label-über-Control-Zeile (ersetzt ~60 handkopierte Wrapper) |
+| `password-input.tsx` | `PasswordInput` / `PasswordField` — Passwortfeld mit Augen-Button (Tap = dauerhaft sichtbar, Longpress = solange gedrückt) (#633) |
 | `native-select.tsx` | `NativeSelect` — natives `<select>` im `Input`-Stil für Filter, Sortierung, Vorschlagslisten |
 | `use-action.ts` | Hook: Server Action ausführen → pending/error; `router.refresh()` nur mit `refresh: true` (#525: Default aus, `revalidatePath` der Action rendert bereits neu) |
 | `id-combobox.tsx` | Durchsuchbare Auswahl über `{ id, label }` — Basis von `MeepleCombobox`/`MemberCombobox` und dem Mitwirkenden-Zusammenführen (#520) |
@@ -134,12 +153,20 @@ Design-System-Bausteine (shadcn-Stil auf Base-UI) plus fachfreie Bausteine mit V
 | `use-media-query.ts` | `useMediaQuery(query)` live per `matchMedia`; `useIsMobile()` = unterhalb `md`, SSR-sicher (startet mit Desktop-Variante, #585) |
 | `use-focus-mode.ts` | Fachfreier Fokusmodus-Kanal: setzt `data-focus-mode` am `<html>` (nur `< md`, Reset bei Unmount/Breakpoint-Wechsel); Header, MobileNav und App-Shell reagieren per `focus-mode:`-Variante (`globals.css`), #587 |
 | `use-infinite-scroll.ts` | Generischer Infinite-Scroll-Hook: `{ items, initialCount, step } → { visibleItems, sentinelRef }`, `IntersectionObserver`-Wiring. Mit `onLoadMore`/`cursor`/`hasMore` echtes Server-Nachladen (News #470, Ludothek #461). Im Test: `stubIntersectionObserver()` aus `lib/__mocks__/intersection-observer.ts` |
+| `explained.tsx` | `Explained` — Erklärung zu einem Button: Tooltip am Desktop, Longpress auf Touch-Geräten (bucht dabei nichts, #853) |
+| `compare-rows-panel.tsx` | `CompareRowsPanel` — feldweiser Abgleich `links ← / → rechts` (BGG-Abgleich, Titel zusammenführen) |
+| `date-picker.tsx` + `date-range-picker.tsx` | `DatePicker` / `DateRangePicker` — Datum bzw. Zeitraum; teilen Kalender (`date-picker-calendar.tsx`, `CalendarPanel`), Feld mit Popup (`date-picker-field.tsx`) und Helfer (`date-picker-shared.tsx`), #513 |
+| `import-preview.tsx` | `ImportPreview` — Vorschau eines Zeilen-Imports: Zählzeile, Tabelle, Fehler je Zeile (CSV-Importe), #513 |
+| `image-preview-dialog.tsx` | `ImagePreviewDialog` — große Bildvorschau, bei mehreren Bildern mit Pfeilen (Marktplatz, `ZoomableThumbnail`) |
+| `zoomable-thumbnail.tsx` | `ZoomableThumbnail` — quadratisches Vorschaubild mit Vergrößerungsklick (unbestätigte Übergaben, offene Vorgänge im Dashboard) |
 | `card-corner-overlay.tsx` | `CardCornerOverlay` — positioniert Kinder absolut in einer Kartenecke (`top-left`/`top-right`, `z-10`); von `GameCard`, `ContentListRow` genutzt |
 | `stop-row-navigation.tsx` | Stoppt den Klick, bevor er in den umschließenden `Link` einer Zeile/Kachel bubbelt — von Grid-/Listen-/Kompakt-Admin-Overlays geteilt |
-| `bar-row.tsx` | `BarRow` — beschriftete Balkenzeile (Label, Wert, relativer Balken) ohne Chart-Library; von Statistiken und Admin-Seitenaufrufen geteilt |
+| `bar-row.tsx` | `BarRow` — beschriftete Balkenzeile (Label, Wert, relativer Balken) ohne Chart-Library; von den Statistiken (inkl. Seitenaufrufe) geteilt |
 | `column-chart.tsx` | `ColumnChart` — Säulendiagramm für Zeitreihen ohne Chart-Library (HTML/CSS, Server-Komponente, `sr-only`-Tabelle), #599 |
 | `history-list.tsx` | `HistoryList` — Überschrift + Liste mit Limit (Default 5), „Alle anzeigen" lokal, optionaler Hinweis; Aufenthalts- und Kontroll-Historie (#599) |
+| `card-click-affordance.tsx` | Dauerhaft sichtbarer Klick-Hinweis (#876): `CardClickAffordance` (Chevron-Badge am rechten Rand) in jeder Karte mit `CARD_HOVER_CLASS`; `ClippedCardBody` für `size="flush"`-Karten, die dafür `overflow-visible` brauchen |
 | `page-heading`, `page-title`, `stat-tile` (inkl. `StatValue`), `status-pill`, `pill-toggle`, `placeholder-media`, `instagram-icon` | Layout-/Anzeige-Primitives |
+| `icon-badge` (`ICON_BADGE_CLASS`, `EYEBROW_CLASS`), CSS-Utilities `link-brand` / `brand-underline` (`globals.css`) | Gelb/Schwarz-Kontrast im Lightmode: Gelb nur als Fläche/Unterstreichung, nie als Textfarbe auf Weiß |
 | `page-container.tsx` | `PageContainer` — Seiten-Breitendeckel (`variant: "default" \| "wide"`); jede `*-view.tsx` legt ihre eigene Breite fest, statt dass `AppShell` global `max-w-6xl` erzwingt (#398) |
 
 ## `src/components/entities/` — Fachobjekte anzeigen
@@ -156,8 +183,9 @@ entities/
 ├── game-list-row.tsx            Spiele-Zeile (Liste)
 ├── game-compact-row.tsx         Dichte Spiele-Zeile (Kompakt, nur `games:manage`)
 ├── related-game-card.tsx        Basisspiel-/Erweiterungs-Referenz: Cover + Titel-Link + Standort (#121/#122)
+├── explainer-video.tsx          Erklärvideo; YouTube-Player erst nach Einwilligung (Zwei-Klick, `lib/utils/youtube-consent.ts`, #568)
 ├── edition-flag.tsx             Sprachflagge einer nicht-deutschen Version (Ländercode aus `lib/ludothek/edition-language.ts`)
-├── contact-dialog.tsx            Name → Dialog mit allen Kontaktoptionen (Mail/Telegram) — ersetzt Icon-Zeilen pro Stelle; lädt nie selbst Daten (`meeple`-Prop oder `loadMeeple`-Funktion). Für „nur `meepleId` bekannt": `widgets/contact/meeple-contact-dialog.tsx`; Erklärbär-Liste: `widgets/explainer/`
+├── contact-dialog.tsx            Name → Dialog mit allen Kontaktoptionen (Mail/Telegram) — ersetzt Icon-Zeilen pro Stelle; lädt nie selbst Daten (`meeple`-Prop oder `loadMeeple`-Funktion). Für „nur `meepleId` bekannt": `widgets/contact/meeple-contact-dialog.tsx`; Bild + Name einer Person, Klick auf beides öffnet denselben Dialog (Ausrichtung, Bild/Name ein/aus): `widgets/contact/meeple-contact.tsx` (#962); Erklärbär-Liste: `widgets/explainer/`
 ├── game-zustand-pill.tsx       frei / ausgeliehen / Wartung (nicht erfasst rendert bewusst nichts, #121)
 ├── lfg-status-pill.tsx         offen / voll / abgelaufen / geschlossen
 ├── membership-state-pill.tsx   aktiv / gekündigt / ausgetreten / anonymisiert
@@ -180,8 +208,19 @@ widgets/
 │   └── holding-target-picker.tsx  Gemeinsamer Ziel-Picker (Person/Einheit: Suche + Scan) für Panel und Mini-Dialoge (#573); im Panel löst die Wahl sofort aus
 ├── bringbuy/
 │   └── register-external-seller-dialog.tsx  Self-Service-Anmeldung externer Bring & Buy-Verkäufer:innen (#266) — vom Gäste-Bereich (`feature/guest-area`) genutzt, darf aber nicht aus `feature/bringbuy` importieren (Layer-Regel), deshalb hier
+├── event-loan/
+│   ├── use-event-loan-issue.ts            Herausgeben-Ablauf (Direktausgabe, Konflikt, Titel-Auswahl) — von `feature/event-betrieb` und der Ludothek-Detailseite genutzt (#721, #725)
+│   ├── use-event-loan-return.ts           Zurücknehmen (direkt oder per Auswahl der offenen Leihen eines Titels)
+│   ├── event-loan-conflict-dialog.tsx     Konflikt: Alte Ausleihe abschließen/löschen, privates Spiel ausgeben, abbrechen
+│   ├── event-loan-candidate-picker.tsx    Exemplar-Auswahl (Verein #Nr / Eigentümer · pinv-Nr)
+│   └── event-loan-issue-dialogs.tsx       Dialog + Picker zu einem `useEventLoanIssue`
+├── want-to-play/
+│   ├── shared-interest-meeples-card.tsx  „(X) Meeple möchten das spielen“ (Akkordeon) + `SharedInterestMeeplesGrid` (Avatar + Kontakt-Dialog) — Spieledetailseite (`feature/ludothek`) und LFG-Tab „Das möchten andere spielen“ (`feature/lfg`, #929)
+│   ├── want-to-play-button.tsx             „Ich will das auch spielen“ bzw. kompakt „+“/„−“ mit `<Explained>`
+│   └── want-to-play-actions.ts             `setWantToPlayMarkAction` (revalidiert `/ludothek` und `/lfg`)
 ├── private-collection/
 │   ├── private-collection-card.tsx    Profil-Karte „Meine privaten Spiele“: BGG-Import, Sichtbarkeit für andere Meeple
+│   ├── private-collection-dialog-host.tsx  `usePrivateCollectionDialog()` (Öffnen + Refresh beim Schließen) und `PrivateCollectionDialogHost` — geteilt von Profilkarte und Dashboard-Card „Meine Spiele“ (#927); Daten über `lib/ludothek/own-private-collection-dialog-data.ts`
 │   └── private-collection-dialog.tsx  Liste der Privatspiele: Suche, Sortierung, Status-Filter, Version, Event-Freigabe (#122)
 ├── pending-changes/
 │   └── pending-changes-panel.tsx  Offene IBAN-/E-Mail-Änderungsanträge freigeben/ablehnen (#330) — von `/admin/bank` (kind: IBAN) **und** `/admin/mitglieder` (kind: MEMBER_EMAIL) eingebunden, deshalb hier statt in einem der beiden Features
@@ -190,8 +229,9 @@ widgets/
     ├── edit-board-game-title.tsx        Titel-Stammdaten-Formularfelder (Titel, EAN, `kind`, BGG-Felder, Spieleranzahl, Beschreibung, …) — EAN per `hideEan` ausblendbar
     ├── edit-board-game-exemplar.tsx     Exemplar-Formularfelder (Version, Regelheft-Sprachen, Mängelvermerk) — pro `GameCopy`, nicht pro Titel
     ├── edition-fields.tsx               Versions-Dropdown: ohne Version / vorhandene / noch nicht gespeicherte BGG-Versionen / manuell (Verlag + Sprache der Version)
+    ├── edition-select.tsx               `EditionSelect` (das Versions-Dropdown samt `useUnsavedBggVersions`) — geteilt von `edition-fields.tsx` und der Seite „Korrekturen“ (#1012)
     ├── contributor-names-field.tsx      Namensliste für Mitwirkende mit Register-Abgleich (unbekannte Namen markiert, `knownNames` ausgenommen)
-    ├── ean-field.tsx                    EAN-Input + Scan-Icon + Dropdown bei mehreren Suchtreffern, geteilt von jedem Formular mit EAN-Feld
+    ├── ean-field.tsx                    EAN-Liste (hinzufügen/entfernen) + Scan-Icon + Mehrfachauswahl aus Suchtreffern (vergebene EANs gesperrt), geteilt von jedem Formular mit EAN-Feld
     ├── edit-board-game-title-dialog.tsx     Titel-Stammdaten bearbeiten (Detailseiten-Header, #121/#122)
     ├── edit-board-game-exemplar-dialog.tsx  Ein Exemplar bearbeiten (Listen-/Kompakt-Zeile, Exemplar-Tabelle)
     ├── edit-board-game-dialog.tsx       Titel **und** Exemplar in einem Formular (Admin-Bestand-Tabellenzeile, Grid-Kachel-Overlay)
@@ -211,13 +251,13 @@ Alle `board-game/*-dialog.tsx` werden von mindestens zwei Features eingebunden (
 
 ## `src/components/feature/` — je ein Anwendungsfall
 
-31 flache Fachdomänen-Ordner (`admin-bestand`, `admin-events`, `lfg`, `scan`, `profil`, `bringbuy`, …). Typisches Innenleben:
+39 flache Fachdomänen-Ordner (`admin-bestand`, `admin-events`, `event-betrieb`, `lfg`, `scan`, `profil`, `bringbuy`, …). `event-betrieb` (#718, `/event-ausleihe`): Tabs Verleih/Private Spiele/Info/Auswertung plus „Spiele bewegen", Event-Dropdown (#741) und Admin-Schalter „Event-Test" (#742, liegt auf der Event-Detailseite in `admin-events`, nur ein Test gleichzeitig; Banner in `layout/event-test-banner.tsx`, Cookie-Logik in `lib/events/event-test-*.ts`) (Private Spiele = freigegebene Exemplare ausgeben/zurücknehmen; die frühere Seite `/ausleihe` samt `feature/event-ausleihe/` ist entfernt, #745); `admin-events` zeigt bei „Vereinsspiele dabei“ die Card „Spiele“ (#756, `games-section.tsx`: Event-Einheit, angehängte Einheiten aus `lib/ludothek/event-unit-tree.ts`, Aufräum-Dialog `games-cleanup-dialog.tsx` über `cleanupEventUnit()` in `lib/ludothek/event-unit-cleanup.ts`, #757; Druckseite `app/admin/events/[id]/regal-qr` (#758: `UnitLabelSheet` mit `layout="large"`, Einheiten aus `lib/ludothek/event-label-units.ts`, Raster in `LABEL_LAYOUTS` in `lib/inventory/labels.ts`); Event-Regal anlegen über `insertStorageUnit()` in `lib/ludothek/storage-unit-create.ts`); `admin-bestand` hat die Event-Ausgabe/-Rückgabe-Views nicht mehr — Spiele zum Event und zurück bewegt der Scanner-Modus „Übergeben". „Korrekturen“ (`admin-bestand`, Epic #1009): `title-corrections-view.tsx` (Filter, Dialoge), `use-title-correction-editing.ts` (Bearbeiten-Modus, eingefrorene Trefferliste), `title-correction-row.tsx` / `-title-info.tsx` / `-copy-line.tsx`, `title-collision-dialog.tsx`, `ean-serial-scan-dialog.tsx`; Daten `lib/ludothek/title-corrections.ts`, Filterregeln `title-correction-filters.ts`, feldweises Speichern `title-correction-actions.ts`. `admin-mitglieder-import` (#611) ist bewusst ein eigener Slice neben `admin-mitglieder`: eigene Route (`/admin/mitglieder/import`), eigene Actions, kein Import aus `admin-mitglieder`. Typisches Innenleben:
 
 - `<domäne>-view.tsx` — Smart Component, verdrahtet ui/entities/widgets mit State & Actions
 - `actions.ts` — Server Actions dieses Anwendungsfalls
 - `*-dialog.tsx`, `use-*.ts` — Teilaspekte desselben Anwendungsfalls
 
-Beispiel `feature/scan/` (Scanner, #538): `scan-view.tsx` ist nur der Rahmen (Moduswahl ↔ `?modus=`, Kamera, manuelle Eingabe) und reicht jeden Code per Ref an den aktiven Modus weiter: `single-scan.tsx` (Einzel-Scan), `receive-series.tsx` (Erhalten), `transfer-series.tsx` (Übergeben: Zielphase, Zielwechsel-Rückfrage, Einheit in Einheit — löst die frühere Einlagern-Serie ab, #539; Umschalter „An Anonymen Meeple weitergeben", #540), `mark-series.tsx` (Kontrolle anfordern) bzw. `check-series.tsx` (Kontrollieren, öffnet `pruefbogen-panel.tsx`). Das Serien-Gerüst `use-scan-series.ts` (Entprellen, Sperre während einer Buchung, Vorauswahl per `scanPickCopy`) und `scan-series-log.tsx` (Log, Zähler, Exemplar-Auswahl `CopyChoiceList`) teilen sich alle Serien-Modi. Modus-Liste, URL-Parsing und Ergebnis-Labels liegen in `lib/ludothek/scanner-modes.ts`. Jeder Modus hat genau ein persistentes Log als eigene Card (#574): `use-scan-log.ts` speichert es pro Modus im `localStorage` (Einzel-Scan „Zuletzt gescannt": 25 Einträge/24 h, antippbar; Serien: 50/3 Monate, nicht erneut auslösbar), die Regeln zum Kürzen, Ablaufen und Duplikat-Verschieben liegen in `lib/ludothek/scan-log.ts`, die gemeinsame Hülle ist `ScanLogCard`. Gelöscht wird beim Abmelden über `localStorage.clear()` in `layout/use-sign-out.ts`. Eine gescannte Einheit fragt in „Erhalten" und „Kontrolle anfordern" per `UnitBulkDialog` „Alle Spiele …?" und bucht danach jedes Spiel einzeln (`useScanSeries().bookAll`); in „Übergeben" bietet die Zielwechsel-Rückfrage dasselbe als Option an, weil eine Einheit dort zuerst das Ziel setzt.
+Beispiel `feature/scan/` (Scanner, #538): `scan-view.tsx` ist nur der Rahmen (Moduswahl ↔ `?modus=`, Kamera, manuelle Eingabe) und reicht jeden Code per Ref an den aktiven Modus weiter: `single-scan.tsx` (Einzel-Scan), `receive-series.tsx` (Erhalten), `transfer-series.tsx` (Übergeben: Zielphase, Zielwechsel-Rückfrage, Einheit in Einheit — löst die frühere Einlagern-Serie ab, #539; Umschalter „An Anonymen Meeple weitergeben", #540), `mark-series.tsx` (Kontrolle anfordern) bzw. `check-series.tsx` (Kontrollieren, öffnet `widgets/game-copy-check/pruefbogen-panel.tsx`). Das Serien-Gerüst `use-scan-series.ts` (Entprellen, Sperre während einer Buchung, Vorauswahl per `scanPickCopy`) und `scan-series-log.tsx` (Log, Zähler, Exemplar-Auswahl `CopyChoiceList`) teilen sich alle Serien-Modi. Modus-Liste, URL-Parsing und Ergebnis-Labels liegen in `lib/ludothek/scanner-modes.ts`. Jeder Modus hat genau ein persistentes Log als eigene Card (#574): `use-scan-log.ts` speichert es pro Modus im `localStorage` (Einzel-Scan „Zuletzt gescannt": 25 Einträge/24 h, antippbar; Serien: 50/3 Monate, nicht erneut auslösbar), die Regeln zum Kürzen, Ablaufen und Duplikat-Verschieben liegen in `lib/ludothek/scan-log.ts`, die gemeinsame Hülle ist `ScanLogCard`. Gelöscht wird beim Abmelden über `localStorage.clear()` in `layout/use-sign-out.ts`. Eine gescannte Einheit fragt in „Erhalten" und „Kontrolle anfordern" per `UnitBulkDialog` „Alle Spiele …?" und bucht danach jedes Spiel einzeln (`useScanSeries().bookAll`); in „Übergeben" bietet die Zielwechsel-Rückfrage dasselbe als Option an, weil eine Einheit dort zuerst das Ziel setzt.
 
 Kein Ordner importiert aus einem anderen. Geteiltes wandert nach `widgets/`, `entities/`, `ui/` oder `lib/`.
 
@@ -231,7 +271,8 @@ Kein Ordner importiert aus einem anderen. Geteiltes wandert nach `widgets/`, `en
 
 `prisma/seed.ts` legt immer den Grundbestand an; `SEED_PROFILE` wählt danach `develop` (Demo-Daten, lokaler Default) oder `release` (Vereinsbestand, Docker-Default, #603).
 
-- `prisma/seed-data/release-inventory.csv` — bereinigter Vereinsbestand ohne Personendaten, erzeugt von `scripts/build-release-inventory.ts` aus dem Export der Tabelle „Inventar Spiele"; `bggId` per `scripts/match-release-inventory-bgg.ts` vorbefüllt und von Hand korrigiert. Regeln (Zustand → Kontroll-Ergebnis, Platz → Standort) in `release-inventory.ts`, Anlage in `prisma/seed-release.ts`.
+- `prisma/seed-data/release-inventory.csv` — bereinigter Vereinsbestand ohne Personendaten (inkl. Wert je Exemplar), erzeugt von `scripts/build-release-inventory.ts` aus dem Export der Tabelle „Inventar Spiele"; `bggId`/`bggMatch` per `scripts/enrich-release-inventory-bgg.ts` vorbefüllt (`exact`/`picked`/`fuzzy`, deutsche Edition bevorzugt, siehe `isGermanVersion` in `lib/ludothek/board-game-versions.ts`), von Hand korrigierbar (`manual`); `unsure` = bewusst ohne BGG-Verknüpfung, trägt der Spielewart nach. Regeln (Zustand → Kontroll-Ergebnis, Platz → Standort, Wert → Cent) in `release-inventory.ts`, Anlage in `prisma/seed-release.ts`.
+- `prisma/seed-data/release-board-games.json` — committete BGG-Titeldaten je `bggId` inkl. gewählter deutscher Edition (`release-board-games.ts`); `release-descriptions-de.json` — deutsche Kurzbeschreibungen, gepflegt mit `scripts/release-descriptions-de.ts`, getrennt, damit ein erneuter BGG-Abruf sie nie überschreibt.
 - `prisma/seed-data/demo-games.ts` — Demo-Titel inkl. ihrer BGG-Version (`version`); `demo-editions.ts` legt die Version samt Verlagen an und übernimmt bei bestehender DB ältere Demo-Versionen ohne BGG-Bezug.
 - `scripts/lib/demo-games-seed-file.ts` — Lesen/Schreiben von `demo-games.ts` und Versionswahl (`pickDemoVersion`), geteilt von `refresh-demo-games-seed.ts` (alle Felder) und `backfill-demo-game-versions.ts` (nur die Version).
 

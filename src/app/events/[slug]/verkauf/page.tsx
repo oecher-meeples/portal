@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireMember } from "@/lib/auth/session";
+import { requireAdmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { isBringAndBuyMarketOpen } from "@/lib/events/upcoming";
 import {
@@ -16,7 +16,7 @@ export default async function MeepleSellerPage({
 }: {
   params: Promise<{ slug: string }>;
 }) {
-  const { meeple } = await requireMember();
+  const { meeple } = await requireAdmin();
   const { slug } = await params;
 
   const event = await prisma.event.findUnique({ where: { slug } });

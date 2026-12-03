@@ -26,8 +26,15 @@ export function CodeScanner({
   className,
   frame = true,
   stopOnDetect = false,
+  onLog,
+  pauseLabel = null,
 }: {
   onDetected: (text: string) => void;
+  /** Gesetzt = Scanpause: Erkennungen werden verworfen, der Text liegt über
+   * dem Kamerabild. */
+  pauseLabel?: string | null;
+  /** Diagnosezeilen des Scanners, siehe `useCodeScanner`. */
+  onLog?: (line: string) => void;
   className?: string;
   frame?: boolean;
   /** Stop the camera as soon as a code is detected, instead of continuing to scan. */
@@ -38,32 +45,45 @@ export function CodeScanner({
       if (stopOnDetect) stop();
       onDetected(text);
     },
+    onLog,
+    paused: pauseLabel !== null,
   });
 
   return (
     <div
-      className={cn(
-        "overflow-hidden rounded-lg border bg-neutral-950",
-        className,
-      )}
+      className={cn("bg-muted overflow-hidden rounded-lg border", className)}
     >
-      <div className="relative flex aspect-video items-center justify-center">
+      {status === "idle" ? (
+        // #839: Vor dem Start nur eine kompakte Zeile statt leerer 16:9-Fläche.
+        <div className="text-muted-foreground flex items-center justify-between gap-3 px-4 py-3 text-sm">
+          <span className="flex items-center gap-2">
+            <Camera className="size-5" />
+            Kamera ist aus
+          </span>
+          <Button size="sm" onClick={start}>
+            Kamera starten
+          </Button>
+        </div>
+      ) : null}
+      <div
+        className={cn(
+          "relative flex aspect-video items-center justify-center",
+          status === "idle" && "hidden",
+        )}
+      >
         <video
           ref={videoRef}
           className="h-full w-full object-cover"
           muted
           playsInline
         />
-        {status === "idle" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-neutral-500">
-            <Camera className="size-8" />
-            <Button size="sm" onClick={start}>
-              Kamera starten
-            </Button>
-          </div>
-        )}
         {frame && (
-          <div className="border-primary pointer-events-none absolute inset-12 rounded-lg border-2 sm:inset-24" />
+          <div className="border-primary pointer-events-none absolute top-1/2 left-1/2 aspect-square h-3/4 -translate-x-1/2 -translate-y-1/2 rounded-lg border-2" />
+        )}
+        {pauseLabel !== null && (
+          <div className="absolute inset-x-0 bottom-0 bg-black/70 px-3 py-2 text-center text-sm font-semibold text-white">
+            {pauseLabel}
+          </div>
         )}
         {justDetected && (
           <div className="animate-in fade-in-0 zoom-in-75 pointer-events-none absolute inset-0 flex items-center justify-center bg-emerald-500/20 duration-150">
@@ -71,14 +91,14 @@ export function CodeScanner({
           </div>
         )}
       </div>
-      <div className="flex items-center justify-between gap-3 bg-neutral-900 px-4 py-2.5 text-sm text-neutral-100">
-        <span>{STATUS_LABELS[status]}</span>
-        {status !== "idle" && (
+      {status !== "idle" && (
+        <div className="bg-card text-foreground flex items-center justify-between gap-3 border-t px-4 py-2.5 text-sm">
+          <span>{STATUS_LABELS[status]}</span>
           <Button size="sm" variant="ghost" onClick={stop}>
             Stoppen
           </Button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -15,6 +15,8 @@ import { prisma } from "@/lib/utils/prisma";
  * private und Vereinsspiele sind beide dasselbe `BoardGame`-Titelobjekt. */
 export type OwnPrivateCollectionEntry = {
   id: string;
+  /** Nummer des privaten Exemplars (`pinv-<Nr>`, #718). */
+  privateInventoryNumber: number;
   rating: number | null;
   forTrade: boolean;
   wantToPlay: boolean;
@@ -47,9 +49,9 @@ export async function getOwnPrivateCollection(
     orderBy: { boardGame: { title: "asc" } },
     select: {
       id: true,
+      privateInventoryNumber: true,
       rating: true,
       forTrade: true,
-      wantToPlay: true,
       boardGame: {
         select: { id: true, slug: true, title: true, imageUrl: true },
       },
@@ -62,7 +64,17 @@ export async function getOwnPrivateCollection(
       },
     },
   });
-  return entries.map(({ version, ...entry }) => {
+  // „Want to Play" liegt seit #637 in `game_want_to_play`, nicht am Eintrag.
+  const wanted = new Set(
+    (
+      await prisma.gameWantToPlay.findMany({
+        where: { meepleId },
+        select: { boardGameId: true },
+      })
+    ).map((mark) => mark.boardGameId),
+  );
+  return entries.map(({ version, ...rest }) => {
+    const entry = { ...rest, wantToPlay: wanted.has(rest.boardGame.id) };
     if (!version) return { ...entry, version: null };
     const { publisher, editionLanguages } = versionDisplay(version);
     return {
@@ -75,6 +87,11 @@ export async function getOwnPrivateCollection(
       },
     };
   });
+}
+
+/** Anzahl importierter Einträge eines Meeples (für fremde Profile, #632). */
+export function countPrivateCollectionEntries(meepleId: string) {
+  return prisma.privateGameCollectionEntry.count({ where: { meepleId } });
 }
 
 const IMPORT_COOLDOWN_MS = 60 * 60 * 1000;
@@ -174,7 +191,7 @@ export async function buildPrivateLudothekGames({
       ...boardGameDisplayFields(boardGame),
       slug: entry.id,
       // Privatbesitz hat kein Vereins-Exemplar — exemplarbezogene Felder leer.
-      ean: null,
+      eans: [],
       condition: null,
       inventoryNumber: null,
       ruleBookLanguages: [],

@@ -15,8 +15,13 @@ import type {
   BoardGameTitleInput,
   CreateBoardGameInput,
 } from "@/lib/ludothek/board-games";
+import { isValidEan } from "@/lib/inventory/ean";
 import type { GameCopyInput } from "@/lib/ludothek/game-copies";
 import { parseInventoryNumber } from "@/lib/ludothek/game-copy-inventory-number";
+import {
+  parseAcquiredOn,
+  parseEuroToCents,
+} from "@/lib/ludothek/game-copy-acquisition";
 import type { BggLink } from "@/lib/bgg/client";
 import type {
   EditionSelection,
@@ -42,7 +47,7 @@ export type EditionMode = "none" | "existing" | "new";
 export type BoardGameFormValues = {
   title: string;
   secondaryTitle: string;
-  ean: string;
+  eans: string[];
   condition: string;
   kind: BoardGameKind;
   bggId: string;
@@ -64,6 +69,10 @@ export type BoardGameFormValues = {
   languageDependence: LanguageDependence | null;
   /** Regelheft-Sprache(n) dieses Exemplars, Mehrfachauswahl (#188). */
   ruleBookLanguages: RuleBookLanguage[];
+  /** Wert des Exemplars in Euro als Formulartext, z. B. `24,99` (#615). */
+  value: string;
+  /** „Erhalten am" als `JJJJ-MM-TT` (#615). */
+  acquiredOn: string;
   /** Edition des Exemplars (BGG-Version) — Verlag(e), Sprache(n) und die
    * Wahl zwischen keiner/vorhandener/neuer Edition. */
   editionMode: EditionMode;
@@ -90,7 +99,7 @@ export type BoardGameFormValues = {
 export const EMPTY_BOARD_GAME_FORM: BoardGameFormValues = {
   title: "",
   secondaryTitle: "",
-  ean: "",
+  eans: [],
   condition: "",
   kind: BoardGameKind.BOARDGAME,
   bggId: "",
@@ -106,6 +115,8 @@ export const EMPTY_BOARD_GAME_FORM: BoardGameFormValues = {
   explainerVideoUrl: "",
   languageDependence: null,
   ruleBookLanguages: [],
+  value: "",
+  acquiredOn: "",
   editionMode: "none",
   editionVersionId: "",
   bggVersion: null,
@@ -122,7 +133,7 @@ export const EMPTY_BOARD_GAME_FORM: BoardGameFormValues = {
 export type BoardGameRecord = {
   title: string;
   secondaryTitle: string | null;
-  ean: string | null;
+  eans: string[];
   condition: string | null;
   kind: BoardGameKind;
   bggId: number | null;
@@ -151,7 +162,7 @@ export function boardGameToFormValues(
   return {
     title: game.title,
     secondaryTitle: game.secondaryTitle ?? "",
-    ean: game.ean ?? "",
+    eans: game.eans,
     condition: game.condition ?? "",
     kind: game.kind,
     bggId: game.bggId?.toString() ?? "",
@@ -167,6 +178,8 @@ export function boardGameToFormValues(
     explainerVideoUrl: game.explainerVideoUrl ?? "",
     languageDependence: game.languageDependence,
     ruleBookLanguages: game.ruleBookLanguages,
+    value: "",
+    acquiredOn: "",
     editionMode: "none",
     editionVersionId: "",
     bggVersion: null,
@@ -249,6 +262,15 @@ export function editionSelectionFromForm(
   return version ? { version } : null;
 }
 
+/** Wert und „Erhalten am" (#615) — leer wird `null`, Unlesbares lehnt der
+ * Server mit sprechender Meldung ab (`validateAcquisition`). */
+function exemplarAcquisitionFromForm(form: BoardGameFormValues) {
+  return {
+    valueCents: parseEuroToCents(form.value),
+    acquiredOn: parseAcquiredOn(form.acquiredOn),
+  };
+}
+
 /** Exemplar-Felder für `createGameCopy`/`updateGameCopy` — von den beiden
  * Exemplar-Dialogen geteilt. */
 export function exemplarFormToCopyInput(
@@ -256,11 +278,12 @@ export function exemplarFormToCopyInput(
   inventoryNumber: string,
 ): GameCopyInput {
   return {
-    condition: form.condition || undefined,
+    condition: form.condition || null,
     ruleBookLanguages: form.ruleBookLanguages,
     // Ungültiger Text wird zu `NaN` und serverseitig mit sprechender
     // Meldung abgelehnt (`validateInventoryNumber`, #543).
     inventoryNumber: parseInventoryNumber(inventoryNumber),
+    ...exemplarAcquisitionFromForm(form),
     edition: editionSelectionFromForm(form),
   };
 }
@@ -272,7 +295,7 @@ export function boardGameFormToTitleInput(
   return {
     title: form.title,
     secondaryTitle: form.secondaryTitle || undefined,
-    ean: form.ean || undefined,
+    eans: form.eans,
     kind: form.kind,
     bggId: form.bggId ? parseBggId(form.bggId) : undefined,
     minPlayers: form.minPlayers ? Number(form.minPlayers) : undefined,
@@ -306,5 +329,11 @@ export function boardGameFormToInput(
     ...boardGameFormToTitleInput(form),
     condition: form.condition || undefined,
     ruleBookLanguages: form.ruleBookLanguages,
+    ...exemplarAcquisitionFromForm(form),
   };
+}
+
+/** Recovery for #322: drops the EANs with a bad check digit, keeps the rest. */
+export function onlyValidEans(eans: string[]): string[] {
+  return eans.filter((ean) => isValidEan(ean));
 }

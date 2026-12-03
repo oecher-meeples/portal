@@ -16,4 +16,4 @@ Wer die Flohmarkt-Kasse bedienen oder Flohmarkt-Artikel freigeben darf, wird nic
 ## Consequences
 
 - Zugriff auf Flohmarkt-Kasse/-Freigabe muss zur Laufzeit über „ist dieses Meeple aktuell in der Flohmarkt-Schicht dieses Events eingetragen" geprüft werden, nicht über einen Permission-Check allein — die Prüfung braucht zusätzlich den Event- und Zeitbezug.
-- Das Muster ist auf andere Schicht-Typen übertragbar, falls künftig weitere Schichten eigene Rechte freischalten sollen (z. B. Ausleihe-Schicht → Zugriff auf Verleih-Funktionen vor Ort).
+- Das Muster ist auf andere Schicht-Typen übertragbar, falls künftig weitere Schichten eigene Rechte freischalten sollen (z. B. Ausleihe-Schicht → Zugriff auf Verleih-Funktionen vor Ort). Die Seite `/ausleihe`, die genau das umsetzte, ist mit #745 entfernt; für `event:*` gilt seit [ADR-0018](0018-event-rechte-gesamte-eventdauer.md) die gesamte Eventdauer, Kasse/Flohmarkt bleibt blockgebunden.

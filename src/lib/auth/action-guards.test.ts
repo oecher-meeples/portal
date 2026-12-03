@@ -157,3 +157,106 @@ describe("actionPermissionDenied", () => {
     expect(await actionPermissionDenied("downloads:manage")).toBeNull();
   });
 });
+
+describe("requireActionPermission mit eventRole (#739)", () => {
+  beforeEach(() => {
+    hasPermissionMock.mockReset().mockResolvedValue(false);
+    prismaMock.shiftBooking.findFirst.mockReset().mockResolvedValue(null);
+  });
+
+  it("lets a helper with a booking for the event pass without a durable permission", async () => {
+    signedIn(MEMBERS.aktiv);
+    prismaMock.shiftBooking.findFirst.mockResolvedValue({ id: "b" } as never);
+
+    const actor = await requireActionPermission("event:games", {
+      eventRole: { eventId: "e1" },
+    });
+
+    expect(actor.meeple.id).toBe(MEEPLE.id);
+    expect(
+      prismaMock.shiftBooking.findFirst.mock.calls[0]![0]!.where!.shift,
+    ).toMatchObject({ eventId: "e1" });
+  });
+
+  it("rejects a meeple without durable permission and without booking (403)", async () => {
+    signedIn(MEMBERS.aktiv);
+
+    await expect(
+      requireActionPermission("event:games", { eventRole: {} }),
+    ).rejects.toThrow("/403");
+  });
+
+  it("does not consult bookings when eventRole is not requested", async () => {
+    signedIn(MEMBERS.aktiv);
+    prismaMock.shiftBooking.findFirst.mockResolvedValue({ id: "b" } as never);
+
+    await expect(requireActionPermission("event:games")).rejects.toThrow(
+      "/403",
+    );
+    expect(prismaMock.shiftBooking.findFirst).not.toHaveBeenCalled();
+  });
+
+  it("still applies the membership rule to helpers", async () => {
+    signedIn(MEMBERS.ausgetreten);
+    prismaMock.shiftBooking.findFirst.mockResolvedValue({ id: "b" } as never);
+
+    await expect(
+      requireActionPermission("event:games", { eventRole: {} }),
+    ).rejects.toThrow("/403");
+  });
+});
+
+describe("requireActionPermission mit eventOperate (#840)", () => {
+  function onlyOperatePermission() {
+    hasPermissionMock
+      .mockReset()
+      .mockImplementation(async (_user: string, key: string) => {
+        return key === "event:operate";
+      });
+  }
+
+  it("lets event:operate pass as event:games while a club-games event runs", async () => {
+    onlyOperatePermission();
+    signedIn(MEMBERS.aktiv);
+    prismaMock.event.findFirst.mockResolvedValue({ id: "e1" } as never);
+
+    const actor = await requireActionPermission("event:games", {
+      eventOperate: { eventId: "e1" },
+    });
+
+    expect(actor.meeple.id).toBe(MEEPLE.id);
+    expect(
+      prismaMock.event.findFirst.mock.calls.at(-1)![0]!.where,
+    ).toMatchObject({ hasClubGames: true, id: "e1" });
+  });
+
+  it("rejects event:operate when no club-games event runs (403)", async () => {
+    onlyOperatePermission();
+    signedIn(MEMBERS.aktiv);
+    prismaMock.event.findFirst.mockResolvedValue(null);
+
+    await expect(
+      requireActionPermission("event:games", { eventOperate: {} }),
+    ).rejects.toThrow("/403");
+  });
+
+  it("does not apply event:operate when the guard does not request it", async () => {
+    onlyOperatePermission();
+    prismaMock.shiftBooking.findFirst.mockReset().mockResolvedValue(null);
+    signedIn(MEMBERS.aktiv);
+
+    await expect(
+      requireActionPermission("event:games", { eventRole: {} }),
+    ).rejects.toThrow("/403");
+  });
+
+  it("still applies the membership rule", async () => {
+    onlyOperatePermission();
+    signedIn(MEMBERS.ausgetreten);
+    prismaMock.event.findFirst.mockResolvedValue({ id: "e1" } as never);
+
+    await expect(
+      requireActionPermission("event:games", { eventOperate: {} }),
+    ).rejects.toThrow("/403");
+  });
+});

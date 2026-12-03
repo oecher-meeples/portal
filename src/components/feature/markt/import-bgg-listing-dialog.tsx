@@ -134,7 +134,7 @@ export function ImportBggListingDialog({
                   <div className="flex flex-1 flex-col gap-0.5">
                     <span className="text-sm font-medium">{entry.title}</span>
                     {isDuplicate(entry.title) && (
-                      <span className="text-xs text-amber-600">
+                      <span className="text-xs text-amber-700">
                         Du hast bereits eine Anzeige mit diesem Titel.
                       </span>
                     )}

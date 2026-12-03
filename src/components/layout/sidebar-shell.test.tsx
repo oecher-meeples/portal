@@ -12,7 +12,6 @@ afterEach(() => {
 
 const FLAGS = {
   openHelperRequest: false,
-  activeAusleiheShift: false,
   activeMembership: true,
 };
 

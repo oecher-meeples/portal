@@ -1,70 +1,99 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
+const contact = { id: "meeple-booker" };
+vi.mock("@/lib/members/recorded-by", () => ({
+  findContactPeople: async () =>
+    new Map([["meeple-booker", { name: "Booker", contact }]]),
+}));
+
 const { countUnconfirmedHoldings, getUnconfirmedHoldingsQueue } =
   await import("./unconfirmed-holdings-queue");
 
+const WHERE = {
+  endedAt: null,
+  confirmedAt: null,
+  origin: { in: ["LOAN", "HANDOVER", "RETURN"] },
+  vereinsmitgliedId: { not: null },
+};
+
+const row = (overrides: Record<string, unknown> = {}) => ({
+  id: "holding-1",
+  origin: "HANDOVER",
+  vereinsmitgliedId: "member-1",
+  recordedByMeepleId: "meeple-booker",
+  startedAt: new Date("2026-01-01"),
+  gameCopy: {
+    boardGame: {
+      slug: "arche-nova",
+      title: "Arche Nova",
+      imageUrl: "https://example.org/a.jpg",
+    },
+  },
+  vereinsmitglied: {
+    firstName: "Jan",
+    lastName: "Test",
+    email: null,
+    memberNumber: 1,
+    meepleId: null,
+    meeple: null,
+  },
+  recordedBy: { displayName: "Booker" },
+  ...overrides,
+});
+
+beforeEach(() => {
+  prismaMock.gameHolding.findMany.mockResolvedValue([row()] as never);
+});
+
 describe("countUnconfirmedHoldings (#290)", () => {
-  it("counts only open, unconfirmed HANDOVER holdings to a Member", async () => {
+  it("counts open, unconfirmed holdings of both kinds", async () => {
     prismaMock.gameHolding.count.mockResolvedValue(3);
 
     expect(await countUnconfirmedHoldings()).toBe(3);
-    expect(prismaMock.gameHolding.count).toHaveBeenCalledWith({
-      where: {
-        endedAt: null,
-        confirmedAt: null,
-        origin: "HANDOVER",
-        vereinsmitgliedId: { not: null },
-      },
-    });
+    expect(prismaMock.gameHolding.count).toHaveBeenCalledWith({ where: WHERE });
   });
 });
 
-describe("getUnconfirmedHoldingsQueue (#290)", () => {
-  it("maps each open, unconfirmed handover into a queue row", async () => {
-    prismaMock.gameHolding.findMany.mockResolvedValue([
-      {
-        id: "holding-1",
-        startedAt: new Date("2026-01-01"),
-        gameCopy: { boardGame: { slug: "arche-nova", title: "Arche Nova" } },
-        vereinsmitglied: {
-          firstName: "Jan",
-          lastName: "Herwig",
-          email: null,
-          memberNumber: 1,
-          meeple: { displayName: "JanH" },
-        },
-      },
-    ] as never);
-
-    const result = await getUnconfirmedHoldingsQueue();
-
-    expect(result).toEqual([
+describe("getUnconfirmedHoldingsQueue (#290, #859)", () => {
+  it("lists image, both people and the booking time", async () => {
+    expect(await getUnconfirmedHoldingsQueue()).toEqual([
       {
         id: "holding-1",
         boardGameSlug: "arche-nova",
         gameTitle: "Arche Nova",
-        recipientName: "Jan Herwig",
+        imageUrl: "https://example.org/a.jpg",
+        isLoan: true,
+        recipient: { name: "Jan Test", contact: null },
+        recordedBy: { name: "Booker", contact },
         startedAt: new Date("2026-01-01"),
       },
     ]);
     expect(prismaMock.gameHolding.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: {
-          endedAt: null,
-          confirmedAt: null,
-          origin: "HANDOVER",
-          vereinsmitgliedId: { not: null },
-        },
-      }),
+      expect.objectContaining({ where: WHERE }),
     );
   });
 
-  it("returns an empty array when nothing is open", async () => {
-    prismaMock.gameHolding.findMany.mockResolvedValue([]);
+  it("marks a pass without loan and links a reachable recipient", async () => {
+    prismaMock.gameHolding.findMany.mockResolvedValue([
+      row({
+        origin: "RETURN",
+        vereinsmitglied: {
+          firstName: "Jan",
+          lastName: "Test",
+          email: null,
+          memberNumber: 1,
+          meepleId: "meeple-booker",
+          meeple: { displayName: "Booker" },
+        },
+      }),
+    ] as never);
 
-    expect(await getUnconfirmedHoldingsQueue()).toEqual([]);
+    const [entry] = await getUnconfirmedHoldingsQueue();
+
+    expect(entry.isLoan).toBe(false);
+    expect(entry.recipient).toEqual({ name: "Jan Test", contact });
   });
 });

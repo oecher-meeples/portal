@@ -10,19 +10,25 @@ export const MEEPLE_RELATED_MODELS = [
   "Meeple",
   "Member",
   "BankDataAccessLog",
+  "GameDeletionLog",
   "DeletionRequest",
+  "EventLoan",
   "ExplainerAttendance",
   "ExplainerGame",
   "FleaMarketItem",
   "GameCopyCheck",
   "GameHolding",
+  "GameHoldingDispute",
+  "GameWantToPlay",
   "HelperAvailability",
+  "MeepleLanguage",
   "Invite",
   "LfgAttachment",
   "LfgParticipant",
   "LfgPost",
   "MarketListing",
   "NewsletterSubscriber",
+  "PrivateCollectionImportJob",
   "PrivateEventLoan",
   "PrivateGameCollectionEntry",
   "ShiftBooking",
@@ -49,6 +55,7 @@ const EXPORT_NOTES = [
   "Dieser Export enthält alle personenbezogenen Daten, die im Portal zu diesem Mitglied gespeichert sind (Art. 15 und Art. 20 DSGVO).",
   "Die vollständige IBAN ist bewusst nicht enthalten, sondern nur die letzten vier Stellen. Eine unverschlüsselte Exportdatei mit vollständiger IBAN wäre ein neues Datenschutzproblem. Für die vollständige Bankverbindung bitte an den Kassenwart wenden.",
   "Einträge, in denen dieses Mitglied nur als erfassende Person auftaucht (z. B. wer eine Ausleihe eingetragen hat), sind mit aufgeführt, weil sie Angaben über dieses Mitglied enthalten.",
+  "Auf Spielseiten mit Erklärvideo werden Daten wie die IP-Adresse an YouTube (Google, USA) als Empfänger übertragen, aber erst nach einem Klick auf „YouTube laden“ bzw. bei gemerkter Entscheidung „YouTube immer laden“. Die gemerkte Entscheidung liegt nur auf dem eigenen Gerät und ist deshalb nicht Teil dieses Exports.",
 ];
 
 export async function collectMeeplePersonalData(
@@ -109,12 +116,15 @@ export async function collectMeeplePersonalData(
 
   const [
     bankDataAccessLogs,
+    gameDeletionLogs,
     deletionRequests,
     explainerAttendances,
     explainerGames,
     fleaMarketItems,
     gameCopyChecks,
     gameHoldings,
+    gameHoldingDisputes,
+    gameWantToPlay,
     helperAvailabilities,
     invites,
     lfgAttachments,
@@ -122,18 +132,26 @@ export async function collectMeeplePersonalData(
     lfgPosts,
     marketListings,
     newsletterSubscription,
+    eventLoans,
     privateEventLoans,
+    privateCollectionImportJobs,
     privateGameCollection,
     shiftBookings,
     sparePartListings,
     keptStorageUnits,
     storageUnitMoves,
     userRoles,
+    meepleLanguages,
   ] = await Promise.all([
     prisma.bankDataAccessLog.findMany({
       where: {
         OR: [{ accessedByMeepleId: meepleId }, { subjectMeepleId: meepleId }],
       },
+      orderBy: { at: "desc" },
+    }),
+    // #796: Notfall-Löschungen, die dieses Meeple als Admin ausgeführt hat.
+    prisma.gameDeletionLog.findMany({
+      where: { deletedByMeepleId: meepleId },
       orderBy: { at: "desc" },
     }),
     prisma.deletionRequest.findMany({
@@ -161,6 +179,14 @@ export async function collectMeeplePersonalData(
         gameCopy: { include: { boardGame: { select: { title: true } } } },
       },
     }),
+    prisma.gameHoldingDispute.findMany({
+      where: {
+        OR: [
+          { rejectedByMeepleId: meepleId },
+          { resolvedByMeepleId: meepleId },
+        ],
+      },
+    }),
     prisma.gameHolding.findMany({
       where: {
         OR: [
@@ -172,6 +198,11 @@ export async function collectMeeplePersonalData(
       include: {
         gameCopy: { include: { boardGame: { select: { title: true } } } },
       },
+    }),
+    prisma.gameWantToPlay.findMany({
+      where: { meepleId },
+      orderBy: { createdAt: "desc" },
+      include: { boardGame: { select: { title: true } } },
     }),
     prisma.helperAvailability.findMany({
       where: { meepleId },
@@ -194,6 +225,17 @@ export async function collectMeeplePersonalData(
     prisma.lfgPost.findMany({ where: { createdByMeepleId: meepleId } }),
     prisma.marketListing.findMany({ where: { sellerMeepleId: meepleId } }),
     prisma.newsletterSubscriber.findUnique({ where: { meepleId } }),
+    // #721: vom Meeple herausgegebene/zurückgenommene Event-Schnellleihen.
+    prisma.eventLoan.findMany({
+      where: {
+        OR: [{ issuedByMeepleId: meepleId }, { returnedByMeepleId: meepleId }],
+      },
+      orderBy: { issuedAt: "desc" },
+      include: {
+        event: { select: { title: true, startsAt: true } },
+        boardGame: { select: { title: true } },
+      },
+    }),
     // #122: eigene Freigaben als Eigentümer:in — bewusst nicht die Fälle, in
     // denen dieses Meeple als Ausleihe-Meeple ausgegeben hat (das ist eine
     // Vereinstätigkeit, kein personenbezogenes Datum über den Eigentümer).
@@ -204,6 +246,10 @@ export async function collectMeeplePersonalData(
         event: { select: { title: true, startsAt: true } },
         boardGame: { select: { title: true } },
       },
+    }),
+    prisma.privateCollectionImportJob.findMany({
+      where: { meepleId },
+      orderBy: { requestedAt: "desc" },
     }),
     prisma.privateGameCollectionEntry.findMany({
       where: { meepleId },
@@ -236,6 +282,10 @@ export async function collectMeeplePersonalData(
           include: { role: { select: { name: true, description: true } } },
         })
       : [],
+    prisma.meepleLanguage.findMany({
+      where: { meepleId },
+      select: { language: { select: { name: true } } },
+    }),
   ]);
 
   return {
@@ -246,19 +296,25 @@ export async function collectMeeplePersonalData(
       Meeple: meepleFields,
       Member: member,
       BankDataAccessLog: bankDataAccessLogs,
+      GameDeletionLog: gameDeletionLogs,
       DeletionRequest: deletionRequests,
       ExplainerAttendance: explainerAttendances,
       ExplainerGame: explainerGames,
       FleaMarketItem: fleaMarketItems,
       GameCopyCheck: gameCopyChecks,
       GameHolding: gameHoldings,
+      GameHoldingDispute: gameHoldingDisputes,
+      GameWantToPlay: gameWantToPlay,
       HelperAvailability: helperAvailabilities,
       Invite: invites,
       LfgAttachment: lfgAttachments,
+      EventLoan: eventLoans,
       LfgParticipant: lfgParticipations,
       LfgPost: lfgPosts,
+      MeepleLanguage: meepleLanguages,
       MarketListing: marketListings,
       NewsletterSubscriber: newsletterSubscription,
+      PrivateCollectionImportJob: privateCollectionImportJobs,
       PrivateEventLoan: privateEventLoans,
       PrivateGameCollectionEntry: privateGameCollection,
       ShiftBooking: shiftBookings,

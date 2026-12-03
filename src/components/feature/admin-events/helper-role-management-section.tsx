@@ -1,5 +1,6 @@
 "use client";
 
+import { helperGrantScopeLabel } from "@/lib/events/event-permission-scope";
 import { cardVariants } from "@/components/ui/card";
 import { useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
@@ -14,6 +15,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { NativeSelect } from "@/components/ui/native-select";
+import { HelperRoleGuideField } from "@/components/feature/admin-events/helper-role-guide-field";
 import {
   createHelperRoleAction,
   updateHelperRoleAction,
@@ -24,6 +26,9 @@ export type HelperRoleRow = {
   id: string;
   name: string;
   grantsPermissionKey: string | null;
+  hasShifts: boolean;
+  /** Dateiname der hinterlegten Anleitung (#672), sonst `null`. */
+  guideFileName: string | null;
 };
 
 export type PermissionOption = { key: string; description: string };
@@ -67,8 +72,8 @@ export function HelperRoleManagementSection({
                   <span className="font-medium">{role.name}</span>
                   {role.grantsPermissionKey && (
                     <span className="text-muted-foreground text-xs">
-                      Gewährt „{role.grantsPermissionKey}“ während der
-                      zugewiesenen Schicht
+                      Gewährt „{role.grantsPermissionKey}“{" "}
+                      {helperGrantScopeLabel(role.grantsPermissionKey)}
                     </span>
                   )}
                 </div>
@@ -98,7 +103,10 @@ function HelperRoleDialog({
     role?.grantsPermissionKey ?? "",
   );
 
+  const [hasShifts, setHasShifts] = useState(role?.hasShifts ?? true);
+
   function reset() {
+    setHasShifts(role?.hasShifts ?? true);
     setName(role?.name ?? "");
     setGrantsPermissionKey(role?.grantsPermissionKey ?? "");
   }
@@ -129,8 +137,13 @@ function HelperRoleDialog({
       onReset={reset}
       action={() =>
         isEdit
-          ? updateHelperRoleAction(role!.id, name, grantsPermissionKey || null)
-          : createHelperRoleAction(name, grantsPermissionKey || null)
+          ? updateHelperRoleAction(
+              role!.id,
+              name,
+              grantsPermissionKey || null,
+              hasShifts,
+            )
+          : createHelperRoleAction(name, grantsPermissionKey || null, hasShifts)
       }
     >
       <TextField
@@ -140,14 +153,18 @@ function HelperRoleDialog({
         onChange={(event) => setName(event.target.value)}
         autoComplete="off"
       />
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={hasShifts}
+          onChange={(event) => setHasShifts(event.target.checked)}
+        />
+        Schichtplanung nötig
+      </label>
       <Field
         label="Gewährte Permission"
         htmlFor={`helper-role-permission-${role?.id ?? "new"}`}
-        hint={
-          permissions.find(
-            (permission) => permission.key === grantsPermissionKey,
-          )?.description
-        }
+        hint={grantHint(permissions, grantsPermissionKey)}
       >
         <NativeSelect
           id={`helper-role-permission-${role?.id ?? "new"}`}
@@ -164,8 +181,22 @@ function HelperRoleDialog({
           ))}
         </NativeSelect>
       </Field>
+      {role && (
+        <HelperRoleGuideField
+          roleId={role.id}
+          guideFileName={role.guideFileName}
+        />
+      )}
     </ActionDialog>
   );
+}
+
+function grantHint(permissions: PermissionOption[], key: string) {
+  const description = permissions.find(
+    (permission) => permission.key === key,
+  )?.description;
+  if (!key) return description;
+  return `${description ?? ""} Gilt ${helperGrantScopeLabel(key)}.`.trim();
 }
 
 function DeleteHelperRoleDialog({ role }: { role: HelperRoleRow }) {

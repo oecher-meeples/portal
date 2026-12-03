@@ -1,4 +1,9 @@
 import { prisma } from "@/lib/utils/prisma";
+import { helperPhasesAtLeast } from "@/lib/events/helper-phase";
+import {
+  findEventTestEvent,
+  readEventTestEventId,
+} from "@/lib/events/event-test-server";
 
 /**
  * "Kommend" heißt: noch nicht beendet — inklusive Events ohne Enddatum.
@@ -47,14 +52,28 @@ export async function isEventCurrentlyRunning(
 ): Promise<boolean> {
   const event = await prisma.event.findFirst({
     where: { id: eventId },
-    select: { startsAt: true, endsAt: true },
+    select: { id: true, startsAt: true, endsAt: true },
   });
-  return event !== null && isEventRunningAt(event);
+  return event !== null && (await isEventRunning(event));
+}
+
+/**
+ * Läuft dieses (bereits geladene) Event — oder ist es das per „Event-Test“
+ * (#742) simulierte? Die eine Stelle für alle Aufrufer, die ein geladenes
+ * Event prüfen; die reine Zeitprüfung bleibt `isEventRunningAt`.
+ */
+export async function isEventRunning(
+  event: { id: string; startsAt: Date; endsAt: Date | null },
+  now: Date = new Date(),
+): Promise<boolean> {
+  return (
+    isEventRunningAt(event, now) || (await readEventTestEventId()) === event.id
+  );
 }
 
 /**
  * True while at least one upcoming event has an open helper request
- * (`Event.helpersWanted`, #155) — gates both the Dashboard-Karte and the
+ * (`Event.helperPhase` ab "Helfer gesucht", #155/#676) — gates both the Dashboard-Karte and the
  * "Helferplan" nav entry (see sidebar.tsx/app-shell.tsx).
  */
 export async function hasOpenHelperRequest(): Promise<boolean> {
@@ -63,14 +82,14 @@ export async function hasOpenHelperRequest(): Promise<boolean> {
 }
 
 /** The earliest upcoming event with an open helper request, if any — feeds
- * the Dashboard-Karte's link target (#155). `helpersWanted` itself is the
+ * the Dashboard-Karte's link target (#155). the helper phase is the
  * signal an admin uses to open Helferplanung to Meeples early, so it applies
  * regardless of visibility — even an Entwurf-Event recruits helpers once
  * this flag is set (see setHelperAvailability, same rule server-side). */
 export async function findOpenHelperRequestEvent() {
   return prisma.event.findFirst({
     where: {
-      helpersWanted: true,
+      helperPhase: { in: helperPhasesAtLeast("SEEKING") },
       OR: [{ endsAt: null }, { endsAt: { gte: new Date() } }],
     },
     orderBy: { startsAt: "asc" },
@@ -89,7 +108,12 @@ export function findUpcomingEventsVisibleToMembers<
   return prisma.event.findMany({
     where: {
       AND: [
-        { OR: [{ visibility: { not: "DRAFT" } }, { helpersWanted: true }] },
+        {
+          OR: [
+            { visibility: { not: "DRAFT" } },
+            { helperPhase: { in: helperPhasesAtLeast("SEEKING") } },
+          ],
+        },
         { OR: [{ endsAt: null }, { endsAt: { gte: new Date() } }] },
       ],
     },
@@ -104,6 +128,8 @@ export function findUpcomingEventsVisibleToMembers<
  * to show "im Raum"-style aggregates while a Spieleabend is running.
  */
 export async function findCurrentEvent() {
+  const testEvent = await findEventTestEvent();
+  if (testEvent) return { id: testEvent.id };
   return prisma.event.findFirst({
     where: {
       startsAt: { lte: new Date() },
@@ -114,13 +140,67 @@ export async function findCurrentEvent() {
   });
 }
 
-/** Öffentliche, noch kommende Events — Grundlage für die öffentliche
- * Termine-Seite (/news, siehe lib/content/calendar.ts). Entwurf/Intern
- * bleiben dort unsichtbar, siehe lib/events/visibility.ts. */
-export function findPublicUpcomingEvents(limit?: number) {
+/** Vorlauf des Betriebsfensters: Packen, Planen, Bring&Buy-Ankündigung (#737, #211). */
+export const EVENT_PREP_DAYS = 30;
+/** Nachlauf des Betriebsfensters: Rückgabe, Aufräumen, Auswertung (#737). */
+export const EVENT_FOLLOWUP_DAYS = 14;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Betriebsfenster eines Events: 30 Tage vor Beginn bis 14 Tage nach Ende (ohne Ende: nach Beginn). */
+export function eventOperationWindow(event: {
+  startsAt: Date;
+  endsAt: Date | null;
+}): { from: Date; until: Date } {
+  return {
+    from: new Date(event.startsAt.getTime() - EVENT_PREP_DAYS * DAY_MS),
+    until: new Date(
+      (event.endsAt ?? event.startsAt).getTime() + EVENT_FOLLOWUP_DAYS * DAY_MS,
+    ),
+  };
+}
+
+/** Liegt `now` im Betriebsfenster? Weiter als `isEventRunningAt` (nur für Anzeige/Umlagern, nicht für Verleih). */
+export function isEventInOperationWindow(
+  event: { startsAt: Date; endsAt: Date | null },
+  now: Date = new Date(),
+): boolean {
+  const { from, until } = eventOperationWindow(event);
+  return from <= now && now <= until;
+}
+
+/**
+ * Standard-Event des Event-Betriebs (#720, #737, #741): unter den
+ * Events im Betriebsfenster das laufende, sonst das nächste anstehende, sonst
+ * das zuletzt beendete. `null`, wenn keines im Fenster liegt.
+ */
+export function pickOperationEvent<
+  T extends { startsAt: Date; endsAt: Date | null },
+>(events: T[], now: Date = new Date()): T | null {
+  const inWindow = events.filter((event) =>
+    isEventInOperationWindow(event, now),
+  );
+  const running = inWindow.find((event) => isEventRunningAt(event, now));
+  if (running) return running;
+
+  const upcoming = inWindow
+    .filter((event) => event.startsAt > now)
+    .sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+  if (upcoming[0]) return upcoming[0];
+
+  const ended = inWindow
+    .filter((event) => event.endsAt && event.endsAt < now)
+    .sort((a, b) => (b.endsAt?.getTime() ?? 0) - (a.endsAt?.getTime() ?? 0));
+  return ended[0] ?? null;
+}
+
+/** Noch kommende Events für den Kalender auf /news (#678): alle außer
+ * Entwurf — ob ein Meeple oder Gast sie sieht, entscheidet `isEventVisible()`
+ * in `lib/content/calendar.ts`. */
+export function findCalendarUpcomingEvents(limit?: number) {
   return prisma.event.findMany({
     where: {
-      visibility: "PUBLIC",
+      visibility: { not: "DRAFT" },
       OR: [{ endsAt: null }, { endsAt: { gte: new Date() } }],
     },
     orderBy: { startsAt: "asc" },
@@ -129,24 +209,23 @@ export function findPublicUpcomingEvents(limit?: number) {
       slug: true,
       title: true,
       startsAt: true,
+      endsAt: true,
       location: true,
+      visibility: true,
     },
   });
 }
 
-/** Bring&Buy is announced this far ahead of an event (#211). */
-export const BRING_AND_BUY_WINDOW_DAYS = 30;
-
 function bringAndBuyWindowEnd(now: Date): Date {
   const windowEnd = new Date(now);
-  windowEnd.setDate(windowEnd.getDate() + BRING_AND_BUY_WINDOW_DAYS);
+  windowEnd.setDate(windowEnd.getDate() + EVENT_PREP_DAYS);
   return windowEnd;
 }
 
 /**
  * True once a single event's Bring&Buy market should be visible to guests
  * (#211): the event has the flag, hasn't ended yet, and starts within the
- * next `BRING_AND_BUY_WINDOW_DAYS` days. Kept as a pure function so callers
+ * next `EVENT_PREP_DAYS` days. Kept as a pure function so callers
  * that already loaded one event (e.g. the guest route) don't need a query.
  */
 export function isBringAndBuyMarketOpen(

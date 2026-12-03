@@ -3,6 +3,7 @@
  * range, no time-of-day. This is the single place that turns that range into the
  * list of calendar days it spans, reused by `createEvent`/`updateEvent`.
  */
+import { berlinWallClockToDate } from "@/lib/utils/berlin-time";
 
 /** Midnight UTC for the given date, so day comparisons/equality are exact. */
 function toUtcMidnight(date: Date): Date {
@@ -38,4 +39,23 @@ export function enumerateEventDates(
     dates.push(day);
   }
   return dates;
+}
+
+/** Standard-Öffnungszeit eines neuen Event-Tags (#811), Wanduhr in Europe/Berlin. */
+export const DEFAULT_OPENING_START = "10:00";
+export const DEFAULT_OPENING_END = "22:00";
+
+/** Der Zeitpunkt, an dem die Berliner Wanduhr am (UTC-Mitternacht-)`day` `time`
+ * ("HH:mm") zeigt — unabhängig von der Server-Zeitzone, sommerzeitfest. */
+export function berlinTimeOnDay(day: Date, time: string): Date {
+  const [hours, minutes] = time.split(":").map(Number);
+  return berlinWallClockToDate(
+    Date.UTC(
+      day.getUTCFullYear(),
+      day.getUTCMonth(),
+      day.getUTCDate(),
+      hours,
+      minutes,
+    ),
+  );
 }

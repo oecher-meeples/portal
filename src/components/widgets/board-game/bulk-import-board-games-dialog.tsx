@@ -207,7 +207,7 @@ export function BulkImportBoardGamesDialog() {
                 />
                 {isImporting && (
                   <div className="bg-background/80 absolute inset-0 top-6 flex flex-col items-center justify-center gap-2 rounded-md">
-                    <Loader2 className="text-primary size-6 animate-spin" />
+                    <Loader2 className="text-foreground size-6 animate-spin" />
                     <p className="text-muted-foreground text-sm">
                       Importiere …
                     </p>

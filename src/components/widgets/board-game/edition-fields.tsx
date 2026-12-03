@@ -1,69 +1,26 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { Field, TextField } from "@/components/ui/field";
-import { NativeSelect } from "@/components/ui/native-select";
 import { ContributorNamesField } from "@/components/widgets/board-game/contributor-names-field";
 import {
-  getBoardGameEditions,
-  getUnsavedBggVersions,
-} from "@/lib/ludothek/taxonomy/version-actions";
-import type { EditionOption } from "@/lib/ludothek/taxonomy/version-actions";
-import {
-  selectRelevantVersions,
-  versionInputFromBgg,
-} from "@/lib/ludothek/board-game-versions";
-import { describeVersion } from "@/lib/ludothek/taxonomy/version-label";
+  bggOptionValue,
+  EditionSelect,
+  germanFirst,
+  NEW_EDITION,
+  useLoadedFor,
+  useUnsavedBggVersions,
+  type EditionChoice,
+} from "@/components/widgets/board-game/edition-select";
+import { getBoardGameEditions } from "@/lib/ludothek/taxonomy/version-actions";
+import type { EditionOption } from "@/lib/ludothek/taxonomy/edition-options";
+import { versionInputFromBgg } from "@/lib/ludothek/board-game-versions";
 import type { BggVersion } from "@/lib/bgg/client";
 import {
   versionInputToFormPatch,
   type BoardGameFormValues,
 } from "@/components/widgets/board-game/board-game-form-values";
 
-const NEW_EDITION = "__new__";
-const BGG_PREFIX = "bgg:";
-
-/** Lädt per Server Action die Daten zu `key`, solange `key` gesetzt ist.
- * `loadedFor` ist der Schlüssel der zuletzt abgeschlossenen Abfrage — daraus
- * leitet der Aufrufer „lädt noch" ab, statt im Effect einen Lade-State zu
- * setzen. Fehler lassen den bisherigen Wert stehen: beide Listen sind
- * optional, der Dialog bleibt bedienbar. */
-function useLoadedFor<T>(
-  key: string | null,
-  load: (key: string) => Promise<T>,
-  initial: T,
-) {
-  const [value, setValue] = useState<T>(initial);
-  const [loadedFor, setLoadedFor] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!key) return;
-    let cancelled = false;
-    load(key)
-      .then((loaded) => {
-        if (!cancelled) setValue(loaded);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoadedFor(key);
-      });
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `load` ist eine stabile Server Action, neu geladen wird nur bei neuem Schlüssel
-  }, [key]);
-
-  return { value, loadedFor };
-}
-
 const NO_EDITIONS: EditionOption[] = [];
-const NO_BGG_VERSIONS: BggVersion[] = [];
-
-/** Deutsche Versionen zuerst (meist die relevanten), dann der Rest. */
-function germanFirst(versions: BggVersion[]): BggVersion[] {
-  const relevant = selectRelevantVersions(versions);
-  return [...relevant, ...versions.filter((v) => !relevant.includes(v))];
-}
 
 /**
  * Version (Edition) eines Exemplars — Verlag(e) und Sprache(n). Gehört zum
@@ -99,14 +56,10 @@ export function EditionFields({
   );
   // Im Wizard liefert die Vorschau die BGG-Versionen, sonst fragt das Feld
   // BGG selbst nach den noch nicht gespeicherten Versionen des Titels.
-  const bggKey = boardGameId && bggVersions === undefined ? boardGameId : null;
-  const { value: loadedBggVersions, loadedFor: bggLoadedFor } = useLoadedFor(
-    bggKey,
-    getUnsavedBggVersions,
-    NO_BGG_VERSIONS,
+  const loaded = useUnsavedBggVersions(
+    boardGameId && bggVersions === undefined ? boardGameId : null,
   );
-  const sortedBggVersions = germanFirst(bggVersions ?? loadedBggVersions);
-  const loadingBgg = bggKey !== null && bggLoadedFor !== bggKey;
+  const sortedBggVersions = germanFirst(bggVersions ?? loaded.versions);
 
   const selectedBggIndex =
     values.editionMode === "new" && values.bggVersion?.bggVersionId != null
@@ -118,27 +71,26 @@ export function EditionFields({
     values.editionMode === "existing"
       ? values.editionVersionId
       : selectedBggIndex >= 0
-        ? `${BGG_PREFIX}${selectedBggIndex}`
+        ? bggOptionValue(selectedBggIndex)
         : values.editionMode === "new"
           ? NEW_EDITION
           : "";
 
-  function handleSelect(next: string) {
-    if (next.startsWith(BGG_PREFIX)) {
-      const version = sortedBggVersions[Number(next.slice(BGG_PREFIX.length))];
-      if (!version) return;
-      if (onSelectBggVersion) onSelectBggVersion(version);
-      else onChange(versionInputToFormPatch(versionInputFromBgg(version)));
+  function handleSelect(choice: EditionChoice) {
+    if (choice.kind === "bgg") {
+      if (onSelectBggVersion) onSelectBggVersion(choice.version);
+      else
+        onChange(versionInputToFormPatch(versionInputFromBgg(choice.version)));
       return;
     }
-    if (next === NEW_EDITION) {
+    if (choice.kind === "manual") {
       // Manuell: BGG-Bezug lösen, bereits übernommene Angaben bleiben stehen.
       onChange({ editionMode: "new", editionVersionId: "", bggVersion: null });
       return;
     }
     onChange({
-      editionMode: next === "" ? "none" : "existing",
-      editionVersionId: next,
+      editionMode: choice.kind,
+      editionVersionId: choice.kind === "existing" ? choice.id : "",
       bggVersion: null,
     });
   }
@@ -153,47 +105,17 @@ export function EditionFields({
       <Field
         label="Version"
         htmlFor={`${idPrefix}-edition`}
-        hint={loadingBgg && "Versionen von BGG werden geladen …"}
+        hint={loaded.loading && "Versionen von BGG werden geladen …"}
       >
-        <NativeSelect
+        <EditionSelect
           id={`${idPrefix}-edition`}
           value={selectValue}
-          onChange={(event) => handleSelect(event.target.value)}
+          onSelect={handleSelect}
+          options={options}
+          bggVersions={sortedBggVersions}
           size="md"
           className="w-full"
-        >
-          <option value="">Ohne Version</option>
-          {options.length > 0 && (
-            <optgroup label="Vorhandene Versionen">
-              {options.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.label}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {sortedBggVersions.length > 0 && (
-            <optgroup label="Versionen auf BGG">
-              {sortedBggVersions.map((version, index) => (
-                <option
-                  key={version.bggVersionId ?? index}
-                  value={`${BGG_PREFIX}${index}`}
-                >
-                  {describeVersion({
-                    publishers: version.publisher,
-                    languages: version.languages,
-                    yearPublished: version.yearPublished,
-                    name: version.name,
-                  })}
-                  {version.productCode
-                    ? ` — Product Code ${version.productCode}`
-                    : ""}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          <option value={NEW_EDITION}>Neue Version manuell eingeben …</option>
-        </NativeSelect>
+        />
       </Field>
       {values.editionMode === "new" && (
         <div className="flex flex-col gap-3 border-l-2 pl-3">

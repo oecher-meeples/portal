@@ -69,7 +69,7 @@ export async function checkAndRecordCountLimit(
 }
 
 const LOGIN_BACKOFF_FREE_ATTEMPTS = 3;
-const LOGIN_BACKOFF_CAP_SECONDS = 8 * 60 * 60; // 8h
+export const LOGIN_BACKOFF_CAP_SECONDS = 8 * 60 * 60; // 8h
 const LOGIN_BACKOFF_IDLE_RESET_SECONDS = 10 * 60 * 60; // 10h, bewusst > Deckel — s. #326
 
 function computeCooldownSecs(failCount: number): number {

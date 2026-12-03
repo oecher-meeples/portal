@@ -11,11 +11,8 @@ export const UNSORTIERT_CODE = "OM-BOX-0000";
 const PREFIXES: Record<StorageUnitKind, string> = {
   BOX: "OM-BOX-",
   SHELF: "OM-SHELF-",
-  /** Nie von `nextUnitCode()` genutzt — Event-Codes sind deterministisch aus
-   * dem Event-Slug abgeleitet (`OM-EVENT-{slug}`, siehe `ensureEventUnit()`),
-   * nicht fortlaufend. Der Eintrag existiert nur, weil `PREFIXES` als
-   * `Record<StorageUnitKind, string>` für jeden Kind einen Wert verlangt. */
-  EVENT: "OM-EVENT-",
+  /** Die Event-Einheit teilt sich Präfix und Zähler mit den Boxen (#738). */
+  EVENT: "OM-BOX-",
 };
 
 const CODE_PATTERN = /^(OM-BOX-|OM-SHELF-)(\d+)$/;
@@ -46,7 +43,7 @@ export function nextUnitCode(kind: StorageUnitKind, existingCodes: string[]) {
 
 /** Prefix for a Meeple's personal QR-Code (#465) — statisch an die
  * Meeple-Id gebunden, keine Rotation/kein Ablauf (bewusste Entscheidung,
- * siehe Issue). Eigene Familie neben `OM-BOX-`/`OM-SHELF-`/`OM-EVENT-`. */
+ * siehe Issue). Eigene Familie neben `OM-BOX-`/`OM-SHELF-`. */
 export const MEEPLE_CODE_PREFIX = "OM-MEEPLE-";
 
 /** Builds the QR content for a Meeple's personal code (#465). */

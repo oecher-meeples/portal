@@ -1,7 +1,7 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { Camera, Maximize2, Minimize2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,7 @@ import { SingleScan } from "@/components/feature/scan/single-scan";
 import { TransferSeries } from "@/components/feature/scan/transfer-series";
 import type { ScanModeHandle } from "@/components/feature/scan/use-scan-series";
 import {
+  SCANNER_PAGE_MODE_DESCRIPTIONS,
   SCANNER_PAGE_MODE_LABELS,
   scannerModeHref,
   scannerModesFor,
@@ -32,11 +33,15 @@ export function ScanView({
   canManageGames,
   initialMode,
   initialTargetUnitId = null,
+  header,
 }: {
   canManageGames: boolean;
   initialMode: ScannerPageMode;
   /** `?ziel=<unitId>` im Modus „Übergeben" (#539). */
   initialTargetUnitId?: string | null;
+  /** Seitenkopf der Route (#928): steht im selben `PageContainer` wie der
+   * Inhalt und wird im Fokusmodus (#587) ausgeblendet. */
+  header?: ReactNode;
 }) {
   const [mode, setMode] = useState(initialMode);
   const [targetUnitId, setTargetUnitId] = useState(initialTargetUnitId);
@@ -68,6 +73,7 @@ export function ScanView({
 
   return (
     <PageContainer className="gap-6">
+      {header && <div className="focus-mode:hidden">{header}</div>}
       {/* #587: Zeile sticky — normal unter dem fixen Header, im Fokusmodus
           (Header ausgeblendet) am oberen Rand. Bei 5 Modi (Admin) dürfen die
           Pills umbrechen, das Icon bleibt rechts. */}
@@ -77,6 +83,7 @@ export function ScanView({
             options={scannerModesFor(canManageGames).map((value) => ({
               value,
               label: SCANNER_PAGE_MODE_LABELS[value],
+              description: SCANNER_PAGE_MODE_DESCRIPTIONS[value],
             }))}
             value={mode}
             onChange={(next) => changeMode(next)}
@@ -104,7 +111,9 @@ export function ScanView({
 
       <div
         className={
-          showCamera ? "grid gap-6 lg:grid-cols-[2fr_1fr]" : "grid gap-4"
+          showCamera
+            ? "grid items-start gap-6 lg:grid-cols-[2fr_1fr]"
+            : "grid gap-4"
         }
       >
         {showCamera ? (

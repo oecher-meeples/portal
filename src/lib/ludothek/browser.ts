@@ -1,3 +1,5 @@
+import { resolveEventFilterView } from "@/lib/ludothek/event-filter";
+import { normaliseEan } from "@/lib/inventory/ean";
 import type { GameZustand } from "@/lib/ludothek/holdings";
 import {
   BoardGameKind,
@@ -7,7 +9,13 @@ import {
   type ProfilePictureVisibility,
 } from "@prisma/client";
 import { firstString } from "@/lib/utils/search-params";
+import { matchesValueRange } from "@/lib/ludothek/range-match";
 import { languageDependenceLevel } from "@/lib/ludothek/language-dependence";
+import {
+  DEFAULT_LUDOTHEK_SORT,
+  parseLudothekSort,
+  type LudothekSort,
+} from "@/lib/ludothek/browser-sort";
 
 /** A title referenced from a copy (e.g. base game/expansion) — titles have no
  * route of their own, only their copies do (see ADR 0008). Guest-safe: no
@@ -47,7 +55,7 @@ export type LudothekGame = {
   /** BGGs `boardgamecategory`-Links, analog `mechanics` (#404). */
   categories: string[];
   /** Only needed to seed the edit form for games:manage holders — not for display. */
-  ean: string | null;
+  eans: string[];
   condition: string | null;
   /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543) — internes Identifikationsfeld. */
   inventoryNumber: number | null;
@@ -138,7 +146,7 @@ export type PublicLudothekGame = Omit<
   | "isUnconfirmed"
   | "unitChain"
   | "locationChain"
-  | "ean"
+  | "eans"
   | "condition"
   | "inventoryNumber"
   | "versionId"
@@ -158,7 +166,7 @@ export function toPublicGame(game: LudothekGame): PublicLudothekGame {
     isUnconfirmed: _isUnconfirmed,
     unitChain: _unitChain,
     locationChain: _locationChain,
-    ean: _ean,
+    eans: _eans,
     condition: _condition,
     inventoryNumber: _inventoryNumber,
     versionId: _versionId,
@@ -188,7 +196,9 @@ export type LudothekFilters = {
    * (#214-Folge). */
   durationFrom?: number;
   durationTo?: number;
-  maxWeight?: number;
+  /** BGG-Gewicht („Komplexität“) von/bis (1–5, inklusive), beide unabhängig setzbar (#805). */
+  weightFrom?: number;
+  weightTo?: number;
   mechanics?: string[];
   /** BGGs Categories (#404) — Filter analog `mechanics`, ODER-verknüpft. */
   categories?: string[];
@@ -206,6 +216,9 @@ export type LudothekFilters = {
   languageDependenceMax?: number;
   /** Defaults to "grid" when unset — only `parseLudothekSearchParams` sets it explicitly. */
   view?: LudothekViewMode;
+  /** Sortierung (#711) — `undefined` = Standardreihenfolge. Wirkt nach den
+   * Filtern, ändert nie die Ergebnismenge. */
+  sort?: LudothekSort;
   /** Internal-only filters — harmless to pass for the public view, they just never match. */
   zustand?: GameZustand;
   onlyLoanedOut?: boolean;
@@ -220,12 +233,14 @@ export type LudothekFilters = {
    * "heute anwesend" (siehe `attendingExplainerBoardGameIds` in
    * `filterLudothekGames`). */
   hasExplainer?: boolean;
-  /** Default off. Nur sinnvoll während eines laufenden Events — "nur
-   * anwesende Spiele" (#273), siehe `presentGameCopyIds` in
-   * `filterLudothekGames`. Kein Zeit-Gate an `event.endsAt`: ein Exemplar,
-   * das nach Event-Ende noch auf der Event-Unit liegt, gilt bewusst
-   * weiterhin als anwesend. */
-  onlyPresentAtEvent?: boolean;
+  /** Event-Filter (#273, #727) — greifen nur, solange ein Event läuft und
+   * dessen Einheit Exemplare enthält. Die Defaults (Event-Spiele an,
+   * Verfügbare an, Ausgeliehene aus) stehen in `resolveEventFilterView`; in
+   * der URL steht nur die Abweichung (`alleSpiele`, `ohneVerfuegbare`,
+   * `mitAusgeliehenen`). */
+  showAllGames?: boolean;
+  hideAvailable?: boolean;
+  showLoaned?: boolean;
   /** Short-ID einer Kiste/eines Regals (`box-0001`, #550) — Ziel des
    * QR-Routers für ein Einheiten-Etikett, auch für Gäste. Nur Exemplare in
    * dieser Einheit oder einer darin stehenden, siehe `unitGameCopyIds`. */
@@ -299,7 +314,6 @@ export function parseLudothekSearchParams(
   searchParams: Record<string, string | string[] | undefined>,
   { internal }: { internal: boolean },
 ): LudothekFilters {
-  const maxWeightRaw = firstString(searchParams.gewicht);
   const mechanikRaw = searchParams.mechanik;
   const kategorieRaw = searchParams.kategorie;
   const view = firstString(searchParams.ansicht);
@@ -312,13 +326,16 @@ export function parseLudothekSearchParams(
     view: VIEW_MODE_VALUES.has(view as LudothekViewMode)
       ? (view as LudothekViewMode)
       : "grid",
+    sort:
+      parseLudothekSort(
+        firstString(searchParams.sort),
+        firstString(searchParams.dir),
+      ) ?? DEFAULT_LUDOTHEK_SORT,
     players: parseNumberParam(firstString(searchParams.spieler)),
     durationFrom: parseNumberParam(firstString(searchParams.dauerVon)),
     durationTo: parseNumberParam(firstString(searchParams.dauerBis)),
-    maxWeight:
-      maxWeightRaw && !Number.isNaN(Number(maxWeightRaw))
-        ? Number(maxWeightRaw)
-        : undefined,
+    weightFrom: parseNumberParam(firstString(searchParams.komplexitaetVon)),
+    weightTo: parseNumberParam(firstString(searchParams.komplexitaetBis)),
     mechanics: mechanikRaw
       ? Array.isArray(mechanikRaw)
         ? mechanikRaw
@@ -336,7 +353,9 @@ export function parseLudothekSearchParams(
     ratingTo: parseNumberParam(firstString(searchParams.bewertungBis)),
     languageDependenceMax: parseNumberParam(firstString(searchParams.sprache)),
     hasExplainer: firstString(searchParams.erklaerbaer) === "1",
-    onlyPresentAtEvent: firstString(searchParams.anwesend) === "1",
+    showAllGames: firstString(searchParams.alleSpiele) === "1",
+    hideAvailable: firstString(searchParams.ohneVerfuegbare) === "1",
+    showLoaned: firstString(searchParams.mitAusgeliehenen) === "1",
     unit: firstString(searchParams.einheit) || undefined,
   };
 
@@ -361,7 +380,7 @@ export function matchesLudothekSearch(
     LudothekGame,
     | "title"
     | "secondaryTitle"
-    | "ean"
+    | "eans"
     | "bggId"
     | "alternateNames"
     | "publisher"
@@ -375,7 +394,7 @@ export function matchesLudothekSearch(
 
   if (game.title.toLowerCase().includes(term)) return true;
   if (game.secondaryTitle?.toLowerCase().includes(term)) return true;
-  if (game.ean !== null && game.ean === search.trim()) return true;
+  if (game.eans.includes(normaliseEan(search))) return true;
   if (game.bggId !== null && String(game.bggId) === search.trim()) return true;
   if (game.alternateNames.some((name) => name.toLowerCase().includes(term)))
     return true;
@@ -394,17 +413,20 @@ export function filterLudothekGames(
   filters: LudothekFilters,
   {
     attendingExplainerBoardGameIds,
-    presentGameCopyIds,
+    eventFilter,
     unitGameCopyIds,
   }: {
     /** Gast-während-Event-Kontext (#256): wenn gesetzt, ersetzt diese Menge
      * die einfache `explainerCount > 0`-Prüfung durch "hat ein gerade
      * anwesender Erklärbär". Weglassen für den Meeple-Kontext. */
     attendingExplainerBoardGameIds?: Set<string>;
-    /** GameCopy-Ids, deren Ahnenkette gerade die Event-Unit erreicht (#273) —
-     * nötig für `filters.onlyPresentAtEvent`. Weglassen/leer lassen, solange
-     * kein Event läuft. */
-    presentGameCopyIds?: Set<string>;
+    /** Kontext der Event-Filter (#273, #727): GameCopy-Ids im Raum und mit
+     * offener Event-Leihe. Weglassen, solange die Filter nicht gelten (kein
+     * Event oder leere Event-Einheit) — dann bleibt die Liste ungefiltert. */
+    eventFilter?: {
+      presentGameCopyIds: Set<string>;
+      openLoanCopyIds: Set<string>;
+    };
     /** GameCopy-Ids im Teilbaum der Einheit aus `filters.unit` (#550) —
      * fehlt sie (unbekannte Einheit), bleibt die Liste leer. */
     unitGameCopyIds?: Set<string>;
@@ -429,9 +451,6 @@ export function filterLudothekGames(
     if (!matchesDurationRange(game, filters.durationFrom, filters.durationTo)) {
       return false;
     }
-    if (filters.maxWeight !== undefined) {
-      if (game.weight === null || game.weight > filters.maxWeight) return false;
-    }
     if (filters.mechanics && filters.mechanics.length > 0) {
       const hasAny = filters.mechanics.some((m) => game.mechanics.includes(m));
       if (!hasAny) return false;
@@ -448,33 +467,21 @@ export function filterLudothekGames(
     ) {
       return false;
     }
-    if (filters.yearFrom !== undefined || filters.yearTo !== undefined) {
-      // Kein erfasstes Jahr kann keinen gesetzten Bereich erfüllen — anders
-      // als bei `maxWeight` gibt es hier keinen sinnvollen Default (#205).
-      if (game.yearPublished === null) return false;
-      if (
-        filters.yearFrom !== undefined &&
-        game.yearPublished < filters.yearFrom
+    // Ohne erfassten Wert kann kein gesetzter Bereich erfüllt werden (#205, #214-Folge, #805).
+    if (
+      !matchesValueRange(game.yearPublished, filters.yearFrom, filters.yearTo)
+    )
+      return false;
+    if (
+      !matchesValueRange(
+        game.averageRating,
+        filters.ratingFrom,
+        filters.ratingTo,
       )
-        return false;
-      if (filters.yearTo !== undefined && game.yearPublished > filters.yearTo)
-        return false;
-    }
-    if (filters.ratingFrom !== undefined || filters.ratingTo !== undefined) {
-      // Wie beim Erstveröffentlichungsjahr: ohne Bewertung kann kein
-      // gesetzter Bereich erfüllt werden (#214-Folge).
-      if (game.averageRating === null) return false;
-      if (
-        filters.ratingFrom !== undefined &&
-        game.averageRating < filters.ratingFrom
-      )
-        return false;
-      if (
-        filters.ratingTo !== undefined &&
-        game.averageRating > filters.ratingTo
-      )
-        return false;
-    }
+    )
+      return false;
+    if (!matchesValueRange(game.weight, filters.weightFrom, filters.weightTo))
+      return false;
     if (filters.languageDependenceMax !== undefined) {
       // Kein erfasstes Level kann keinen gesetzten Schwellwert erfüllen,
       // analog zu Erstveröffentlichung und Bewertung (#188).
@@ -503,34 +510,15 @@ export function filterLudothekGames(
         : game.explainerCount > 0;
       if (!hasAttendingExplainer) return false;
     }
-    if (filters.onlyPresentAtEvent) {
-      if (!presentGameCopyIds?.has(game.id)) return false;
+    if (eventFilter) {
+      const view = resolveEventFilterView(filters);
+      if (view.eventGames && !eventFilter.presentGameCopyIds.has(game.id)) {
+        return false;
+      }
+      const loaned = eventFilter.openLoanCopyIds.has(game.id);
+      if (loaned ? !view.loaned : !view.available) return false;
     }
     if (filters.unit && !unitGameCopyIds?.has(game.id)) return false;
     return true;
   });
-}
-
-/** Every distinct mechanic across the Bestand, sorted — Autocomplete-Vorschläge
- * for the Mechanik-Filter and the Mechaniken-Multiselect on the title-edit
- * dialog (#124). */
-export function listDistinctMechanics(games: { mechanics: string[] }[]) {
-  return [...new Set(games.flatMap((game) => game.mechanics))].sort();
-}
-
-/** Every distinct category across the Bestand, sorted — Autocomplete-
- * Vorschläge for the Kategorie-Filter (#404), analog `listDistinctMechanics`. */
-export function listDistinctCategories(games: { categories: string[] }[]) {
-  return [...new Set(games.flatMap((game) => game.categories))].sort();
-}
-
-/** Obergrenze für den Dauer-Slider (Minuten) — höchste im Bestand erfasste
- * Spieldauer, aufgerundet auf 30-Minuten-Schritte, mindestens aber der
- * Standard-Fallback (#214-Folge). */
-export function findMaxDurationBound(games: Timed[], fallback = 120): number {
-  const highest = Math.max(
-    fallback,
-    ...games.map((game) => game.playTimeMinutes ?? 0),
-  );
-  return Math.ceil(highest / 30) * 30;
 }

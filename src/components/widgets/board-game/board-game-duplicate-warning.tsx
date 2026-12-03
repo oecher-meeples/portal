@@ -11,7 +11,7 @@ export function BoardGameDuplicateWarning({
   duplicate: DuplicateBoardGameMatch;
 }) {
   return (
-    <p className="rounded-md border border-amber-600/40 bg-amber-600/10 p-3 text-sm">
+    <p className="rounded-md border border-amber-600 bg-amber-600/10 p-3 text-sm">
       „{duplicate.title}“ existiert bereits im Bestand — „Weiteres Exemplar
       anlegen“ legt keinen zweiten Titel an, sondern eine weitere Kopie dieses
       Titels. Deine aktuelle Eingabe zu Titel-Details wird dabei verworfen.

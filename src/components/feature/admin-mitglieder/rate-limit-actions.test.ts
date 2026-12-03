@@ -75,6 +75,13 @@ describe("getMeepleLoginRateLimitStatus", () => {
 });
 
 describe("resetMeepleLoginRateLimit", () => {
+  it("never releases the own lock (#858)", async () => {
+    const result = await resetMeepleLoginRateLimit("admin-1");
+
+    expect(result).toHaveProperty("error");
+    expect(adminResetLoginBackoffMock).not.toHaveBeenCalled();
+  });
+
   it("resets the counter for the member's login key", async () => {
     const result = await resetMeepleLoginRateLimit("meeple-1");
 

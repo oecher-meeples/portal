@@ -16,7 +16,7 @@ vi.mock("@/components/widgets/game-holding/game-holding-panel", () => ({
     <div>game-panel-{gameCopyId}</div>
   ),
 }));
-vi.mock("@/components/feature/scan/pruefbogen-panel", () => ({
+vi.mock("@/components/widgets/game-copy-check/pruefbogen-panel", () => ({
   PruefbogenPanel: () => null,
 }));
 
@@ -41,7 +41,7 @@ const scanPickCopyMock = vi.fn();
 vi.mock("@/lib/ludothek/scanner-actions", () => ({
   scanTransferGame: (gameCopyId: string, target: { unitId: string }) =>
     scanTransferGameMock(gameCopyId, target),
-  scanReceiveGame: (gameCopyId: string) => scanReceiveGameMock(gameCopyId),
+  scanReceiveGame: (...args: unknown[]) => scanReceiveGameMock(...args),
   scanPickCopy: (...args: unknown[]) => scanPickCopyMock(...args),
   scanValidateTarget: vi.fn(),
 }));
@@ -161,7 +161,7 @@ describe("ScanView — Einlagern-Serie geht in Übergeben auf (#539)", () => {
     scan(UNIT_B.code);
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "OM-BOX-0002 in OM-BOX-0001 einlagern",
+        name: "Kiste B (OM-BOX-0002) in Kiste A (OM-BOX-0001) hineinlagern",
       }),
     );
 
@@ -170,7 +170,7 @@ describe("ScanView — Einlagern-Serie geht in Übergeben auf (#539)", () => {
     });
     expect(
       await screen.findByText(
-        "Einheit Kiste B (OM-BOX-0002) → Kiste A (OM-BOX-0001) eingelagert",
+        "Kiste B (OM-BOX-0002) → Kiste A (OM-BOX-0001) hineingelagert",
       ),
     ).toBeInTheDocument();
   });
@@ -405,11 +405,37 @@ describe("ScanView — Moduswahl (#538)", () => {
       },
     });
 
+    fireEvent.click(screen.getByRole("radio", { name: /Zum Ausleihen/ }));
     scan("inv-7");
 
     expect(
       await screen.findByText("Catan (inv-7) – ausgeliehen"),
     ).toBeInTheDocument();
-    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1");
+    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", "loan");
+  });
+});
+
+describe("ScanView — Seitenkopf im Container (#928)", () => {
+  it("renders the header inside the page container, hidden in focus mode", () => {
+    const { container } = render(
+      <ScanView
+        canManageGames={false}
+        initialMode="einzel"
+        header={<h1>Scanner</h1>}
+      />,
+    );
+
+    const heading = screen.getByRole("heading", { name: "Scanner" });
+    // Gleicher zentrierter Container wie der übrige Inhalt (`mx-auto`).
+    expect(heading.closest(".mx-auto")).toBe(container.firstElementChild);
+    expect(heading.parentElement).toHaveClass("focus-mode:hidden");
+  });
+
+  it("renders no header wrapper without a header", () => {
+    const { container } = render(
+      <ScanView canManageGames={false} initialMode="einzel" />,
+    );
+
+    expect(container.innerHTML).not.toContain("focus-mode:hidden");
   });
 });

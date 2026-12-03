@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, TriangleAlert, X } from "lucide-react";
+import { Check, CircleAlert, TriangleAlert, X } from "lucide-react";
 import {
   exceedsRecommendedShiftLength,
   MAX_UNBROKEN_SHIFT_HOURS,
 } from "@/lib/events/shift-plan";
-import { helperColorClass } from "@/lib/events/helper-colors";
+import { isWithinAvailability } from "@/lib/events/booking-availability";
+import { formatTimePlain } from "@/lib/utils/format";
+import { useHelperEntry } from "@/components/feature/admin-events/helper-entry-context";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils/cn";
 import type { PlanBooking } from "@/lib/events/shift-plan-types";
 
-const ROW_HEIGHT_PX = 32; // matches the grid's `2rem` row track (shift-plan-grid.tsx)
-const STEP_MINUTES = 30;
+/** Höhe einer Schicht-Zeile im Schichtplan-Grid (#768) — Grid und Drag-
+ * Rechnung teilen sich diesen Wert. */
+export const SHIFT_ROW_HEIGHT_PX = 112;
 
 type ResizeEdge = "top" | "bottom" | "move";
 
@@ -36,7 +40,8 @@ export function AssignedBlock({
   rowStart,
   rowEnd,
   maxRow,
-  rangeStart,
+  rowHeightPx,
+  boundaries,
   onUnassign,
   onResize,
   onMove,
@@ -50,9 +55,13 @@ export function AssignedBlock({
   columnCount: number;
   rowStart: number;
   rowEnd: number;
-  /** One past the last valid row line (`timeSlots.length + 2`). */
+  /** One past the last valid row line (`boundaries.length + 1`). */
   maxRow: number;
-  rangeStart: Date;
+  /** Aktuelle Zeilenhöhe — Drag-Rechnung und Skalierung von Schrift/Bild (#834). */
+  rowHeightPx: number;
+  /** Schichtgrenzen des Tages (#768) — Zeilenlinie `n` liegt auf
+   * `boundaries[n - 2]`; Resize/Verschieben rasten darauf ein. */
+  boundaries: Date[];
   onUnassign: (booking: PlanBooking) => void;
   onResize: (booking: PlanBooking, startsAt: Date, endsAt: Date) => void;
   onMove: (
@@ -63,6 +72,7 @@ export function AssignedBlock({
   ) => void;
 }) {
   const [focused, setFocused] = useState(false);
+  const look = useHelperEntry(booking.helperId);
   const [drag, setDrag] = useState<{
     edge: ResizeEdge;
     startY: number;
@@ -79,6 +89,10 @@ export function AssignedBlock({
   }, [drag]);
 
   const slot = gridColumn - columnStart;
+  // Name und Bild skalieren mit der Zeilenhöhe (#834); 1 = Standardhöhe.
+  const scale = rowHeightPx / SHIFT_ROW_HEIGHT_PX;
+  const fontSize = Math.min(20, Math.max(8, 12 * scale));
+  const avatarPx = Math.min(120, Math.max(20, 56 * scale));
 
   useEffect(() => {
     if (!drag) return;
@@ -87,7 +101,7 @@ export function AssignedBlock({
       const current = dragRef.current;
       if (!current) return;
       const deltaRows = Math.round(
-        (pointerEvent.clientY - current.startY) / ROW_HEIGHT_PX,
+        (pointerEvent.clientY - current.startY) / rowHeightPx,
       );
       if (current.edge === "top") {
         const next = Math.min(
@@ -138,25 +152,21 @@ export function AssignedBlock({
         ) {
           return;
         }
-        const startsAt = new Date(
-          rangeStart.getTime() +
-            (current.liveStart - 2) * STEP_MINUTES * 60_000,
+        onMove(
+          booking,
+          boundaries[current.liveStart - 2],
+          boundaries[current.liveEnd - 2],
+          current.liveSlot,
         );
-        const endsAt = new Date(
-          rangeStart.getTime() + (current.liveEnd - 2) * STEP_MINUTES * 60_000,
-        );
-        onMove(booking, startsAt, endsAt, current.liveSlot);
         return;
       }
 
       if (current.liveStart === rowStart && current.liveEnd === rowEnd) return;
-      const startsAt = new Date(
-        rangeStart.getTime() + (current.liveStart - 2) * STEP_MINUTES * 60_000,
+      onResize(
+        booking,
+        boundaries[current.liveStart - 2],
+        boundaries[current.liveEnd - 2],
       );
-      const endsAt = new Date(
-        rangeStart.getTime() + (current.liveEnd - 2) * STEP_MINUTES * 60_000,
-      );
-      onResize(booking, startsAt, endsAt);
     }
 
     window.addEventListener("pointermove", handleMove);
@@ -165,7 +175,7 @@ export function AssignedBlock({
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowStart/rowEnd/maxRow/rangeStart/slot/columnCount are stable per render pass
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rowStart/rowEnd/maxRow/boundaries/slot/columnCount are stable per render pass
   }, [drag !== null]);
 
   const displayStart = drag?.liveStart ?? rowStart;
@@ -176,6 +186,23 @@ export function AssignedBlock({
     new Date(booking.startsAt),
     new Date(booking.endsAt),
   );
+
+  // #684: Verfügbarkeit wurde nachträglich verkürzt/zurückgezogen — die
+  // Buchung bleibt bestehen, wird aber markiert (nicht blockierend).
+  const availability =
+    booking.availabilityStartsAt && booking.availabilityEndsAt
+      ? {
+          startsAt: new Date(booking.availabilityStartsAt),
+          endsAt: new Date(booking.availabilityEndsAt),
+        }
+      : null;
+  const outsideAvailability = !isWithinAvailability(
+    { startsAt: new Date(booking.startsAt), endsAt: new Date(booking.endsAt) },
+    availability,
+  );
+  const outsideHint = availability
+    ? `Außerhalb der gemeldeten Verfügbarkeit (${formatTimePlain(availability.startsAt)}–${formatTimePlain(availability.endsAt)})`
+    : "Keine Verfügbarkeit gemeldet";
 
   // Kein Factory-Muster (`edge => event => …`) — der Linter kann sonst nicht
   // ausschließen, dass der Ref-Zugriff synchron beim Rendern passiert (er tut
@@ -208,13 +235,15 @@ export function AssignedBlock({
       tabIndex={0}
       role="button"
       aria-label={`${booking.displayName} — ${confirmed ? "bestätigt" : "unbestätigt"} — Entf zum Entfernen, Ziehen zum Verschieben`}
-      title={
+      title={[
+        confirmed ? "Bestätigt" : "Unbestätigt",
         tooLong
-          ? `${confirmed ? "Bestätigt" : "Unbestätigt"} — über ${MAX_UNBROKEN_SHIFT_HOURS}h am Stück, Pause einplanen`
-          : confirmed
-            ? "Bestätigt"
-            : "Unbestätigt"
-      }
+          ? `über ${MAX_UNBROKEN_SHIFT_HOURS}h am Stück, Pause einplanen`
+          : null,
+        outsideAvailability ? outsideHint : null,
+      ]
+        .filter(Boolean)
+        .join(" — ")}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
       onPointerDown={(pointerEvent) => beginDrag("move", pointerEvent)}
@@ -226,20 +255,47 @@ export function AssignedBlock({
       }}
       className={cn(
         "focus-visible:ring-ring relative m-0.5 cursor-grab rounded px-1.5 py-1 text-xs font-medium outline-none focus-visible:ring-2",
-        helperColorClass(booking.meepleId),
+        look.className,
         !confirmed && "border-foreground/50 border-2 border-dashed",
-        tooLong && "ring-2 ring-amber-500",
+        tooLong && "ring-2 ring-amber-600",
       )}
       style={{
+        ...look.style,
         gridColumn: columnStart + displaySlot,
         gridRow: `${displayStart} / ${displayEnd}`,
+        fontSize,
       }}
     >
-      {confirmed && <Check className="absolute top-0.5 right-0.5 size-3" />}
-      {tooLong && (
-        <TriangleAlert className="absolute right-0.5 bottom-0.5 size-3 text-amber-500" />
+      {confirmed && !focused && (
+        <Check className="absolute top-0.5 right-0.5 size-3" />
       )}
-      {booking.displayName}
+      {outsideAvailability && (
+        <CircleAlert
+          aria-label={outsideHint}
+          className={cn(
+            "absolute top-0.5 size-3.5 text-red-600",
+            focused ? "right-6" : "right-4",
+          )}
+        />
+      )}
+      {tooLong && (
+        <TriangleAlert className="absolute right-0.5 bottom-0.5 size-3 text-amber-700" />
+      )}
+      {/* Name immer mittig; mit Profilbild (Meeples, #824) darüber das Bild.
+       * Kein MeepleAvatar — dessen Vergrößern-Klick kollidiert mit dem Drag. */}
+      <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
+        {booking.profilePictureUrl && (
+          <Avatar size="md" style={{ width: avatarPx, height: avatarPx }}>
+            <AvatarImage
+              src={booking.profilePictureUrl}
+              alt={booking.displayName}
+              draggable={false}
+            />
+            <AvatarFallback>{booking.displayName.slice(0, 1)}</AvatarFallback>
+          </Avatar>
+        )}
+        <span>{booking.displayName}</span>
+      </div>
       {focused && (
         <>
           <div
@@ -264,9 +320,9 @@ export function AssignedBlock({
               pointerEvent.stopPropagation();
               onUnassign(booking);
             }}
-            className="bg-background/80 hover:bg-destructive hover:text-destructive-foreground absolute top-0.5 left-0.5 flex size-3.5 items-center justify-center rounded-full"
+            className="bg-background/80 hover:bg-destructive hover:text-destructive-foreground absolute top-0.5 right-0.5 flex size-5 items-center justify-center rounded-full"
           >
-            <X className="size-2.5" />
+            <X className="size-3.5" />
           </button>
         </>
       )}

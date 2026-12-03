@@ -1,11 +1,60 @@
-import { buildShortIdUrl, shortIdFromUnitCode } from "@/lib/short-id/short-id";
+import {
+  buildShortIdUrl,
+  formatShortIdSlug,
+  shortIdFromUnitCode,
+} from "@/lib/short-id/short-id";
 
 export type LabelUnit = {
   id: string;
   code: string;
   label: string;
-  kind: "BOX" | "SHELF";
+  kind: "BOX" | "SHELF" | "EVENT";
 };
+
+/** Größenvariante des Etikettenblatts (#758): Raster und Maße in cm. */
+export type LabelLayout = {
+  columns: number;
+  rows: number;
+  /** Zellbreite × -höhe in cm. */
+  cellCm: readonly [number, number];
+  qrCm: number;
+  /** Pixelbreite des erzeugten QR-Bildes. */
+  qrPx: number;
+  gapCm: number;
+};
+
+export const LABEL_LAYOUTS = {
+  /** Kleine Etiketten der Seite `/admin/einheiten/etiketten`. */
+  standard: {
+    columns: 3,
+    rows: 4,
+    cellCm: [5.4, 3.2],
+    qrCm: 1.8,
+    qrPx: 200,
+    gapCm: 0.3,
+  },
+  /** A4 groß (#758): 1 cm Rand, 0,5 cm Gap, 3 × 4 Zellen von 6,0 × 6,55 cm. */
+  large: {
+    columns: 3,
+    rows: 4,
+    cellCm: [6, 6.55],
+    qrCm: 4.8,
+    qrPx: 600,
+    gapCm: 0.5,
+  },
+} as const satisfies Record<string, LabelLayout>;
+
+export type LabelLayoutName = keyof typeof LABEL_LAYOUTS;
+
+export function labelsPerPage(layout: LabelLayout) {
+  return layout.columns * layout.rows;
+}
+
+/** ID zum Abtippen (`box-0012`); `null` für Codes ohne Short-ID. */
+export function unitLabelId(unit: Pick<LabelUnit, "code">) {
+  const shortId = shortIdFromUnitCode(unit.code);
+  return shortId ? formatShortIdSlug(shortId) : null;
+}
 
 export type LabelSelection = "all" | "boxes" | "shelves" | "selected";
 
@@ -16,8 +65,6 @@ export function unitLabelQrContent(unit: Pick<LabelUnit, "code">) {
   const shortId = shortIdFromUnitCode(unit.code);
   return shortId ? buildShortIdUrl(shortId) : null;
 }
-
-const LABELS_PER_PAGE = 12;
 
 /** Sorted by code so a printed sheet matches the order units are usually filed in. */
 export function selectLabels(
@@ -38,7 +85,7 @@ export function selectLabels(
 
 export function paginateLabels(
   units: LabelUnit[],
-  perPage: number = LABELS_PER_PAGE,
+  perPage: number = labelsPerPage(LABEL_LAYOUTS.standard),
 ) {
   const pages: LabelUnit[][] = [];
   for (let i = 0; i < units.length; i += perPage) {

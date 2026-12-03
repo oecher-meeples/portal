@@ -24,6 +24,25 @@ import {
  * quadratisch zugeschnitten). */
 const ENLARGED_SIZE_CLASS = "size-[196px]";
 
+/** Das vergrößerte Profilbild im Vorschau-Dialog — auch für Stellen, die den
+ * Dialog selbst steuern (z. B. Longpress im Schichtplan-Menü, #828). */
+export function EnlargedProfilePicture({
+  url,
+  name,
+}: {
+  url: string;
+  name: string;
+}) {
+  return (
+    /* eslint-disable-next-line @next/next/no-img-element -- Blob-URL, kein next/image nötig (wie profile-picture-upload.tsx) */
+    <img
+      src={url}
+      alt={name}
+      className={cn(ENLARGED_SIZE_CLASS, "rounded-md object-cover")}
+    />
+  );
+}
+
 /** (#412) Zeigt ein Meeple mit Bild an, wo bisher nur der Name/ein
  * Initialen-Kreis stand — kapselt die Sichtbarkeitsprüfung aus #389, damit
  * jede Anzeigestelle nur noch Bild-URL, Freigabe und den eigenen
@@ -43,6 +62,7 @@ export function MeepleAvatar({
   size,
   className,
   hideWithoutPicture = false,
+  zoomable = true,
 }: {
   name: string;
   profilePictureUrl: string | null;
@@ -64,6 +84,9 @@ export function MeepleAvatar({
    * bleibt die Initiale dagegen die einzige visuelle Unterscheidung in der
    * Zeile — dort default `false`. */
   hideWithoutPicture?: boolean;
+  /** `false`: der Avatar ist nicht klickbar (kein Vergrößern-Dialog) — wenn er
+   * Teil eines größeren Auslösers ist, etwa des Kontakt-Dialogs (#962). */
+  zoomable?: boolean;
 }) {
   const visibleUrl =
     profilePictureVisibility && viewer
@@ -82,7 +105,7 @@ export function MeepleAvatar({
     </Avatar>
   );
 
-  if (!visibleUrl) return avatar;
+  if (!visibleUrl || !zoomable) return avatar;
 
   return (
     <Dialog>
@@ -98,12 +121,7 @@ export function MeepleAvatar({
         }
       />
       <DialogContent className="w-fit p-1">
-        {/* eslint-disable-next-line @next/next/no-img-element -- Blob-URL, kein next/image nötig (wie profile-picture-upload.tsx) */}
-        <img
-          src={visibleUrl}
-          alt={name}
-          className={cn(ENLARGED_SIZE_CLASS, "rounded-md object-cover")}
-        />
+        <EnlargedProfilePicture url={visibleUrl} name={name} />
       </DialogContent>
     </Dialog>
   );

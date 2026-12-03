@@ -9,6 +9,7 @@ import { PageHeading } from "@/components/ui/page-heading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field } from "@/components/ui/field";
+import { PasswordField } from "@/components/ui/password-input";
 import { authClient } from "@/lib/auth/client";
 import { translateAuthError } from "@/lib/auth/password";
 import {
@@ -23,11 +24,6 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // #324 (Live-Review-Ergänzung): "Passwort vergessen?" erst nach einem
-  // Fehlversuch zeigen, nicht direkt beim ersten Formularaufruf — bleibt
-  // danach dauerhaft sichtbar, auch wenn `error` bei einem weiteren Versuch
-  // zwischenzeitlich wieder auf null gesetzt wird.
-  const [hasFailedOnce, setHasFailedOnce] = useState(false);
   // #425: client-seitige Näherung des Server-Backoffs (#326) — der Server
   // bestätigt nie, ob ein Fehlversuch am Passwort oder am Cooldown lag, also
   // spiegelt diese Zahl nur nach, ohne je serverseitig bestätigt zu sein.
@@ -56,7 +52,6 @@ export function LoginForm() {
         recordLoginFailureClient(email);
         setNow(Date.now());
         setError(translateAuthError(signInError.message));
-        setHasFailedOnce(true);
         return;
       }
 
@@ -67,13 +62,8 @@ export function LoginForm() {
       // Netzwerkfehler o.ä. — ohne dieses catch bliebe der Button dauerhaft
       // im "Anmelden…"-Zustand hängen, ohne dass der Nutzer je eine
       // Rückmeldung bekommt. Kein echter Login-Fehlversuch, zählt daher
-      // nicht in den Cooldown-Zähler. #324-Folgefehler: authClient.signIn.email()
-      // wirft bei falschen Zugangsdaten in der Praxis tatsächlich, statt
-      // { error } zurückzugeben (anders als im Mock angenommen) — landete
-      // dadurch immer hier statt im if-Zweig unten, und
-      // "Passwort vergessen?" blieb für jeden Fehlversuch unsichtbar.
+      // nicht in den Cooldown-Zähler.
       setError("Das hat leider nicht funktioniert. Bitte versuche es erneut.");
-      setHasFailedOnce(true);
     } finally {
       setIsSubmitting(false);
     }
@@ -93,16 +83,14 @@ export function LoginForm() {
             required
           />
         </Field>
-        <Field label="Passwort" htmlFor="password">
-          <Input
-            id="password"
-            type="password"
-            placeholder="••••••••"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            required
-          />
-        </Field>
+        <PasswordField
+          id="password"
+          label="Passwort"
+          placeholder="••••••••"
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          required
+        />
         {error && <p className="text-destructive text-sm">{error}</p>}
         {cooldownSeconds > 0 && (
           <p className="text-muted-foreground text-sm">
@@ -113,18 +101,16 @@ export function LoginForm() {
         <Button type="submit" disabled={isSubmitting || cooldownSeconds > 0}>
           {isSubmitting ? "Anmelden…" : "Anmelden"}
         </Button>
-        {hasFailedOnce && (
-          <Link
-            href={`/passwort-vergessen${email ? `?email=${encodeURIComponent(email)}` : ""}`}
-            className="text-primary text-center text-sm hover:underline"
-          >
-            Passwort vergessen?
-          </Link>
-        )}
+        <Link
+          href={`/passwort-vergessen${email ? `?email=${encodeURIComponent(email)}` : ""}`}
+          className="link-brand text-center text-sm"
+        >
+          Passwort vergessen?
+        </Link>
       </form>
       <p className="text-muted-foreground text-center text-sm">
         Einladung erhalten?{" "}
-        <Link href="/registrieren" className="text-primary hover:underline">
+        <Link href="/registrieren" className="link-brand">
           Konto einrichten
         </Link>
       </p>

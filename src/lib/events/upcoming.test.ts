@@ -3,15 +3,25 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
+let testEventId: string | null = null;
+vi.mock("@/lib/events/event-test-server", () => ({
+  readEventTestEventId: async () => testEventId,
+  findEventTestEvent: async () =>
+    testEventId ? { id: testEventId, title: "Test" } : null,
+}));
+
 const {
   findUpcomingEvents,
   findUpcomingEventsVisibleToMembers,
   findUpcomingBringAndBuyEvents,
+  isEventInOperationWindow,
   findOpenHelperRequestEvent,
   hasOpenHelperRequest,
   isBringAndBuyMarketOpen,
   isEventCurrentlyRunning,
+  isEventRunning,
   isEventRunningAt,
+  findCurrentEvent,
   resolveSelectedEventId,
 } = await import("./upcoming");
 
@@ -104,13 +114,13 @@ describe("isEventCurrentlyRunning", () => {
 
     expect(prismaMock.event.findFirst).toHaveBeenCalledWith({
       where: { id: "event-1" },
-      select: { startsAt: true, endsAt: true },
+      select: { id: true, startsAt: true, endsAt: true },
     });
   });
 });
 
 describe("hasOpenHelperRequest", () => {
-  it("is true when an upcoming event has helpersWanted set", async () => {
+  it("is true when an upcoming event is at least in the SEEKING phase", async () => {
     prismaMock.event.findFirst.mockResolvedValue({
       id: "event-1",
       title: "Spieletag",
@@ -118,7 +128,9 @@ describe("hasOpenHelperRequest", () => {
 
     expect(await hasOpenHelperRequest()).toBe(true);
     expect(prismaMock.event.findFirst).toHaveBeenCalledWith({
-      where: expect.objectContaining({ helpersWanted: true }),
+      where: expect.objectContaining({
+        helperPhase: { in: ["SEEKING", "CONFIRMATION_REQUESTED"] },
+      }),
       orderBy: { startsAt: "asc" },
       select: { id: true, title: true },
     });
@@ -149,7 +161,7 @@ describe("findOpenHelperRequestEvent", () => {
     expect(await findOpenHelperRequestEvent()).toBeNull();
   });
 
-  it("does not filter by visibility — an Entwurf-Event with helpersWanted still counts", async () => {
+  it("does not filter by visibility — an Entwurf-Event in the SEEKING phase still counts", async () => {
     await findOpenHelperRequestEvent();
 
     expect(prismaMock.event.findFirst).toHaveBeenCalledWith(
@@ -209,7 +221,7 @@ describe("findUpcomingEvents", () => {
 });
 
 describe("findUpcomingEventsVisibleToMembers", () => {
-  it("includes non-Entwurf events, or Entwurf events with helpersWanted", async () => {
+  it("includes non-Entwurf events, or Entwurf events in the SEEKING phase", async () => {
     prismaMock.event.findMany.mockResolvedValue([]);
 
     await findUpcomingEventsVisibleToMembers();
@@ -219,7 +231,10 @@ describe("findUpcomingEventsVisibleToMembers", () => {
         where: expect.objectContaining({
           AND: expect.arrayContaining([
             {
-              OR: [{ visibility: { not: "DRAFT" } }, { helpersWanted: true }],
+              OR: [
+                { visibility: { not: "DRAFT" } },
+                { helperPhase: { in: ["SEEKING", "CONFIRMATION_REQUESTED"] } },
+              ],
             },
           ]),
         }),
@@ -370,5 +385,82 @@ describe("resolveSelectedEventId", () => {
     const events = [{ id: "event-soon" }];
 
     expect(resolveSelectedEventId(events, "")).toBe("event-soon");
+  });
+});
+
+const NOW_W = new Date("2027-05-10T12:00:00Z");
+const daysFromNow = (days: number, extraMs = 0) =>
+  new Date(NOW_W.getTime() + days * 86_400_000 + extraMs);
+
+describe("isEventInOperationWindow (#737)", () => {
+  it("opens exactly 30 days before the start", () => {
+    const at = (days: number, extraMs = 0) => ({
+      startsAt: daysFromNow(days, extraMs),
+      endsAt: daysFromNow(days + 1),
+    });
+    expect(isEventInOperationWindow(at(30), NOW_W)).toBe(true);
+    expect(isEventInOperationWindow(at(30, 1), NOW_W)).toBe(false);
+    expect(isEventInOperationWindow(at(31), NOW_W)).toBe(false);
+  });
+
+  it("closes 14 days after the end", () => {
+    const endedDaysAgo = (days: number, extraMs = 0) => ({
+      startsAt: daysFromNow(-days - 1),
+      endsAt: daysFromNow(-days, extraMs),
+    });
+    expect(isEventInOperationWindow(endedDaysAgo(14), NOW_W)).toBe(true);
+    expect(isEventInOperationWindow(endedDaysAgo(14, -1), NOW_W)).toBe(false);
+    expect(isEventInOperationWindow(endedDaysAgo(15), NOW_W)).toBe(false);
+  });
+
+  it("uses the start as end when there is no end date", () => {
+    const base = (days: number) => ({
+      startsAt: daysFromNow(days),
+      endsAt: null,
+    });
+    expect(isEventInOperationWindow(base(-14), NOW_W)).toBe(true);
+    expect(isEventInOperationWindow(base(-15), NOW_W)).toBe(false);
+  });
+
+  it("stays stricter than running for loans", () => {
+    const upcoming = { startsAt: daysFromNow(10), endsAt: daysFromNow(11) };
+    expect(isEventInOperationWindow(upcoming, NOW_W)).toBe(true);
+    expect(isEventRunningAt(upcoming, NOW_W)).toBe(false);
+  });
+});
+
+describe("Event-Test-Flag (#742)", () => {
+  const past = {
+    id: "e-old",
+    startsAt: new Date("2020-01-01T10:00:00Z"),
+    endsAt: new Date("2020-01-01T12:00:00Z"),
+  };
+
+  afterEach(() => {
+    testEventId = null;
+  });
+
+  it("treats the flagged event as running although it is not", async () => {
+    expect(await isEventRunning(past)).toBe(false);
+    testEventId = "e-old";
+    expect(await isEventRunning(past)).toBe(true);
+  });
+
+  it("does not affect other events", async () => {
+    testEventId = "other";
+    expect(await isEventRunning(past)).toBe(false);
+  });
+
+  it("makes isEventCurrentlyRunning true for the flagged event", async () => {
+    testEventId = "e-old";
+    prismaMock.event.findFirst.mockResolvedValue(past as never);
+    expect(await isEventCurrentlyRunning("e-old")).toBe(true);
+  });
+
+  it("findCurrentEvent returns the flagged event without a time query", async () => {
+    testEventId = "e-old";
+    prismaMock.event.findFirst.mockClear();
+    expect(await findCurrentEvent()).toEqual({ id: "e-old" });
+    expect(prismaMock.event.findFirst).not.toHaveBeenCalled();
   });
 });

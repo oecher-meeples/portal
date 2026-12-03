@@ -1,9 +1,23 @@
+import { unstable_cache } from "next/cache";
 import ical, { type VEvent } from "node-ical";
-import { getAllContent, getUpcomingEvents } from "@/lib/content/content";
+import {
+  findPublishedPostSlugs,
+  getAllContent,
+  getUpcomingEvents,
+} from "@/lib/content/content";
 import type { ContentItem } from "@/lib/content/content-types";
-import { findPublicUpcomingEvents } from "@/lib/events/upcoming";
+import { findCalendarUpcomingEvents } from "@/lib/events/upcoming";
+import { formatDateRange } from "@/lib/utils/format";
+import {
+  icsDescriptionToMarkdown,
+  keepLineBreaks,
+  markdownToExcerpt,
+} from "@/lib/content/ics-description";
+import { isEventVisible } from "@/lib/events/visibility";
 
 const REVALIDATE_SECONDS = 15 * 60;
+/** Cache-Tag der ICS-Feeds — `refreshCalendarFeed` (#977) leert ihn. */
+export const ICS_FEED_CACHE_TAG = "ics-feed";
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_ICS_BYTES = 5 * 1024 * 1024;
 
@@ -87,38 +101,33 @@ export function parseCalendarEvents(
     .filter((event) => event.start >= now)
     .sort((a, b) => a.start.getTime() - b.start.getTime())
     .slice(0, limit)
-    .map((event) => ({
-      slug: `kalender-${event.uid}`,
-      type: "termin" as const,
-      title: toText(event.summary) ?? "Termin",
-      excerpt: toText(event.description) ?? "",
-      body: toText(event.description) ?? "",
-      date: formatEventDate(event),
-      location: toText(event.location),
-    }));
+    .map((event) => {
+      const body = icsDescriptionToMarkdown(toText(event.description) ?? "");
+      return {
+        slug: `kalender-${event.uid}`,
+        type: "termin" as const,
+        title: toText(event.summary) ?? "Termin",
+        excerpt: markdownToExcerpt(body),
+        body: keepLineBreaks(body),
+        date: formatEventDate(event),
+        location: toText(event.location),
+        // Kalendertermine haben keine eigene Seite, solange kein Termin-
+        // Beitrag existiert: auf /news nur als Info-Card, kein Link (#904).
+        placeholder: true,
+      };
+    });
 }
 
-/** Never throws — a feed outage must not break whichever calendar rendered
- * next to it. `null` covers every failure mode (missing URL, network error,
- * non-2xx, oversized body) uniformly, since the caller only cares whether a
- * usable ICS body came back.
- *
- * Exported for `/api/calendar/internal/[token]` (#438), das den rohen Feed
- * unverändert durchreicht statt ihn wie hier zu parsen — ein zweiter
- * Fetch/Timeout/Cap-Codepfad wäre eine unnötige Kopie.
- */
-export async function fetchRawIcsText(
-  icsUrl: string | undefined,
-  /** #463: der Existenz-/Sync-Check auf der Beitrags-Detailseite braucht den
-   * echten, ungecachten Stand (Termin könnte gerade eben abgesagt worden
-   * sein) — die Übersicht (`/news`) bleibt bewusst beim 15-Minuten-Cache. */
-  { noCache = false }: { noCache?: boolean } = {},
-): Promise<string | null> {
+/** Holt den Feed ungecacht. Never throws — a feed outage must not break
+ * whichever calendar rendered next to it. `null` covers every failure mode
+ * (missing URL, network error, non-2xx, oversized body) uniformly, since the
+ * caller only cares whether a usable ICS body came back. */
+async function fetchIcsText(icsUrl: string | undefined): Promise<string | null> {
   if (!icsUrl) return null;
 
   try {
     const response = await fetch(icsUrl, {
-      ...(noCache ? { cache: "no-store" } : { next: { revalidate: REVALIDATE_SECONDS } }),
+      cache: "no-store",
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
     if (!response.ok) {
@@ -130,6 +139,69 @@ export async function fetchRawIcsText(
   } catch {
     return null;
   }
+}
+
+export type CachedIcsFeed = { text: string; fetchedAt: string };
+
+/** Feed mit dem Zeitpunkt seines Abrufs, 15 Minuten gecacht (#977). Ein
+ * fehlgeschlagener Abruf wirft innerhalb des Caches und wird so nicht
+ * zwischengespeichert; nach außen bleibt es bei `null`. */
+const fetchIcsCached = unstable_cache(
+  async (icsUrl: string): Promise<CachedIcsFeed> => {
+    const text = await fetchIcsText(icsUrl);
+    if (text === null) throw new Error("ICS feed unavailable");
+    return { text, fetchedAt: new Date().toISOString() };
+  },
+  [ICS_FEED_CACHE_TAG],
+  { revalidate: REVALIDATE_SECONDS, tags: [ICS_FEED_CACHE_TAG] },
+);
+
+async function fetchCachedFeed(
+  icsUrl: string | undefined,
+): Promise<CachedIcsFeed | null> {
+  if (!icsUrl) return null;
+  try {
+    return await fetchIcsCached(icsUrl);
+  } catch {
+    return null;
+  }
+}
+
+/** Exported for `/api/calendar/internal/[token]` (#438), das den rohen Feed
+ * unverändert durchreicht statt ihn wie hier zu parsen — ein zweiter
+ * Fetch/Timeout/Cap-Codepfad wäre eine unnötige Kopie. */
+export async function fetchRawIcsText(
+  icsUrl: string | undefined,
+  /** #463: der Existenz-/Sync-Check auf der Beitrags-Detailseite braucht den
+   * echten, ungecachten Stand (Termin könnte gerade eben abgesagt worden
+   * sein) — die Übersicht (`/news`) bleibt bewusst beim 15-Minuten-Cache. */
+  { noCache = false }: { noCache?: boolean } = {},
+): Promise<string | null> {
+  if (noCache) return fetchIcsText(icsUrl);
+  return (await fetchCachedFeed(icsUrl))?.text ?? null;
+}
+
+const feedUrls = () => [
+  process.env.PUBLIC_CALENDAR_ICS_URL,
+  process.env.ICS_FEED_URL_INTERNAL,
+];
+
+/** Zeitpunkt (ISO), zu dem die Kalender-Feeds zuletzt geholt wurden — der
+ * jüngste der konfigurierten Feeds; `null` ohne erfolgreichen Abruf (#977). */
+export async function getCalendarLastUpdated(): Promise<string | null> {
+  const feeds = await Promise.all(feedUrls().map(fetchCachedFeed));
+  const times = feeds.flatMap((feed) => (feed ? [feed.fetchedAt] : []));
+  return times.sort().at(-1) ?? null;
+}
+
+/** Ob alle konfigurierten Feeds gerade erreichbar sind — vor dem Leeren des
+ * Caches geprüft, damit ein Fehler den bisherigen Stand nicht zerstört
+ * (#977). */
+export async function probeCalendarFeeds(): Promise<boolean> {
+  const urls = feedUrls().filter((url): url is string => Boolean(url));
+  if (urls.length === 0) return false;
+  const texts = await Promise.all(urls.map(fetchIcsText));
+  return texts.every((text) => text !== null);
 }
 
 async function fetchIcsFeed(
@@ -216,31 +288,59 @@ export async function findIcsEventByUid(
 export async function getUpcomingEventsWithCalendar(
   limit = 3,
 ): Promise<ContentItem[]> {
-  const fetchSize = Math.max(limit * 3, 10);
   const [dbEvents, calendarEvents] = await Promise.all([
-    getUpcomingEvents(fetchSize),
-    getUpcomingCalendarEvents(fetchSize),
+    getUpcomingEvents(limit),
+    getUpcomingCalendarEvents(limit),
   ]);
 
-  return [...dbEvents, ...calendarEvents]
+  // Hat ein Kalendertermin schon einen Beitrag (gleicher Slug `kalender-<uid>`),
+  // zählt nur der Beitrag (#982).
+  const postSlugs = new Set(dbEvents.map((event) => event.slug));
+  return [
+    ...dbEvents,
+    ...calendarEvents.filter((event) => !postSlugs.has(event.slug)),
+  ]
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, limit);
 }
 
-/** Öffentliche `Event`-Datensätze (Sichtbarkeit "Öffentlich", siehe
- * lib/events/visibility.ts) als ContentItem — kein `id`, damit sie wie
- * ICS-Termine nicht-editierbar bleiben (kein zugehöriger Post existiert). */
-async function getPublicDbEvents(limit = 50): Promise<ContentItem[]> {
-  const events = await findPublicUpcomingEvents(limit);
-  return events.map((event) => ({
-    slug: `event-${event.slug}`,
-    type: "termin" as const,
-    title: event.title,
-    excerpt: event.location ?? "",
-    body: event.location ?? "",
-    date: event.startsAt.toISOString().slice(0, 10),
-    location: event.location ?? undefined,
-  }));
+/** Von–bis und Ort, wie der Platzhalter es zeigt (#678). */
+function eventPlaceholderText(event: {
+  startsAt: Date;
+  endsAt: Date | null;
+  location: string | null;
+}): string {
+  const range = formatDateRange(
+    event.startsAt.toISOString(),
+    event.endsAt?.toISOString() ?? null,
+  );
+  return event.location ? `${range} · ${event.location}` : range;
+}
+
+/** `Event`-Datensätze als nicht anklickbare Platzhalter (#678): Entwurf nie,
+ * Intern nur für Meeples (`internal` — gefiltert wird downstream wie bei
+ * internen ICS-Terminen), Öffentlich für alle. Kein `id`, kein Link und kein
+ * Lazy-Post (`placeholder`) — bis der erklärende Beitrag existiert. */
+export async function getCalendarDbEvents(limit = 50): Promise<ContentItem[]> {
+  const events = await findCalendarUpcomingEvents(limit);
+  return events
+    .filter((event) =>
+      isEventVisible(event.visibility, {
+        tier: "mitglied",
+        canManageEvents: false,
+      }),
+    )
+    .map((event) => ({
+      slug: `event-${event.slug}`,
+      type: "termin" as const,
+      title: event.title,
+      excerpt: eventPlaceholderText(event),
+      body: eventPlaceholderText(event),
+      date: event.startsAt.toISOString().slice(0, 10),
+      location: event.location ?? undefined,
+      internal: event.visibility === "INTERNAL",
+      placeholder: true,
+    }));
 }
 
 export type ContentWithCalendarPage = {
@@ -275,15 +375,20 @@ export async function getAllContentWithCalendar(options?: {
     await Promise.all([
       getAllContent({ take, cursor }),
       isFirstPage ? getUpcomingCalendarEvents(50) : Promise.resolve([]),
-      isFirstPage ? getPublicDbEvents(50) : Promise.resolve([]),
+      isFirstPage ? getCalendarDbEvents(50) : Promise.resolve([]),
       isFirstPage
         ? fetchInternalEvents({ limit: 50 })
         : Promise.resolve([]),
     ]);
 
+  // Hat ein Kalendertermin schon einen veröffentlichten Beitrag (gleicher Slug),
+  // erscheint nur der klickbare Beitrag, nicht zusätzlich die Info-Card (#904).
+  const linkedSlugs = await findPublishedPostSlugs(
+    calendarEvents.map((event) => event.slug),
+  );
   const items = [
     ...dbPage.items,
-    ...calendarEvents,
+    ...calendarEvents.filter((event) => !linkedSlugs.has(event.slug)),
     ...publicEvents,
     ...internalEvents,
   ].sort((a, b) => b.date.localeCompare(a.date));

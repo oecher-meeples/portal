@@ -1,12 +1,9 @@
-import { redirect } from "next/navigation";
-import { requireMember } from "@/lib/auth/session";
+import { requireAdmin } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import {
   findUpcomingEvents,
   resolveSelectedEventId,
 } from "@/lib/events/upcoming";
-import { hasRoleGrantedPermission } from "@/lib/events/shift-rights";
-import { FLEA_MARKET_CASHIER_PERMISSION_KEY } from "@/lib/bringbuy/cashier-permission";
 import { computeFleaMarketStats } from "@/lib/bringbuy/stats";
 import { listReservedFleaMarketCarts } from "@/lib/bringbuy/queries";
 import {
@@ -20,7 +17,7 @@ export default async function AdminBringBuyPage({
 }: {
   searchParams: Promise<{ event?: string }>;
 }) {
-  const { meeple } = await requireMember();
+  await requireAdmin();
   const { event: requestedEventId } = await searchParams;
 
   const events = await findUpcomingEvents();
@@ -36,14 +33,6 @@ export default async function AdminBringBuyPage({
         reservedCarts={[]}
       />
     );
-  }
-
-  const allowed = await hasRoleGrantedPermission(
-    meeple.id,
-    FLEA_MARKET_CASHIER_PERMISSION_KEY,
-  );
-  if (!allowed) {
-    redirect("/403");
   }
 
   const [items, reservedCarts] = await Promise.all([

@@ -7,6 +7,7 @@ import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { InventoryNumberField } from "@/components/widgets/board-game/inventory-number-field";
 import { updateGameCopy } from "@/lib/ludothek/game-copies";
+import { valueCentsToInput } from "@/lib/ludothek/game-copy-acquisition";
 import { EditBoardGameExemplar } from "@/components/widgets/board-game/edit-board-game-exemplar";
 import {
   EMPTY_BOARD_GAME_FORM,
@@ -26,8 +27,11 @@ export function EditBoardGameExemplarDialog({
   condition,
   ruleBookLanguages,
   inventoryNumber,
+  valueCents,
+  acquiredOn,
   boardGameId,
   versionId,
+  startWithNewEdition = false,
   triggerLabel = "Bearbeiten",
   open,
   onOpenChange,
@@ -37,10 +41,15 @@ export function EditBoardGameExemplarDialog({
   ruleBookLanguages: RuleBookLanguage[];
   /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543). */
   inventoryNumber?: number | null;
+  /** Wert in Cent und „Erhalten am" (`JJJJ-MM-TT`), #615. */
+  valueCents?: number | null;
+  acquiredOn?: string | null;
   /** Titel des Exemplars — liefert die zur Auswahl stehenden Editionen. */
   boardGameId?: string;
   /** Aktuelle Edition des Exemplars. */
   versionId?: string | null;
+  /** Öffnet gleich mit der manuellen Eingabe einer neuen Version (#1012). */
+  startWithNewEdition?: boolean;
   triggerLabel?: string;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -49,8 +58,10 @@ export function EditBoardGameExemplarDialog({
     ...EMPTY_BOARD_GAME_FORM,
     condition: condition ?? "",
     ruleBookLanguages,
-    editionMode: versionId ? "existing" : "none",
-    editionVersionId: versionId ?? "",
+    value: valueCentsToInput(valueCents),
+    acquiredOn: acquiredOn ?? "",
+    editionMode: startWithNewEdition ? "new" : versionId ? "existing" : "none",
+    editionVersionId: startWithNewEdition ? "" : (versionId ?? ""),
   });
   const [form, setForm] = useState(initialForm);
   const initialInventoryNumber =
@@ -92,6 +103,7 @@ export function EditBoardGameExemplarDialog({
         id={`copy-${copyId}-inventory-number`}
         value={inventoryNumberValue}
         onChange={setInventoryNumberValue}
+        locked={inventoryNumber != null}
       />
       <EditBoardGameExemplar
         idPrefix={`copy-${copyId}`}

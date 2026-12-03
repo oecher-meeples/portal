@@ -14,8 +14,12 @@ import { useState } from "react";
  * von `MeepleCombobox` und `MemberCombobox` — beide hatten identisch den
  * Bug, DRY-Ort ist der fachfreie `ui/`-Layer.
  */
-export function useControlledComboboxInput(selectedName: string | null) {
-  const [inputValue, setInputValue] = useState(selectedName ?? "");
+export function useControlledComboboxInput(
+  selectedName: string | null,
+  /** Suchtext, mit dem das Feld startet, solange noch nichts gewählt ist. */
+  initialInput = "",
+) {
+  const [inputValue, setInputValue] = useState(selectedName ?? initialInput);
   const [trackedSelectedName, setTrackedSelectedName] = useState(selectedName);
 
   if (selectedName !== trackedSelectedName) {

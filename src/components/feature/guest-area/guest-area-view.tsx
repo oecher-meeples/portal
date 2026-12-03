@@ -7,8 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeading } from "@/components/ui/page-heading";
 import { CodeScanner } from "@/components/ui/code-scanner";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { ContactDialog } from "@/components/entities/contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import {
   getGuestGameDetail,
   lookupGuestGame,
@@ -42,12 +41,14 @@ export function GuestAreaView({
   freeGames,
   fleaMarketItems,
   sellerAccess,
+  inDevelopment = false,
 }: {
   eventId: string;
   eventTitle: string;
   freeGames: FreeGameEntry[];
   fleaMarketItems: GuestFleaMarketItem[];
   sellerAccess: SellerAccess | null;
+  inDevelopment?: boolean;
 }) {
   const [state, setState] = useState<ViewState>({ kind: "idle" });
   const [manualInput, setManualInput] = useState("");
@@ -78,6 +79,7 @@ export function GuestAreaView({
     <PageContainer className="gap-6">
       <PageHeading
         eyebrow="Gäste-Bereich"
+        inDevelopment={inDevelopment}
         title={eventTitle}
         description="Scanne den Barcode einer Spielebox oder gib ihn manuell ein."
       />
@@ -139,10 +141,26 @@ export function GuestAreaView({
               href={state.detail.explainerVideoUrl}
               target="_blank"
               rel="noreferrer"
-              className="text-primary text-sm hover:underline"
+              className="link-brand text-sm"
             >
               Erklärvideo ansehen →
             </a>
+          )}
+          {state.detail.helperGuests.length > 0 && (
+            <div>
+              <p className="text-sm font-medium">Helfer vor Ort</p>
+              <p className="text-muted-foreground text-sm">
+                Unsere Meeples helfen Euch bei Fragen gerne weiter. Sprich uns
+                einfach an.
+              </p>
+              <ul className="text-muted-foreground text-sm">
+                {state.detail.helperGuests.map((helper) => (
+                  <li key={helper.guestId} className="py-0.5">
+                    {helper.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {state.detail.attendingExplainers.length > 0 && (
             <div>
@@ -156,22 +174,18 @@ export function GuestAreaView({
                     {/* #412: profilePictureUrl/contact/profileHref kommen
                      * bereits serverseitig geprüft an (getAttendingExplainers()
                      * löst die meepleDatenVisibility-/Freigabe-Prüfung aus
-                     * #389 auf) — MeepleAvatar ohne viewer/
-                     * profilePictureVisibility übernimmt sie unverändert. */}
-                    <MeepleAvatar
+                     * #389 auf) — ohne profilePictureVisibility übernimmt
+                     * der Avatar die URL unverändert. */}
+                    <MeepleContact
                       name={explainer.displayName}
                       profilePictureUrl={explainer.profilePictureUrl}
-                      size="md"
+                      contact={{
+                        profilePictureUrl: explainer.profilePictureUrl,
+                        contact: explainer.contact,
+                        profileHref: explainer.profileHref,
+                      }}
                     />
-                    <span>
-                      <ContactDialog
-                        name={explainer.displayName}
-                        meeple={{
-                          profilePictureUrl: explainer.profilePictureUrl,
-                          contact: explainer.contact,
-                          profileHref: explainer.profileHref,
-                        }}
-                      />{" "}
+                    <span className="text-muted-foreground">
                       · {EXPLAINER_EXPERIENCE_LEVEL_LABELS[explainer.level]}
                     </span>
                   </li>

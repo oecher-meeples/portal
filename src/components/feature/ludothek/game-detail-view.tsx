@@ -1,7 +1,8 @@
+import { bggGameUrl } from "@/lib/bgg/url";
 import { Card, CardTitle } from "@/components/ui/card";
-import Link from "next/link";
+import { OpenLfgPostsCard } from "@/components/feature/ludothek/open-lfg-posts-card";
 import type { ReactNode } from "react";
-import { ExternalLink, Pencil } from "lucide-react";
+import { ExternalLink, Pencil, Trash2 } from "lucide-react";
 import type { BoardGameTrait, ExplainerExperienceLevel } from "@prisma/client";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/ui/page-container";
@@ -15,6 +16,7 @@ import {
   GameContributorList,
   GameIllustratorsCard,
 } from "@/components/entities/game-contributor-list";
+import { BggLinkButton } from "@/components/entities/bgg-link-button";
 import { EditionFlag } from "@/components/entities/edition-flag";
 import {
   groupGameContributorsByName,
@@ -35,6 +37,7 @@ import {
   type GameOption,
 } from "@/components/widgets/board-game/assign-expansion-dialog";
 import { removeExpansionAssignment } from "@/lib/ludothek/board-games";
+import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import {
   EditBoardGameTitleDialog,
   type EditableBoardGameTitle,
@@ -46,8 +49,10 @@ import {
 import type { PublicLudothekGame } from "@/lib/ludothek/browser";
 import type { ExplainerEntry } from "@/lib/explainer/queries";
 import type { OpenLfgPostForBoardGame } from "@/lib/content/lfg";
+import type { SharedInterestMeeple } from "@/lib/ludothek/shared-interest-meeples";
+import { SharedInterestMeeplesCard } from "@/components/widgets/want-to-play/shared-interest-meeples-card";
 import type { GuestCopyAvailability } from "@/lib/events/guest-area";
-import { formatDateMedium } from "@/lib/utils/format";
+import { GuestAvailabilityLine } from "@/components/feature/ludothek/guest-availability-line";
 import { buildYoutubeRulesSearchUrl } from "@/lib/utils/youtube";
 
 export function GameDetailView({
@@ -56,14 +61,19 @@ export function GameDetailView({
   explainer,
   expansionAssignment,
   titleEdit,
+  titleDelete,
   mechanicsOptions,
   copies,
   canManageGames,
   relatedLocationChains,
   availability,
   openLfgPosts,
+  wantToPlay,
+  wantToPlayAction,
+  forTrade,
   createLfgAction,
   marketListingAction,
+  eventLoanAction,
   traitTexts,
   selectedCopy,
   selectedCopyId,
@@ -85,6 +95,8 @@ export function GameDetailView({
   };
   /** Only set for `games:manage` holders — edits the shared title (#121/#122). */
   titleEdit?: EditableBoardGameTitle;
+  /** „Titel löschen“ (Notfall-Werkzeug, #796) — nur für `games:manage` + `admin:access` gesetzt. */
+  titleDelete?: { id: string; title: string };
   /** Autocomplete-Vorschläge for `titleEdit`'s Mechaniken-Multiselect (#124). */
   mechanicsOptions?: string[];
   /** Every physical copy of this title — only set internally, guests get a
@@ -97,6 +109,12 @@ export function GameDetailView({
   availability?: GuestCopyAvailability;
   /** Only set for members (LFG is a members-only feature) — omitted entirely when empty (#34). */
   openLfgPosts?: OpenLfgPostForBoardGame[];
+  /** Only set for logged-in Meeple (#632-Folge) — wer den Titel spielen möchte. */
+  wantToPlay?: SharedInterestMeeple[];
+  /** Button „Ich will das auch spielen", vom Aufrufer komponiert. */
+  wantToPlayAction?: ReactNode;
+  /** Dito für „For Trade" — wer den Titel zum Handel anbietet. */
+  forTrade?: SharedInterestMeeple[];
   /** Fully rendered "Spielergesuch eröffnen" dialog+trigger plus its „⋯"-menu
    * entry (#586), composed by the page — only passed for logged-in Meeples.
    * Kept as a prop instead of an import so this feature stays isolated from
@@ -107,6 +125,8 @@ export function GameDetailView({
    * `createLfgAction`, hält diesen Titel von `components/feature/markt`
    * isoliert (#278). */
   marketListingAction?: GameTitleAction;
+  /** „Herausgeben"/„Zurücknehmen" des Event-Betriebs (#725) — nur mit `event:games`, laufendem Event und Exemplar im Raum. */
+  eventLoanAction?: GameTitleAction;
   /** Admin-editierbare Anzeige-Texte je gesetztem Trait (#487-Konzept) — für
    * alle (auch Gäste) geladen, analog `game.traits` selbst. */
   traitTexts?: Partial<Record<BoardGameTrait, BoardGameTraitTextData>>;
@@ -119,7 +139,7 @@ export function GameDetailView({
 }) {
   const { inline: inlineContributors, illustrators } =
     splitContributorsForDetail(groupGameContributorsByName(game));
-  const bggUrl = bggId ? `https://boardgamegeek.com/boardgame/${bggId}` : null;
+  const bggUrl = bggGameUrl(bggId);
   const titleActions: GameTitleAction[] = [
     // #503: „Titel bearbeiten" im Header neben dem Titel (Revert #399), bei
     // schmalem Titelblock wie alle anderen im „⋯"-Menü (#586).
@@ -137,24 +157,28 @@ export function GameDetailView({
     },
     createLfgAction,
     marketListingAction,
+    eventLoanAction,
+    titleDelete && {
+      key: "title-delete",
+      label: "Titel löschen",
+      icon: <Trash2 />,
+      destructive: true,
+      node: (
+        <HardDeleteDialog
+          kind="title"
+          id={titleDelete.id}
+          title={titleDelete.title}
+          withTrigger
+        />
+      ),
+    },
     bggUrl && {
       key: "bgg",
       label: "Auf BoardGameGeek ansehen",
       icon: <ExternalLink />,
       href: bggUrl,
       external: true,
-      node: (
-        <Button
-          variant="outline"
-          className="gap-1.5 px-2.5"
-          aria-label="Auf BoardGameGeek ansehen"
-          render={<a href={bggUrl} target="_blank" rel="noopener noreferrer" />}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element -- statisches Logo aus public/, keine Optimierung nötig */}
-          <img src="/bgg-logo.svg" alt="" className="h-4 w-auto" />
-          <ExternalLink className="size-4" />
-        </Button>
-      ),
+      node: <BggLinkButton href={bggUrl} />,
     },
   ].filter((action): action is GameTitleAction => Boolean(action));
 
@@ -248,17 +272,7 @@ export function GameDetailView({
           </Card>
         )}
 
-        {availability && (
-          <p className="text-muted-foreground text-sm">
-            {availability.kind === "event"
-              ? `${availability.available} von ${availability.inRoom} verfügbar${
-                  availability.shelfLabels.length > 0
-                    ? ` (${availability.shelfLabels.join(", ")})`
-                    : ""
-                }`
-              : `${availability.total} ${availability.total === 1 ? "Exemplar" : "Exemplare"}`}
-          </p>
-        )}
+        {availability && <GuestAvailabilityLine availability={availability} />}
 
         {game.kind === "BOARDGAME_EXPANSION" && expansionAssignment && (
           <AssignExpansionDialog
@@ -373,30 +387,23 @@ export function GameDetailView({
           </div>
         </Card>
 
-        {openLfgPosts && openLfgPosts.length > 0 && (
-          <Card>
-            <CardTitle>Offene Gesuche</CardTitle>
-            <ul className="flex flex-col divide-y">
-              {openLfgPosts.map((post) => (
-                <li key={post.id} className="flex flex-col gap-0.5 py-2.5">
-                  <Link
-                    href={`/lfg/${post.id}`}
-                    className="hover:text-primary font-medium"
-                  >
-                    {post.title}
-                  </Link>
-                  <span className="text-muted-foreground text-xs">
-                    {post.dateNote ??
-                      (post.plannedAt
-                        ? formatDateMedium(post.plannedAt)
-                        : "Termin offen")}
-                    {post.location ? ` · ${post.location}` : ""} ·{" "}
-                    {post.participantCount}/{post.maxParticipants}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
+        {openLfgPosts && <OpenLfgPostsCard posts={openLfgPosts} />}
+
+        {wantToPlay && (
+          <SharedInterestMeeplesCard
+            meeples={wantToPlay}
+            action={wantToPlayAction}
+            showWhenEmpty
+            singularLabel="Meeple möchte das spielen"
+            pluralLabel="Meeple möchten das spielen"
+          />
+        )}
+        {forTrade && (
+          <SharedInterestMeeplesCard
+            meeples={forTrade}
+            singularLabel="Meeple bietet dieses Spiel zum Handel an"
+            pluralLabel="Meeple bieten dieses Spiel zum Handel an"
+          />
         )}
 
         {explainer && (

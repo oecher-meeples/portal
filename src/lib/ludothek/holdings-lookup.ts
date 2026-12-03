@@ -1,3 +1,4 @@
+import { eanWhere } from "@/lib/ludothek/board-game-eans";
 import {
   GameInventoryStatus,
   StorageUnitKind,
@@ -34,6 +35,8 @@ export type GameZustand =
   | "ausgeliehen-verfuegbar"
   | "ausgeliehen-nicht-verfuegbar"
   | "wartung"
+  /** Offener Klärungsfall nach einer Ablehnung (#856). */
+  | "ungeklaert"
   | "nicht-erfasst"
   /** Privatbesitz-Pseudo-Zustand (#255-Folge) — nie von
    * `zustandFromHoldingAndUnit()` zurückgegeben, nur von
@@ -120,28 +123,6 @@ export async function ensureUnsortiertUnit(tx: Tx = prisma) {
   });
 }
 
-/**
- * Wurzel des Standort-Baums für die Dauer eines Events (#273) — analog
- * `ensureUnsortiertUnit()`: lazy per Upsert erzeugt, `keeperMeepleId = null`
- * (kein Verwahrer). Code deterministisch aus dem Event-Slug abgeleitet, nicht
- * fortlaufend nummeriert — pro Event genau eine Unit, egal wie oft aufgerufen.
- */
-export async function ensureEventUnit(
-  event: { slug: string; title: string },
-  tx: Tx = prisma,
-) {
-  const code = `OM-EVENT-${event.slug}`;
-  return tx.storageUnit.upsert({
-    where: { code },
-    update: {},
-    create: {
-      code,
-      kind: StorageUnitKind.EVENT,
-      label: event.title,
-    },
-  });
-}
-
 export type ResolvedScan =
   | { kind: "games"; games: ScannedGameCopy[] }
   | { kind: "unit"; unit: StorageUnit; contents: ScannedGameCopy[] }
@@ -197,7 +178,7 @@ export async function resolveScannedCode(raw: string): Promise<ResolvedScan> {
     // a scan can resolve to several copies of the same title.
     const copies = await prisma.gameCopy.findMany({
       where: {
-        boardGame: { ean: parsed.value },
+        boardGame: eanWhere(parsed.value),
         status: { not: GameInventoryStatus.DEINVENTARISED },
       },
       include: { boardGame: true },
@@ -255,7 +236,9 @@ export function zustandFromHoldingAndUnit(
   vereinsmitglied?: {
     meeple: { neonAuthUserId: string | null } | null;
   } | null,
+  hasOpenDispute = false,
 ): GameZustand {
+  if (hasOpenDispute) return "ungeklaert";
   if (holding.vereinsmitgliedId) {
     return isVerfuegbarerVereinsmitglied(vereinsmitglied ?? null)
       ? "ausgeliehen-verfuegbar"
@@ -284,10 +267,15 @@ export async function getGameZustand(
       `Exemplar ${copy.id} hat keinen offenen Aufenthalt — das darf laut Datenmodell nicht vorkommen.`,
     );
   }
+  const dispute = await prisma.gameHoldingDispute.findFirst({
+    where: { gameCopyId: copy.id, resolvedAt: null },
+    select: { id: true },
+  });
   return zustandFromHoldingAndUnit(
     holding,
     holding.unit,
     copy.status,
     holding.vereinsmitglied,
+    Boolean(dispute),
   );
 }

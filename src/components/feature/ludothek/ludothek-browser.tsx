@@ -8,12 +8,19 @@ import { LayoutGrid, List, Rows3, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LudothekResults } from "@/components/feature/ludothek/ludothek-results";
+import { EventFilterPills } from "@/components/feature/ludothek/event-filter-pills";
 import { LudothekFilterPanel } from "@/components/feature/ludothek/ludothek-filter-panel";
 import { useDebouncedValue } from "@/components/ui/use-debounced-value";
 import { SingleSlider } from "@/components/ui/range-slider";
 import { useLocalStorageState } from "@/components/ui/use-local-storage-state";
 import { useIsMobile } from "@/components/ui/use-media-query";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
+import {
+  LudothekSortControl,
+  rememberSort,
+  useRestoreStoredSort,
+} from "@/components/feature/ludothek/ludothek-sort";
+import { nextSort, sortUrlPatch } from "@/lib/ludothek/browser-sort";
 import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-board-game-dialog";
 import { buildHref } from "@/lib/utils/query-string";
 import { classifyScannedSearch } from "@/lib/short-id/short-id";
@@ -161,7 +168,7 @@ export function LudothekBrowser({
   maxDurationBound = 120,
   meepleOptions,
   showExplainerFilter = true,
-  showPresentFilter = false,
+  showEventFilters = false,
   traitTexts,
   createInventoryNumber,
 }: {
@@ -186,10 +193,9 @@ export function LudothekBrowser({
   /** "Erklärbär vorhanden"-Filter (#256) — für Meeples immer sichtbar
    * (Default), für Gäste nur, solange ein Event läuft. */
   showExplainerFilter?: boolean;
-  /** "Nur anwesende Spiele"-Filter (#273) — nur sichtbar, solange ein Event
-   * läuft, für Meeples wie Gäste gleichermaßen. Default aus, da meistens
-   * kein Event läuft. */
-  showPresentFilter?: boolean;
+  /** Event-Filter-Pills (#727) — nur, solange ein Event läuft und seine
+   * Einheit Exemplare enthält; für Meeples wie Gäste gleichermaßen. */
+  showEventFilters?: boolean;
   /** Admin-editierbare Anzeige-Texte je Trait (#487-Konzept). */
   traitTexts?: Partial<Record<BoardGameTrait, BoardGameTraitTextData>>;
   /** Inventarnummer eines gescannten, unbekannten Exemplar-Etiketts
@@ -200,6 +206,9 @@ export function LudothekBrowser({
   const router = useRouter();
   const href = (patch: Record<string, string | string[] | undefined>) =>
     buildHref(basePath, rawSearchParams, patch);
+  useRestoreStoredSort(rawSearchParams.sort !== undefined, (stored) =>
+    router.replace(href(sortUrlPatch(stored))),
+  );
   // #585: Liste/Kompakt sind auf `< md` unbrauchbar — dort immer Raster.
   // `?ansicht=` bleibt dabei unangetastet und greift wieder ab `md`.
   const isMobile = useIsMobile();
@@ -302,11 +311,11 @@ export function LudothekBrowser({
           rawSearchParams={rawSearchParams}
           meepleOptions={meepleOptions}
           showExplainerFilter={showExplainerFilter}
-          showPresentFilter={showPresentFilter}
         />
+        {showEventFilters && <EventFilterPills href={href} filters={filters} />}
       </Card>
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         {canManageGames ? (
           <CreateBoardGameDialog
             defaultBggQuery={search}
@@ -315,7 +324,15 @@ export function LudothekBrowser({
         ) : (
           <div />
         )}
-        <div className="flex items-center gap-3">
+        <div className="flex flex-1 items-center justify-end gap-3">
+          <LudothekSortControl
+            sort={filters.sort}
+            onSelect={(key) => {
+              const next = nextSort(filters.sort, key);
+              rememberSort(next);
+              router.replace(href(sortUrlPatch(next)));
+            }}
+          />
           {/* #446: nur Grid-Ansicht, nur Desktop — auf Mobile/Tablet
               ausgeblendet, List/Compact bleiben unbeeinflusst. */}
           {view === "grid" && (

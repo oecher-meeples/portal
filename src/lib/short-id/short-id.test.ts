@@ -3,11 +3,22 @@ import {
   buildShortIdUrl,
   classifyScannedSearch,
   formatShortIdSlug,
+  parseCopySlug,
   parseShortId,
   shortIdFromUnitCode,
   unitCodeFromShortId,
   unitKindFromShortId,
 } from "./short-id";
+
+describe("parseCopySlug (#869)", () => {
+  it.each(["3", "inv-3", "INV-3"])("reads %s as inventory number 3", (slug) => {
+    expect(parseCopySlug(slug)).toEqual({ kind: "inv", id: 3 });
+  });
+
+  it.each(["0", "abc", "3a"])("rejects %s", (slug) => {
+    expect(parseCopySlug(slug)).toBeNull();
+  });
+});
 
 describe("classifyScannedSearch (#570)", () => {
   it.each([

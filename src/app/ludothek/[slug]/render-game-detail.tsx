@@ -1,5 +1,5 @@
-import { notFound } from "next/navigation";
 import Link from "next/link";
+import { renderCatalogTitle } from "./render-catalog-title";
 import { Plus, Tag } from "lucide-react";
 import { prisma } from "@/lib/utils/prisma";
 import { Button } from "@/components/ui/button";
@@ -9,15 +9,21 @@ import type { GameTitleAction } from "@/components/feature/ludothek/game-title-a
 import { getSessionTier, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
+import { hasEventLoanAccess } from "@/lib/events/event-permission";
 import { getCurrentMeeple } from "@/lib/members/meeples";
-import { listDistinctMechanics, toPublicGame } from "@/lib/ludothek/browser";
+import { toPublicGame } from "@/lib/ludothek/browser";
+import { listDistinctMechanics } from "@/lib/ludothek/browser-options";
 import { buildLudothekGames } from "@/lib/ludothek/query";
 import { buildPrivateLudothekGames } from "@/lib/ludothek/private-collection";
 import { findExpansionAssignmentOptions } from "@/lib/ludothek/board-games";
 import { toContactDialogMeeple, meepleEmail } from "@/lib/members/contact";
 import { getExplainersForGame } from "@/lib/explainer/queries";
 import { getOpenLfgPostsForBoardGame } from "@/lib/content/lfg";
+import { findSharedInterestMeeples } from "@/lib/ludothek/shared-interest-meeples";
+import { WantToPlayButton } from "@/components/widgets/want-to-play/want-to-play-button";
 import { findCurrentEvent } from "@/lib/events/upcoming";
+import { loadEventLoanButtonState } from "@/lib/events/event-loan-detail";
+import { eventLoanTitleAction } from "@/components/feature/ludothek/event-loan-title-actions";
 import { getGuestCopyAvailability } from "@/lib/events/guest-area";
 import { loadBoardGameTraitTextsByTrait } from "@/lib/ludothek/board-game-trait-texts";
 import { GameDetailView } from "@/components/feature/ludothek/game-detail-view";
@@ -26,6 +32,8 @@ import {
   loadCopyHistories,
 } from "@/lib/ludothek/copy-history";
 import { GameCopyQuickActions } from "@/components/widgets/game-holding/game-copy-quick-actions";
+import { findOwnUnconfirmedHoldings } from "@/lib/ludothek/own-holdings";
+import { findGameCopyAcquisitions } from "@/lib/ludothek/game-copy-acquisition-read";
 
 /**
  * Spiele-Detailseite, geteilt von `/ludothek/[slug]` und
@@ -53,7 +61,10 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   // title can have several physical copies (same boardGameSlug) — the
   // header/description render from the first copy, `copies` carries every
   // one of them for the exemplar table/card (#121/#122).
-  let copies = await buildLudothekGames({ where: { boardGame: { slug } } });
+  let copies = await buildLudothekGames({
+    where: { boardGame: { slug } },
+    seesRealNames: canManageGames,
+  });
 
   // Privatbesitz-Titel bekommen dieselbe Detailseite wie Vereinsspiele
   // (#255-Folge) — nur intern erreichbar, unabhängig vom "Auch Privatbesitz
@@ -66,7 +77,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   }
 
   const game = copies[0];
-  if (!game) notFound();
+  if (!game) return renderCatalogTitle(slug, internal);
 
   const traitTexts = await loadBoardGameTraitTextsByTrait();
   const selected = selectedCopyId
@@ -91,7 +102,6 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
               inventoryNumber={selected.inventoryNumber}
               boardGameId={game.boardGameId}
               boardGameTitle={game.title}
-              canManageGames={false}
             />
           )
         }
@@ -143,6 +153,32 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     ]),
   );
   const currentMeeple = await getCurrentMeeple();
+  const ownUnconfirmed = currentMeeple
+    ? await findOwnUnconfirmedHoldings(
+        copies.map((copy) => copy.id),
+        currentMeeple.id,
+      )
+    : new Map<string, string>();
+  const eventLoanAction = eventLoanTitleAction(
+    await loadEventLoanButtonState({
+      copies,
+      selectedCopyId: selected?.id,
+      canEventGames:
+        !!user &&
+        !!currentMeeple &&
+        (await hasEventLoanAccess({
+          userId: user.id,
+          meepleId: currentMeeple.id,
+        })),
+    }),
+  );
+  // Wert/„Erhalten am" nur für `games:manage` (#615) — gar nicht erst laden,
+  // damit sie nie in den Client-Props anderer Sessions landen.
+  const acquisitionByCopyId = canManageGames
+    ? await findGameCopyAcquisitions(
+        copies.filter((copy) => !copy.isPrivate).map((copy) => copy.id),
+      )
+    : new Map();
   const copyRows = copies.map((copy) => ({
     id: copy.id,
     zustand: copy.zustand,
@@ -155,12 +191,11 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     condition: copy.condition,
     ruleBookLanguages: copy.ruleBookLanguages,
     inventoryNumber: copy.inventoryNumber,
-    versionId: copy.versionId ?? null,
     publisher: copy.publisher,
-    isMine:
-      currentMeeple !== null && copy.responsibleMeepleId === currentMeeple.id,
+    ownUnconfirmedHoldingId: ownUnconfirmed.get(copy.id) ?? null,
     history: historyByCopyId.get(copy.id) ?? EMPTY_COPY_HISTORY,
     isPrivate: copy.isPrivate,
+    acquisition: acquisitionByCopyId.get(copy.id) ?? null,
   }));
 
   // Representative location for each linked base game/expansion (#121) —
@@ -173,6 +208,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     linkedRefIds.length > 0
       ? await buildLudothekGames({
           where: { boardGameId: { in: linkedRefIds } },
+          seesRealNames: canManageGames,
         })
       : [];
   const relatedLocationChains = Object.fromEntries(
@@ -182,10 +218,21 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     ]),
   );
 
-  const [explainerEntries, openLfgPosts] = await Promise.all([
-    getExplainersForGame(game.boardGameId),
-    getOpenLfgPostsForBoardGame(game.boardGameId),
-  ]);
+  const [explainerEntries, openLfgPosts, wantToPlay, forTrade] =
+    await Promise.all([
+      getExplainersForGame(game.boardGameId),
+      getOpenLfgPostsForBoardGame(game.boardGameId),
+      findSharedInterestMeeples(game.boardGameId, "wantToPlay"),
+      findSharedInterestMeeples(game.boardGameId, "forTrade"),
+    ]);
+  // Wer in der Liste steht (manuell oder per BGG-Import), kann sich wieder
+  // austragen; alle anderen können sich eintragen.
+  const ownMark = wantToPlay.some(
+    (meeple) => meeple.meepleId === currentMeeple?.id,
+  );
+  const wantToPlayAction = currentMeeple ? (
+    <WantToPlayButton boardGameId={game.boardGameId} marked={ownMark} />
+  ) : undefined;
   const myLevel =
     explainerEntries.find((entry) => entry.meepleId === currentMeeple?.id)
       ?.level ?? null;
@@ -207,12 +254,19 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   const mechanicsOptions = canManageGames
     ? listDistinctMechanics(await buildLudothekGames())
     : undefined;
+  // #796: Notfall-Löschung nur mit `admin:access` zusätzlich zu `games:manage`.
+  const titleDelete =
+    canManageGames &&
+    !!user &&
+    (await hasPermissionInCurrentView(user.id, "admin:access"))
+      ? { id: game.boardGameId, title: game.title }
+      : undefined;
   const titleEdit = canManageGames
     ? {
         boardGameId: game.boardGameId,
         title: game.title,
         secondaryTitle: game.secondaryTitle,
-        ean: game.ean,
+        eans: game.eans,
         kind: game.kind,
         bggId: game.bggId,
         minPlayers: game.minPlayers,
@@ -307,34 +361,27 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
       explainer={{ entries: explainerEntries, myLevel }}
       expansionAssignment={expansionAssignment}
       titleEdit={titleEdit}
+      titleDelete={titleDelete}
       mechanicsOptions={mechanicsOptions}
       relatedLocationChains={relatedLocationChains}
       copies={copyRows}
       canManageGames={canManageGames}
       openLfgPosts={openLfgPosts}
+      wantToPlay={wantToPlay}
+      wantToPlayAction={wantToPlayAction}
+      forTrade={forTrade}
       createLfgAction={createLfgAction}
       marketListingAction={marketListingAction}
+      eventLoanAction={eventLoanAction ?? undefined}
       traitTexts={traitTexts}
       selectedCopyId={selected?.id}
       selectedCopy={
         selected?.inventoryNumber != null && (
           <GameCopyQuickActions
             inventoryNumber={selected.inventoryNumber}
-            copy={{
-              id: selected.id,
-              zustand: selected.zustand,
-              locationChain: selected.locationChain,
-              condition: selected.condition,
-              ruleBookLanguages: selected.ruleBookLanguages,
-              inventoryNumber: selected.inventoryNumber,
-              versionId: selected.versionId ?? null,
-              isMine:
-                currentMeeple !== null &&
-                selected.responsibleMeepleId === currentMeeple.id,
-            }}
+            copyId={selected.id}
             boardGameId={game.boardGameId}
             boardGameTitle={game.title}
-            canManageGames={canManageGames}
           />
         )
       }

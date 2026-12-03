@@ -1,5 +1,6 @@
 import { getSessionTier, hasPermissionInCurrentView } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/server";
+import { getOpenEventLoanCopyIds } from "@/lib/events/event-loan-open";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   filterLudothekGames,
@@ -8,6 +9,8 @@ import {
   type LudothekGame,
   type PublicLudothekGame,
 } from "@/lib/ludothek/browser";
+import { sortLudothekGames } from "@/lib/ludothek/browser-sort";
+import { loadLudothekSortData } from "@/lib/ludothek/browser-sort-data";
 import { buildLudothekGames } from "@/lib/ludothek/query";
 import { buildPrivateLudothekGames } from "@/lib/ludothek/private-collection";
 import { paginateByTitle } from "@/lib/ludothek/title-grouping";
@@ -82,15 +85,21 @@ export async function loadFilteredLudothekGames({
   internal,
   filters,
   currentEvent,
-}: Pick<LudothekBrowseContext, "internal" | "filters" | "currentEvent">) {
+  canManageGames,
+}: Pick<
+  LudothekBrowseContext,
+  "internal" | "filters" | "currentEvent" | "canManageGames"
+>) {
   const [
     clubGames,
     privateGames,
     attendingExplainerBoardGameIds,
     presentGameCopyIds,
+    openLoanCopyIds,
     unitFilter,
   ] = await Promise.all([
-    buildLudothekGames(),
+    // #854: echte Halternamen nur für den Spielewart.
+    buildLudothekGames({ seesRealNames: canManageGames }),
     // Nur mit "Auch Privatbesitz anzeigen" — nie für Gäste (#255-Folge).
     internal && filters.showPrivateCollection
       ? buildPrivateLudothekGames()
@@ -100,21 +109,37 @@ export async function loadFilteredLudothekGames({
         ? getAttendingExplainerBoardGameIds(currentEvent.id)
         : new Set<string>()
       : undefined,
-    filters.onlyPresentAtEvent && currentEvent
-      ? getPresentGameCopyIds(currentEvent.id)
-      : undefined,
+    currentEvent ? getPresentGameCopyIds(currentEvent.id) : undefined,
+    currentEvent ? getOpenEventLoanCopyIds(currentEvent.id) : undefined,
     // Gescanntes Einheiten-Etikett (#550) — auch für Gäste.
     filters.unit ? resolveUnitFilter(filters.unit) : null,
   ]);
   const allGames = [...clubGames, ...privateGames];
 
+  // #727: die Event-Filter gelten nur mit laufendem Event, dessen Einheit
+  // mindestens ein Exemplar enthält.
+  const eventFilterActive = (presentGameCopyIds?.size ?? 0) > 0;
   const filtered = filterLudothekGames(allGames, filters, {
     attendingExplainerBoardGameIds,
-    presentGameCopyIds,
+    eventFilter:
+      eventFilterActive && presentGameCopyIds && openLoanCopyIds
+        ? { presentGameCopyIds, openLoanCopyIds }
+        : undefined,
     unitGameCopyIds: unitFilter?.gameCopyIds,
   });
 
-  return { allGames, filtered, unitFilter };
+  // #711: sortiert wird nach dem Filtern, vor der Titel-Pagination.
+  const sorted = filters.sort
+    ? sortLudothekGames(
+        filtered,
+        filters.sort,
+        await loadLudothekSortData(filters.sort.key, [
+          ...new Set(filtered.map((game) => game.boardGameId)),
+        ]),
+      )
+    : filtered;
+
+  return { allGames, filtered: sorted, unitFilter, eventFilterActive };
 }
 
 /** Eine Seite Titel in der Form, die der Client sehen darf: Gäste ohne

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  LABEL_LAYOUTS,
+  labelsPerPage,
+  unitLabelId,
   paginateLabels,
   selectLabels,
   unitLabelQrContent,
@@ -62,6 +65,41 @@ describe("paginateLabels", () => {
 
   it("returns an empty array for no units", () => {
     expect(paginateLabels([])).toEqual([]);
+  });
+});
+
+describe("large layout (#758)", () => {
+  const many = Array.from({ length: 13 }, (_, i) => ({
+    id: String(i),
+    code: `OM-BOX-${String(i).padStart(4, "0")}`,
+    label: `Box ${i}`,
+    kind: "BOX" as const,
+  }));
+
+  it("holds 3 x 4 = 12 labels per A4 page", () => {
+    expect(labelsPerPage(LABEL_LAYOUTS.large)).toBe(12);
+    expect(
+      paginateLabels(many, labelsPerPage(LABEL_LAYOUTS.large)).map(
+        (page) => page.length,
+      ),
+    ).toEqual([12, 1]);
+  });
+
+  it("fits the A4 print area (19 x 27.7 cm)", () => {
+    const { columns, rows, cellCm, gapCm } = LABEL_LAYOUTS.large;
+    expect(columns * cellCm[0] + (columns - 1) * gapCm).toBeLessThanOrEqual(19);
+    expect(rows * cellCm[1] + (rows - 1) * gapCm).toBeLessThanOrEqual(27.7);
+  });
+});
+
+describe("unitLabelId (#758)", () => {
+  it("returns the typeable short id", () => {
+    expect(unitLabelId({ code: "OM-BOX-0012" })).toBe("box-0012");
+    expect(unitLabelId({ code: "OM-SHELF-0004" })).toBe("shelf-0004");
+  });
+
+  it("is null without a short id", () => {
+    expect(unitLabelId({ code: "OM-EVENT-alt" })).toBeNull();
   });
 });
 

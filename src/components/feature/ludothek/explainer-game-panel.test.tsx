@@ -33,7 +33,7 @@ function activeButtons() {
   return screen
     .getAllByRole("button")
     .filter((button) =>
-      ["Mit Anleitung", "Ohne Anleitung", "Im Schlaf"].includes(
+      ["Mit Anleitung", "Sehr sicher", "Im Schlaf"].includes(
         button.textContent ?? "",
       ),
     )
@@ -104,14 +104,14 @@ describe("ExplainerGamePanel", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Ohne Anleitung" }));
+    await user.click(screen.getByRole("button", { name: "Sehr sicher" }));
 
     expect(updateExplainerGameLevelMock).toHaveBeenCalledWith(
       "game-1",
       "WITHOUT_MANUAL",
     );
     expect(activeButtons()).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Ohne Anleitung" })).toHaveClass(
+    expect(screen.getByRole("button", { name: "Sehr sicher" })).toHaveClass(
       "bg-primary",
     );
   });
@@ -145,6 +145,7 @@ describe("ExplainerGamePanel", () => {
             level: "BY_HEART",
             profilePictureUrl: null,
             profilePictureVisibility: "INTERN",
+            languages: [],
           },
         ]}
         myLevel={null}

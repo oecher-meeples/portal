@@ -4,12 +4,11 @@ import { Card } from "@/components/ui/card";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Search, PackageOpen, PackageCheck } from "lucide-react";
+import { Search } from "lucide-react";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { StatTile } from "@/components/ui/stat-tile";
-import { QuickActionCard } from "@/components/ui/quick-action-card";
 import {
   Table,
   TableBody,
@@ -28,11 +27,15 @@ import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-bo
 import { BulkImportBoardGamesDialog } from "@/components/widgets/board-game/bulk-import-board-games-dialog";
 import { EditBoardGameDialog } from "@/components/widgets/board-game/edit-board-game-dialog";
 import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-menu";
+import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
+import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { matchesAdminBestandSearch } from "@/components/feature/admin-bestand/admin-bestand-search";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
-import { AdminBestandCsvExportDialog } from "@/components/feature/admin-bestand/admin-bestand-csv-export-dialog";
+import { BestandExportButton } from "@/components/feature/admin-bestand/bestand-export-button";
 import { GameCopyQrExportButton } from "@/components/widgets/board-game/game-copy-qr-export-button";
 import type { AdminBoardGameRow } from "@/lib/ludothek/admin-bestand-rows";
+import type { InventoryValueSummary } from "@/lib/ludothek/game-copy-acquisition-read";
+import { formatValueCents } from "@/lib/ludothek/game-copy-acquisition";
 import { PageContainer } from "@/components/ui/page-container";
 
 export type { AdminBoardGameRow } from "@/lib/ludothek/admin-bestand-rows";
@@ -45,8 +48,10 @@ export function AdminBestandView({
   defaultEan,
   defaultQuickFilter,
   canManageGames,
+  canAdmin = false,
   activeLoanCount = 0,
   unconfirmedCount = 0,
+  valueSummary,
 }: {
   games: AdminBoardGameRow[];
   showDeinventarised: boolean;
@@ -54,12 +59,26 @@ export function AdminBestandView({
   /** Deep-link from the Admin-Dashboard-Karten (#224-Folge), z. B. `?filter=nicht-erfasst`. */
   defaultQuickFilter?: Exclude<QuickFilter, "all">;
   canManageGames: boolean;
+  /** `admin:access` — Voraussetzung für „Titel löschen“ (#796). */
+  canAdmin?: boolean;
   activeLoanCount?: number;
   /** Offene, unbestätigte Übergaben (#290) — Link zur Antrags-Queue. */
   unconfirmedCount?: number;
+  /** Bestandswert ohne deinventarisierte Exemplare (#615). */
+  valueSummary?: InventoryValueSummary;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
+  /** Titel, für den „Zusammenführen mit …“ offen ist (#892). */
+  const [mergeTitle, setMergeTitle] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  /** Titel, für den die Notfall-Löschung offen ist (#796). */
+  const [deleteTitle, setDeleteTitle] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
   const [quickFilter, setQuickFilter] = useState<QuickFilter>(
     defaultQuickFilter ?? "all",
   );
@@ -111,7 +130,7 @@ export function AdminBestandView({
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatTile
           label="Ausleihen"
           value={activeLoanCount}
@@ -121,20 +140,22 @@ export function AdminBestandView({
           label="Unbestätigt"
           value={unconfirmedCount}
           href="/admin/bestand/unbestaetigt"
+          urgency={unconfirmedCount > 0 ? "warning" : "success"}
         />
-        <QuickActionCard
-          href="/admin/bestand/event-ausgabe"
-          label="Event-Ausgabe"
-          icon={PackageOpen}
-        />
-        <QuickActionCard
-          href="/admin/bestand/event-rueckgabe"
-          label="Event-Rückgabe"
-          icon={PackageCheck}
-        />
+        {valueSummary && (
+          <StatTile
+            label="Bestandswert"
+            value={formatValueCents(valueSummary.totalCents)}
+            hint={
+              valueSummary.withoutValueCount > 0
+                ? `${valueSummary.withoutValueCount} Exemplare ohne Wert`
+                : undefined
+            }
+          />
+        )}
       </div>
 
-      <div className="bg-background sticky top-24 z-10 flex flex-wrap items-center gap-3 py-2">
+      <div className="bg-background sticky top-16 z-10 flex flex-wrap items-center gap-3 py-2">
         <div className="relative w-full max-w-sm">
           <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
@@ -167,15 +188,7 @@ export function AdminBestandView({
         <div className="ml-auto flex gap-2">
           {canManageGames && (
             <>
-              <AdminBestandCsvExportDialog
-                filteredRows={filtered.map((game) => ({
-                  title: game.title,
-                  ean: game.ean,
-                  status: game.status,
-                  zustand: game.zustand,
-                  locationChain: game.locationChain,
-                }))}
-              />
+              <BestandExportButton />
               <GameCopyQrExportButton
                 label="QR-Codes (gefiltert)"
                 copies={filtered.map((game) => ({
@@ -205,6 +218,7 @@ export function AdminBestandView({
               <TableRow className="bg-muted/50">
                 <TableHead>Spiel</TableHead>
                 <TableHead>Inv.-Nr.</TableHead>
+                <TableHead>Wert</TableHead>
                 <TableHead>Standort-Kette</TableHead>
                 <TableHead>Zustand</TableHead>
                 <TableHead>Letzte Prüfung</TableHead>
@@ -247,6 +261,11 @@ export function AdminBestandView({
                     <TableCell className="text-muted-foreground">
                       {game.inventoryNumber || "—"}
                     </TableCell>
+                    <TableCell className="text-muted-foreground whitespace-nowrap">
+                      {game.valueCents != null
+                        ? formatValueCents(game.valueCents)
+                        : "—"}
+                    </TableCell>
                     <TableCell>
                       <LocationChainCell
                         responsibleName={game.responsibleName}
@@ -276,20 +295,32 @@ export function AdminBestandView({
                         <div className="flex justify-end gap-2">
                           <EditBoardGameDialog game={game} />
                           <GameActionsMenu
-                            copies={[
-                              {
-                                id: game.id,
-                                zustand: game.zustand,
-                                locationChain: game.locationChain,
-                                condition: game.condition,
-                                ruleBookLanguages: game.ruleBookLanguages,
-                                inventoryNumber: game.inventoryNumber,
-                                versionId: game.versionId,
-                              },
-                            ]}
+                            copyIds={[game.id]}
                             boardGameId={game.boardGameId}
                             boardGameTitle={game.title}
-                            canManageGames={canManageGames}
+                            titleActions={[
+                              {
+                                label: "Zusammenführen mit …",
+                                onSelect: () =>
+                                  setMergeTitle({
+                                    id: game.boardGameId,
+                                    title: game.title,
+                                  }),
+                              },
+                              ...(canAdmin
+                                ? [
+                                    {
+                                      label: "Titel löschen",
+                                      destructive: true,
+                                      onSelect: () =>
+                                        setDeleteTitle({
+                                          id: game.boardGameId,
+                                          title: game.title,
+                                        }),
+                                    },
+                                  ]
+                                : []),
+                            ]}
                           />
                         </div>
                       )}
@@ -300,7 +331,7 @@ export function AdminBestandView({
               {filtered.length === 0 && (
                 <TableRow>
                   <TableCell
-                    colSpan={6}
+                    colSpan={7}
                     className="text-muted-foreground py-6 text-center"
                   >
                     Keine Spiele gefunden.
@@ -319,6 +350,25 @@ export function AdminBestandView({
           totalItems={filtered.length}
         />
       </Card>
+      {mergeTitle && (
+        <MergeBoardGameDialog
+          key={mergeTitle.id}
+          boardGameId={mergeTitle.id}
+          boardGameTitle={mergeTitle.title}
+          open
+          onOpenChange={(open) => !open && setMergeTitle(null)}
+        />
+      )}
+      {deleteTitle && (
+        <HardDeleteDialog
+          key={deleteTitle.id}
+          kind="title"
+          id={deleteTitle.id}
+          title={deleteTitle.title}
+          open
+          onOpenChange={(open) => !open && setDeleteTitle(null)}
+        />
+      )}
     </PageContainer>
   );
 }

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut, type LucideIcon } from "lucide-react";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import {
   DialogOverlay,
@@ -21,7 +21,9 @@ import {
   type NavFlag,
   type Tier,
 } from "@/lib/utils/nav-config";
+import { buildNavEntries, findActiveNavHref } from "@/lib/utils/nav-groups";
 import { cn } from "@/lib/utils/cn";
+import { NAV_ACTIVE_BG, NAV_ACTIVE_ITEM } from "./nav-active";
 
 /**
  * Mobile Bottom-Bar (#437) für `< sm` — dort ist die Sidebar komplett
@@ -55,6 +57,7 @@ export function MobileNav({
     previewingLowerTier,
     flags,
   );
+  const activeHref = findActiveNavHref(pathname, groups);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   return (
@@ -65,8 +68,11 @@ export function MobileNav({
       {groups.map((group, index) => {
         const key = group.title ?? "root";
         const Icon = NAV_GROUP_ICONS[key];
-        const active = group.items.some((item) =>
-          item.href === "/" ? pathname === "/" : pathname.startsWith(item.href),
+        const active = buildNavEntries(group.items).some((entry) =>
+          entry.kind === "item"
+            ? entry.item.href === activeHref
+            : entry.subgroup.href === activeHref ||
+              entry.items.some((item) => item.href === activeHref),
         );
         return (
           <DialogPrimitive.Root
@@ -85,7 +91,7 @@ export function MobileNav({
               <span
                 className={cn(
                   "flex items-center justify-center rounded-md px-3 py-1",
-                  active && "bg-sidebar-primary/15",
+                  active && NAV_ACTIVE_BG,
                 )}
               >
                 <Icon className="size-5 shrink-0" />
@@ -163,29 +169,68 @@ export function MobileNav({
                   {group.title ?? "Öffentlich"}
                 </DialogTitle>
                 <div className="overflow-y-auto">
-                  {group.items.map((item) => {
-                    const itemActive =
-                      item.href === "/"
-                        ? pathname === "/"
-                        : pathname.startsWith(item.href);
-                    const ItemIcon = item.icon;
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setOpenGroup(null)}
-                        className={cn(
-                          "flex items-center gap-3 rounded-md px-3 py-2.5 font-medium transition-colors",
-                          itemActive
-                            ? "bg-sidebar-primary/15 text-foreground"
-                            : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",
-                        )}
-                      >
-                        <ItemIcon className="size-4 shrink-0" />
-                        {item.label}
-                      </Link>
-                    );
-                  })}
+                  {buildNavEntries(group.items).map(
+                    (entry, entryIndex, all) => {
+                      const close = () => setOpenGroup(null);
+                      if (entry.kind === "item") {
+                        return (
+                          <div key={entry.item.href}>
+                            {all[entryIndex - 1]?.kind === "subgroup" && (
+                              <hr className="my-1" />
+                            )}
+                            <MobileNavLink
+                              {...entry.item}
+                              active={entry.item.href === activeHref}
+                              onNavigate={close}
+                            />
+                          </div>
+                        );
+                      }
+                      const { subgroup } = entry;
+                      const childActive = entry.items.some(
+                        (item) => item.href === activeHref,
+                      );
+                      return (
+                        <div key={subgroup.id}>
+                          <hr className="my-1" />
+                          {/* #803: Gruppenname waagerecht links (zugleich Link
+                            auf die Eltern-Seite), Kinder rechts untereinander. */}
+                          <div className="grid grid-cols-[5.5rem_1fr] items-start gap-x-1">
+                            <Link
+                              href={subgroup.href}
+                              onClick={close}
+                              className={cn(
+                                "flex min-h-11 items-center gap-1 rounded-md px-3 text-sm font-semibold underline decoration-dotted underline-offset-4 transition-colors",
+                                subgroup.href === activeHref
+                                  ? `${NAV_ACTIVE_ITEM} text-foreground`
+                                  : childActive
+                                    ? "text-foreground"
+                                    : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",
+                              )}
+                            >
+                              {subgroup.label}
+                            </Link>
+                            <div className="min-w-0">
+                              {entry.items.map((item) => (
+                                <MobileNavLink
+                                  key={item.href}
+                                  {...item}
+                                  active={item.href === activeHref}
+                                  onNavigate={close}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    },
+                  )}
+                  {/* #803: Verlauf am unteren Rand — zeigt auf niedrigen
+                      Displays, dass die Liste weiterläuft. */}
+                  <div
+                    aria-hidden
+                    className="from-popover pointer-events-none sticky bottom-0 h-6 bg-gradient-to-t to-transparent"
+                  />
                 </div>
               </DialogPrimitive.Popup>
             </DialogPortal>
@@ -193,5 +238,35 @@ export function MobileNav({
         );
       })}
     </nav>
+  );
+}
+
+function MobileNavLink({
+  href,
+  label,
+  icon: Icon,
+  active,
+  onNavigate,
+}: {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  active: boolean;
+  onNavigate: () => void;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      className={cn(
+        "flex min-h-11 items-center gap-3 rounded-md px-3 py-2.5 font-medium transition-colors",
+        active
+          ? `${NAV_ACTIVE_ITEM} text-foreground`
+          : "text-foreground/80 hover:bg-accent hover:text-accent-foreground",
+      )}
+    >
+      <Icon className="size-4 shrink-0" />
+      {label}
+    </Link>
   );
 }

@@ -21,6 +21,7 @@ import type { GameZustand } from "@/lib/ludothek/holdings";
 import { cn } from "@/lib/utils/cn";
 import { truncateText } from "@/lib/utils/truncate";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 
 /** Collapsed description length — full text only shows on hover/tap. */
 const DESCRIPTION_PREVIEW_LENGTH = 200;
@@ -89,7 +90,7 @@ export function GameListRow({
         </CardCornerOverlay>
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <h3 className="group-hover:text-primary truncate font-serif text-lg leading-snug font-semibold">
+        <h3 className="group-hover:brand-underline truncate font-serif text-lg leading-snug font-semibold">
           {game.title}
           <EditionFlag languages={game.editionLanguages} className="ml-1.5" />
           <CopyCountSuffix copyCount={game.copyCount} />
@@ -174,6 +175,7 @@ export function GameListRow({
           )}
         </div>
       )}
+      <CardClickAffordance />
     </Link>
   );
 }

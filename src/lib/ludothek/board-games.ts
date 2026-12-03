@@ -4,7 +4,24 @@ import { revalidatePath } from "next/cache";
 import { BoardGameKind, type RuleBookLanguage } from "@prisma/client";
 import { findActionActor } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
-import { normaliseEan } from "@/lib/inventory/ean";
+import {
+  normaliseAndValidateEans,
+  rethrowEanConflict,
+  replaceBoardGameEans,
+} from "@/lib/ludothek/board-game-eans";
+import {
+  applyOwnerChanges,
+  findTitleConflicts,
+  type OwnerChange,
+} from "@/lib/ludothek/title-conflicts";
+import { TITLE_CONFLICT_FIELD_LABELS } from "@/lib/ludothek/title-conflict-fields";
+import { UserFacingError } from "@/lib/utils/action-result";
+import { keepAsAlternateNames } from "@/lib/ludothek/keep-alternate-names";
+import {
+  IN_INVENTORY_WHERE,
+  isCatalogStub,
+  NOT_CATALOG_STUB_WHERE,
+} from "@/lib/ludothek/board-game-stub";
 import { ensureMeeple } from "@/lib/members/meeples";
 import { createGameCopyTx } from "@/lib/ludothek/game-copies";
 import {
@@ -53,34 +70,31 @@ export type CreateBoardGameInput = BoardGameTitleInput & {
   /** Inventarnummer (#270, ganzzahlig seit #543) — beim Massenimport direkt
    * mitgegeben statt nur vorbelegt, siehe `bulkImportBoardGames()` (#289). */
   inventoryNumber?: number | null;
+  /** Wert und „Erhalten am" der ersten Kopie (#615). */
+  valueCents?: number | null;
+  acquiredOn?: Date | null;
 };
 
-/** Duplicate EANs are allowed by design (ADR 0001) — surfaced only as a hint. */
-async function duplicateEanHint(
-  ean: string | null | undefined,
-  excludeId?: string,
+/** Maps an EAN uniqueness violation (checked or raced) and other deliberate
+ * rejections to their message; rethrows anything else. */
+async function eanConflictMessage(
+  error: unknown,
+  eans: readonly string[],
+  excludeBoardGameId?: string,
 ) {
-  if (!ean) return undefined;
-
-  const count = await prisma.boardGame.count({
-    where: {
-      ean: normaliseEan(ean),
-      ...(excludeId ? { id: { not: excludeId } } : {}),
-    },
-  });
-
-  return count > 0
-    ? "Diese EAN ist bereits einem anderen Spiel zugeordnet — das ist bei mehreren Exemplaren desselben Titels normal."
-    : undefined;
+  try {
+    await rethrowEanConflict(error, eans, excludeBoardGameId);
+  } catch (mapped) {
+    if (mapped instanceof UserFacingError) return mapped.message;
+    throw mapped;
+  }
+  throw error;
 }
 
-/** Every title touched by an expansion assignment, revalidated via its own route. */
-async function revalidateAssignmentPaths(
-  baseGameId: string,
-  expansionId: string,
-) {
+/** Revalidates the Ludothek and each title's own route. */
+async function revalidateTitlePaths(boardGameIds: string[]) {
   const games = await prisma.boardGame.findMany({
-    where: { id: { in: [baseGameId, expansionId] } },
+    where: { id: { in: boardGameIds } },
     select: { slug: true },
   });
 
@@ -127,10 +141,7 @@ export async function createBoardGame(input: CreateBoardGameInput) {
     }
   }
 
-  const [hint, actor] = await Promise.all([
-    duplicateEanHint(input.ean),
-    ensureMeeple(user),
-  ]);
+  const actor = await ensureMeeple(user);
 
   const resolvedOwn = await resolveOwnVereinsmitgliedIdForPlacement(
     input.placement,
@@ -142,8 +153,10 @@ export async function createBoardGame(input: CreateBoardGameInput) {
     resolvedOwn.vereinsmitgliedId,
   );
 
-  const { copy, boardGameId, boardGameSlug } = await prisma.$transaction(
-    async (tx) => {
+  const eans = normaliseAndValidateEans(input.eans).eans;
+  let created;
+  try {
+    created = await prisma.$transaction(async (tx) => {
       const title = await findOrCreateBoardGameTitle(input, tx);
 
       if (!willReuseByBggId && input.alternateNames?.length) {
@@ -167,10 +180,15 @@ export async function createBoardGame(input: CreateBoardGameInput) {
         actorId: actor.id,
         placement,
         inventoryNumber: input.inventoryNumber,
+        valueCents: input.valueCents,
+        acquiredOn: input.acquiredOn,
       });
       return { copy, boardGameId: title.id, boardGameSlug: title.slug };
-    },
-  );
+    });
+  } catch (error) {
+    return { error: await eanConflictMessage(error, eans) };
+  }
+  const { copy, boardGameId, boardGameSlug } = created;
 
   revalidatePath("/ludothek");
   revalidatePath("/admin/bestand");
@@ -182,11 +200,16 @@ export async function createBoardGame(input: CreateBoardGameInput) {
     id: copy.id,
     boardGameId,
     boardGameSlug,
-    hint,
   };
 }
 
-export async function updateBoardGame(id: string, input: BoardGameTitleInput) {
+/** `ownerChanges`: entschiedene Kollisionen, bei denen der bisherige Besitzer
+ * den Wert verliert. Offene Kollisionen kommen als `conflicts` zurück. */
+export async function updateBoardGame(
+  id: string,
+  input: BoardGameTitleInput,
+  ownerChanges: OwnerChange[] = [],
+) {
   const user = (await findActionActor("games:manage"))?.user;
   if (!user) {
     return { error: "Keine Berechtigung." };
@@ -200,28 +223,54 @@ export async function updateBoardGame(id: string, input: BoardGameTitleInput) {
     };
   }
 
-  const hint = await duplicateEanHint(input.ean, id);
+  const eans = normaliseAndValidateEans(input.eans).eans;
+  const conflicts = await findTitleConflicts(
+    id,
+    { bggId: input.bggId, eans },
+    ownerChanges,
+  );
+  if (conflicts.length > 0) {
+    const [{ field, value, owner }] = conflicts;
+    return {
+      error: `Die ${TITLE_CONFLICT_FIELD_LABELS[field]} ${value} gehört bereits zum Titel „${owner.title}“.`,
+      conflicts,
+    };
+  }
 
-  const game = await prisma.$transaction(async (tx) => {
-    const updated = await tx.boardGame.update({
-      where: { id },
-      data: { title: input.title, ...toBoardGameTitleData(input) },
+  let game;
+  try {
+    game = await prisma.$transaction(async (tx) => {
+      await applyOwnerChanges(tx, ownerChanges);
+      const updated = await tx.boardGame.update({
+        where: { id },
+        data: { title: input.title, ...toBoardGameTitleData(input) },
+      });
+      await replaceAuthorIllustratorLinksByName(tx, id, {
+        author: input.author ?? [],
+        illustrator: input.illustrator ?? [],
+      });
+      await replaceTitleTagsByLabel(tx, id, {
+        mechanics: input.mechanics ?? [],
+        categories: input.categories ?? [],
+      });
+      await replaceBoardGameEans(tx, id, eans);
+      await keepAsAlternateNames(tx, id, input.keepAsAlternateNames ?? [], [
+        input.title,
+        input.secondaryTitle,
+      ]);
+      return updated;
     });
-    await replaceAuthorIllustratorLinksByName(tx, id, {
-      author: input.author ?? [],
-      illustrator: input.illustrator ?? [],
-    });
-    await replaceTitleTagsByLabel(tx, id, {
-      mechanics: input.mechanics ?? [],
-      categories: input.categories ?? [],
-    });
-    return updated;
-  });
+  } catch (error) {
+    return { error: await eanConflictMessage(error, eans, id) };
+  }
 
   revalidatePath("/ludothek");
   revalidatePath(`/ludothek/${game.slug}`);
   revalidatePath("/admin/bestand");
-  return { success: true as const, hint };
+  if (ownerChanges.length > 0) {
+    await revalidateTitlePaths(ownerChanges.map((change) => change.ownerId));
+  }
+  return { success: true as const };
 }
 
 /**
@@ -239,7 +288,7 @@ export async function getBoardGameTitleForEdit(id: string) {
     select: {
       title: true,
       secondaryTitle: true,
-      ean: true,
+      eans: { select: { ean: true }, orderBy: { createdAt: "asc" } },
       kind: true,
       languageDependence: true,
       bggId: true,
@@ -260,9 +309,10 @@ export async function getBoardGameTitleForEdit(id: string) {
   });
   if (!record) return null;
 
-  const { contributors, tags, ...rest } = record;
+  const { contributors, tags, eans, ...rest } = record;
   return {
     ...rest,
+    eans: eans.map((row) => row.ean),
     ...contributorNamesByRole(contributors),
     ...tagLabelsByType(tags),
   };
@@ -280,7 +330,10 @@ async function findTitleOnlyMatch(
   if (!trimmedTitle) return null;
 
   return prisma.boardGame.findFirst({
-    where: { title: { equals: trimmedTitle, mode: "insensitive" } },
+    where: {
+      title: { equals: trimmedTitle, mode: "insensitive" },
+      ...NOT_CATALOG_STUB_WHERE,
+    },
     select: { id: true, title: true },
   });
 }
@@ -300,9 +353,17 @@ export async function findDuplicateBoardGame(
   if (bggId) {
     const byBggId = await prisma.boardGame.findUnique({
       where: { bggId },
-      select: { id: true, title: true },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        minPlayers: true,
+        maxPlayers: true,
+      },
     });
-    if (byBggId) return byBggId;
+    if (byBggId && !isCatalogStub(byBggId)) {
+      return { id: byBggId.id, title: byBggId.title };
+    }
   }
 
   return findTitleOnlyMatch(title);
@@ -334,7 +395,7 @@ export async function assignExpansion(baseGameId: string, expansionId: string) {
     data: { kind: BoardGameKind.BOARDGAME_EXPANSION },
   });
 
-  await revalidateAssignmentPaths(baseGameId, expansionId);
+  await revalidateTitlePaths([baseGameId, expansionId]);
   return { success: true as const };
 }
 
@@ -353,6 +414,7 @@ export async function findExpansionAssignmentOptions(
   return prisma.boardGame.findMany({
     where: {
       id: { notIn: excludeIds },
+      ...IN_INVENTORY_WHERE,
       ...(isExpansion ? { kind: BoardGameKind.BOARDGAME } : {}),
     },
     select: { id: true, title: true },
@@ -373,6 +435,6 @@ export async function removeExpansionAssignment(
     where: { baseGameId, expansionId },
   });
 
-  await revalidateAssignmentPaths(baseGameId, expansionId);
+  await revalidateTitlePaths([baseGameId, expansionId]);
   return { success: true as const };
 }

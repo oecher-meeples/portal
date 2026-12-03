@@ -57,14 +57,8 @@ vi.mock("@/lib/ludothek/holdings", async () => {
 });
 
 const handOverToExternalMock = vi.fn();
-const rebookHoldingToMemberMock = vi.fn();
-const confirmExternalReturnMock = vi.fn();
 vi.mock("@/lib/ludothek/holdings-external", () => ({
   handOverToExternal: (...args: unknown[]) => handOverToExternalMock(...args),
-  rebookHoldingToMember: (...args: unknown[]) =>
-    rebookHoldingToMemberMock(...args),
-  confirmExternalReturn: (...args: unknown[]) =>
-    confirmExternalReturnMock(...args),
 }));
 
 const findAnonymerMeepleMemberMock = vi.fn();
@@ -74,13 +68,8 @@ vi.mock("@/lib/ludothek/anonymer-meeple", () => ({
     findAnonymerMeepleMemberMock(...args),
 }));
 
-const {
-  scanConfirmExternalReturn,
-  scanHandOverToExternal,
-  scanLendToExternalMember,
-  scanListMembers,
-  scanRebookToMember,
-} = await import("./holding-actions-external");
+const { scanHandOverToExternal, scanLendToMember, scanListMembers } =
+  await import("./holding-actions-external");
 
 const SELF = { id: "meeple-self", anonymizedAt: null };
 const OWN_MEMBER = { id: "member-self" };
@@ -94,8 +83,6 @@ beforeEach(() => {
     boardGame: { slug: "arche-nova" },
   });
   handOverToExternalMock.mockResolvedValue({ id: "holding-new" });
-  rebookHoldingToMemberMock.mockResolvedValue({ id: "holding-new" });
-  confirmExternalReturnMock.mockResolvedValue({ id: "holding-new" });
   borrowGameMock.mockResolvedValue({ id: "holding-new" });
 });
 
@@ -129,11 +116,11 @@ describe("scanHandOverToExternal (#333b, self-service)", () => {
   });
 });
 
-describe("scanLendToExternalMember (#333a, games:manage)", () => {
+describe("scanLendToMember (#849, games:manage)", () => {
   it("rejects without games:manage", async () => {
     requireGamesManagePermissionMock.mockResolvedValue(null);
 
-    const result = await scanLendToExternalMember("game-1", "member-x");
+    const result = await scanLendToMember("game-1", "member-x");
 
     expect(result).toEqual({ error: "Keine Berechtigung." });
     expect(borrowGameMock).not.toHaveBeenCalled();
@@ -143,7 +130,7 @@ describe("scanLendToExternalMember (#333a, games:manage)", () => {
     requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
     ensureMeepleMock.mockResolvedValue({ id: "meeple-warden" });
 
-    const result = await scanLendToExternalMember("game-1", "member-x");
+    const result = await scanLendToMember("game-1", "member-x");
 
     expect(result).toEqual({ success: true, value: { id: "holding-new" } });
     expect(borrowGameMock).toHaveBeenCalledWith({
@@ -155,49 +142,7 @@ describe("scanLendToExternalMember (#333a, games:manage)", () => {
   });
 });
 
-describe("scanRebookToMember (Umbuchen, games:manage)", () => {
-  it("rejects without games:manage", async () => {
-    requireGamesManagePermissionMock.mockResolvedValue(null);
-
-    const result = await scanRebookToMember("game-1", "member-x");
-
-    expect(result).toEqual({ error: "Keine Berechtigung." });
-    expect(rebookHoldingToMemberMock).not.toHaveBeenCalled();
-  });
-
-  it("rebooks onto the given Member", async () => {
-    requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
-    ensureMeepleMock.mockResolvedValue({ id: "meeple-warden" });
-
-    await scanRebookToMember("game-1", "member-x");
-
-    expect(rebookHoldingToMemberMock).toHaveBeenCalledWith({
-      gameCopyId: "game-1",
-      toVereinsmitgliedId: "member-x",
-      recordedByMeepleId: "meeple-warden",
-    });
-  });
-});
-
-describe("scanConfirmExternalReturn (#333c/d)", () => {
-  it("confirms using the acting Meeple's own Member id", async () => {
-    await scanConfirmExternalReturn("holding-1");
-
-    expect(confirmExternalReturnMock).toHaveBeenCalledWith({
-      holdingId: "holding-1",
-      confirmingVereinsmitgliedId: "member-self",
-    });
-  });
-
-  it("blocks a resigned meeple from confirming", async () => {
-    getMembershipStateMock.mockReturnValue("ausgetreten");
-
-    await expect(scanConfirmExternalReturn("holding-1")).rejects.toThrow();
-    expect(confirmExternalReturnMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("scanListMembers (#333a/Umbuchen picker, games:manage)", () => {
+describe("scanListMembers (#849, games:manage)", () => {
   it("returns an empty list without games:manage", async () => {
     requireGamesManagePermissionMock.mockResolvedValue(null);
 
@@ -205,7 +150,7 @@ describe("scanListMembers (#333a/Umbuchen picker, games:manage)", () => {
     expect(memberFindManyMock).not.toHaveBeenCalled();
   });
 
-  it("suffixes the collective account, plain names otherwise", async () => {
+  it("leaves out the collective account", async () => {
     requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
     memberFindManyMock.mockResolvedValue([
       {
@@ -227,12 +172,16 @@ describe("scanListMembers (#333a/Umbuchen picker, games:manage)", () => {
     const result = await scanListMembers();
 
     expect(result).toEqual([
-      { id: "member-anonym", displayName: "Anonymer Meeple (Sammelkonto)" },
-      { id: "member-erika", displayName: "Erika Musterfrau" },
+      {
+        id: "member-erika",
+        displayName: "Erika Musterfrau",
+        nickname: null,
+        hasAccount: false,
+      },
     ]);
   });
 
-  it("excludes an ausgetreten member as a target, but keeps the collective account (#405)", async () => {
+  it("excludes an ausgetreten member and the collective account (#405)", async () => {
     requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
     memberFindManyMock.mockResolvedValue([
       {
@@ -270,8 +219,63 @@ describe("scanListMembers (#333a/Umbuchen picker, games:manage)", () => {
     const result = await scanListMembers();
 
     expect(result).toEqual([
-      { id: "member-active", displayName: "Erika Musterfrau" },
-      { id: "member-anonym", displayName: "Anonymer Meeple (Sammelkonto)" },
+      {
+        id: "member-active",
+        displayName: "Erika Musterfrau",
+        nickname: "Erika",
+        hasAccount: false,
+      },
+    ]);
+  });
+
+  it("adds the differing meeple name and the portal-access flag (#878)", async () => {
+    requireGamesManagePermissionMock.mockResolvedValue({ id: "user-1" });
+    memberFindManyMock.mockResolvedValue([
+      {
+        id: "member-login",
+        firstName: "Erika",
+        lastName: "Musterfrau",
+        email: "erika@example.com",
+        meepleId: "m1",
+        resignedAt: null,
+        membershipEndsAt: null,
+        meeple: {
+          displayName: "Würfelkönigin",
+          anonymizedAt: null,
+          neonAuthUserId: "auth-1",
+        },
+      },
+      {
+        id: "member-same",
+        firstName: "Max",
+        lastName: "Mustermann",
+        email: "max@example.com",
+        meepleId: "m2",
+        resignedAt: null,
+        membershipEndsAt: null,
+        meeple: {
+          displayName: "Max Mustermann",
+          anonymizedAt: null,
+          neonAuthUserId: null,
+        },
+      },
+    ]);
+
+    const result = await scanListMembers();
+
+    expect(result).toEqual([
+      {
+        id: "member-login",
+        displayName: "Erika Musterfrau",
+        nickname: "Würfelkönigin",
+        hasAccount: true,
+      },
+      {
+        id: "member-same",
+        displayName: "Max Mustermann",
+        nickname: null,
+        hasAccount: false,
+      },
     ]);
   });
 });

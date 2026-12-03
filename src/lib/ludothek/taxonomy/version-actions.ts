@@ -2,14 +2,14 @@
 
 import { findActionActor } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
-import { describeVersion } from "@/lib/ludothek/taxonomy/version-label";
+import {
+  EDITION_OPTION_SELECT,
+  toEditionOption,
+  type EditionOption,
+} from "@/lib/ludothek/taxonomy/edition-options";
 import { fetchBggGame, type BggVersion } from "@/lib/bgg/client";
 
-export type EditionOption = {
-  id: string;
-  /** Anzeigetext, z. B. „Heidelberger Spieleverlag · German (2015)“. */
-  label: string;
-};
+export type { EditionOption };
 
 /** Die bereits gespeicherten Editionen eines Titels — Auswahl im Exemplar-
  * Dialog. Nur für `games:manage`, weil dort Editionen zugewiesen werden. */
@@ -22,24 +22,10 @@ export async function getBoardGameEditions(
   const versions = await prisma.boardGameVersion.findMany({
     where: { boardGameId },
     orderBy: { createdAt: "asc" },
-    select: {
-      id: true,
-      name: true,
-      yearPublished: true,
-      languages: true,
-      publishers: { select: { contributor: { select: { name: true } } } },
-    },
+    select: EDITION_OPTION_SELECT,
   });
 
-  return versions.map((version) => ({
-    id: version.id,
-    label: describeVersion({
-      publishers: version.publishers.map((p) => p.contributor.name),
-      languages: version.languages,
-      yearPublished: version.yearPublished,
-      name: version.name,
-    }),
-  }));
+  return versions.map(toEditionOption);
 }
 
 /** BGG-Versionen eines Titels, die noch nicht als Version gespeichert sind —

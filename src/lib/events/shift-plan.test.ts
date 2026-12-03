@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   computeVisibleRange,
   intersectTimeRanges,
-  findFirstFreeSubRange,
-  buildTimeSlots,
   buildRoleColumns,
   totalColumnCount,
   computeShiftCoverage,
@@ -11,6 +9,33 @@ import {
   resolveSelectedTimeRange,
   exceedsRecommendedShiftLength,
 } from "./shift-plan";
+
+describe("computeVisibleRange without padding", () => {
+  it("spans exactly the earliest start to the latest end", () => {
+    const day = { date: new Date(2026, 9, 10) };
+    const shifts = [
+      {
+        targetStartsAt: new Date(2026, 9, 10, 10, 0),
+        targetEndsAt: new Date(2026, 9, 10, 14, 0),
+      },
+    ];
+    expect(computeVisibleRange(day, shifts, { pad: false })).toEqual({
+      start: new Date(2026, 9, 10, 10, 0),
+      end: new Date(2026, 9, 10, 14, 0),
+    });
+  });
+});
+
+describe("buildRoleColumns with unlimited shifts", () => {
+  it("gives capacity 0 shifts no column", () => {
+    expect(
+      buildRoleColumns([
+        { roleId: "a", roleName: "A", capacity: 0 },
+        { roleId: "b", roleName: "B", capacity: 2 },
+      ]).map((g) => [g.roleId, g.startColumn]),
+    ).toEqual([["b", 0]]);
+  });
+});
 
 describe("computeVisibleRange", () => {
   it("spans the earliest shift start -1h to the latest shift end +1h", () => {
@@ -79,93 +104,6 @@ describe("intersectTimeRanges", () => {
     };
 
     expect(intersectTimeRanges(a, b)).toBeNull();
-  });
-});
-
-describe("findFirstFreeSubRange", () => {
-  const available = {
-    start: new Date(2026, 9, 10, 11, 0),
-    end: new Date(2026, 9, 10, 18, 0),
-  };
-
-  it("returns the full range when nothing is booked yet", () => {
-    expect(findFirstFreeSubRange(available, [])).toEqual(available);
-  });
-
-  it("finds the gap before an existing booking, not just after it", () => {
-    const booked = [
-      {
-        start: new Date(2026, 9, 10, 16, 0),
-        end: new Date(2026, 9, 10, 17, 30),
-      },
-    ];
-
-    expect(findFirstFreeSubRange(available, booked)).toEqual({
-      start: new Date(2026, 9, 10, 11, 0),
-      end: new Date(2026, 9, 10, 16, 0),
-    });
-  });
-
-  it("finds the gap after the only booking once the earlier gap is filled too", () => {
-    const booked = [
-      {
-        start: new Date(2026, 9, 10, 11, 0),
-        end: new Date(2026, 9, 10, 16, 0),
-      },
-      {
-        start: new Date(2026, 9, 10, 16, 0),
-        end: new Date(2026, 9, 10, 17, 30),
-      },
-    ];
-
-    expect(findFirstFreeSubRange(available, booked)).toEqual({
-      start: new Date(2026, 9, 10, 17, 30),
-      end: new Date(2026, 9, 10, 18, 0),
-    });
-  });
-
-  it("is unaffected by the order the booked ranges are passed in", () => {
-    const booked = [
-      {
-        start: new Date(2026, 9, 10, 17, 0),
-        end: new Date(2026, 9, 10, 18, 0),
-      },
-      {
-        start: new Date(2026, 9, 10, 11, 0),
-        end: new Date(2026, 9, 10, 14, 0),
-      },
-    ];
-
-    expect(findFirstFreeSubRange(available, booked)).toEqual({
-      start: new Date(2026, 9, 10, 14, 0),
-      end: new Date(2026, 9, 10, 17, 0),
-    });
-  });
-
-  it("returns null once every instant is already covered", () => {
-    const booked = [
-      {
-        start: new Date(2026, 9, 10, 11, 0),
-        end: new Date(2026, 9, 10, 18, 0),
-      },
-    ];
-
-    expect(findFirstFreeSubRange(available, booked)).toBeNull();
-  });
-});
-
-describe("buildTimeSlots", () => {
-  it("builds one slot per step from start to end, inclusive", () => {
-    const range = {
-      start: new Date("2026-10-10T08:00:00Z"),
-      end: new Date("2026-10-10T09:00:00Z"),
-    };
-
-    expect(buildTimeSlots(range, 30)).toEqual([
-      new Date("2026-10-10T08:00:00Z"),
-      new Date("2026-10-10T08:30:00Z"),
-      new Date("2026-10-10T09:00:00Z"),
-    ]);
   });
 });
 
@@ -331,29 +269,23 @@ describe("isSlotStaffable", () => {
 });
 
 describe("resolveSelectedTimeRange", () => {
-  const timeSlots = buildTimeSlots(
-    {
-      start: new Date("2026-10-10T08:00:00Z"),
-      end: new Date("2026-10-10T12:00:00Z"),
-    },
-    30,
-  );
+  const boundaries = [10, 12, 14, 16, 18].map((h) => new Date(2026, 9, 10, h));
 
-  it("uses the anchor and current slot regardless of drag direction", () => {
-    expect(resolveSelectedTimeRange(timeSlots, 1, 3, 30)).toEqual({
-      startsAt: timeSlots[1],
-      endsAt: new Date(timeSlots[3].getTime() + 30 * 60 * 1000),
+  it("spans from the first selected shift to the end of the last", () => {
+    expect(resolveSelectedTimeRange(boundaries, 1, 2)).toEqual({
+      startsAt: new Date(2026, 9, 10, 12),
+      endsAt: new Date(2026, 9, 10, 16),
     });
-    expect(resolveSelectedTimeRange(timeSlots, 3, 1, 30)).toEqual({
-      startsAt: timeSlots[1],
-      endsAt: new Date(timeSlots[3].getTime() + 30 * 60 * 1000),
+    expect(resolveSelectedTimeRange(boundaries, 2, 1)).toEqual({
+      startsAt: new Date(2026, 9, 10, 12),
+      endsAt: new Date(2026, 9, 10, 16),
     });
   });
 
-  it("extends a single-slot selection by one step", () => {
-    expect(resolveSelectedTimeRange(timeSlots, 2, 2, 30)).toEqual({
-      startsAt: timeSlots[2],
-      endsAt: new Date(timeSlots[2].getTime() + 30 * 60 * 1000),
+  it("covers exactly one shift for a single-cell selection", () => {
+    expect(resolveSelectedTimeRange(boundaries, 3, 3)).toEqual({
+      startsAt: new Date(2026, 9, 10, 16),
+      endsAt: new Date(2026, 9, 10, 18),
     });
   });
 });

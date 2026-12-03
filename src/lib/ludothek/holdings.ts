@@ -4,6 +4,17 @@ import {
   type GameHolding,
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
+import { requireNoOpenDispute } from "@/lib/ludothek/holding-disputes";
+import {
+  confirmAndCount,
+  confirmationFor,
+  countLoanOnce,
+  endHolding,
+  isLoanHolding,
+  markLoanForCheck,
+  requireNoteForAnonymous,
+} from "@/lib/ludothek/holding-settlement";
+import { applyUnitMove } from "@/lib/ludothek/unit-move";
 import {
   GameDeinventarisedError,
   GameNotFoundError,
@@ -90,13 +101,15 @@ export async function closeAndOpen(
     note?: string | null;
   },
 ) {
+  // #856: ein ungeklärtes Exemplar wird nicht gebucht.
+  await requireNoOpenDispute(tx, gameCopyId);
+  if ("vereinsmitgliedId" in target) {
+    await requireNoteForAnonymous(tx, target.vereinsmitgliedId, note);
+  }
   const now = new Date();
-  await tx.gameHolding.update({
-    where: { id: previous.id },
-    data: { endedAt: now },
-  });
+  await endHolding(tx, previous, recordedByMeepleId, now);
 
-  return tx.gameHolding.create({
+  const created = await tx.gameHolding.create({
     data: {
       gameCopyId,
       ...target,
@@ -107,67 +120,18 @@ export async function closeAndOpen(
       note: note ?? null,
     },
   });
-}
-
-/**
- * Whoever records the transition as the receiving party gets it confirmed
- * right away — and so does anyone holding `games:manage` (#274): "der
- * Spielewart ist von dieser Regel ausgenommen: sein Wort ist Gesetz", for
- * any recipient, regardless of prior possession. `isSelf` is resolved by the
- * caller (holding-actions.ts), not looked up here — since the domain layer
- * works with `Member` targets (#333), while "acting as the receiver" is a
- * question about the acting *Meeple's* identity, which only the caller
- * (already holding both identities) can answer without a Meeple↔Member
- * lookup leaking into this fachfrei-vereinsmitglied module. Used by
- * `borrowGame` and `handOverGame` alike; `confirmHolding()` (forcing an
- * already-open, foreign assignment after the fact) is a separate concern and
- * stays untouched.
- */
-async function confirmationFor(
-  tx: Tx,
-  recordedByMeepleId: string,
-  isSelf: boolean,
-  /** #465: die abgebende Person hat den persönlichen QR-Code der
-   * empfangenden Person gescannt (`resolveScannedCode()`, `kind: "meeple"`)
-   * — das Scannen ist der Bestätigungsnachweis, unabhängig davon, wer den
-   * Vorgang technisch verbucht (`recordedByMeepleId`) oder ob diese Person
-   * `games:manage` hat. */
-  viaTargetQrScan = false,
-) {
-  if (isSelf || viaTargetQrScan) {
-    return new Date();
-  }
-
-  const recorder = await tx.meeple.findUnique({
-    where: { id: recordedByMeepleId },
-    select: { neonAuthUserId: true },
+  const isLoan = isLoanHolding({
+    vereinsmitgliedId:
+      "vereinsmitgliedId" in target ? target.vereinsmitgliedId : null,
+    origin,
   });
-  if (!recorder?.neonAuthUserId) {
-    return null;
+  if (isLoan) {
+    // #852: jede Ausleihe, auch von Person zu Person, markiert sofort zur
+    // Kontrolle; gezählt wird erst, wenn sie bestätigt ist.
+    await markLoanForCheck(tx, gameCopyId);
+    if (confirmedAt) await countLoanOnce(tx, created);
   }
-
-  const grantCount = await tx.rolePermission.count({
-    where: {
-      permission: { key: "games:manage" },
-      role: { users: { some: { neonAuthUserId: recorder.neonAuthUserId } } },
-    },
-  });
-  return grantCount > 0 ? new Date() : null;
-}
-
-/**
- * A holding counts as a loan exactly when it targets a Vereinsmitglied via
- * LOAN or HANDOVER — a RETURN to a person is explicitly not a loan (see
- * CONTEXT.md "Ausleihe").
- */
-export function isLoanHolding(
-  holding: Pick<GameHolding, "vereinsmitgliedId" | "origin">,
-) {
-  return (
-    holding.vereinsmitgliedId !== null &&
-    (holding.origin === HoldingOrigin.LOAN ||
-      holding.origin === HoldingOrigin.HANDOVER)
-  );
+  return created;
 }
 
 export async function borrowGame({
@@ -199,7 +163,7 @@ export async function borrowGame({
       );
     }
 
-    const holding = await closeAndOpen(tx, {
+    return closeAndOpen(tx, {
       gameCopyId,
       previous,
       target: { vereinsmitgliedId },
@@ -208,14 +172,6 @@ export async function borrowGame({
       confirmedAt: await confirmationFor(tx, recordedByMeepleId, isSelf),
       note,
     });
-    // #563: jede Ausleihe (Verein, Event-Ausgabe, extern) markiert das
-    // Exemplar zur Kontrolle — bis der Prüfbogen ausgefüllt ist. Eine
-    // Weitergabe (HANDOVER) lässt das Flag unverändert.
-    await tx.gameCopy.update({
-      where: { id: gameCopyId },
-      data: { needsCompletenessCheck: true },
-    });
-    return holding;
   });
 }
 
@@ -267,10 +223,13 @@ export async function returnGame({
   toVereinsmitgliedId,
   recordedByMeepleId,
   viaTargetQrScan = false,
+  isSelf = false,
   note,
 }: {
   gameCopyId: string;
   recordedByMeepleId: string;
+  /** Die erfassende Person nimmt selbst an → sofort bestätigt (#852). */
+  isSelf?: boolean;
   /** #465: Ziel wurde über den persönlichen QR-Code der annehmenden Person
    * aufgelöst — die Rückgabe gilt dann sofort als bestätigt, ohne dass die
    * Person sie selbst noch einlagern/bestätigen muss. Nur relevant für
@@ -310,12 +269,14 @@ export async function returnGame({
       target: { vereinsmitgliedId: toVereinsmitgliedId! },
       origin: HoldingOrigin.RETURN,
       recordedByMeepleId,
-      // Only completed once the accepting person actually stores it away
-      // (einlagern) — or, for a return from someone with no reachable Meeple
-      // login ("nicht verfügbar", #333c/d), via `confirmExternalReturn()`.
-      // #465: Ausnahme, wenn das Ziel per persönlichem QR-Code der Person
-      // selbst aufgelöst wurde — das Scannen ist dann der Nachweis.
-      confirmedAt: viaTargetQrScan ? new Date() : null,
+      // Bestätigt den Erhalt, nicht den Abschluss der Rückgabe (der ist erst
+      // das Einlagern): selbst angenommen, per QR oder vom Spielewart sofort.
+      confirmedAt: await confirmationFor(
+        tx,
+        recordedByMeepleId,
+        isSelf,
+        viaTargetQrScan,
+      ),
       note,
     });
   });
@@ -357,26 +318,17 @@ export async function relocateGame({
 
 /** Shared by `confirmHolding()` (identity-checked, the receiving person
  * themselves) and `confirmHoldingAsGamesManager()` (permission-checked,
- * #290) — the actual state change and its guards (open, not a RETURN, not
- * already confirmed) are identical, only who's allowed to trigger it
- * differs. */
+ * #290) — the actual state change and its guards are identical, only who's
+ * allowed to trigger it differs. Gilt für Ausleihen und für „Zur Weitergabe"
+ * (#852): bestätigt wird der Erhalt. */
 async function applyHoldingConfirmation(holding: GameHolding) {
   if (holding.endedAt) {
     throw new HoldingConflictError("Dieser Aufenthalt ist nicht mehr offen.");
   }
-  if (holding.origin === HoldingOrigin.RETURN) {
-    throw new HoldingConflictError(
-      "Eine Rückgabe wird nicht per Klick bestätigt, sondern durch Einlagern in eine Einheit — für eine Rückgabe von extern siehe confirmExternalReturn().",
-    );
-  }
   if (holding.confirmedAt) {
     return holding;
   }
-
-  return prisma.gameHolding.update({
-    where: { id: holding.id },
-    data: { confirmedAt: new Date() },
-  });
+  return prisma.$transaction((tx) => confirmAndCount(tx, holding));
 }
 
 export async function confirmHolding({
@@ -432,38 +384,21 @@ export async function moveStorageUnit({
   locationNote?: string | null;
 }) {
   return prisma.$transaction(async (tx) => {
-    const unit = await requireOpenUnit(tx, unitId);
-    const now = new Date();
-
-    await tx.storageUnitMove.updateMany({
-      where: { unitId, endedAt: null },
-      data: { endedAt: now },
-    });
-
-    await tx.storageUnitMove.create({
-      data: {
-        unitId,
-        keeperMeepleId: keeperMeepleId ?? null,
-        parentUnitId: parentUnitId ?? null,
-        locationNote: locationNote ?? null,
-        startedAt: now,
-        recordedByMeepleId,
-      },
-    });
-
-    return tx.storageUnit.update({
-      where: { id: unit.id },
-      data: {
-        keeperMeepleId: keeperMeepleId ?? null,
-        parentUnitId: parentUnitId ?? null,
-        locationNote: locationNote ?? null,
-      },
+    await requireOpenUnit(tx, unitId);
+    return applyUnitMove(tx, unitId, {
+      recordedByMeepleId,
+      keeperMeepleId,
+      parentUnitId,
+      locationNote,
     });
   });
 }
 
+export { isLoanHolding };
+
+export { ensureEventUnit } from "@/lib/ludothek/event-unit-lifecycle";
+
 export {
-  ensureEventUnit,
   ensureUnsortiertUnit,
   formatLocationChain,
   getGameZustand,

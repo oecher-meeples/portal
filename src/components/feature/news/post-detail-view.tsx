@@ -1,3 +1,4 @@
+import { LocationLink } from "@/components/ui/location-link";
 import Link from "next/link";
 import { Pencil, Share2 } from "lucide-react";
 import { ContentTypeBadge } from "@/components/entities/content-type-badge";
@@ -35,7 +36,7 @@ export async function PostDetailView({ item, canEdit }: PostDetailViewProps) {
               href={item.instagramPostUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 text-xs hover:underline"
+              className="text-muted-foreground hover:brand-underline inline-flex items-center gap-1 text-xs"
             >
               <Share2 className="size-3.5" />
               Auch auf Instagram
@@ -65,8 +66,12 @@ export async function PostDetailView({ item, canEdit }: PostDetailViewProps) {
       <p className="text-muted-foreground text-sm">
         {formatDate(item.date)}
         {item.author && <> · {item.author}</>}
-        {item.location && <> · {item.location}</>}
       </p>
+      {item.location && (
+        <div className="text-sm">
+          <LocationLink location={item.location} />
+        </div>
+      )}
       {item.type === "umfrage" && (
         <SurveyDeadlineBanner deadline={item.surveyDeadline} />
       )}

@@ -4,7 +4,7 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
 const isTriggeredMock = vi.fn();
-const messageMock = vi.fn();
+const valuesMock = vi.fn();
 vi.mock("@/lib/notifications/registry", () => ({
   AUTOMATED_NOTIFICATIONS: [
     {
@@ -13,7 +13,11 @@ vi.mock("@/lib/notifications/registry", () => ({
       audiencePermissionKey: "admin:access",
       closeable: "no" as const,
       isTriggered: (...args: unknown[]) => isTriggeredMock(...args),
-      message: (...args: unknown[]) => messageMock(...args),
+      label: "DB-Füllstand",
+      description: "Beschreibung",
+      defaultMessage: "{text}",
+      placeholders: { text: "Text" },
+      placeholderValues: (...args: unknown[]) => valuesMock(...args),
     },
   ],
 }));
@@ -25,7 +29,7 @@ function makeManualRow(overrides: Partial<Record<string, unknown>> = {}) {
     id: "notif-1",
     name: "Wartung",
     type: "INFO" as const,
-    audiencePermissionKey: null,
+    audienceRoleIds: [] as string[],
     closeable: "YES" as const,
     message: "Geplante Wartung am Wochenende.",
     isActive: true,
@@ -37,7 +41,8 @@ function makeManualRow(overrides: Partial<Record<string, unknown>> = {}) {
 describe("listActiveNotificationsForViewer (#339)", () => {
   beforeEach(() => {
     isTriggeredMock.mockReset();
-    messageMock.mockReset();
+    valuesMock.mockReset();
+    prismaMock.automatedNotificationOverride.findMany.mockResolvedValue([]);
   });
 
   it("includes a manual notification with no audience restriction for a guest (no permissions)", async () => {
@@ -57,24 +62,30 @@ describe("listActiveNotificationsForViewer (#339)", () => {
     ]);
   });
 
-  it("hides a manual notification whose audience permission the viewer lacks", async () => {
+  it("hides a manual notification whose audience role the viewer lacks", async () => {
     prismaMock.systemNotification.findMany.mockResolvedValue([
-      makeManualRow({ audiencePermissionKey: "bank:read" }),
+      makeManualRow({ audienceRoleIds: ["role-vorstand"] }),
     ]);
     prismaMock.automatedNotificationDisable.findMany.mockResolvedValue([]);
 
-    const result = await listActiveNotificationsForViewer(["events:manage"]);
+    const result = await listActiveNotificationsForViewer(
+      ["events:manage"],
+      null,
+      ["role-other"],
+    );
 
     expect(result).toEqual([]);
   });
 
-  it("shows a manual notification once the viewer has the required permission", async () => {
+  it("shows a manual notification once the viewer holds a target role", async () => {
     prismaMock.systemNotification.findMany.mockResolvedValue([
-      makeManualRow({ audiencePermissionKey: "bank:read" }),
+      makeManualRow({ audienceRoleIds: ["role-vorstand"] }),
     ]);
     prismaMock.automatedNotificationDisable.findMany.mockResolvedValue([]);
 
-    const result = await listActiveNotificationsForViewer(["bank:read"]);
+    const result = await listActiveNotificationsForViewer(["bank:read"], null, [
+      "role-vorstand",
+    ]);
 
     expect(result).toHaveLength(1);
   });
@@ -94,7 +105,7 @@ describe("listActiveNotificationsForViewer (#339)", () => {
     prismaMock.systemNotification.findMany.mockResolvedValue([]);
     prismaMock.automatedNotificationDisable.findMany.mockResolvedValue([]);
     isTriggeredMock.mockResolvedValue(true);
-    messageMock.mockResolvedValue("DB-Füllstand kritisch: 92%");
+    valuesMock.mockResolvedValue({ text: "DB-Füllstand kritisch: 92%" });
 
     const result = await listActiveNotificationsForViewer(["admin:access"]);
 
@@ -135,7 +146,7 @@ describe("listActiveNotificationsForViewer (#339)", () => {
     prismaMock.systemNotification.findMany.mockResolvedValue([]);
     prismaMock.automatedNotificationDisable.findMany.mockResolvedValue([]);
     isTriggeredMock.mockResolvedValue(true);
-    messageMock.mockResolvedValue("Hallo");
+    valuesMock.mockResolvedValue({ text: "Hallo" });
 
     await listActiveNotificationsForViewer(["admin:access"], "meeple-1");
 
@@ -144,7 +155,7 @@ describe("listActiveNotificationsForViewer (#339)", () => {
       meepleId: "meeple-1",
     };
     expect(isTriggeredMock).toHaveBeenCalledWith(expectedViewer);
-    expect(messageMock).toHaveBeenCalledWith(expectedViewer);
+    expect(valuesMock).toHaveBeenCalledWith(expectedViewer);
   });
 
   it("excludes an automated notification whose condition isn't triggered", async () => {
@@ -155,5 +166,61 @@ describe("listActiveNotificationsForViewer (#339)", () => {
     const result = await listActiveNotificationsForViewer(["admin:access"]);
 
     expect(result).toEqual([]);
+  });
+});
+
+describe("automatisierte Notifications mit Überschreibung (#778)", () => {
+  function override(overrides: Partial<Record<string, unknown>> = {}) {
+    return {
+      name: "db-fill-level",
+      displayName: null,
+      description: null,
+      message: null,
+      audienceOverridden: false,
+      audienceRoleIds: [] as string[],
+      updatedAt: new Date("2026-01-01"),
+      ...overrides,
+    };
+  }
+
+  beforeEach(() => {
+    prismaMock.systemNotification.findMany.mockResolvedValue([]);
+    prismaMock.automatedNotificationDisable.findMany.mockResolvedValue([]);
+    isTriggeredMock.mockResolvedValue(true);
+    valuesMock.mockResolvedValue({ text: "92%" });
+  });
+
+  it("renders the overridden text with the placeholder values", async () => {
+    prismaMock.automatedNotificationOverride.findMany.mockResolvedValue([
+      override({ message: "Füllstand jetzt bei {text}!" }),
+    ]);
+
+    const result = await listActiveNotificationsForViewer(["admin:access"]);
+
+    expect(result[0]?.message).toBe("Füllstand jetzt bei 92%!");
+  });
+
+  it("replaces the code audience by the overridden roles", async () => {
+    prismaMock.automatedNotificationOverride.findMany.mockResolvedValue([
+      override({ audienceOverridden: true, audienceRoleIds: ["role-a"] }),
+    ]);
+
+    // Code-Zielgruppe (admin:access) gilt nicht mehr, nur noch die Rolle.
+    expect(
+      await listActiveNotificationsForViewer(["admin:access"], null, [
+        "role-b",
+      ]),
+    ).toEqual([]);
+    expect(
+      await listActiveNotificationsForViewer([], null, ["role-a"]),
+    ).toHaveLength(1);
+  });
+
+  it("an empty overridden audience means everyone", async () => {
+    prismaMock.automatedNotificationOverride.findMany.mockResolvedValue([
+      override({ audienceOverridden: true, audienceRoleIds: [] }),
+    ]);
+
+    expect(await listActiveNotificationsForViewer([])).toHaveLength(1);
   });
 });

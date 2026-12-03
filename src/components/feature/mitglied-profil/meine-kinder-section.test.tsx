@@ -59,7 +59,7 @@ describe("MeineKinderSection (#376)", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Anna Muster" }));
+    fireEvent.click(screen.getByRole("button", { name: /Anna Muster/ }));
     expect(
       await screen.findByRole("button", { name: /Profil ansehen/ }),
     ).toHaveAttribute("href", "/profil/mitglied-1");

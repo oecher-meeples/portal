@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { BoardGameKind, LanguageDependence } from "@prisma/client";
 import {
   filterLudothekGames,
-  listDistinctCategories,
   parseLudothekSearchParams,
   toPublicGame,
   type LudothekGame,
 } from "./browser";
+import { listDistinctCategories } from "./browser-options";
 
 function game(overrides: Partial<LudothekGame> = {}): LudothekGame {
   return {
@@ -23,7 +23,7 @@ function game(overrides: Partial<LudothekGame> = {}): LudothekGame {
     averageRating: 8.5,
     mechanics: ["Engine-Building"],
     categories: [],
-    ean: null,
+    eans: [],
     condition: null,
     inventoryNumber: null,
     bggId: null,
@@ -64,15 +64,6 @@ describe("filterLudothekGames", () => {
     const games = [game({ title: "Arche Nova" }), game({ title: "Wingspan" })];
 
     expect(filterLudothekGames(games, { search: "wing" })).toHaveLength(1);
-  });
-
-  it("filters by maximum weight", () => {
-    const light = game({ weight: 1.5 });
-    const heavy = game({ weight: 4.2 });
-
-    expect(filterLudothekGames([light, heavy], { maxWeight: 2 })).toEqual([
-      light,
-    ]);
   });
 
   it("filters by mechanic with a multi-select OR match", () => {
@@ -200,29 +191,6 @@ describe("filterLudothekGames", () => {
     expect(result).toEqual([attending]);
   });
 
-  it("filters by 'nur anwesende Spiele' via presentGameCopyIds (#273)", () => {
-    const present = game({ id: "copy-present" });
-    const absent = game({ id: "copy-absent" });
-
-    const result = filterLudothekGames(
-      [present, absent],
-      { onlyPresentAtEvent: true },
-      { presentGameCopyIds: new Set(["copy-present"]) },
-    );
-
-    expect(result).toEqual([present]);
-  });
-
-  it("shows nothing for 'nur anwesende Spiele' when no event is running", () => {
-    const result = filterLudothekGames(
-      [game({ id: "copy-1" })],
-      { onlyPresentAtEvent: true },
-      {},
-    );
-
-    expect(result).toEqual([]);
-  });
-
   it("combines multiple filters", () => {
     const match = game({
       title: "Arche Nova",
@@ -264,19 +232,22 @@ describe("parseLudothekSearchParams", () => {
       parseLudothekSearchParams(
         {
           q: "arche",
-          gewicht: "3.5",
+          komplexitaetBis: "3.5",
           mechanik: ["Engine-Building", "Plättchenlegen"],
         },
         { internal: false },
       ),
     ).toEqual({
       search: "arche",
-      maxWeight: 3.5,
+      weightTo: 3.5,
       mechanics: ["Engine-Building", "Plättchenlegen"],
       hideExpansions: false,
       hasExplainer: false,
-      onlyPresentAtEvent: false,
+      showAllGames: false,
+      hideAvailable: false,
+      showLoaned: false,
       view: "grid",
+      sort: { key: "new", dir: "desc" },
     });
   });
 

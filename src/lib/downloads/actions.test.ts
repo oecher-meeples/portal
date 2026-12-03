@@ -84,6 +84,7 @@ describe("createDownload", () => {
         fileType: VALID_INPUT.fileType,
         fileSizeBytes: VALID_INPUT.fileSizeBytes,
         fileKey: VALID_KEY,
+        status: "INTERNAL",
       },
     });
   });

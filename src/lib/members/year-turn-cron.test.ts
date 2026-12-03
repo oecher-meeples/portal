@@ -27,11 +27,19 @@ vi.mock("@/lib/newsletter/mailer", () => ({
     sendTransactionalEmailMock(...args),
 }));
 
+const deleteOldClosedHoldingsMock = vi.fn();
+vi.mock("@/lib/ludothek/holding-retention", () => ({
+  deleteOldClosedHoldings: (...args: unknown[]) =>
+    deleteOldClosedHoldingsMock(...args),
+}));
+
 const { runYearTurnCron } = await import("@/lib/members/year-turn-cron");
 
 const NOW = new Date("2027-01-02T02:00:00Z");
 
 beforeEach(() => {
+  deleteOldClosedHoldingsMock.mockReset();
+  deleteOldClosedHoldingsMock.mockResolvedValue({ deleted: 0 });
   anonymiseMeepleStufe2Mock.mockReset();
   anonymiseMeepleStufe2Mock.mockResolvedValue({ success: true });
   anonymiseMemberStufe3Mock.mockReset();
@@ -54,8 +62,19 @@ describe("runYearTurnCron", () => {
     expect(summary).toEqual({
       stufe2: { anonymised: 0, blocked: [] },
       stufe3: { deleted: 0, blocked: [] },
+      holdings: { deleted: 0 },
     });
     expect(sendTransactionalEmailMock).not.toHaveBeenCalled();
+  });
+
+  it("reports deleted old holdings and survives a retention failure", async () => {
+    deleteOldClosedHoldingsMock.mockResolvedValueOnce({ deleted: 4 });
+    expect((await runYearTurnCron(NOW)).holdings).toEqual({ deleted: 4 });
+
+    deleteOldClosedHoldingsMock.mockRejectedValueOnce(new Error("boom"));
+    const summary = await runYearTurnCron(NOW);
+    expect(summary.holdings).toEqual({ deleted: 0, error: "boom" });
+    expect(summary.stufe2.anonymised).toBe(0);
   });
 
   it("applies the Ausgetreten role and runs Stufe 2 for an eligible member", async () => {

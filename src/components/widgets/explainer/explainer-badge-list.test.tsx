@@ -17,6 +17,7 @@ function explainer(overrides: Partial<ExplainerEntry> = {}): ExplainerEntry {
     level: "BY_HEART",
     profilePictureUrl: null,
     profilePictureVisibility: "INTERN",
+    languages: [],
     ...overrides,
   };
 }
@@ -34,8 +35,18 @@ describe("ExplainerBadgeList", () => {
     render(<ExplainerBadgeList explainers={[explainer()]} />);
 
     expect(
-      screen.getByRole("button", { name: "Lea Demo" }),
+      screen.getByRole("button", { name: /Lea Demo/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("Im Schlaf")).toBeInTheDocument();
+  });
+
+  it("shows the spoken languages next to the level badge (#717)", () => {
+    render(
+      <ExplainerBadgeList
+        explainers={[explainer({ languages: ["Deutsch", "Englisch"] })]}
+      />,
+    );
+
+    expect(screen.getByText("Deutsch, Englisch")).toBeInTheDocument();
   });
 });

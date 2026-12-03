@@ -43,6 +43,7 @@
 ### 1.4 Terminkalender (öffentlich)
 - Monats-/Listenansicht, gespeist aus Google-Calendar-Sync
 - Klick auf Termin → Detail-Panel (Titel, Zeit, Ort, Beschreibung)
+- Zeitraum-Filter „Alle Zeiten / Bevorstehend / Vergangen“ und Sortierung „Neueste zuerst / Nächste zuerst“ (#910): wirken clientseitig auf die geladenen Einträge; „Bevorstehend“ wählt „Nächste zuerst“ vor, „Vergangen“ „Neueste zuerst“; heutige Termine gelten als bevorstehend (Europe/Berlin)
 
 ### 1.5 Support & Spenden
 - Kurzerklärung Spendenzweck
@@ -63,8 +64,10 @@
 ## 2. Mitgliederbereich (Members Area)
 
 ### 2.1 Mitglieder-Dashboard
-- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, neue interne News
+- Begrüßung, Kurzübersicht: eigene offene Ausleihen, anstehende Schichten, eigene offene Gesuche; „Interner Newsroom“ nur, wenn es veröffentlichte interne Beiträge gibt (#925). Keine Vereinszahlen ohne persönlichen Bezug: Marktplatz-Kachel und Kalender-Karte entfallen (`/markt`, `/news` bleiben über Navigation/Schnellzugriff erreichbar)
+- Card „Meine Spiele“ (#927): Anzahl der aus BGG importierten Spiele und davon „For Trade“ (bei 0 ausgeblendet); Klick öffnet denselben Dialog wie die Profilkarte „Meine privaten Spiele“. Ohne Import graues Overlay mit Hinweis auf die Funktionen, die ein BGG-Import freischaltet (Wunschliste „Das möchte ich spielen“, „For Trade“-Liste, private Leihangebote bei Events)
 - Schnellzugriffs-Kacheln zu Ludothek, LFG, Kalender, Marktplatz
+- Kachel „Gesuche zu deiner Wunschliste“ (#926): Anzahl offener, zukünftiger Gesuche mit freiem Platz zu einem Spiel auf der eigenen Liste „Das möchte ich spielen“ (ohne eigene Gesuche und ohne Gesuche, bei denen man schon Teilnehmer ist); bei 0 ausgeblendet, Klick → `/lfg`. Die Kachel „Offene Gesuche – von dir“ bleibt
 
 ### 2.2 Interner Newsroom
 - Wie 1.2, aber Feed mit "nur intern"-Kennzeichnung, kein Gast-Zugriff
@@ -81,6 +84,7 @@
 - Liste offener Gesuche: Spieltitel-Cover, Ersteller, Termin, Teilnehmerzähler ("3/5"), Status-Badge (Offen/Geschlossen)
 - Filter nach Datum/Spiel
 - CTA "Gesuch erstellen"
+- Zwei Tabs (`?tab=`): „Gesuche“ (Standard) und „Das möchten andere spielen“ (#929): Titel von den Want-to-play-Listen anderer Meeples (ohne eigenen Eintrag, ohne Anonymisierte). Karte mit Cover (Zoom), Titel → Spieledetailseite (neuer Tab), Zähler-Badge, Pill „Offenes Gesuch“, „+“/„−“ für die eigene Liste, Akkordeon mit „Gesuch erstellen“ (Spiel vorbelegt) und Interessierten (Kontakt-Dialog). Titelsuche, Sortierung (Anzahl Meeples, BGG-Wertung, Ausleihen, Exemplare, zuletzt ausgeliehen, A–Z), Filter (interessiert mich auch / ich habe / Vereinsspiele), „Mehr laden“
 
 ### 2.6 Spielergesuch erstellen/Detail
 - Formular: Spiel auswählen (Suchfeld mit Cover-Vorschau), Titel, Beschreibung, Datum, max. Teilnehmer
@@ -100,7 +104,7 @@
 - Sprachabhängigkeit (BGGs 5-stufiges Poll-Modell, als Vorschlag beim Import übernommen) und je Exemplar die Regelheft-Sprache(n) (DE/EN/Sonstige, Mehrfachauswahl, #188)
 - Intern zusätzlich: **Standort-Kette** (Spiel → Karton → Regal → Verwahrer), Verantwortliche:r, Zustand, letzte Prüfung
 - Intern: **Aufenthalts-Historie** (Vorgang, Ziel, Zeitraum, erfasst von; unbestätigte Aufenthalte mit Herkunftshinweis)
-- Aktionen: "Ausleihen", "Zurückgeben", "Weitergeben", "Ich habe dieses Spiel erhalten" — je nach aktuellem Aufenthalt
+- Aktionen stehen im ⋮-Menü und in den Quick-Actions (`/ludothek/<spiel>/inv-<n>`), das Exemplar-Akkordeon zeigt nur die Historie. Regel und Beschreibungen: `lib/ludothek/copy-actions.ts`. "Ausleihen", "Erhalten", "Weitergeben", "An extern weitergegeben", "Einlagern"/"Umlagern", "Prüfung anfordern"/"Kontrolle eintragen", mit `games:manage` auch "An Vereinsmitglied ausgeben" — je nach aktuellem Aufenthalt. Geht ein Spiel an eine Person, wird „Zum Ausleihen“ oder „Zur Weitergabe“ gewählt (#852)
 - Liste der "Erklärbären" mit Erfahrungsstufe (Phase 6)
 - Keine Reservierung und keine Leihfrist
 
@@ -108,8 +112,13 @@
 - Kamera-Viewfinder-Overlay mit Scan-Rahmen, dazu **immer** ein manuelles Eingabefeld
 - Erst scannen, dann werden **nur die möglichen Vorgänge** angeboten:
   - Spiel in einer Einheit → Ausleihen / Umlagern / Prüfen
-  - eigenes ausgeliehenes Spiel → Zurückgeben / Weitergeben
-  - Spiel bei anderer Person → "Ich habe es erhalten" / "Ich nehme es zur Rückgabe an"
+  - eigenes ausgeliehenes Spiel → Weitergeben / Einlagern
+  - Spiel bei anderer Person → "Erhalten" (als Ausleihe oder zur Weitergabe)
+  - eigener unbestätigter Aufenthalt → "Bestätigen"
+- Unbestätigte Buchungen lassen sich unter „Offene Vorgänge“ ablehnen; der Spielewart klärt auf `/admin/bestand/klaerung` (#856)
+- Admin-Dashboard: Bereich „Handlungsbedarf“ (Warning/Danger; Grenzen in `lib/admin/action-needed.ts`) über „Info“; Login-Sperren nur mit `members:manage`, das IBAN-Abruf-Limit sieht nur die betroffene Person (#858)
+- Namensregel: echte Halternamen nur mit `games:manage`, sonst Display-Name bzw. "Anonymer Meeple" (#854)
+- `/admin/bestand/ausleihen`: Buchungen beim Sammelkonto je Notiz gruppiert, mit "Gebucht von" und "Zuweisen" an ein Vereinsmitglied; `/admin` zeigt dafür eine Warn-Karte
   - Einheiten-QR → Inhalt anzeigen, Spiel einlagern, Einheit umlagern
   - unbekannter Code → "nicht im Bestand", bei `games:manage` mit Anlage-Link (EAN vorbefüllt)
   - mehrere EAN-Treffer → Auswahlliste (die EAN kennzeichnet das Produkt, nicht das Spiel)
@@ -171,6 +180,15 @@
 - EAN-Feld mit Prüfsummen-Validierung; mehrfach vergebene EAN ist erlaubt und erzeugt nur einen Hinweis
 - Filter "ungeprüft", "Mangel", "nicht erfasst"; deinventarisierte Spiele standardmäßig ausgefiltert, per Umschalter einblendbar
 - Deinventarisierungs-Dialog: Grund angeben, Bestätigung mit Hinweis "Aufenthalts-Historie und Standort bleiben erhalten"
+- **Titel zusammenführen** (#890): „Zusammenführen mit …“ im Exemplar-Menü der Bestandsliste, auf der Seite „Korrekturen“ und bei einer BGG-ID-/EAN-Kollision im Titel-Editor. Es bleibt der Titel mit mehr Exemplaren mit Inventarnummer (bei Gleichstand der Ausgangstitel); leere Felder werden übernommen, abweichende Werte entscheidet der Spielewart. Alle Verweise (Exemplare, Sammlungseinträge, Leihen, Erklärer, Versionen, EANs …) wandern mit, der andere Titel wird gelöscht.
+- **Korrekturen** (`/admin/bestand/korrekturen`, `games:manage`, #893, Epic #1009): Arbeitsfläche zum Nachpflegen. Eine Zeile je Titel mit Bild, BGG-ID, Titel, Sekundärtitel, EAN (mit Anzahl), Exemplaren, „…“-Menü und Link zur Spieldetailseite; Suche über Titel, Sekundär- und Alternativtitel.
+  - Bestandsfilter, mehrfach wählbar: Vereinsbestand (Standard, nicht archivierte Exemplare), private Exemplare (nur sichtbar geschaltete Sammlungen, ohne Namen, nur lesbar), ohne Exemplare (ohne Katalog-Stubs).
+  - Vollständigkeitsfilter: alle, nur unvollständige (Standard: ohne BGG-ID, EAN oder Bild, oder Vereinsexemplar ohne Version, Regelheft-Sprache oder Inventarnummer), ohne BGG-ID, ohne EAN, ohne Bild, Exemplar ohne Version, Exemplar ohne Sprache.
+  - Das Titelbild lässt sich per Klick vergrößern. „…“ → „Bearbeiten“ öffnet den Titel- bzw. Exemplar-Dialog. Der Seitenknopf „Bearbeiten“ schaltet alle Zeilen in den Bearbeiten-Modus; gespeichert wird beim Verlassen des Feldes (Auswahllisten sofort). Währenddessen bleibt die Trefferliste stehen. Je Titel: BGG-ID (Eingabe oder BGG-Suche, ohne Neu-Import der Stammdaten), EANs (Eingabe, Suche, Kamera), Alternativtitel; „Zusammenführen mit …“ im Menü. Je Vereinsexemplar: Version, Regelheft-Sprachen, fehlende Inventarnummer (mit Rückfrage), Deinventarisieren.
+  - Gehört eine BGG-ID oder EAN schon einem anderen Titel, wird sie nicht gespeichert; der Dialog zeigt beide Titel und bietet „Zusammenführen“ oder „Verwerfen“.
+  - **EAN-Serienscan**: QR-Code des Exemplars → EAN → nächstes Exemplar, daneben eine Liste mit einer Zeile je gescanntem QR-Code (Titel, EAN, Ergebnis). Nach jedem Scan 2 Sekunden Pause mit Countdown. Mit Scanner-Protokoll (Gerät, Videoauflösung, Fehlversuche, Format, Kamerafehler) zur Eingrenzung von #571.
+- **Inventarnummer** (#1012): Exemplare dürfen ohne Nummer inventarisiert werden; eine vergebene Nummer ist weder änderbar noch entfernbar (`updateGameCopy`, im Exemplar-Dialog gesperrt).
+- **Bestands-Export** (`games:manage`, #198, #899, #905): Splitbutton auf `/admin/bestand`. „CSV-Export“ exportiert sofort mit der auf dem Gerät gespeicherten Konfiguration, sonst mit der Standard-Konfiguration (neun Spalten, ohne Deinventarisierte). Der Pfeil öffnet „Erweiterter Export“: Spalten einzeln wählbar, Filter (Status, Zustand, Durchschaltknöpfe für Prüfung, letzte Prüfung, EAN, BGG-ID, Wert und Art, Standort/Person per Autovervollständigung), Vorschau der ersten fünf Zeilen mit Gesamtzahl. Die Kopfzeile der Vorschau lässt sich per Drag & Drop ordnen (gilt für die CSV) und per Klick sortieren (aufsteigend, absteigend, aus, mehrere Spalten). Gespeichert wird nur mit dem Haken „Konfiguration auf dem Gerät speichern?“ im `localStorage`, beim Abmelden ist sie weg. Konfiguration: `BestandExportConfig` (`lib/ludothek/bestand-export-config.ts`), vom Server bei jedem Aufruf neu normalisiert; Vorschau und CSV nutzen dieselbe Tabelle (`loadBestandExportTable`).
 
 ### 3.4a Aufbewahrungseinheiten-Verwaltung
 - Tabelle aller Kartons und Regale (Code, Art, Label, Standort-Kette, Verwahrer, Anzahl Spiele)

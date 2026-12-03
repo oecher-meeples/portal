@@ -6,6 +6,7 @@ import { getCurrentUser } from "@/lib/auth/server";
 import { buildAdminBoardGameRows } from "@/lib/ludothek/admin-bestand-rows";
 import { countActiveMeepleHoldings } from "@/lib/ludothek/holdings-by-meeple";
 import { countUnconfirmedHoldings } from "@/lib/ludothek/unconfirmed-holdings-queue";
+import { getInventoryValueSummary } from "@/lib/ludothek/game-copy-acquisition-read";
 import { AdminBestandView } from "@/components/feature/admin-bestand/admin-bestand-view";
 
 const QUICK_FILTERS = ["ungeprueft", "mangel", "nicht-erfasst"] as const;
@@ -28,12 +29,18 @@ export default async function AdminBestandPage({
   const canManageGames = user
     ? await hasPermissionInCurrentView(user.id, "games:manage")
     : false;
+  // #796: „Titel löschen“ (Notfall-Werkzeug) nur für Admins.
+  const canAdmin = user
+    ? await hasPermissionInCurrentView(user.id, "admin:access")
+    : false;
 
-  const [rows, activeLoanCount, unconfirmedCount] = await Promise.all([
-    buildAdminBoardGameRows({ showDeinventarised }),
-    countActiveMeepleHoldings(),
-    countUnconfirmedHoldings(),
-  ]);
+  const [rows, activeLoanCount, unconfirmedCount, valueSummary] =
+    await Promise.all([
+      buildAdminBoardGameRows({ showDeinventarised }),
+      countActiveMeepleHoldings(),
+      countUnconfirmedHoldings(),
+      getInventoryValueSummary(),
+    ]);
 
   return (
     <AdminBestandView
@@ -42,8 +49,10 @@ export default async function AdminBestandPage({
       defaultEan={ean}
       defaultQuickFilter={defaultQuickFilter}
       canManageGames={canManageGames}
+      canAdmin={canAdmin}
       activeLoanCount={activeLoanCount}
       unconfirmedCount={unconfirmedCount}
+      valueSummary={valueSummary}
     />
   );
 }

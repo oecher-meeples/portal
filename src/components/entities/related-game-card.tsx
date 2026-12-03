@@ -7,6 +7,7 @@ import { StopRowNavigation } from "@/components/ui/stop-row-navigation";
 import type { ActionResult } from "@/components/ui/use-action";
 import type { LudothekGameRef } from "@/lib/ludothek/browser";
 import { CARD_HOVER_CLASS } from "@/components/ui/card-hover";
+import { CardClickAffordance } from "@/components/ui/card-click-affordance";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -32,7 +33,7 @@ export function RelatedGameCard({
       href={`/ludothek/${game.slug}`}
       className={cn(
         cardVariants({ size: "flush" }),
-        "flex-row items-center gap-3 p-2",
+        "flex-row items-center gap-3 overflow-visible p-2 pr-5",
         CARD_HOVER_CLASS,
       )}
     >
@@ -64,6 +65,7 @@ export function RelatedGameCard({
           </ActionButton>
         </StopRowNavigation>
       )}
+      <CardClickAffordance />
     </Link>
   );
 }

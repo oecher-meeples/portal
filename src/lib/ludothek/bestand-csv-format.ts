@@ -1,37 +1,27 @@
 import { escapeCsvField } from "@/lib/utils/csv";
+import {
+  EXPORT_COLUMN_BY_KEY,
+  type ExportColumnKey,
+} from "@/lib/ludothek/bestand-export-config";
+import type { ExportCell } from "@/lib/ludothek/bestand-export-sort";
 
-/** The only columns the Bestands-Export ever contains (#198). */
-export const BESTAND_CSV_COLUMNS = [
-  "Titel",
-  "EAN",
-  "Status",
-  "Zustand",
-  "Standort-Kette",
-] as const;
-
-/** One row shaped for the CSV export — a subset of `AdminBoardGameRow`. */
-export type BestandCsvRow = {
-  title: string;
-  ean: string | null;
-  status: string;
-  zustand: string;
-  locationChain: string;
-};
-
-function csvCell(value: string | number) {
-  return escapeCsvField(value, ";");
+/** Überschrift der Spalte, wie sie in der CSV und der Vorschau steht. */
+export function exportColumnLabel(key: ExportColumnKey): string {
+  return EXPORT_COLUMN_BY_KEY.get(key)?.label ?? key;
 }
 
 /**
  * Pure and unit-testable on purpose — kept out of `bestand-csv.ts` because a
  * `"use server"` file may only export async functions (Next.js Server
- * Actions), and this one deliberately isn't one.
+ * Actions), and this one deliberately isn't one. Spalten und Reihenfolge
+ * bestimmt die Export-Konfiguration (#905).
  */
-export function buildBestandCsv(rows: BestandCsvRow[]): string {
+export function buildBestandCsv(
+  columns: ExportColumnKey[],
+  rows: ExportCell[][],
+): string {
   const lines = rows.map((row) =>
-    [row.title, row.ean ?? "", row.status, row.zustand, row.locationChain]
-      .map(csvCell)
-      .join(";"),
+    row.map((cell) => escapeCsvField(cell.text, ";")).join(";"),
   );
-  return [BESTAND_CSV_COLUMNS.join(";"), ...lines].join("\r\n");
+  return [columns.map(exportColumnLabel).join(";"), ...lines].join("\r\n");
 }

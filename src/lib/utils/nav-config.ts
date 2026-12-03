@@ -19,13 +19,15 @@ import {
   Settings,
   GraduationCap,
   CalendarClock,
+  ClipboardCheck,
   HandHeart,
-  PackageOpen,
+  Wrench,
+  ClipboardList,
   Bell,
-  Activity,
   type LucideIcon,
 } from "lucide-react";
 import type { PermissionKey } from "@/lib/auth/permission-keys";
+import type { NavSubgroupId } from "./nav-groups";
 
 export type NavItem = {
   label: string;
@@ -43,13 +45,16 @@ export type NavItem = {
    * previewing a lower tier still hides these (see sidebar.tsx).
    */
   permission?: PermissionKey | readonly PermissionKey[];
+  /** Themengruppe in „Administration“ (#802) — Menü und Eltern-Seite
+   * gruppieren danach; Einträge ohne Wert stehen ungruppiert. */
+  subgroup?: NavSubgroupId;
+  /** Kurzbeschreibung für die Kachel auf der Eltern-Seite der Themengruppe. */
+  description?: string;
   /**
    * Extra data-dependent visibility gate on top of tier/permission —
    * "openHelperRequest" (#155, event-wide): hides "Helferplan" unless a
-   * future event has `Event.helpersWanted` set. "activeAusleiheShift"
-   * (#433, per Nutzer): hides "Ausleihe & Rückgabe" unless the current
-   * Meeple is inside a currently active "Leihe"-Schichtbuchung.
-   * "activeMembership" (#537): hides the Scanner for an "ausgetreten"
+   * future event has `Event.helperPhase` at least "Helfer gesucht".
+   *  * "activeMembership" (#537): hides the Scanner for an "ausgetreten"
    * Meeple — Vier-Augen-Prinzip, they never book anything themselves. Resolved
    * server-side in app-shell.tsx and passed to Sidebar; direct navigation to
    * the href itself stays reachable regardless (the page shows its own
@@ -58,8 +63,7 @@ export type NavItem = {
   requiresFlag?: NavFlag;
 };
 
-export type NavFlag =
-  "openHelperRequest" | "activeAusleiheShift" | "activeMembership";
+export type NavFlag = "openHelperRequest" | "activeMembership";
 
 export type Tier = "gast" | "mitglied" | "admin";
 
@@ -139,7 +143,6 @@ export const ADMIN_PERMISSIONS = [
   "invites:manage",
   "bank:read",
   "events:manage",
-  "events:bestand",
   "instagram:connect",
   "notifications:manage",
 ] as const;
@@ -155,6 +158,10 @@ export const EINSTELLUNGEN_PERMISSIONS: PermissionKey[] = [
   // #388: T-Shirt-Größen-Verwaltung braucht Seitenzugriff für den Vorstand,
   // auch ohne eine der drei anderen Berechtigungen.
   "members:manage",
+  // #768: Schichtgröße.
+  "events:manage",
+  // #784: Vereins-Bankverbindung.
+  "bank:write",
 ];
 
 /** Icon je NAV_GROUPS-Gruppe für die mobile Bottom-Bar (#437), geschlüsselt
@@ -228,11 +235,11 @@ export const NAV_GROUPS: NavGroup[] = [
         requiresFlag: "openHelperRequest",
       },
       {
-        label: "Ausleihe & Rückgabe",
-        href: "/ausleihe",
-        icon: PackageOpen,
+        label: "Event-Betrieb",
+        href: "/event-ausleihe",
+        icon: ClipboardList,
         section: "Mitgliederbereich",
-        requiresFlag: "activeAusleiheShift",
+        permission: ["event:games", "event:stats"],
       },
       {
         label: "Erklärbären",
@@ -277,34 +284,17 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Newspaper,
         section: "Administration",
         permission: ["posts:public", "posts:internal"],
+        subgroup: "inhalte",
+        description: "Beiträge schreiben und veröffentlichen",
       },
       {
-        label: "Bestand & Inventur",
-        href: "/admin/bestand",
-        icon: Boxes,
+        label: "Benachrichtigungen",
+        href: "/admin/notifications",
+        icon: Bell,
         section: "Administration",
-        permission: "games:manage",
-      },
-      {
-        label: "Ausleihen",
-        href: "/admin/bestand/ausleihen",
-        icon: HandHeart,
-        section: "Administration",
-        permission: "games:manage",
-      },
-      {
-        label: "Event-Ausgabe",
-        href: "/admin/bestand/event-ausgabe",
-        icon: Boxes,
-        section: "Administration",
-        permission: "events:bestand",
-      },
-      {
-        label: "Event-Rückgabe",
-        href: "/admin/bestand/event-rueckgabe",
-        icon: Boxes,
-        section: "Administration",
-        permission: "events:bestand",
+        permission: "notifications:manage",
+        subgroup: "inhalte",
+        description: "Nachrichten an Mitglieder senden",
       },
       {
         label: "Mitglieder & Einladungen",
@@ -312,6 +302,8 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: UserCog,
         section: "Administration",
         permission: MITGLIEDER_PERMISSIONS,
+        subgroup: "verein",
+        description: "Mitglieder verwalten, Einladungen versenden",
       },
       {
         label: "Beitragseinzug",
@@ -319,6 +311,44 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: Landmark,
         section: "Administration",
         permission: "bank:read",
+        subgroup: "verein",
+        description: "SEPA-Lastschriften und Zahlungsstatus",
+      },
+      {
+        label: "Bestand & Inventur",
+        href: "/admin/bestand",
+        icon: Boxes,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Spiele, Exemplare und Inventur",
+      },
+      {
+        label: "Ausleihen",
+        href: "/admin/bestand/ausleihen",
+        icon: HandHeart,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Offene und vergangene Ausleihen",
+      },
+      {
+        label: "Unbestätigt",
+        href: "/admin/bestand/unbestaetigt",
+        icon: ClipboardCheck,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Offene, unbestätigte Übergaben",
+      },
+      {
+        label: "Korrekturen",
+        href: "/admin/bestand/korrekturen",
+        icon: Wrench,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Unvollständige Titel und Dubletten bereinigen",
       },
       {
         label: "Events & Schichten",
@@ -326,6 +356,8 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: CalendarClock,
         section: "Administration",
         permission: "events:manage",
+        subgroup: "events",
+        description: "Termine planen, Helfer einteilen",
       },
       {
         label: "Bring & Buy Kasse",
@@ -333,6 +365,8 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: ShoppingBasket,
         section: "Administration",
         permission: "events:manage",
+        subgroup: "events",
+        description: "Verkauf und Abrechnung am Event",
       },
       {
         label: "Einstellungen",
@@ -341,20 +375,26 @@ export const NAV_GROUPS: NavGroup[] = [
         section: "Administration",
         permission: EINSTELLUNGEN_PERMISSIONS,
       },
-      {
-        label: "System-Notifications",
-        href: "/admin/notifications",
-        icon: Bell,
-        section: "Administration",
-        permission: "notifications:manage",
-      },
-      {
-        label: "Seitenaufrufe",
-        href: "/admin/analytics",
-        icon: Activity,
-        section: "Administration",
-        permission: "admin:access",
-      },
     ],
   },
 ];
+
+/** Alle Berechtigungen, die mindestens einen Eintrag der Themengruppe
+ * freischalten — Zugriffsgrenze der Eltern-Seite (`/admin/bereich/<id>`). */
+export function adminSubgroupPermissions(id: NavSubgroupId): PermissionKey[] {
+  const keys = NAV_GROUPS.flatMap((group) => group.items)
+    .filter((item) => item.subgroup === id)
+    .flatMap((item) => item.permission ?? []);
+  return [...new Set(keys)];
+}
+
+/** Die für diese Berechtigungen sichtbaren Einträge einer Themengruppe. */
+export function getAdminSubgroupItems(
+  id: NavSubgroupId,
+  permissions: ReadonlySet<string>,
+) {
+  const noFlags = { openHelperRequest: false, activeMembership: true };
+  return getVisibleNavGroups("admin", permissions, false, noFlags)
+    .flatMap((group) => group.items)
+    .filter((item) => item.subgroup === id);
+}

@@ -87,6 +87,9 @@ function transferred(outcome: string, confirmed: boolean) {
 
 const press = (name: string) =>
   act(async () => screen.getByRole("button", { name }).click());
+/** #852: die Wahl „Zum Ausleihen" / „Zur Weitergabe". */
+const choose = (name: RegExp) =>
+  act(async () => screen.getByRole("radio", { name }).click());
 
 describe("TransferSeries — Zielphase (#539)", () => {
   it("asks for the target first when a game comes first", async () => {
@@ -110,6 +113,7 @@ describe("TransferSeries — Zielphase (#539)", () => {
     transferMock.mockResolvedValue(transferred("handover", true));
 
     await scan("meeple-b");
+    await choose(/Zum Ausleihen/);
     await scan("inv-4");
 
     expect(validateMock).toHaveBeenCalledWith("meeple-b");
@@ -138,7 +142,7 @@ describe("TransferSeries — Zielphase (#539)", () => {
     expect(screen.queryByText(/^Ziel:/)).not.toBeInTheDocument();
   });
 
-  it("books a manually chosen person unconfirmed and switches to Zurückgeben", async () => {
+  it("books a manually chosen person unconfirmed as Zur Weitergabe", async () => {
     const scan = setup();
     validateMock.mockResolvedValue({ success: true });
     transferMock.mockResolvedValue(transferred("return-to-person", false));
@@ -146,7 +150,7 @@ describe("TransferSeries — Zielphase (#539)", () => {
 
     await press("Ziel manuell wählen");
     await press("Person wählen");
-    await press("Zurückgeben");
+    await choose(/Zur Weitergabe/);
     await scan("inv-4");
 
     expect(transferMock).toHaveBeenCalledWith("copy-1", {
@@ -169,9 +173,7 @@ describe("TransferSeries — Zielphase (#539)", () => {
     await press("Einheit wählen");
 
     expect(screen.getByText("Kiste 1 (OM-BOX-0001)")).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Zurückgeben" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 
   it("asks before switching from a person to a scanned unit", async () => {
@@ -191,7 +193,7 @@ describe("TransferSeries — Zielphase (#539)", () => {
     ).toBeInTheDocument();
     // Einlagern gibt es nur bei Einheit in Einheit.
     expect(
-      screen.queryByRole("button", { name: /einlagern/ }),
+      screen.queryByRole("button", { name: /hineinlagern/ }),
     ).not.toBeInTheDocument();
 
     await press("Abbrechen");
@@ -232,9 +234,7 @@ describe("TransferSeries — An Anonymen Meeple weitergeben (#540)", () => {
     expect(
       screen.getByText("Anonymer Meeple (Max (Gast))"),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Zurückgeben" }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
 
     await scan("inv-4");
 
@@ -295,6 +295,7 @@ describe("TransferSeries — alle Spiele einer Einheit übergeben", () => {
     transferMock.mockResolvedValue(transferred("handover", true));
 
     await scan("meeple-b");
+    await choose(/Zum Ausleihen/);
     await scan("OM-BOX-0001");
     expect(transferMock).not.toHaveBeenCalled();
 
@@ -309,5 +310,37 @@ describe("TransferSeries — alle Spiele einer Einheit übergeben", () => {
     expect(
       screen.queryByRole("button", { name: "Ziel wechseln" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("TransferSeries — Einheit in Einheit (#720)", () => {
+  const UNIT_A = {
+    kind: "unit",
+    unit: { id: "unit-a", code: "OM-EVENT-test", label: "Event" },
+    contents: [],
+  };
+  const UNIT_B = {
+    kind: "unit",
+    unit: { id: "unit-b", code: "OM-BOX-0001", label: "Kiste 1" },
+    contents: [GAME],
+  };
+
+  it("labels the bulk move and the nesting action with both unit names", async () => {
+    const scan = setup();
+    resolveMock.mockResolvedValueOnce(UNIT_A).mockResolvedValueOnce(UNIT_B);
+
+    await scan("OM-EVENT-test");
+    await scan("OM-BOX-0001");
+
+    expect(
+      screen.getByRole("button", {
+        name: "Alle Spiele aus Kiste 1 (OM-BOX-0001) nach Event (OM-EVENT-test) umlagern (1)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Kiste 1 (OM-BOX-0001) in Event (OM-EVENT-test) hineinlagern",
+      }),
+    ).toBeInTheDocument();
   });
 });

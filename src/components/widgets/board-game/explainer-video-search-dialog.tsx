@@ -162,7 +162,7 @@ export function ExplainerVideoSearchDialog({
                         target="_blank"
                         rel="noreferrer"
                         onClick={(event) => event.stopPropagation()}
-                        className="text-primary hover:underline"
+                        className="link-brand"
                       >
                         Ansehen
                       </a>

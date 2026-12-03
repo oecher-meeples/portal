@@ -8,6 +8,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ActionButton } from "@/components/ui/action-button";
+import { StopRowNavigation } from "@/components/ui/stop-row-navigation";
+import { scanConfirmHolding } from "@/lib/ludothek/holding-actions";
 import { GameZustandPill } from "@/components/entities/game-zustand-pill";
 import { LocationChainCell } from "@/components/entities/location-chain-cell";
 import { AddGameCopyDialog } from "@/components/widgets/board-game/add-game-copy-dialog";
@@ -22,6 +25,11 @@ import type { GameZustand } from "@/lib/ludothek/holdings";
 import type { ContactDialogMeeple } from "@/lib/members/contact";
 import { formatRuleBookLanguages } from "@/lib/ludothek/language-dependence";
 import type { RuleBookLanguage } from "@prisma/client";
+import type { GameCopyAcquisition } from "@/lib/ludothek/game-copy-acquisition-read";
+import {
+  formatAcquiredOn,
+  formatValueCents,
+} from "@/lib/ludothek/game-copy-acquisition";
 
 export type GameCopyRow = {
   /** GameCopy id. */
@@ -41,33 +49,63 @@ export type GameCopyRow = {
   ruleBookLanguages: RuleBookLanguage[];
   /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543). */
   inventoryNumber: number | null;
-  /** Edition (BGG-Version) dieses Exemplars - Vorbelegung im Exemplar-Editor. */
-  versionId: string | null;
   /** Verlag(e) der Edition dieses Exemplars; leer ohne Edition. */
   publisher: string[];
-  /** Whether the current session holds this copy — gates "Weitergeben" in
-   * its actions menu (#128). */
-  isMine: boolean;
+  /** Mein noch unbestätigter Aufenthalt — dann steht „Bestätigen" unter
+   * „Standort/Kontakt" (#852). */
+  ownUnconfirmedHoldingId?: string | null;
   /** This copy's own aufenthalts-/kontroll-history — merged into the accordion below its row (#121/#122, #599). */
   history: CopyHistory;
   /** True for a Meeple's privately imported title (#255-Folge) — no echtes
    * `GameCopy` dahinter, daher keine Aktionen (kein `GameActionsMenu`). */
   isPrivate: boolean;
+  /** Wert/„Erhalten am" (#615) — `null`, wenn die Session sie nicht sehen
+   * darf (ohne `games:manage`) oder beim Privatbesitz. */
+  acquisition: GameCopyAcquisition | null;
 };
 
-/** This section already has exactly one copy per row/card, so `GameActionsMenu`
- * never hits its ambiguous multi-copy picker here (#128). */
-function actionsMenuCopy(copy: GameCopyRow) {
-  return {
-    id: copy.id,
-    zustand: copy.zustand,
-    locationChain: copy.unitChain,
-    condition: copy.condition,
-    ruleBookLanguages: copy.ruleBookLanguages,
-    inventoryNumber: copy.inventoryNumber,
-    versionId: copy.versionId,
-    isMine: copy.isMine,
-  };
+function ValueText({ acquisition }: { acquisition: GameCopyAcquisition }) {
+  return (
+    <>
+      {acquisition.valueCents != null
+        ? formatValueCents(acquisition.valueCents)
+        : "—"}
+    </>
+  );
+}
+
+function AcquiredOnText({ acquisition }: { acquisition: GameCopyAcquisition }) {
+  return (
+    <>
+      {acquisition.acquiredOn ? formatAcquiredOn(acquisition.acquiredOn) : "—"}
+    </>
+  );
+}
+
+/** Standort samt „Bestätigen" für meinen unbestätigten Aufenthalt (#852). */
+function CopyLocation({ copy }: { copy: GameCopyRow }) {
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <LocationChainCell
+        responsibleName={copy.responsibleName}
+        responsibleContactMeeple={copy.responsibleContactMeeple}
+        unitChain={copy.unitChain}
+        isUnconfirmed={copy.isUnconfirmed}
+      />
+      {copy.ownUnconfirmedHoldingId && (
+        <StopRowNavigation>
+          <ActionButton
+            refresh
+            size="sm"
+            variant="outline"
+            action={scanConfirmHolding.bind(null, copy.ownUnconfirmedHoldingId)}
+          >
+            Bestätigen
+          </ActionButton>
+        </StopRowNavigation>
+      )}
+    </div>
+  );
 }
 
 /** Ein Verlag pro Zeile — bei Co-Publishern stehen alle untereinander. */
@@ -118,6 +156,9 @@ export function GameCopiesSection({
    * aufgeklappt. */
   selectedCopyId?: string;
 }) {
+  // Spalten für Wert/„Erhalten am" nur, wenn die Session sie sehen darf (#615).
+  const showAcquisition = copies.some((copy) => copy.acquisition !== null);
+  const colSpan = showAcquisition ? 9 : 7;
   return (
     <Card>
       <CardHeader>
@@ -149,6 +190,12 @@ export function GameCopiesSection({
               <TableHead>Standort/Kontakt</TableHead>
               <TableHead>Verlag</TableHead>
               <TableHead>Regelheft</TableHead>
+              {showAcquisition && (
+                <>
+                  <TableHead>Wert</TableHead>
+                  <TableHead>Erhalten am</TableHead>
+                </>
+              )}
               <TableHead className="text-right" />
               <TableHead className="text-right" />
             </TableRow>
@@ -157,9 +204,8 @@ export function GameCopiesSection({
             {copies.map((copy) => (
               <GameCopyTableRow
                 key={copy.id}
-                gameCopyId={copy.id}
                 history={copy.history}
-                colSpan={7}
+                colSpan={colSpan}
                 selected={copy.id === selectedCopyId}
               >
                 <TableCell className="text-muted-foreground text-sm">
@@ -169,12 +215,7 @@ export function GameCopiesSection({
                   <GameZustandPill zustand={copy.zustand} />
                 </TableCell>
                 <TableCell>
-                  <LocationChainCell
-                    responsibleName={copy.responsibleName}
-                    responsibleContactMeeple={copy.responsibleContactMeeple}
-                    unitChain={copy.unitChain}
-                    isUnconfirmed={copy.isUnconfirmed}
-                  />
+                  <CopyLocation copy={copy} />
                 </TableCell>
                 <TableCell className="text-muted-foreground text-sm">
                   <PublisherLines publisher={copy.publisher} />
@@ -182,13 +223,26 @@ export function GameCopiesSection({
                 <TableCell className="text-muted-foreground text-sm">
                   {formatRuleBookLanguages(copy.ruleBookLanguages) || "—"}
                 </TableCell>
+                {showAcquisition && (
+                  <>
+                    <TableCell className="text-muted-foreground text-sm">
+                      {copy.acquisition && (
+                        <ValueText acquisition={copy.acquisition} />
+                      )}
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-sm">
+                      {copy.acquisition && (
+                        <AcquiredOnText acquisition={copy.acquisition} />
+                      )}
+                    </TableCell>
+                  </>
+                )}
                 <TableCell className="text-right">
                   {!copy.isPrivate && (
                     <GameActionsMenu
-                      copies={[actionsMenuCopy(copy)]}
+                      copyIds={[copy.id]}
                       boardGameId={boardGameId}
                       boardGameTitle={boardGameTitle}
-                      canManageGames={canManageGames}
                     />
                   )}
                 </TableCell>
@@ -200,16 +254,14 @@ export function GameCopiesSection({
         copies.map((copy) => (
           <GameCopyCard
             key={copy.id}
-            gameCopyId={copy.id}
             history={copy.history}
             selected={copy.id === selectedCopyId}
             actions={
               !copy.isPrivate && (
                 <GameActionsMenu
-                  copies={[actionsMenuCopy(copy)]}
+                  copyIds={[copy.id]}
                   boardGameId={boardGameId}
                   boardGameTitle={boardGameTitle}
-                  canManageGames={canManageGames}
                 />
               )
             }
@@ -221,12 +273,7 @@ export function GameCopiesSection({
                 <GameZustandPill zustand={copy.zustand} className="w-fit" />
               </CopyDetail>
               <CopyDetail label="Standort/Kontakt">
-                <LocationChainCell
-                  responsibleName={copy.responsibleName}
-                  responsibleContactMeeple={copy.responsibleContactMeeple}
-                  unitChain={copy.unitChain}
-                  isUnconfirmed={copy.isUnconfirmed}
-                />
+                <CopyLocation copy={copy} />
               </CopyDetail>
               <CopyDetail label="Verlag">
                 <PublisherLines publisher={copy.publisher} />
@@ -237,6 +284,16 @@ export function GameCopiesSection({
               <CopyDetail label="Inv.-Nr.">
                 {copy.inventoryNumber || "—"}
               </CopyDetail>
+              {copy.acquisition && (
+                <>
+                  <CopyDetail label="Wert">
+                    <ValueText acquisition={copy.acquisition} />
+                  </CopyDetail>
+                  <CopyDetail label="Erhalten am">
+                    <AcquiredOnText acquisition={copy.acquisition} />
+                  </CopyDetail>
+                </>
+              )}
             </div>
           </GameCopyCard>
         ))

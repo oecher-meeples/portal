@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { PageHeading } from "@/components/ui/page-heading";
 import { PageContainer } from "@/components/ui/page-container";
+import { Card } from "@/components/ui/card";
 import { MarkdownContent } from "@/components/ui/markdown-content";
 
 /** (#117) Lesbares Rendering von `THIRD-PARTY-LICENSES.md` — bewusst
@@ -21,7 +22,9 @@ export default function VerwendeteBibliothekenPage() {
   return (
     <PageContainer className="gap-6">
       <PageHeading eyebrow="Rechtliches" title="Verwendete Bibliotheken" />
-      <MarkdownContent body={content} />
+      <Card>
+        <MarkdownContent body={content} />
+      </Card>
     </PageContainer>
   );
 }

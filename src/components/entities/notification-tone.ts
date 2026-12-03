@@ -26,7 +26,7 @@ export const NOTIFICATION_BANNER_CLASS: Record<NotificationType, string> = {
 
 export const NOTIFICATION_ICON_CLASS: Record<NotificationType, string> = {
   info: "text-sky-600 dark:text-sky-400",
-  warning: "text-amber-600 dark:text-amber-400",
+  warning: "text-amber-700 dark:text-amber-400",
   danger: "text-rose-600 dark:text-rose-400",
 };
 

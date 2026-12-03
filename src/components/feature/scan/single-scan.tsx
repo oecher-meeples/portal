@@ -3,6 +3,8 @@
 import { useImperativeHandle, useState, type Ref } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { Explained } from "@/components/ui/explained";
+import { SCAN_ACTION_DESCRIPTIONS } from "@/lib/ludothek/scanner-modes";
 import { Card } from "@/components/ui/card";
 import { GameHoldingPanel } from "@/components/widgets/game-holding/game-holding-panel";
 import {
@@ -157,7 +159,7 @@ export function SingleScan({
             {canManageGames && state.unitCode && (
               <Link
                 href={unitCreateHref(state.unitCode)}
-                className="text-primary text-sm hover:underline"
+                className="link-brand text-sm"
               >
                 Einheit jetzt anlegen →
               </Link>
@@ -165,7 +167,7 @@ export function SingleScan({
             {canManageGames && !state.unitCode && (
               <Link
                 href={`/admin/bestand?ean=${encodeURIComponent(state.raw)}`}
-                className="text-primary text-sm hover:underline"
+                className="link-brand text-sm"
               >
                 Spiel jetzt anlegen →
               </Link>
@@ -181,7 +183,11 @@ export function SingleScan({
         )}
 
         {state.kind === "game" && (
-          <GameHoldingPanel gameCopyId={state.gameCopyId} onDone={reset} />
+          <GameHoldingPanel
+            gameCopyId={state.gameCopyId}
+            canManageGames={canManageGames}
+            onDone={reset}
+          />
         )}
 
         {state.kind === "unit" && (
@@ -204,14 +210,16 @@ export function SingleScan({
                 </ul>
               )}
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              className="w-fit"
-              onClick={() => onFillUnit(state.id)}
-            >
-              Serienmodus: Einlagern in {state.code}
-            </Button>
+            <Explained text={SCAN_ACTION_DESCRIPTIONS.fillUnit}>
+              <Button
+                size="sm"
+                variant="outline"
+                className="w-fit"
+                onClick={() => onFillUnit(state.id)}
+              >
+                Serienmodus: Einlagern in {state.code}
+              </Button>
+            </Explained>
           </div>
         )}
 
@@ -231,7 +239,7 @@ export function SingleScan({
           <li key={entry.key}>
             <button
               type="button"
-              className="hover:text-primary w-full cursor-pointer py-1.5 text-left"
+              className="hover:brand-underline w-full cursor-pointer py-1.5 text-left"
               onClick={() => onRescan(entry.raw)}
             >
               {entry.label}

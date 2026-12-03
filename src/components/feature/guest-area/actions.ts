@@ -1,6 +1,10 @@
 "use server";
 
 import type { ExplainerExperienceLevel } from "@prisma/client";
+import {
+  getAttendingHelperGuests,
+  type AttendingHelperGuest,
+} from "@/lib/events/guest-area-helpers";
 import { prisma } from "@/lib/utils/prisma";
 import { resolveScannedCode } from "@/lib/ludothek/holdings";
 import {
@@ -55,6 +59,8 @@ export type GuestGameDetail = {
   playTimeMinutes: number | null;
   explainerVideoUrl: string | null;
   isInRoom: boolean;
+  /** Helfer-Gäste als Ansprechpartner bei „Erklärer gesucht“ (#822). */
+  helperGuests: AttendingHelperGuest[];
   attendingExplainers: {
     meepleId: string;
     displayName: string;
@@ -77,9 +83,10 @@ export async function getGuestGameDetail(
   });
   if (!copy) return null;
 
-  const [isInRoom, attendingExplainers] = await Promise.all([
+  const [isInRoom, attendingExplainers, helperGuests] = await Promise.all([
     isGameInEventRoom(copy.id, eventId),
     getAttendingExplainers(copy.boardGameId, eventId),
+    getAttendingHelperGuests(copy.boardGameId, eventId),
   ]);
 
   return {
@@ -93,5 +100,6 @@ export async function getGuestGameDetail(
     explainerVideoUrl: copy.boardGame.explainerVideoUrl,
     isInRoom,
     attendingExplainers,
+    helperGuests,
   };
 }

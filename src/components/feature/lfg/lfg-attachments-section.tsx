@@ -74,7 +74,7 @@ export function LfgAttachmentsSection({
                 href={attachment.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hover:text-primary flex items-center gap-1.5"
+                className="hover:brand-underline flex items-center gap-1.5"
               >
                 <Download className="size-4" />
                 {attachment.filename}

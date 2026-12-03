@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge";
-import { MeepleAvatar } from "@/components/entities/meeple-avatar";
-import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
+import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import { EXPLAINER_EXPERIENCE_LEVEL_LABELS } from "@/lib/utils/format";
 import type { ExplainerEntry } from "@/lib/explainer/queries";
 
@@ -23,20 +22,23 @@ export function ExplainerBadgeList({
           key={explainer.meepleId}
           className="flex items-center gap-1.5 text-sm"
         >
-          <MeepleAvatar
+          <MeepleContact
             name={explainer.displayName}
             profilePictureUrl={explainer.profilePictureUrl}
             profilePictureVisibility={explainer.profilePictureVisibility}
-            viewer={{ kind: "meeple" }}
-            size="md"
-          />
-          <MeepleContactDialog
-            name={explainer.displayName}
             meepleId={explainer.meepleId}
           />
           <Badge variant="secondary">
             {EXPLAINER_EXPERIENCE_LEVEL_LABELS[explainer.level]}
           </Badge>
+          {explainer.languages.length > 0 && (
+            <span
+              className="text-muted-foreground text-xs"
+              title="Gesprochene Sprachen"
+            >
+              {explainer.languages.join(", ")}
+            </span>
+          )}
         </span>
       ))}
     </div>
