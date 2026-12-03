@@ -181,6 +181,7 @@ entities/
 ├── game-list-row.tsx            Spiele-Zeile (Liste)
 ├── game-compact-row.tsx         Dichte Spiele-Zeile (Kompakt, nur `games:manage`)
 ├── related-game-card.tsx        Basisspiel-/Erweiterungs-Referenz: Cover + Titel-Link + Standort (#121/#122)
+├── explainer-video.tsx          Erklärvideo; YouTube-Player erst nach Einwilligung (Zwei-Klick, `lib/utils/youtube-consent.ts`, #568)
 ├── edition-flag.tsx             Sprachflagge einer nicht-deutschen Version (Ländercode aus `lib/ludothek/edition-language.ts`)
 ├── contact-dialog.tsx            Name → Dialog mit allen Kontaktoptionen (Mail/Telegram) — ersetzt Icon-Zeilen pro Stelle; lädt nie selbst Daten (`meeple`-Prop oder `loadMeeple`-Funktion). Für „nur `meepleId` bekannt": `widgets/contact/meeple-contact-dialog.tsx`; Bild + Name einer Person, Klick auf beides öffnet denselben Dialog (Ausrichtung, Bild/Name ein/aus): `widgets/contact/meeple-contact.tsx` (#962); Erklärbär-Liste: `widgets/explainer/`
 ├── game-zustand-pill.tsx       frei / ausgeliehen / Wartung (nicht erfasst rendert bewusst nichts, #121)
