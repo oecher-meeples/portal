@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { StatusPill } from "@/components/ui/status-pill";
+import { ZoomableThumbnail } from "@/components/ui/zoomable-thumbnail";
 import { Input } from "@/components/ui/input";
 import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-menu";
 import { MeepleContactDialog } from "@/components/widgets/contact/meeple-contact-dialog";
@@ -37,6 +38,12 @@ function HoldingRow({
     <li className="flex items-center justify-between gap-2 py-2 text-sm">
       <span className="flex min-w-0 items-center gap-2">
         {checkbox}
+        <ZoomableThumbnail
+          imageUrl={holding.boardGameImageUrl}
+          title={holding.boardGameTitle}
+          className="w-10"
+          sizes="40px"
+        />
         <Link
           href={`/ludothek/${holding.boardGameSlug}`}
           className="hover:underline"
