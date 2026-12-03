@@ -59,6 +59,9 @@ jobs:
       - name: Check for version git tag
         id: version
         run: |
+          # Preview-Builds bekommen nie Versions-Tags: sonst überschriebe ein
+          # getaggter develop-Commit das gleichnamige Release-Image.
+          if [ "$GITHUB_REF_NAME" = "preview" ]; then exit 0; fi
           TAG=$(git tag --points-at HEAD | grep -E '^v?[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
           if [ -z "$TAG" ] && git rev-parse --verify HEAD^2 >/dev/null 2>&1; then
             TAG=$(git tag --points-at HEAD^2 | grep -E '^v?[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
@@ -140,6 +143,9 @@ jobs:
         if: steps.check.outputs.should_build == 'true'
         id: version
         run: |
+          # Preview-Builds bekommen nie Versions-Tags: sonst überschriebe ein
+          # getaggter develop-Commit das gleichnamige Release-Image.
+          if [ "$GITHUB_REF_NAME" = "preview" ]; then exit 0; fi
           TAG=$(git tag --points-at HEAD | grep -E '^v?[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)
           if [ -z "$TAG" ] && git rev-parse --verify HEAD^2 >/dev/null 2>&1; then
             TAG=$(git tag --points-at HEAD^2 | grep -E '^v?[0-9]+\.[0-9]+' | sort -V | tail -n 1 || true)

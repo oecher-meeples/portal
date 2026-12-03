@@ -1,0 +1,80 @@
+name: Preview
+
+# Bringt einen Branch oder Commit nach `preview`. Der Push auf `preview` startet
+# Docker-Build und Preview-Deploy per SSH (docker-build.yml -> deploy.yml).
+#
+# Anders als beim Release gibt es keinen Tag, kein GitHub Release und keine
+# `verify`-Voraussetzung: Preview ist zum Ausprobieren da.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch oder Commit-SHA"
+        required: true
+        type: string
+        default: develop
+      reset:
+        description: "preview hart auf diesen Stand setzen (verwirft alles, was nur auf preview liegt)"
+        required: false
+        type: boolean
+        default: false
+
+concurrency:
+  group: preview
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # PAT wie in release.yml: Pushes mit GITHUB_TOKEN lösen
+          # docker-build.yml nicht aus.
+          token: ${{ secrets.SYNC_PR_TOKEN }}
+
+      - name: Commit bestimmen
+        id: target
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          git fetch origin
+          SHA=$(git rev-parse --verify --quiet "origin/$INPUT_REF^{commit}" \
+            || git rev-parse --verify --quiet "$INPUT_REF^{commit}") || {
+            echo "::error::'$INPUT_REF' ist weder Branch noch Commit."; exit 1
+          }
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: preview aktualisieren
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          RESET: ${{ inputs.reset }}
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B preview origin/preview
+
+          if [ "$RESET" = "true" ]; then
+            if [ "$SHA" = "$(git rev-parse HEAD)" ]; then
+              echo "::error::preview steht bereits auf $SHA."; exit 1
+            fi
+            git reset --hard "$SHA"
+            git push --force-with-lease=preview:origin/preview origin preview
+          else
+            if git merge-base --is-ancestor "$SHA" HEAD; then
+              echo "::error::$SHA ist bereits in preview. Zum erneuten Ausrollen den Workflow 'Deploy' starten."; exit 1
+            fi
+            git merge --no-ff "$SHA" -m "Merge $INPUT_REF into preview" || {
+              echo "::error::Merge-Konflikt. Von Hand auflösen oder mit 'reset' neu starten."; exit 1
+            }
+            git push origin preview
+          fi
+
+          echo "preview steht auf $(git rev-parse --short HEAD) ($INPUT_REF). Build und Deploy: Actions -> 'Docker build'." >> "$GITHUB_STEP_SUMMARY"
