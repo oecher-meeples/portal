@@ -55,6 +55,7 @@ const EXPORT_NOTES = [
   "Dieser Export enthält alle personenbezogenen Daten, die im Portal zu diesem Mitglied gespeichert sind (Art. 15 und Art. 20 DSGVO).",
   "Die vollständige IBAN ist bewusst nicht enthalten, sondern nur die letzten vier Stellen. Eine unverschlüsselte Exportdatei mit vollständiger IBAN wäre ein neues Datenschutzproblem. Für die vollständige Bankverbindung bitte an den Kassenwart wenden.",
   "Einträge, in denen dieses Mitglied nur als erfassende Person auftaucht (z. B. wer eine Ausleihe eingetragen hat), sind mit aufgeführt, weil sie Angaben über dieses Mitglied enthalten.",
+  "Auf Spielseiten mit Erklärvideo werden Daten wie die IP-Adresse an YouTube (Google, USA) als Empfänger übertragen, aber erst nach einem Klick auf „YouTube laden“ bzw. bei gemerkter Entscheidung „YouTube immer laden“. Die gemerkte Entscheidung liegt nur auf dem eigenen Gerät und ist deshalb nicht Teil dieses Exports.",
 ];
 
 export async function collectMeeplePersonalData(
