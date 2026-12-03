@@ -20,7 +20,18 @@ async function createReader() {
       [BarcodeFormat.QR_CODE, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8],
     ],
   ]);
-  return new BrowserMultiFormatReader(hints);
+  return {
+    reader: new BrowserMultiFormatReader(hints),
+    formatName: (format: number | undefined) =>
+      format === undefined ? "unbekannt" : String(BarcodeFormat[format]),
+  };
+}
+
+/** ZXing versucht etwa zweimal pro Sekunde zu lesen: alle ~10 s eine Meldung. */
+const LOG_EVERY_MISSES = 20;
+
+function videoSize(video: HTMLVideoElement | null) {
+  return video ? `${video.videoWidth}×${video.videoHeight}` : "?";
 }
 
 // Ein liegengelassener Barcode wird sonst bei jedem Video-Frame erneut erkannt —
@@ -50,10 +61,21 @@ export type ScannerStatus =
  */
 export function useCodeScanner({
   onDetected,
+  onLog,
 }: {
   onDetected: (text: string) => void;
+  /** Diagnosezeilen zu Kamerastart und Erkennung (#571). */
+  onLog?: (line: string) => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
+  // Der Reader hält seinen Callback ab `start()` fest — über die Refs sieht er
+  // trotzdem den aktuellen Zustand des Aufrufers.
+  const onDetectedRef = useRef(onDetected);
+  const onLogRef = useRef(onLog);
+  useEffect(() => {
+    onDetectedRef.current = onDetected;
+    onLogRef.current = onLog;
+  });
   const controlsRef = useRef<IScannerControls | null>(null);
   const lastDetectionRef = useRef<{ text: string; at: number } | null>(null);
   // Zählt Start/Stop-Wechsel hoch (#572): ein `stop()` während des laufenden
@@ -74,9 +96,14 @@ export function useCodeScanner({
 
     const run = ++runRef.current;
     setStatus("starting");
+    const startedAt = Date.now();
+    let searchingSince = startedAt;
+    let misses = 0;
+    const log = (line: string) => onLogRef.current?.(line);
+    log(`Kamerastart · ${navigator.userAgent}`);
 
     try {
-      const reader = await createReader();
+      const { reader, formatName } = await createReader();
       if (!videoRef.current || run !== runRef.current) return;
       const controls = await reader.decodeFromVideoDevice(
         undefined,
@@ -94,13 +121,24 @@ export function useCodeScanner({
               return;
             }
             lastDetectionRef.current = { text, at: now };
+            log(
+              `Erkannt: ${formatName(result.getBarcodeFormat?.())} „${text}“ nach ${now - searchingSince} ms, ${misses} Fehlversuche, Video ${videoSize(videoRef.current)}`,
+            );
+            searchingSince = now;
+            misses = 0;
 
             notifyCodeDetected();
             setJustDetected(true);
-            onDetected(text);
+            onDetectedRef.current(text);
             return;
           }
           if (error) {
+            misses += 1;
+            if (misses % LOG_EVERY_MISSES === 0) {
+              log(
+                `Seit ${Math.round((Date.now() - searchingSince) / 1000)} s kein Code, ${misses} Fehlversuche, Video ${videoSize(videoRef.current)}`,
+              );
+            }
             setStatus((current) =>
               current === "scanning" ? "no-code-detected" : current,
             );
@@ -113,7 +151,12 @@ export function useCodeScanner({
       }
       controlsRef.current = controls;
       setStatus("scanning");
-    } catch {
+      searchingSince = Date.now();
+      log(`Kamera bereit nach ${searchingSince - startedAt} ms`);
+    } catch (caught) {
+      log(
+        `Kamerastart fehlgeschlagen: ${caught instanceof Error ? `${caught.name}: ${caught.message}` : String(caught)}`,
+      );
       if (run === runRef.current) setStatus("no-camera-access");
     }
   }

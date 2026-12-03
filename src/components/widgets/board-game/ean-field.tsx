@@ -46,6 +46,8 @@ export function EanField({
   alternateTitles,
   publisherForSorting,
   boardGameId,
+  addDraftOnBlur = false,
+  hideHint = false,
 }: {
   idPrefix: string;
   values: string[];
@@ -65,6 +67,10 @@ export function EanField({
   publisherForSorting?: string[];
   /** Titel im Editor: seine eigenen EANs gelten in den Vorschlägen nicht als vergeben. */
   boardGameId?: string;
+  /** Übernimmt die getippte EAN schon beim Verlassen des Feldes (#1011). */
+  addDraftOnBlur?: boolean;
+  /** Ohne Erklärtext — in Listen, wo er je Zeile wiederholt würde. */
+  hideHint?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -162,7 +168,9 @@ export function EanField({
     <Field
       label="EANs"
       htmlFor={`${idPrefix}-ean`}
-      hint="Eine EAN je Edition. Jede EAN gehört genau einem Titel."
+      hint={
+        !hideHint && "Eine EAN je Edition. Jede EAN gehört genau einem Titel."
+      }
       className={fieldClassName}
     >
       {values.length > 0 && (
@@ -194,6 +202,7 @@ export function EanField({
           id={`${idPrefix}-ean`}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          onBlur={addDraftOnBlur ? handleAddDraft : undefined}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();

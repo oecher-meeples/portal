@@ -26,8 +26,11 @@ export function CodeScanner({
   className,
   frame = true,
   stopOnDetect = false,
+  onLog,
 }: {
   onDetected: (text: string) => void;
+  /** Diagnosezeilen des Scanners, siehe `useCodeScanner`. */
+  onLog?: (line: string) => void;
   className?: string;
   frame?: boolean;
   /** Stop the camera as soon as a code is detected, instead of continuing to scan. */
@@ -38,6 +41,7 @@ export function CodeScanner({
       if (stopOnDetect) stop();
       onDetected(text);
     },
+    onLog,
   });
 
   return (

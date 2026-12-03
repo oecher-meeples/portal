@@ -3,55 +3,74 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const { listTitlesNeedingCorrection } = await import("./title-corrections");
+const { listCorrectionTitles } = await import("./title-corrections");
 
-function row(
-  overrides: { imageUrl?: string | null; eans?: number; copies?: number } = {},
-) {
-  return {
-    id: "t",
-    slug: "t",
-    title: "Titel",
-    secondaryTitle: null,
-    imageUrl: "imageUrl" in overrides ? overrides.imageUrl : "x.jpg",
-    _count: { eans: overrides.eans ?? 1, copies: overrides.copies ?? 0 },
-  };
-}
-
-describe("listTitlesNeedingCorrection (#893)", () => {
-  it("only lists club titles and queries each criterion on its own — no BGG-ID criterion, archived copies excluded", async () => {
+describe("listCorrectionTitles (#1010)", () => {
+  it("lädt Vereinstitel, sichtbare Privattitel und Titel ohne Exemplare ohne Stubs", async () => {
     prismaMock.boardGame.findMany.mockResolvedValue([]);
 
-    await listTitlesNeedingCorrection();
+    await listCorrectionTitles();
 
-    const where = prismaMock.boardGame.findMany.mock.calls[0]![0]!.where;
-    expect(where).toEqual({
-      copies: { some: { archivedAt: null } },
+    const args = prismaMock.boardGame.findMany.mock.calls[0]![0]!;
+    expect(args.where).toMatchObject({
       OR: [
-        { eans: { none: {} } },
-        { imageUrl: null },
-        { imageUrl: "" },
-        { copies: { some: { versionId: null, archivedAt: null } } },
+        { copies: { some: { archivedAt: null } } },
+        {
+          privateCollectionEntries: {
+            some: { meeple: { privateCollectionVisible: true } },
+          },
+        },
+        {
+          AND: [
+            { copies: { none: { archivedAt: null } } },
+            { privateCollectionEntries: { none: {} } },
+            { OR: expect.any(Array) },
+          ],
+        },
       ],
+    });
+    // Unsichtbare Sammlungen kommen auch nicht als Exemplarzeile mit.
+    expect(args.select!.privateCollectionEntries).toMatchObject({
+      where: { meeple: { privateCollectionVisible: true } },
     });
   });
 
-  it.each([
-    ["no EAN", row({ eans: 0 }), ["noEan"]],
-    ["no image", row({ imageUrl: null }), ["noImage"]],
-    ["an empty image URL", row({ imageUrl: "" }), ["noImage"]],
-    ["a copy without version", row({ copies: 2 }), ["copyWithoutVersion"]],
-    [
-      "everything at once",
-      row({ eans: 0, imageUrl: null, copies: 1 }),
-      ["noEan", "noImage", "copyWithoutVersion"],
-    ],
-  ])("names what is missing for %s", async (_label, dbRow, issues) => {
-    prismaMock.boardGame.findMany.mockResolvedValue([dbRow] as never);
+  it("bereitet Namen, EANs, Versionen und Exemplare auf", async () => {
+    prismaMock.boardGame.findMany.mockResolvedValue([
+      {
+        id: "t",
+        slug: "t",
+        title: "Titel",
+        secondaryTitle: null,
+        bggId: null,
+        imageUrl: "",
+        alternateNames: [{ name: "Anderer Name" }],
+        eans: [{ ean: "4002051694104" }],
+        versions: [
+          {
+            id: "v",
+            name: null,
+            yearPublished: 2017,
+            languages: ["German"],
+            publishers: [{ contributor: { name: "Pegasus" } }],
+          },
+        ],
+        copies: [{ id: "c", acquiredOn: new Date("2024-03-05T00:00:00.000Z") }],
+        privateCollectionEntries: [
+          { id: "p", privateInventoryNumber: 3, versionId: null },
+        ],
+      },
+    ] as never);
 
-    const [result] = await listTitlesNeedingCorrection();
+    const [row] = await listCorrectionTitles();
 
-    expect(result!.issues).toEqual(issues);
-    expect(result).not.toHaveProperty("_count");
+    expect(row).toMatchObject({
+      imageUrl: null,
+      alternateNames: ["Anderer Name"],
+      eans: ["4002051694104"],
+      versions: [{ id: "v", label: "Pegasus · German (2017)" }],
+      copies: [{ id: "c", acquiredOn: "2024-03-05" }],
+      privateCopies: [{ id: "p", privateInventoryNumber: 3 }],
+    });
   });
 });

@@ -44,8 +44,13 @@ export function EditBoardGameTitleDialog({
   mechanicsOptions,
   triggerClassName,
   showLabel = false,
+  open: controlledOpen,
+  onOpenChange,
 }: {
   game: EditableBoardGameTitle;
+  /** Von außen gesteuert (z. B. aus einem „…“-Menü), dann ohne Trigger. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
   /** Every distinct mechanic already in the Bestand — Autocomplete-Vorschläge
    * für das Mechaniken-Multiselect (#124). */
   mechanicsOptions?: string[];
@@ -66,7 +71,9 @@ export function EditBoardGameTitleDialog({
   const [compareError, setCompareError] = useState<string | null>(null);
   const [contributorsValid, setContributorsValid] = useState(true);
   const [decidedTitles, setDecidedTitles] = useState<string[]>([]);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   /** Titel, mit dem nach einer Kollision zusammengeführt wird (#892). */
   const [mergeWithId, setMergeWithId] = useState<string | null>(null);
 
@@ -148,19 +155,23 @@ export function EditBoardGameTitleDialog({
   return (
     <ActionDialog
       trigger={
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Titel bearbeiten"
-          className={cn("group/edit-title gap-1.5", triggerClassName)}
-        >
-          <Pencil className="size-4" />
-          <span
-            className={cn(!showLabel && "hidden group-hover/edit-title:inline")}
+        controlledOpen !== undefined ? undefined : (
+          <Button
+            size="sm"
+            variant="outline"
+            aria-label="Titel bearbeiten"
+            className={cn("group/edit-title gap-1.5", triggerClassName)}
           >
-            Titel bearbeiten
-          </span>
-        </Button>
+            <Pencil className="size-4" />
+            <span
+              className={cn(
+                !showLabel && "hidden group-hover/edit-title:inline",
+              )}
+            >
+              Titel bearbeiten
+            </span>
+          </Button>
+        )
       }
       title="Titel bearbeiten"
       description="Stammdaten korrigieren, u. a. das automatisch übernommene Erklärvideo."
