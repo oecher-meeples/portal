@@ -37,7 +37,7 @@ import type {
 import { cn } from "@/lib/utils/cn";
 
 const LINE_CLASS =
-  "grid grid-cols-2 items-center gap-2 py-2 tabular-nums sm:grid-cols-[8.5rem_6rem_minmax(0,1.4fr)_minmax(0,1fr)_1.75rem]";
+  "grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_1.75rem] items-center gap-2 py-2 tabular-nums sm:grid-cols-[8.5rem_6rem_minmax(0,1.4fr)_minmax(0,1fr)_1.75rem]";
 const WARN_CLASS = "border-amber-500";
 
 const LANGUAGES = Object.keys(RULE_BOOK_LANGUAGE_LABELS) as RuleBookLanguage[];
@@ -66,7 +66,7 @@ export function PrivateCopyLine({
     <li className={LINE_CLASS}>
       <StatusPill label="Privatexemplar" tone="neutral" className="w-fit" />
       <span>{formatPrivateInventoryNumber(copy.privateInventoryNumber)}</span>
-      <span className="text-muted-foreground">
+      <span className="text-muted-foreground col-span-2 sm:col-span-1">
         {versionLabel(row, copy.versionId) ?? "Ohne Version"}
       </span>
     </li>
@@ -131,7 +131,6 @@ function VersionPicker({
         bggVersions={germanFirst(versions)}
         onSelect={select}
         onFocus={() => setWanted(true)}
-        onPointerEnter={() => setWanted(true)}
         className={cn("w-full min-w-0", !copy.versionId && WARN_CLASS)}
       />
       {loading && (
@@ -258,7 +257,12 @@ export function ClubCopyLine({
       <DropdownMenu>
         <DropdownMenuTrigger
           render={
-            <Button variant="outline" size="icon-sm">
+            <Button
+              variant="outline"
+              size="icon-sm"
+              // Schmal: oben rechts neben Kennzeichen und Nummer.
+              className="col-start-3 row-start-1 sm:col-start-auto sm:row-start-auto"
+            >
               <MoreVertical className="size-4" />
               <span className="sr-only">Aktionen für Exemplar {name}</span>
             </Button>
