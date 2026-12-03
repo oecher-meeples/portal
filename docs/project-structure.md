@@ -155,6 +155,8 @@ Design-System-Bausteine (shadcn-Stil auf Base-UI) plus fachfreie Bausteine mit V
 | `use-infinite-scroll.ts` | Generischer Infinite-Scroll-Hook: `{ items, initialCount, step } → { visibleItems, sentinelRef }`, `IntersectionObserver`-Wiring. Mit `onLoadMore`/`cursor`/`hasMore` echtes Server-Nachladen (News #470, Ludothek #461). Im Test: `stubIntersectionObserver()` aus `lib/__mocks__/intersection-observer.ts` |
 | `explained.tsx` | `Explained` — Erklärung zu einem Button: Tooltip am Desktop, Longpress auf Touch-Geräten (bucht dabei nichts, #853) |
 | `compare-rows-panel.tsx` | `CompareRowsPanel` — feldweiser Abgleich `links ← / → rechts` (BGG-Abgleich, Titel zusammenführen) |
+| `date-picker.tsx` + `date-range-picker.tsx` | `DatePicker` / `DateRangePicker` — Datum bzw. Zeitraum; teilen Kalender (`date-picker-calendar.tsx`, `CalendarPanel`), Feld mit Popup (`date-picker-field.tsx`) und Helfer (`date-picker-shared.tsx`), #513 |
+| `import-preview.tsx` | `ImportPreview` — Vorschau eines Zeilen-Imports: Zählzeile, Tabelle, Fehler je Zeile (CSV-Importe), #513 |
 | `image-preview-dialog.tsx` | `ImagePreviewDialog` — große Bildvorschau, bei mehreren Bildern mit Pfeilen (Marktplatz, `ZoomableThumbnail`) |
 | `zoomable-thumbnail.tsx` | `ZoomableThumbnail` — quadratisches Vorschaubild mit Vergrößerungsklick (unbestätigte Übergaben, offene Vorgänge im Dashboard) |
 | `card-corner-overlay.tsx` | `CardCornerOverlay` — positioniert Kinder absolut in einer Kartenecke (`top-left`/`top-right`, `z-10`); von `GameCard`, `ContentListRow` genutzt |
