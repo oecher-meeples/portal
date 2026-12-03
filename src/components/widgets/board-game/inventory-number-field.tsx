@@ -9,10 +9,13 @@ export function InventoryNumberField({
   id,
   value,
   onChange,
+  locked = false,
 }: {
   id: string;
   value: string;
   onChange: (value: string) => void;
+  /** Bereits vergeben: nicht mehr änderbar (#1012). */
+  locked?: boolean;
 }) {
   return (
     <TextField
@@ -24,6 +27,8 @@ export function InventoryNumberField({
       step={1}
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      disabled={locked}
+      hint={locked && "Vergeben und nicht mehr änderbar."}
     />
   );
 }

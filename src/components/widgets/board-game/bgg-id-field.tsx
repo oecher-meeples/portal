@@ -15,11 +15,17 @@ export function BggIdField({
   value,
   title,
   onChange,
+  onCommit,
+  inputClassName,
 }: {
   idPrefix: string;
   value: string;
   title: string;
   onChange: (bggId: string) => void;
+  /** Fertige Eingabe: Feld verlassen oder Suchtreffer übernommen — für
+   * Seiten, die ohne Speichern-Button arbeiten (#1011). */
+  onCommit?: (bggId: string) => void;
+  inputClassName?: string;
 }) {
   return (
     <Field label="BGG-ID" htmlFor={`${idPrefix}-bgg-id`}>
@@ -28,10 +34,18 @@ export function BggIdField({
           id={`${idPrefix}-bgg-id`}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={(event) => onCommit?.(event.target.value)}
           placeholder="optional, z. B. 342942"
+          className={inputClassName}
         />
         {value.trim().length === 0 && (
-          <BggIdSearchDialog title={title} onSelect={onChange} />
+          <BggIdSearchDialog
+            title={title}
+            onSelect={(bggId) => {
+              onChange(bggId);
+              onCommit?.(bggId);
+            }}
+          />
         )}
       </div>
     </Field>

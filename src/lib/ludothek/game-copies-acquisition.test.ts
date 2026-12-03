@@ -89,7 +89,7 @@ describe("updateGameCopy — Wert und „Erhalten am“ (#615)", () => {
     expect(result).toEqual({ success: true });
     expect(prismaMock.gameCopy.update).toHaveBeenCalledWith({
       where: { id: "copy-1" },
-      data: { condition: null, valueCents: 2499, acquiredOn: ACQUIRED_ON },
+      data: { valueCents: 2499, acquiredOn: ACQUIRED_ON },
       include: { boardGame: { select: { slug: true } } },
     });
   });
@@ -99,7 +99,7 @@ describe("updateGameCopy — Wert und „Erhalten am“ (#615)", () => {
 
     expect(prismaMock.gameCopy.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { condition: null, valueCents: null, acquiredOn: null },
+        data: { valueCents: null, acquiredOn: null },
       }),
     );
   });

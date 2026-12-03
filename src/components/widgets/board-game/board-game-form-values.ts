@@ -278,7 +278,7 @@ export function exemplarFormToCopyInput(
   inventoryNumber: string,
 ): GameCopyInput {
   return {
-    condition: form.condition || undefined,
+    condition: form.condition || null,
     ruleBookLanguages: form.ruleBookLanguages,
     // Ungültiger Text wird zu `NaN` und serverseitig mit sprechender
     // Meldung abgelehnt (`validateInventoryNumber`, #543).

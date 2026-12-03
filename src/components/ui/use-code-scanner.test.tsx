@@ -69,3 +69,33 @@ describe("useCodeScanner (#572)", () => {
     expect(result.current.status).toBe("idle");
   });
 });
+
+describe("useCodeScanner — Protokoll (#571)", () => {
+  beforeEach(() => decodeMock.mockReset());
+
+  it("meldet Start, Erkennung und den Fehler beim Kamerastart", async () => {
+    const lines: string[] = [];
+    const onDetected = vi.fn();
+    decodeMock.mockImplementationOnce(async (_device, _video, callback) => {
+      callback(null, new Error("not found"));
+      callback({ getText: () => "4002051694104", getBarcodeFormat: () => 2 });
+      return { stop: vi.fn() };
+    });
+    const { result } = renderHook(() =>
+      useCodeScanner({ onDetected, onLog: (line) => lines.push(line) }),
+    );
+    (result.current.videoRef as { current: unknown }).current =
+      document.createElement("video");
+
+    await act(() => result.current.start());
+    decodeMock.mockRejectedValueOnce(new Error("Permission denied"));
+    await act(() => result.current.start());
+
+    expect(onDetected).toHaveBeenCalledWith("4002051694104");
+    expect(lines.join("\n")).toMatch(/Kamerastart ·/);
+    expect(lines.join("\n")).toMatch(/4002051694104.*1 Fehlversuche/);
+    expect(lines.join("\n")).toMatch(
+      /fehlgeschlagen: Error: Permission denied/,
+    );
+  });
+});

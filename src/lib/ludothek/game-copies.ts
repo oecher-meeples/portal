@@ -17,7 +17,10 @@ import {
   resolveOwnVereinsmitgliedIdForPlacement,
   type CopyPlacementInput,
 } from "@/lib/ludothek/game-copy-placement";
-import { validateInventoryNumber } from "@/lib/ludothek/game-copy-inventory-number";
+import {
+  inventoryNumberLockError,
+  validateInventoryNumber,
+} from "@/lib/ludothek/game-copy-inventory-number";
 import {
   validateAcquiredOn,
   validateValueCents,
@@ -38,7 +41,8 @@ export type GameCopyInput = {
   /** Regelheft-Sprache(n) dieses Exemplars — Mehrfachauswahl (#188). */
   ruleBookLanguages?: RuleBookLanguage[];
   /** Inventarnummer (#270, ganzzahlig seit #543) — vorbelegt per
-   * `getSuggestedInventoryNumber()`. `null` entfernt sie beim Bearbeiten. */
+   * `getSuggestedInventoryNumber()`. Einmal vergeben nicht mehr änderbar
+   * (#1012). */
   inventoryNumber?: number | null;
   /** Wert in Cent (#615) — `undefined` lässt ihn beim Bearbeiten
    * unverändert, `null` entfernt ihn. */
@@ -209,6 +213,17 @@ export async function updateGameCopy(id: string, input: GameCopyInput) {
     return { error: "Keine Berechtigung." };
   }
 
+  const existing = await prisma.gameCopy.findUnique({
+    where: { id },
+    select: { boardGameId: true, inventoryNumber: true },
+  });
+  if (!existing) return { error: "Exemplar wurde nicht gefunden." };
+
+  const lockError = inventoryNumberLockError(
+    existing.inventoryNumber,
+    input.inventoryNumber,
+  );
+  if (lockError) return { error: lockError };
   if (input.inventoryNumber != null) {
     const error = await validateInventoryNumber(
       prisma,
@@ -219,12 +234,6 @@ export async function updateGameCopy(id: string, input: GameCopyInput) {
   }
   const acquisitionError = validateAcquisition(input);
   if (acquisitionError) return { error: acquisitionError };
-
-  const existing = await prisma.gameCopy.findUnique({
-    where: { id },
-    select: { boardGameId: true },
-  });
-  if (!existing) return { error: "Exemplar wurde nicht gefunden." };
 
   let copy;
   try {
@@ -237,7 +246,9 @@ export async function updateGameCopy(id: string, input: GameCopyInput) {
       return tx.gameCopy.update({
         where: { id },
         data: {
-          condition: input.condition || null,
+          ...(input.condition !== undefined
+            ? { condition: input.condition || null }
+            : {}),
           ...(versionId !== undefined ? { versionId } : {}),
           ...(input.ruleBookLanguages
             ? { ruleBookLanguages: input.ruleBookLanguages }

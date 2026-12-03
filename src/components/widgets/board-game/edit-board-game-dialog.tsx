@@ -44,7 +44,7 @@ export function EditBoardGameDialog({ game }: { game: EditableBoardGame }) {
     );
     if ("error" in titleResult) return titleResult;
     return updateGameCopy(game.id, {
-      condition: form.condition || undefined,
+      condition: form.condition || null,
       ruleBookLanguages: form.ruleBookLanguages,
     });
   }

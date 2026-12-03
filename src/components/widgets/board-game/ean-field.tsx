@@ -33,8 +33,8 @@ async function searchWithFallback(titles: string[], options?: SearchOptions) {
 }
 
 /** The EAN list of a title (one EAN per edition) with add/remove, scan and
- * title search (#197, #668). The search suggests several editions at once —
- * the user ticks any number of them; EANs already owned by another title are
+ * title search (#197, #668). The search only suggests editions — nothing is
+ * added until the user ticks it; EANs already owned by another title are
  * shown but not selectable. */
 export function EanField({
   idPrefix,
@@ -46,6 +46,8 @@ export function EanField({
   alternateTitles,
   publisherForSorting,
   boardGameId,
+  addDraftOnBlur = false,
+  hideHint = false,
 }: {
   idPrefix: string;
   values: string[];
@@ -65,6 +67,10 @@ export function EanField({
   publisherForSorting?: string[];
   /** Titel im Editor: seine eigenen EANs gelten in den Vorschlägen nicht als vergeben. */
   boardGameId?: string;
+  /** Übernimmt die getippte EAN schon beim Verlassen des Feldes (#1011). */
+  addDraftOnBlur?: boolean;
+  /** Ohne Erklärtext — in Listen, wo er je Zeile wiederholt würde. */
+  hideHint?: boolean;
 }) {
   const [draft, setDraft] = useState("");
   const [isSearching, setIsSearching] = useState(false);
@@ -81,9 +87,8 @@ export function EanField({
   }
 
   function toggleCandidate(ean: string, checked: boolean) {
-    onChange(
-      checked ? [...values, ean] : values.filter((value) => value !== ean),
-    );
+    if (checked) return addEans([ean]);
+    onChange(values.filter((value) => value !== ean));
   }
 
   function handleAddDraft() {
@@ -92,13 +97,10 @@ export function EanField({
     setDraft("");
   }
 
-  /** Übernimmt alle freien Treffer (#668); bei mehreren bleibt die Liste zum Abwählen offen. */
+  /** Treffer werden nur vorgeschlagen; übernommen wird, was angehakt wird. */
   function applyResults(results: EanSearchResult[]) {
-    setCandidates(results.length > 1 ? results : null);
+    setCandidates(results.length > 0 ? results : null);
     setMessage(results.length === 0 ? "Keine EAN gefunden." : null);
-    addEans(
-      results.filter((result) => !result.takenBy).map((result) => result.ean),
-    );
   }
 
   async function runSearch(trimmedTitle: string) {
@@ -162,7 +164,9 @@ export function EanField({
     <Field
       label="EANs"
       htmlFor={`${idPrefix}-ean`}
-      hint="Eine EAN je Edition. Jede EAN gehört genau einem Titel."
+      hint={
+        !hideHint && "Eine EAN je Edition. Jede EAN gehört genau einem Titel."
+      }
       className={fieldClassName}
     >
       {values.length > 0 && (
@@ -194,6 +198,7 @@ export function EanField({
           id={`${idPrefix}-ean`}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
+          onBlur={addDraftOnBlur ? handleAddDraft : undefined}
           onKeyDown={(event) => {
             if (event.key === "Enter") {
               event.preventDefault();
@@ -228,7 +233,8 @@ export function EanField({
       {candidates && candidates.length > 0 && (
         <fieldset className="flex flex-col gap-1 rounded-md border p-2">
           <legend className="text-muted-foreground px-1 text-xs">
-            {candidates.length} EANs gefunden — nicht passende abwählen
+            {candidates.length === 1 ? "1 EAN" : `${candidates.length} EANs`}{" "}
+            gefunden — passende auswählen
           </legend>
           {candidates.map((candidate) => (
             <label

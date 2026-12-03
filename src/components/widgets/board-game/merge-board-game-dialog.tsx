@@ -51,7 +51,7 @@ function formatValue(field: MergeField, value: MergeFieldValue) {
  * „Zusammenführen mit …“ (#892): zweiten Titel wählen, Feldkonflikte wie beim
  * BGG-Abgleich entscheiden, dann beide per `mergeBoardGames` zu einem machen.
  * Mit `otherId` (Einstieg aus der BGG-ID-/EAN-Kollision) entfällt die Auswahl.
- * Danach öffnet sich der verbleibende Titel.
+ * Danach öffnet sich der verbleibende Titel (außer mit `stayOnPage`).
  */
 export function MergeBoardGameDialog({
   boardGameId,
@@ -60,6 +60,7 @@ export function MergeBoardGameDialog({
   open,
   onOpenChange,
   onMerged,
+  stayOnPage = false,
 }: {
   boardGameId: string;
   boardGameTitle: string;
@@ -68,6 +69,9 @@ export function MergeBoardGameDialog({
   onOpenChange: (open: boolean) => void;
   /** Nach Erfolg, vor dem Wechsel zum verbleibenden Titel. */
   onMerged?: () => void;
+  /** Nach Erfolg nicht zum verbleibenden Titel wechseln — z. B. mitten im
+   * EAN-Serienscan (#1011). */
+  stayOnPage?: boolean;
 }) {
   const router = useRouter();
   const [options, setOptions] = useState<IdOption[]>([]);
@@ -114,8 +118,10 @@ export function MergeBoardGameDialog({
     );
     if ("value" in result && result.value) {
       onMerged?.();
-      router.push(`/ludothek/${result.value.survivorSlug}`);
-      router.refresh();
+      if (!stayOnPage) {
+        router.push(`/ludothek/${result.value.survivorSlug}`);
+        router.refresh();
+      }
       return { success: true as const };
     }
     return result;
