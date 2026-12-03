@@ -9,6 +9,7 @@ import { PillToggle } from "@/components/ui/pill-toggle";
 import { SearchInput } from "@/components/ui/search-input";
 import { useInfiniteScroll } from "@/components/ui/use-infinite-scroll";
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
+import { EanSerialScanDialog } from "@/components/feature/admin-bestand/ean-serial-scan-dialog";
 import {
   TitleCollisionDialog,
   type TitleCollision,
@@ -58,14 +59,17 @@ export function TitleCorrectionsView({ rows }: { rows: CorrectionRow[] }) {
         title="Korrekturen"
         description="Fehlende Angaben zu Titeln und Vereinsexemplaren direkt nachpflegen. Änderungen werden beim Verlassen des Feldes gespeichert."
         action={
-          <Button onClick={editing.toggleAll}>
-            {editing.editAll ? (
-              <Check className="size-4" />
-            ) : (
-              <Pencil className="size-4" />
-            )}
-            {editing.editAll ? "Fertig" : "Bearbeiten"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <EanSerialScanDialog />
+            <Button onClick={editing.toggleAll}>
+              {editing.editAll ? (
+                <Check className="size-4" />
+              ) : (
+                <Pencil className="size-4" />
+              )}
+              {editing.editAll ? "Fertig" : "Bearbeiten"}
+            </Button>
+          </div>
         }
       />
 
