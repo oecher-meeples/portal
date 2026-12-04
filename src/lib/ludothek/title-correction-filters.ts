@@ -1,4 +1,5 @@
 /* Ohne Prisma: Filterlogik der Seite „Korrekturen“ (#1010), läuft im Client. */
+import { isMissing } from "@/lib/ludothek/missing-data";
 import type { CorrectionRow } from "@/lib/ludothek/title-corrections";
 
 export type CorrectionSource = "club" | "private" | "none";
@@ -35,15 +36,16 @@ export const CORRECTION_MODE_LABELS: Record<CorrectionMode, string> = {
   copyWithoutLanguage: "Exemplar ohne Sprache",
 };
 
-const noBggId = (row: CorrectionRow) => row.bggId === null;
-const noEan = (row: CorrectionRow) => row.eans.length === 0;
+const noBggId = (row: CorrectionRow) => isMissing.bggId(row);
+const noEan = (row: CorrectionRow) => isMissing.ean(row);
+/* Das Bild zählt nur auf der Seite, nicht im CSV-Export (#1025). */
 const noImage = (row: CorrectionRow) => !row.imageUrl;
 const copyWithoutVersion = (row: CorrectionRow) =>
-  row.copies.some((copy) => !copy.versionId);
+  row.copies.some(isMissing.version);
 const copyWithoutLanguage = (row: CorrectionRow) =>
-  row.copies.some((copy) => copy.ruleBookLanguages.length === 0);
+  row.copies.some(isMissing.language);
 const copyWithoutNumber = (row: CorrectionRow) =>
-  row.copies.some((copy) => copy.inventoryNumber === null);
+  row.copies.some(isMissing.inventoryNumber);
 
 /** Private Exemplare sind nur lesbar und machen einen Titel nie unvollständig. */
 export function isIncomplete(row: CorrectionRow) {

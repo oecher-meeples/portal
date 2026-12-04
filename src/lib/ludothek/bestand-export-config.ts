@@ -4,7 +4,21 @@
  * Dialog, Direktexport und die Server-Actions teilen sich diese Definition.
  */
 
-export type ExportColumnType = "text" | "number" | "date";
+import {
+  isRecord,
+  pickAllowed,
+  pickSort,
+  pickStandort,
+  readStoredConfig,
+  storeConfig,
+  type ExportStandort,
+} from "@/lib/ludothek/export-config-storage";
+import type {
+  ExportColumnType,
+  ExportSortEntry,
+} from "@/lib/ludothek/export-table";
+
+export type { ExportColumnType };
 
 export type ExportColumnGroup =
   "exemplar" | "standort" | "pruefung" | "titel" | "statistik";
@@ -195,10 +209,10 @@ export type BestandExportFilters = {
   cycles: Record<ExportCycleId, string>;
   /** Exemplare bei einer Person (Halter oder Verwahrer des Regals) oder in
    * einer Aufbewahrungseinheit samt darin liegenden Einheiten; ODER. */
-  standort: { memberIds: string[]; unitIds: string[] };
+  standort: ExportStandort;
 };
 
-export type ExportSort = { key: ExportColumnKey; dir: "asc" | "desc" };
+export type ExportSort = ExportSortEntry<ExportColumnKey>;
 
 export type BestandExportConfig = {
   columns: ExportColumnKey[];
@@ -223,29 +237,6 @@ export function defaultBestandExportConfig(): BestandExportConfig {
 
 // --- Normalisierung -------------------------------------------------------
 
-const MAX_IDS = 200;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function pickAllowed<T extends string>(
-  value: unknown,
-  allowed: readonly T[],
-): T[] | null {
-  if (!Array.isArray(value)) return null;
-  return [...new Set(value)].filter((item): item is T =>
-    allowed.includes(item as T),
-  );
-}
-
-function pickIds(value: unknown): string[] {
-  if (!Array.isArray(value)) return [];
-  return [...new Set(value)]
-    .filter((id): id is string => typeof id === "string" && id.length > 0)
-    .slice(0, MAX_IDS);
-}
-
 /**
  * Macht aus beliebiger Eingabe (gespeicherter Browser-Wert, Action-Argument)
  * eine gültige Konfiguration: Unbekanntes fällt weg, Fehlendes bekommt den
@@ -266,20 +257,6 @@ export function normalizeBestandExportConfig(
 
   const filters = isRecord(input.filters) ? input.filters : {};
   const cycles = isRecord(filters.cycles) ? filters.cycles : {};
-  const standort = isRecord(filters.standort) ? filters.standort : {};
-
-  const sort: ExportSort[] = [];
-  if (Array.isArray(input.sort)) {
-    for (const entry of input.sort) {
-      if (!isRecord(entry)) continue;
-      const key = entry.key as ExportColumnKey;
-      const valid =
-        columns.includes(key) &&
-        (entry.dir === "asc" || entry.dir === "desc") &&
-        !sort.some((existing) => existing.key === key);
-      if (valid) sort.push({ key, dir: entry.dir as "asc" | "desc" });
-    }
-  }
 
   return {
     columns,
@@ -301,12 +278,9 @@ export function normalizeBestandExportConfig(
           return [filter.id, known ? (value as string) : "alle"];
         }),
       ) as Record<ExportCycleId, string>,
-      standort: {
-        memberIds: pickIds(standort.memberIds),
-        unitIds: pickIds(standort.unitIds),
-      },
+      standort: pickStandort(filters.standort),
     },
-    sort,
+    sort: pickSort(input.sort, columns),
   };
 }
 
@@ -315,26 +289,16 @@ export function normalizeBestandExportConfig(
 export const BESTAND_EXPORT_STORAGE_KEY = "bestand-export-config";
 
 /** Auf diesem Gerät gespeicherte Konfiguration, sonst die Standard-
- * Konfiguration. Defekter Wert, leere Spaltenwahl oder gesperrter Speicher
- * fallen still auf den Standard zurück. Nur im Browser aufrufen. */
+ * Konfiguration (auch bei leerer Spaltenwahl). Nur im Browser aufrufen. */
 export function readStoredBestandExportConfig(): BestandExportConfig {
-  try {
-    const raw = window.localStorage.getItem(BESTAND_EXPORT_STORAGE_KEY);
-    if (!raw) return defaultBestandExportConfig();
-    const config = normalizeBestandExportConfig(JSON.parse(raw));
-    return config.columns.length > 0 ? config : defaultBestandExportConfig();
-  } catch {
-    return defaultBestandExportConfig();
-  }
+  return readStoredConfig(
+    BESTAND_EXPORT_STORAGE_KEY,
+    normalizeBestandExportConfig,
+    defaultBestandExportConfig,
+    (config) => config.columns.length > 0,
+  );
 }
 
 export function storeBestandExportConfig(config: BestandExportConfig): void {
-  try {
-    window.localStorage.setItem(
-      BESTAND_EXPORT_STORAGE_KEY,
-      JSON.stringify(config),
-    );
-  } catch {
-    // Privater Modus o. Ä.: der Export selbst funktioniert trotzdem.
-  }
+  storeConfig(BESTAND_EXPORT_STORAGE_KEY, config);
 }

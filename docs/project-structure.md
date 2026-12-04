@@ -75,7 +75,10 @@ src/lib/
 │               ├── holding-actions.ts  Server Actions über den internen Übergängen
 │               ├── holding-actions-external.ts Server Actions über den externen Übergängen (#333a/b, Umbuchen, Member-Picker)
 │               ├── board-game-display.ts  `BOARD_GAME_DISPLAY_SELECT` + `boardGameDisplayFields()` — Titel-Anzeigefelder, geteilt von `query.ts`, `private-collection.ts`, `admin-bestand-rows.ts` (#526)
-│               ├── bestand-export-*.ts  Bestands-Export (#905): `-config` (Spaltenkatalog, Filter, Normalisierung, localStorage, clientsicher), `-edit` (reine Änderungen am Dialog-State), `-values` (Wert je Spalte), `-rows` (filtern + sortieren, eine Tabelle für Vorschau und CSV), `-sort`; `bestand-csv.ts` hält nur die Actions
+│               ├── bestand-export-*.ts  Bestands-Export (#905): `-config` (Spaltenkatalog, Filter, Normalisierung, localStorage, clientsicher), `-values` (Wert je Spalte), `-rows` (filtern + sortieren, eine Tabelle für Vorschau und CSV), `-sort`; `bestand-csv.ts` hält nur die Actions
+│               ├── export-*.ts         Gemeinsamer Kern der CSV-Exporte (#1025): `-table` (Zellen, Sortierung, CSV), `-edit` (reine Änderungen am Dialog-State), `-config-storage` (Eingaben prüfen, localStorage), `-copy-filters` (Zustand, Standort). UI dazu: `feature/admin-bestand/export-*.tsx`
+│               ├── korrekturen-export*.ts  Export fehlender Daten (#1025): `-config`, `-rows`, `korrekturen-export.ts` (Actions)
+│               ├── missing-data.ts     Was fehlen kann — eine Definition für „Korrekturen“ und deren Export
 │               ├── unit-chain.ts       Einzige Stelle des Kettenaufstiegs: `MAX_UNIT_CHAIN_DEPTH`, `walkUnitChain`, `unitChainLabel`, `findUnitAncestor`
 │               ├── board-game-kind.ts  `BOARD_GAME_KIND_LABELS` (Basisspiel/Erweiterung)
 │               ├── holding-actions-shared.ts   Von `holding-actions*.ts` und `scanner-actions.ts` geteilte interne Helfer (reine Datei-Größen-Trennung)
