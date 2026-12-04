@@ -3,7 +3,6 @@
 import { Card } from "@/components/ui/card";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { Search } from "lucide-react";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Input } from "@/components/ui/input";
@@ -20,16 +19,19 @@ import {
 import { Pagination } from "@/components/ui/pagination";
 import { usePagination } from "@/components/ui/use-pagination";
 import { useResponsivePageSize } from "@/components/ui/use-responsive-page-size";
-import { StatusPill } from "@/components/ui/status-pill";
-import { GameZustandPill } from "@/components/entities/game-zustand-pill";
-import { LocationChainCell } from "@/components/entities/location-chain-cell";
 import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-board-game-dialog";
 import { BulkImportBoardGamesDialog } from "@/components/widgets/board-game/bulk-import-board-games-dialog";
-import { EditBoardGameDialog } from "@/components/widgets/board-game/edit-board-game-dialog";
-import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-menu";
 import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
-import { matchesAdminBestandSearch } from "@/components/feature/admin-bestand/admin-bestand-search";
+import { findAdminBestandMatch } from "@/components/feature/admin-bestand/admin-bestand-search";
+import { AdminBestandRow } from "@/components/feature/admin-bestand/admin-bestand-row";
+import { SortableTableHead } from "@/components/ui/sortable-table-head";
+import {
+  nextAdminBestandSort,
+  sortAdminBestandRows,
+  type AdminBestandSort,
+  type AdminBestandSortKey,
+} from "@/lib/ludothek/admin-bestand-sort";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
 import { BestandExportButton } from "@/components/feature/admin-bestand/bestand-export-button";
 import { GameCopyQrExportButton } from "@/components/widgets/board-game/game-copy-qr-export-button";
@@ -41,6 +43,15 @@ import { PageContainer } from "@/components/ui/page-container";
 export type { AdminBoardGameRow } from "@/lib/ludothek/admin-bestand-rows";
 
 type QuickFilter = "all" | "ungeprueft" | "mangel" | "nicht-erfasst";
+
+const SORT_COLUMNS: [AdminBestandSortKey, string][] = [
+  ["title", "Spiel"],
+  ["inventoryNumber", "Inv.-Nr."],
+  ["value", "Wert"],
+  ["location", "Standort-Kette"],
+  ["zustand", "Zustand"],
+  ["lastChecked", "Letzte Prüfung"],
+];
 
 export function AdminBestandView({
   games,
@@ -83,9 +94,11 @@ export function AdminBestandView({
     defaultQuickFilter ?? "all",
   );
 
+  const [sort, setSort] = useState<AdminBestandSort | null>(null);
+
   const filtered = useMemo(() => {
-    return games.filter((game) => {
-      if (!matchesAdminBestandSearch(game, search)) {
+    const matching = games.filter((game) => {
+      if (!findAdminBestandMatch(game, search)) {
         return false;
       }
       if (quickFilter === "ungeprueft" && !game.needsCompletenessCheck)
@@ -97,14 +110,23 @@ export function AdminBestandView({
       }
       return true;
     });
-  }, [games, search, quickFilter]);
+    return sortAdminBestandRows(matching, sort);
+  }, [games, search, quickFilter, sort]);
 
   const [pageSize, setPageSize] = useResponsivePageSize(10, 25);
   const { page, pageCount, setPage, start, end } = usePagination(
     filtered.length,
     pageSize,
   );
-  const pageGames = filtered.slice(start, end);
+  const pageRows = filtered.slice(start, end).map((game) => ({
+    game,
+    match: findAdminBestandMatch(game, search)!,
+  }));
+
+  function toggleSort(key: AdminBestandSortKey) {
+    setSort((current) => nextAdminBestandSort(current, key));
+    setPage(0);
+  }
 
   function toggleShowDeinventarised() {
     const url = new URL(window.location.href);
@@ -159,7 +181,7 @@ export function AdminBestandView({
         <div className="relative w-full max-w-sm">
           <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input
-            placeholder="Spiel, EAN oder BGG-ID suchen …"
+            placeholder="Spiel, Inv.-Nr., EAN, BGG-ID …"
             className="pl-9"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -216,118 +238,29 @@ export function AdminBestandView({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50">
-                <TableHead>Spiel</TableHead>
-                <TableHead>Inv.-Nr.</TableHead>
-                <TableHead>Wert</TableHead>
-                <TableHead>Standort-Kette</TableHead>
-                <TableHead>Zustand</TableHead>
-                <TableHead>Letzte Prüfung</TableHead>
+                {SORT_COLUMNS.map(([key, label]) => (
+                  <SortableTableHead
+                    key={key}
+                    label={label}
+                    direction={sort?.key === key ? sort.dir : null}
+                    onSort={() => toggleSort(key)}
+                  />
+                ))}
                 <TableHead className="text-right"> </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {pageGames.map((game) => {
-                const isDeinventarised = game.status === "DEINVENTARISED";
-                return (
-                  <TableRow
-                    key={game.id}
-                    className={isDeinventarised ? "opacity-60" : undefined}
-                  >
-                    <TableCell
-                      className={
-                        isDeinventarised
-                          ? "font-medium line-through"
-                          : "font-medium"
-                      }
-                    >
-                      {isDeinventarised ? (
-                        game.title
-                      ) : (
-                        <Link
-                          href={`/ludothek/${game.boardGameSlug}`}
-                          className="hover:underline"
-                        >
-                          {game.title}
-                        </Link>
-                      )}
-                      {game.needsCompletenessCheck && (
-                        <StatusPill
-                          label="Prüfung offen"
-                          tone="warning"
-                          className="ml-2"
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {game.inventoryNumber || "—"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground whitespace-nowrap">
-                      {game.valueCents != null
-                        ? formatValueCents(game.valueCents)
-                        : "—"}
-                    </TableCell>
-                    <TableCell>
-                      <LocationChainCell
-                        responsibleName={game.responsibleName}
-                        responsibleContactMeeple={game.responsibleContactMeeple}
-                        unitChain={game.unitChain}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <GameZustandPill zustand={game.zustand} />
-                        {game.isUnconfirmed && (
-                          <StatusPill label="unbestätigt" tone="warning" />
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {game.lastCheckedAt ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {isDeinventarised ? (
-                        game.archivedReason && (
-                          <span className="text-muted-foreground text-sm">
-                            {game.archivedReason}
-                          </span>
-                        )
-                      ) : (
-                        <div className="flex justify-end gap-2">
-                          <EditBoardGameDialog game={game} />
-                          <GameActionsMenu
-                            copyIds={[game.id]}
-                            boardGameId={game.boardGameId}
-                            boardGameTitle={game.title}
-                            titleActions={[
-                              {
-                                label: "Zusammenführen mit …",
-                                onSelect: () =>
-                                  setMergeTitle({
-                                    id: game.boardGameId,
-                                    title: game.title,
-                                  }),
-                              },
-                              ...(canAdmin
-                                ? [
-                                    {
-                                      label: "Titel löschen",
-                                      destructive: true,
-                                      onSelect: () =>
-                                        setDeleteTitle({
-                                          id: game.boardGameId,
-                                          title: game.title,
-                                        }),
-                                    },
-                                  ]
-                                : []),
-                            ]}
-                          />
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+              {pageRows.map(({ game, match }) => (
+                <AdminBestandRow
+                  key={game.id}
+                  game={game}
+                  match={match}
+                  search={search}
+                  canAdmin={canAdmin}
+                  onMerge={setMergeTitle}
+                  onDelete={setDeleteTitle}
+                />
+              ))}
               {filtered.length === 0 && (
                 <TableRow>
                   <TableCell

@@ -61,6 +61,7 @@ const games = [
     status: "ACTIVE" as const,
     needsCompletenessCheck: false,
     lastCheckedAt: null,
+    lastCheckedAtMs: null,
     archivedReason: null,
     zustand: "frei" as const,
     isUnconfirmed: false,
@@ -106,6 +107,7 @@ const games = [
     status: "ACTIVE" as const,
     needsCompletenessCheck: false,
     lastCheckedAt: null,
+    lastCheckedAtMs: null,
     archivedReason: null,
     zustand: "frei" as const,
     isUnconfirmed: false,
@@ -240,5 +242,62 @@ describe("AdminBestandView — unbestätigt-Kennzeichnung (#406)", () => {
     );
 
     expect(screen.queryByText("unbestätigt")).not.toBeInTheDocument();
+  });
+});
+
+describe("AdminBestandView — Sortierung und Treffer-Hervorhebung (#1029)", () => {
+  const numbered = [
+    { ...games[0], inventoryNumber: 7 },
+    { ...games[1], inventoryNumber: 3 },
+  ];
+
+  function renderView() {
+    return render(
+      <AdminBestandView
+        games={numbered}
+        showDeinventarised={false}
+        canManageGames={false}
+      />,
+    );
+  }
+
+  function rowTitles() {
+    return screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => row.querySelector("a")?.textContent);
+  }
+
+  it("sorts by a column header and returns to the default order", () => {
+    renderView();
+    const header = screen.getByRole("button", { name: "Inv.-Nr." });
+
+    fireEvent.click(header);
+    expect(rowTitles()).toEqual(["Carcassonne", "Catan"]);
+
+    fireEvent.click(header);
+    expect(rowTitles()).toEqual(["Catan", "Carcassonne"]);
+    expect(header.closest("th")).toHaveAttribute("aria-sort", "descending");
+
+    fireEvent.click(header);
+    expect(header.closest("th")).toHaveAttribute("aria-sort", "none");
+  });
+
+  it("finds an inventory number and highlights it", () => {
+    const { container } = renderView();
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "3" } });
+
+    expect(rowTitles()).toEqual(["Carcassonne"]);
+    expect(container.querySelector("mark")?.textContent).toBe("3");
+  });
+
+  it("shows a highlighted BGG-ID match below the title", () => {
+    const { container } = renderView();
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "13" } });
+
+    expect(screen.getByText(/BGG-ID:/)).toBeInTheDocument();
+    expect(container.querySelector("mark")?.textContent).toBe("13");
   });
 });
