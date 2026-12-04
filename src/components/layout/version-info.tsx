@@ -1,9 +1,16 @@
 import type { AppVersion } from "@/lib/utils/app-version";
+import { cn } from "@/lib/utils/cn";
 
 /** Dezente Zeile am Seitenende: welcher Stand läuft gerade (#1017). */
-export function VersionInfo({ version }: { version: AppVersion }) {
+export function VersionInfo({
+  version,
+  className,
+}: {
+  version: AppVersion;
+  className?: string;
+}) {
   return (
-    <p className="text-muted-foreground mt-8 text-center text-xs break-all">
+    <p className={cn("text-muted-foreground text-xs break-all", className)}>
       Version {version.name && `${version.name} · `}
       <a
         href={version.commitUrl}
