@@ -43,6 +43,26 @@ export type TitleExportStats = {
   privateCopyCount: number;
 };
 
+export const EMPTY_DETAIL: CopyExportDetail = {
+  createdAt: new Date(0),
+  archivedAt: null,
+  lastCheckedAt: null,
+  lastCheckNote: null,
+  lastCheckResult: null,
+  checkCount: 0,
+  loanedAt: null,
+  lastStoredAt: null,
+};
+
+export const EMPTY_STATS: TitleExportStats = {
+  loanCount: 0,
+  lastLoanedAt: null,
+  copyCount: 0,
+  wantToPlayCount: 0,
+  explainerCount: 0,
+  privateCopyCount: 0,
+};
+
 export type ExportContext = {
   row: AdminBoardGameRow;
   detail: CopyExportDetail;

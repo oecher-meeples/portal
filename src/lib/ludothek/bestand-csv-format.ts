@@ -1,9 +1,8 @@
-import { escapeCsvField } from "@/lib/utils/csv";
 import {
   EXPORT_COLUMN_BY_KEY,
   type ExportColumnKey,
 } from "@/lib/ludothek/bestand-export-config";
-import type { ExportCell } from "@/lib/ludothek/bestand-export-sort";
+import { buildExportCsv, type ExportCell } from "@/lib/ludothek/export-table";
 
 /** Überschrift der Spalte, wie sie in der CSV und der Vorschau steht. */
 export function exportColumnLabel(key: ExportColumnKey): string {
@@ -20,8 +19,5 @@ export function buildBestandCsv(
   columns: ExportColumnKey[],
   rows: ExportCell[][],
 ): string {
-  const lines = rows.map((row) =>
-    row.map((cell) => escapeCsvField(cell.text, ";")).join(";"),
-  );
-  return [columns.map(exportColumnLabel).join(";"), ...lines].join("\r\n");
+  return buildExportCsv(columns.map(exportColumnLabel), rows);
 }

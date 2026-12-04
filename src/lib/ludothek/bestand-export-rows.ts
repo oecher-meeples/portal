@@ -4,19 +4,24 @@ import {
   EXPORT_TITLE_COUNTER_KEYS,
   type BestandExportConfig,
   type ExportColumnKey,
-  type ExportZustand,
 } from "@/lib/ludothek/bestand-export-config";
 import {
   sortExportRows,
   type ExportCell,
 } from "@/lib/ludothek/bestand-export-sort";
 import {
+  EMPTY_DETAIL,
+  EMPTY_STATS,
   EXPORT_VALUES,
   type CopyExportDetail,
   type TitleExportStats,
 } from "@/lib/ludothek/bestand-export-values";
 import { isLoanHolding } from "@/lib/ludothek/holding-settlement";
-import { findUnitAncestor, walkUnitChain } from "@/lib/ludothek/unit-chain";
+import {
+  standortMatcher,
+  zustandMatcher,
+  type OpenLocation,
+} from "@/lib/ludothek/export-copy-filters";
 import { prisma } from "@/lib/utils/prisma";
 
 export type BestandExportTable = {
@@ -24,31 +29,7 @@ export type BestandExportTable = {
   rows: ExportCell[][];
 };
 
-const EMPTY_DETAIL: CopyExportDetail = {
-  createdAt: new Date(0),
-  archivedAt: null,
-  lastCheckedAt: null,
-  lastCheckNote: null,
-  lastCheckResult: null,
-  checkCount: 0,
-  loanedAt: null,
-  lastStoredAt: null,
-};
-
-const EMPTY_STATS: TitleExportStats = {
-  loanCount: 0,
-  lastLoanedAt: null,
-  copyCount: 0,
-  wantToPlayCount: 0,
-  explainerCount: 0,
-  privateCopyCount: 0,
-};
-
-type CopyLookup = {
-  detail: CopyExportDetail;
-  openUnitId: string | null;
-  openMemberId: string | null;
-};
+type CopyLookup = OpenLocation & { detail: CopyExportDetail };
 
 /** Eine Query für alle exportierten Exemplare statt einer pro Zeile. */
 async function loadCopyDetails(copyIds: string[]) {
@@ -133,60 +114,6 @@ async function loadTitleStats(titleIds: string[]) {
       },
     ]),
   );
-}
-
-function zustandMatcher(selected: ExportZustand[]) {
-  if (selected.length === 0) return () => true;
-  return (zustand: string) =>
-    selected.some((option) =>
-      option === "ausgeliehen"
-        ? zustand.startsWith("ausgeliehen")
-        : zustand === option,
-    );
-}
-
-/**
- * „Bei Person X“ (Halter des Exemplars oder Verwahrer des Regals, in dem es
- * liegt) oder „in Einheit Y“ (auch in darin liegenden Einheiten). `null`,
- * wenn kein Standortfilter gesetzt ist.
- */
-async function standortMatcher({
-  memberIds,
-  unitIds,
-}: BestandExportConfig["filters"]["standort"]) {
-  if (memberIds.length === 0 && unitIds.length === 0) return null;
-
-  const [units, keeperMeeples] = await Promise.all([
-    prisma.storageUnit.findMany({
-      select: {
-        id: true,
-        label: true,
-        parentUnitId: true,
-        keeperMeepleId: true,
-      },
-    }),
-    memberIds.length > 0
-      ? prisma.meeple.findMany({
-          where: { member: { id: { in: memberIds } } },
-          select: { id: true },
-        })
-      : [],
-  ]);
-  const unitById = new Map(units.map((unit) => [unit.id, unit]));
-  const parentById = new Map(units.map((unit) => [unit.id, unit.parentUnitId]));
-  const keeperIds = new Set(keeperMeeples.map((meeple) => meeple.id));
-
-  return ({ openUnitId, openMemberId }: CopyLookup) => {
-    if (openMemberId && memberIds.includes(openMemberId)) return true;
-    if (!openUnitId) return false;
-    if (
-      findUnitAncestor(openUnitId, parentById, (id) => unitIds.includes(id))
-    ) {
-      return true;
-    }
-    const { keeperMeepleId } = walkUnitChain(openUnitId, unitById);
-    return keeperMeepleId !== null && keeperIds.has(keeperMeepleId);
-  };
 }
 
 /**

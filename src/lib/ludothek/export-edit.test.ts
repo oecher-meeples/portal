@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { defaultBestandExportConfig } from "./bestand-export-config";
 import {
+  EXPORT_COLUMNS,
+  defaultBestandExportConfig,
+} from "./bestand-export-config";
+import {
+  addColumns,
   cycleSort,
   moveColumn,
-  selectAllColumns,
-  selectDefaultColumns,
-  selectNoColumns,
   toggleColumn,
   toggleValue,
-} from "./bestand-export-edit";
-import { EXPORT_COLUMNS } from "./bestand-export-config";
+  withColumns,
+} from "./export-edit";
 
 const base = defaultBestandExportConfig();
 
-describe("bestand-export-edit (#905)", () => {
+describe("export-edit (#905)", () => {
   it("appends a newly checked column and keeps the others in place", () => {
     const config = toggleColumn(base, "bggId");
 
@@ -34,10 +35,20 @@ describe("bestand-export-edit (#905)", () => {
   });
 
   it("selects all, default and no columns", () => {
-    expect(selectAllColumns(base).columns).toHaveLength(EXPORT_COLUMNS.length);
-    expect(selectAllColumns(base).columns.slice(0, 9)).toEqual(base.columns);
-    expect(selectNoColumns(base).columns).toEqual([]);
-    expect(selectDefaultColumns(selectNoColumns(base)).columns).toEqual(
+    expect(
+      addColumns(
+        base,
+        EXPORT_COLUMNS.map((column) => column.key),
+      ).columns,
+    ).toHaveLength(EXPORT_COLUMNS.length);
+    expect(
+      addColumns(
+        base,
+        EXPORT_COLUMNS.map((column) => column.key),
+      ).columns.slice(0, 9),
+    ).toEqual(base.columns);
+    expect(withColumns(base, []).columns).toEqual([]);
+    expect(withColumns(withColumns(base, []), base.columns).columns).toEqual(
       base.columns,
     );
   });
