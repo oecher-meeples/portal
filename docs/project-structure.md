@@ -265,7 +265,7 @@ Kein Ordner importiert aus einem anderen. Geteiltes wandert nach `widgets/`, `en
 
 ## `src/components/layout/` — App-Rahmen
 
-`app-shell`, `header`, `sidebar`, `logo`, `theme-provider`, `theme-toggle`, `user-menu`, `brand-watermark`. Reine Struktur/Positionierung; darf als oberste Schicht aus allen anderen importieren.
+`app-shell`, `header`, `sidebar`, `logo`, `theme-provider`, `theme-toggle`, `user-menu`, `brand-watermark`, `version-info` (laufender Stand aus `lib/utils/app-version.ts`, #1017). Reine Struktur/Positionierung; darf als oberste Schicht aus allen anderen importieren.
 
 ## `prisma/seed-data/` & `scripts/` — Demo- und Release-Daten
 

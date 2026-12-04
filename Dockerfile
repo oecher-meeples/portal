@@ -105,6 +105,13 @@ RUN chmod 0755 /usr/local/bin/entrypoint
 # docker-compose.yml hängt ein Volume ein, damit er Neustarts überlebt.
 RUN mkdir -p .next/cache/images && chown -R node:node .next/cache
 
+# #1017: Versionsanzeige auf der Webseite. Erst hier, damit ein neuer Commit
+# den Layer-Cache der Schritte darüber nicht verwirft.
+ARG APP_VERSION_TAG=""
+ARG APP_BRANCH=""
+ARG APP_COMMIT=""
+ENV APP_VERSION_TAG=$APP_VERSION_TAG     APP_BRANCH=$APP_BRANCH     APP_COMMIT=$APP_COMMIT
+
 # `node` (uid/gid 1000) bringt das offizielle Node-Image schon mit.
 USER node
 EXPOSE 3000
