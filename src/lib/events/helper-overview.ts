@@ -122,15 +122,13 @@ export type HelperDayLoad = {
 
 /** Gebuchte Minuten je Helfer über alle Tage plus Ø je Helfer — Grundlage der
  * Auslastungs-Punkte im Schichtplan (#832), gleiche Zahlen wie die Übersicht.
- * Dazu je (Helfer, Tag) verfügbare/verplante Minuten und je Tag min/max der
- * verfügbaren Minuten — Grundlage von Grundfarbe und Füllung (#916). */
+ * Dazu je (Helfer, Tag) verfügbare/verplante Minuten — Grundlage von
+ * Grundfarbe und Füllung (#916). */
 export type HelperLoad = {
   minutesByHelper: Record<string, number>;
   averageMinutes: number;
   /** Schlüssel: {@link helperDayKey}. */
   byDay: Record<string, HelperDayLoad>;
-  /** Je Tag (`YYYY-MM-DD`): kleinste/größte verfügbare Zeit aller Helfer. */
-  offeredRangeByDate: Record<string, { min: number; max: number }>;
 };
 
 /** `YYYY-MM-DD` eines Tages-ISO-Strings. */
@@ -144,7 +142,6 @@ export function helperDayKey(helperId: string, dayDate: string): string {
 
 export function buildHelperLoad(groups: HelperOverviewGroup[]): HelperLoad {
   const byDay: Record<string, HelperDayLoad> = {};
-  const offeredRangeByDate: Record<string, { min: number; max: number }> = {};
   for (const group of groups) {
     for (const row of group.rows) {
       byDay[helperDayKey(group.helperId, row.dayDate)] = {
@@ -152,14 +149,6 @@ export function buildHelperLoad(groups: HelperOverviewGroup[]): HelperLoad {
         bookedMinutes: row.bookedMinutes,
         hasListRole: row.hasListRole,
       };
-      const date = dayDateKey(row.dayDate);
-      const range = offeredRangeByDate[date];
-      offeredRangeByDate[date] = range
-        ? {
-            min: Math.min(range.min, row.offeredMinutes),
-            max: Math.max(range.max, row.offeredMinutes),
-          }
-        : { min: row.offeredMinutes, max: row.offeredMinutes };
     }
   }
   return {
@@ -168,7 +157,6 @@ export function buildHelperLoad(groups: HelperOverviewGroup[]): HelperLoad {
     ),
     averageMinutes: averageBookedMinutesPerHelper(groups),
     byDay,
-    offeredRangeByDate,
   };
 }
 

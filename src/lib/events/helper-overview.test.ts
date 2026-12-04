@@ -265,7 +265,6 @@ describe("buildHelperLoad (#832)", () => {
         "a::2026-10-10": { offeredMinutes: 480, bookedMinutes: 120 },
         "b::2026-10-10": { offeredMinutes: 480, bookedMinutes: 240 },
       },
-      offeredRangeByDate: { "2026-10-10": { min: 480, max: 480 } },
     });
   });
 });

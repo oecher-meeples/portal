@@ -37,7 +37,6 @@ function setup(opts = options) {
         minutesByHelper: { h1: 0, h2: 240 },
         averageMinutes: 120,
         byDay: {},
-        offeredRangeByDate: {},
       }}
       onBook={onBook}
       onClose={onClose}
@@ -77,7 +76,6 @@ describe("SlotContextMenu (#826, #828)", () => {
           minutesByHelper: { a: 300, b: 60, c: 60 },
           averageMinutes: 120,
           byDay: {},
-          offeredRangeByDate: {},
         }}
         onBook={vi.fn()}
         onClose={onClose}
