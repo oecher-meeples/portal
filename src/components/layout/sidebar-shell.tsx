@@ -1,12 +1,15 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { Sidebar, PINNED_STORAGE_KEY } from "@/components/layout/sidebar";
 import { NotificationBanner } from "@/components/layout/notification-banner";
+import { VersionInfo } from "@/components/layout/version-info";
 import { useLocalStorageState } from "@/components/ui/use-local-storage-state";
 import { cn } from "@/lib/utils/cn";
 import type { NavFlag, Tier } from "@/lib/utils/nav-config";
 import type { ActiveNotification } from "@/lib/notifications/types";
+import type { AppVersion } from "@/lib/utils/app-version";
 
 /**
  * Hält den Sidebar-Pin-Zustand als einzige Quelle der Wahrheit (#471) —
@@ -25,6 +28,7 @@ export function SidebarShell({
   permissions,
   flags,
   notifications,
+  version,
   children,
 }: {
   tier: Tier;
@@ -32,9 +36,11 @@ export function SidebarShell({
   permissions: readonly string[];
   flags: Readonly<Record<NavFlag, boolean>>;
   notifications: ActiveNotification[];
+  version?: AppVersion | null;
   children: ReactNode;
 }) {
   const [pinned, setPinned] = useLocalStorageState(PINNED_STORAGE_KEY, false);
+  const isLogin = usePathname() === "/login";
 
   return (
     <>
@@ -60,18 +66,30 @@ export function SidebarShell({
           nicht gewinnt). */}
       <main
         className={cn(
-          "focus-mode:pt-4! focus-mode:pb-4! min-w-0 flex-1 px-4 pt-[5.5rem] pb-20 sm:px-8 sm:pt-24 md:pb-8 xl:ml-64",
+          "focus-mode:pt-4! focus-mode:pb-4! flex min-w-0 flex-1 flex-col px-4 pt-[5.5rem] pb-20 sm:px-8 sm:pt-24 md:pb-8 xl:ml-64",
           pinned ? "md:ml-64" : "md:ml-16",
         )}
       >
-        {/* #339: oberhalb der Seiten-Headline, auf jeder Seite — main ist
-            der einzige Ort, durch den jede Seite läuft. */}
-        <NotificationBanner notifications={notifications} />
-        {children}
-        {/* Scroll buffer: lets page content (e.g. a dropdown menu at the
-            bottom, or the last section of a long page) scroll clear of the
-            viewport bottom instead of stopping flush with it. */}
-        <div aria-hidden className="h-[20vh]" />
+        {/* Eigener Block, damit der Seiteninhalt nicht selbst zum Flex-Item
+            wird (`mx-auto`-Container würden sonst schrumpfen). */}
+        <div>
+          {/* #339: oberhalb der Seiten-Headline, auf jeder Seite — main ist
+              der einzige Ort, durch den jede Seite läuft. */}
+          <NotificationBanner notifications={notifications} />
+          {children}
+        </div>
+        {/* #1022: `mt-auto` drückt die Version bei kurzen Seiten an den
+            unteren Bildschirmrand, sonst folgt sie dem Content. */}
+        {version && (
+          <VersionInfo
+            version={version}
+            className={isLogin ? "mt-8 text-center" : "mt-auto pt-8 text-right"}
+          />
+        )}
+        {/* Scroll buffer: lets page content scroll clear of the viewport
+            bottom. Nur noch auf der Anmeldeseite — anderswo würde er die
+            Version vom unteren Rand wegschieben (#1022). */}
+        {isLogin && <div aria-hidden className="h-[20vh]" />}
       </main>
     </>
   );

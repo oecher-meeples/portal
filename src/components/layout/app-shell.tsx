@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Header } from "@/components/layout/header";
 import { SidebarShell } from "@/components/layout/sidebar-shell";
 import { MobileNav } from "@/components/layout/mobile-nav";
-import { VersionInfo } from "@/components/layout/version-info";
 import { getAppVersion } from "@/lib/utils/app-version";
 import { getRealSessionTier, resolveViewTier } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/server";
@@ -72,9 +71,9 @@ export async function AppShell({ children }: { children: ReactNode }) {
         permissions={navPermissions}
         flags={flags}
         notifications={notifications}
+        version={version}
       >
         {children}
-        {version && <VersionInfo version={version} />}
       </SidebarShell>
       {/* < md ersetzt MobileNav (#437) die dort ausgeblendete Sidebar — exakt
           an Sidebars md-Schwelle übergeben, sonst Navigations-Lücke
