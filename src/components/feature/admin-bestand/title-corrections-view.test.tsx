@@ -51,6 +51,9 @@ vi.mock("@/lib/ludothek/board-game-alternate-names", () => ({}));
 vi.mock("@/components/feature/admin-bestand/ean-serial-scan-dialog", () => ({
   EanSerialScanDialog: () => null,
 }));
+vi.mock("@/components/feature/admin-bestand/korrekturen-export-button", () => ({
+  KorrekturenExportButton: () => null,
+}));
 vi.mock("@/lib/ludothek/ean-search", () => ({
   searchEanForBoardGame: vi.fn(),
 }));

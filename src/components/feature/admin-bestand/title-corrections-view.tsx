@@ -10,6 +10,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { useInfiniteScroll } from "@/components/ui/use-infinite-scroll";
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { EanSerialScanDialog } from "@/components/feature/admin-bestand/ean-serial-scan-dialog";
+import { KorrekturenExportButton } from "@/components/feature/admin-bestand/korrekturen-export-button";
 import {
   TitleCollisionDialog,
   type TitleCollision,
@@ -60,6 +61,7 @@ export function TitleCorrectionsView({ rows }: { rows: CorrectionRow[] }) {
         description="Fehlende Angaben zu Titeln und Vereinsexemplaren direkt nachpflegen. Änderungen werden beim Verlassen des Feldes gespeichert."
         action={
           <div className="flex flex-wrap gap-2">
+            <KorrekturenExportButton />
             <EanSerialScanDialog />
             <Button onClick={editing.toggleAll}>
               {editing.editAll ? (

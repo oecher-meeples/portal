@@ -21,14 +21,14 @@ const DEBOUNCE_MS = 300;
  * Lädt die Vorschau zur Konfiguration, kurz verzögert. `load` und `canLoad`
  * müssen stabile Funktionen sein (auf Modulebene).
  */
-export function useExportPreview<C, P extends ExportPreviewData>(
-  config: C,
-  load: (config: C) => Promise<P | { success?: undefined; error?: string }>,
-  canLoad: (config: C) => boolean,
-) {
+export function useExportPreview<
+  C,
+  R extends ExportPreviewData | { success?: undefined; error?: string },
+>(config: C, load: (config: C) => Promise<R>, canLoad: (config: C) => boolean) {
+  type Preview = Extract<R, { success: true }>;
   const serialized = JSON.stringify(config);
   const settled = useDebouncedValue(serialized, DEBOUNCE_MS);
-  const [preview, setPreview] = useState<P | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function useExportPreview<C, P extends ExportPreviewData>(
         return;
       }
       setError(null);
-      setPreview(result);
+      setPreview(result as Preview);
     });
     return () => {
       cancelled = true;
