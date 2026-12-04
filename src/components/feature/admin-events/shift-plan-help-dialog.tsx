@@ -3,14 +3,13 @@ import { ratioColor } from "@/lib/events/helper-overview";
 
 /** Beispiel-Eintrag der Legende: Grundfarbe (Rahmen), Füllung von links. */
 function Sample({
-  ratio,
   fillPercent,
   children,
 }: {
-  ratio: number;
   fillPercent: number;
   children: string;
 }) {
+  const ratio = fillPercent / 100;
   return (
     <span
       className="inline-block rounded border px-2 py-1 text-xs font-medium"
@@ -52,20 +51,14 @@ export function ShiftPlanHelpDialog() {
           darüber.
         </p>
         <p>
-          <strong>Grundfarbe (Rahmen):</strong> wie viel Zeit die Person an
-          diesem Tag verfügbar ist, relativ zu den anderen Helfern des Tages.
-          Grün = am meisten, Rot = am wenigsten.
+          <strong>Grundfarbe (Rahmen):</strong> wie viel der an diesem Tag
+          verfügbaren Zeit schon verplant ist. Rot = 0 h verplant, Grün =
+          maximale Stunden verplant.
         </p>
         <div className="flex flex-wrap justify-center gap-2">
-          <Sample ratio={1} fillPercent={0}>
-            8 h verfügbar, 0 h verplant
-          </Sample>
-          <Sample ratio={0.5} fillPercent={50}>
-            4 h verfügbar, 2 h verplant
-          </Sample>
-          <Sample ratio={0} fillPercent={100}>
-            2 h verfügbar, 2 h verplant
-          </Sample>
+          <Sample fillPercent={0}>8 h verfügbar, 0 h verplant</Sample>
+          <Sample fillPercent={50}>4 h verfügbar, 2 h verplant</Sample>
+          <Sample fillPercent={100}>2 h verfügbar, 2 h verplant</Sample>
         </div>
         <p>
           <strong>Füllung:</strong> der verplante Anteil der verfügbaren Zeit

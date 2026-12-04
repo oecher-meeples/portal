@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  availabilityRatio,
-  fillPercentOf,
-  helperEntryStyle,
-} from "./helper-entry-style";
+import { fillPercentOf, helperEntryStyle } from "./helper-entry-style";
 import {
   buildHelperLoad,
   ratioColor,
@@ -44,18 +40,6 @@ const load = buildHelperLoad([
 ]);
 const DAY = "2026-12-04T00:00:00.000Z";
 
-describe("availabilityRatio (#916)", () => {
-  it("is 1 at the most and 0 at the least available time of the day", () => {
-    expect(availabilityRatio(480, { min: 120, max: 480 })).toBe(1);
-    expect(availabilityRatio(120, { min: 120, max: 480 })).toBe(0);
-    expect(availabilityRatio(300, { min: 120, max: 480 })).toBe(0.5);
-  });
-
-  it("is green (1) when min equals max or only one person", () => {
-    expect(availabilityRatio(240, { min: 240, max: 240 })).toBe(1);
-  });
-});
-
 describe("fillPercentOf", () => {
   it("is booked share of offered time, limited to 0–100", () => {
     expect(fillPercentOf(120, 240)).toBe(50);
@@ -71,8 +55,9 @@ describe("helperEntryStyle", () => {
     const c = helperEntryStyle(load, "c", DAY)!;
 
     expect([a.fillPercent, b.fillPercent, c.fillPercent]).toEqual([0, 50, 100]);
-    expect(a.borderColor).toBe(ratioColor(1));
-    expect(c.borderColor).toBe(ratioColor(0));
+    expect(a.borderColor).toBe(ratioColor(0));
+    expect(b.borderColor).toBe(ratioColor(0.5));
+    expect(c.borderColor).toBe(ratioColor(1));
     expect(b.background).toContain("50%");
     expect(b.label).toContain("Verfügbar 4h");
     expect(b.label).toContain("verplant 2h (50 %)");

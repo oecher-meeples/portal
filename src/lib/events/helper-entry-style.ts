@@ -5,9 +5,9 @@ import {
   type HelperLoad,
 } from "@/lib/events/helper-overview";
 
-/** Darstellung eines Helfer-Eintrags im Schichtplan (#916): Grundfarbe zeigt,
- * wie viel Zeit die Person an **diesem** Tag hat (relativ zu den anderen
- * Helfern des Tages), die Füllung wie viel davon schon verplant ist. */
+/** Darstellung eines Helfer-Eintrags im Schichtplan (#916): Grundfarbe und
+ * Füllung zeigen, wie viel der an **diesem** Tag verfügbaren Zeit schon
+ * verplant ist — Rot = nichts, Grün = alles (#1020). */
 export type HelperEntryStyle = {
   /** Rahmenfarbe (voll deckend). */
   borderColor: string;
@@ -23,16 +23,6 @@ export type HelperEntryStyle = {
 };
 
 const FILL_ALPHA = 0.28;
-
-/** Grundfarben-Verhältnis: 1 = meiste verfügbare Zeit des Tages (grün), 0 =
- * wenigste (rot); bei min = max (oder nur einer Person) grün. */
-export function availabilityRatio(
-  offeredMinutes: number,
-  range: { min: number; max: number },
-): number {
-  if (range.max <= range.min) return 1;
-  return (offeredMinutes - range.min) / (range.max - range.min);
-}
 
 /** Füllungsanteil in ganzen Prozent, auf 0–100 begrenzt. */
 export function fillPercentOf(
@@ -54,15 +44,11 @@ export function helperEntryStyle(
   dayDate: string,
 ): HelperEntryStyle | null {
   const day = load.byDay[helperDayKey(helperId, dayDate)];
-  const range = load.offeredRangeByDate[dayDate.slice(0, 10)];
-  if (!day || !range) return null;
+  if (!day) return null;
 
-  const base = ratioColor(availabilityRatio(day.offeredMinutes, range));
   const fillPercent = fillPercentOf(day.bookedMinutes, day.offeredMinutes);
-  const fill = ratioColor(
-    availabilityRatio(day.offeredMinutes, range),
-    FILL_ALPHA,
-  );
+  const base = ratioColor(fillPercent / 100);
+  const fill = ratioColor(fillPercent / 100, FILL_ALPHA);
   const total = load.minutesByHelper[helperId] ?? 0;
   return {
     borderColor: base,
