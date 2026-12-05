@@ -12,6 +12,8 @@ import { EventMovementPanel } from "@/components/feature/event-betrieb/event-mov
 import { PrivateLoansPanel } from "@/components/feature/event-betrieb/private-loans-panel";
 import { EventInfoTab } from "@/components/feature/event-betrieb/event-info-tab";
 import { EventStatsTab } from "@/components/feature/event-betrieb/event-stats-tab";
+import { ShiftPlanTab } from "@/components/feature/event-betrieb/shift-plan-tab";
+import { loadShiftPlanView } from "@/lib/events/shift-plan-view";
 import { loadEventInfo, loadEventStats } from "@/lib/events/event-loan-queries";
 import { loadEventMovement } from "@/lib/events/event-movement-target";
 import { listOfferedPrivateLoansForEvent } from "@/lib/ludothek/private-event-loans";
@@ -108,6 +110,11 @@ export default async function EventBetriebPage({
           </p>
         ) : tab === "info" ? (
           <EventInfoTab {...await loadEventInfo(event.id)} now={new Date()} />
+        ) : tab === "schichtplan" ? (
+          <ShiftPlanTab
+            key={event.id}
+            {...await loadShiftPlanView(event.id, meeple.id)}
+          />
         ) : (
           <EventStatsTab {...await loadEventStats(event.id)} />
         )}

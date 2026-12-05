@@ -1,5 +1,5 @@
 import type { PDFFont } from "pdf-lib";
-import type { ExportDay } from "@/lib/events/shift-plan-export";
+import { rowWeights, type ExportDay } from "@/lib/events/shift-plan-export";
 import {
   sanitize,
   wrapTextVariable,
@@ -105,14 +105,7 @@ export function dayLayout(
       (hasGrid ? HEADER_HEIGHT : 0) +
       (listHeight > 0 ? listHeight + 4 : 0),
     titleHeight,
-    weights: hasGrid
-      ? day.timeSlots.map(
-          (start, row) =>
-            (day.timeSlotEnds[row].getTime() - start.getTime()) /
-            60_000 /
-            day.regularMinutes,
-        )
-      : [],
+    weights: hasGrid ? rowWeights(day) : [],
     entries,
     labelWidth: widest,
   };
