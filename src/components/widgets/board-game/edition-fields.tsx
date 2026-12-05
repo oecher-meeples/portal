@@ -1,6 +1,9 @@
 "use client";
 
 import { Field, TextField } from "@/components/ui/field";
+import { NativeSelect } from "@/components/ui/native-select";
+import { normaliseDisplayLanguage } from "@/lib/ludothek/edition-language";
+import { parseCommaSeparatedList } from "@/lib/ludothek/bgg-id";
 import { ContributorNamesField } from "@/components/widgets/board-game/contributor-names-field";
 import {
   bggOptionValue,
@@ -39,6 +42,7 @@ export function EditionFields({
   boardGameId,
   bggVersions,
   onSelectBggVersion,
+  withDisplayLanguage = false,
 }: {
   idPrefix: string;
   values: BoardGameFormValues;
@@ -48,6 +52,8 @@ export function EditionFields({
   /** Übernimmt eine BGG-Version ins Formular — ohne Angabe nur Verlag,
    * Sprache und Product Code der Version. */
   onSelectBggVersion?: (version: BggVersion) => void;
+  /** Bietet bei mehrsprachiger Version die „Angezeigte Sprache“ an (#1063). */
+  withDisplayLanguage?: boolean;
 }) {
   const { value: options } = useLoadedFor(
     boardGameId ?? null,
@@ -95,6 +101,14 @@ export function EditionFields({
     });
   }
 
+  const versionLanguages =
+    values.editionMode === "existing"
+      ? (options.find((option) => option.id === values.editionVersionId)
+          ?.languages ?? [])
+      : values.editionMode === "new"
+        ? parseCommaSeparatedList(values.editionLanguages)
+        : [];
+
   // Namen aus der BGG-Version tragen eine BGG-ID und werden beim Speichern
   // angelegt — sie sind kein „unbekannter Name".
   const bggPublisherNames =
@@ -117,6 +131,35 @@ export function EditionFields({
           className="w-full"
         />
       </Field>
+      {withDisplayLanguage && versionLanguages.length > 1 && (
+        <Field
+          label="Angezeigte Sprache"
+          htmlFor={`${idPrefix}-display-language`}
+          hint="Bestimmt die Flagge am Spieltitel. Deutsch zeigt keine."
+        >
+          <NativeSelect
+            id={`${idPrefix}-display-language`}
+            size="md"
+            className="w-full"
+            value={
+              normaliseDisplayLanguage(
+                values.displayLanguage,
+                versionLanguages,
+              ) ?? ""
+            }
+            onChange={(event) =>
+              onChange({ displayLanguage: event.target.value })
+            }
+          >
+            <option value="">Automatisch</option>
+            {versionLanguages.map((language) => (
+              <option key={language} value={language}>
+                {language}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+      )}
       {values.editionMode === "new" && (
         <div className="flex flex-col gap-3 border-l-2 pl-3">
           <div className="flex flex-col gap-1.5">

@@ -24,6 +24,7 @@ export type CopyActionKey =
   | "check-request"
   | "check-record"
   | "condition"
+  | "swap-inventory-number"
   | "deinventorise"
   | "delete";
 
@@ -42,6 +43,7 @@ export const COPY_ACTION_LABELS: Record<CopyActionKey, string> = {
   "check-request": "Prüfung anfordern",
   "check-record": "Kontrolle eintragen",
   condition: "Exemplar bearbeiten",
+  "swap-inventory-number": "Inventarnummer tauschen",
   deinventorise: "Deinventarisieren",
   delete: "Exemplar löschen",
 };
@@ -69,6 +71,8 @@ export const COPY_ACTION_DESCRIPTIONS: Record<CopyActionKey, string> = {
     "Markiert das Exemplar zur Prüfung auf Vollständigkeit. Keine Ausleihe.",
   "check-record": "Prüfung ist offen: Prüfbogen ausfüllen. Keine Ausleihe.",
   condition: "Zustand, Regelheft, Inventarnummer und weitere Angaben ändern.",
+  "swap-inventory-number":
+    "Tauscht die Nummern zweier falsch beklebter Exemplare. Nur für Admins.",
   deinventorise: "Nimmt das Exemplar dauerhaft aus dem Bestand.",
   delete:
     "Notfall: löscht das Exemplar samt Historie unwiderruflich. Nur für Admins.",
@@ -96,10 +100,11 @@ export const AUFENTHALT_ACTIONS = [
   "check-record",
 ] as const satisfies readonly CopyActionKey[];
 
-/** Verwaltungs-Aktionen — nur mit `games:manage`; „Exemplar löschen“ (#796)
- * zusätzlich mit `admin:access`. */
+/** Verwaltungs-Aktionen — nur mit `games:manage`; „Exemplar löschen“ (#796) und
+ * „Inventarnummer tauschen“ (#1064) zusätzlich mit `admin:access`. */
 export const VERWALTUNG_ACTIONS = [
   "condition",
+  "swap-inventory-number",
   "deinventorise",
   "delete",
 ] as const satisfies readonly CopyActionKey[];
@@ -114,6 +119,8 @@ export type CopyActionSubject = {
   isPassOnly: boolean;
   /** Eine Prüfung ist offen (#850). */
   needsCheck: boolean;
+  /** Ohne Nummer gibt es nichts zu tauschen (#1064). */
+  inventoryNumber?: number | null;
   /** Bezug zum aktuellen Event (#1045) — fehlt ohne Event oder Recht. */
   event?: CopyEventState | null;
 };
@@ -187,6 +194,7 @@ export type GameActionsCopy = CopyActionSubject & {
   inventoryNumber: number | null;
   /** Edition (BGG-Version) — Vorbelegung im Exemplar-Editor. */
   versionId: string | null;
+  displayLanguage: string | null;
   /** Wert in Cent und „Erhalten am" (`JJJJ-MM-TT`), #615 — nur mit
    * `games:manage` gefüllt. */
   valueCents: number | null;
@@ -217,6 +225,9 @@ export function isCopyActionAvailable(
     return canManageGames;
   }
   if (action === "delete") return canManageGames && canAdmin;
+  if (action === "swap-inventory-number") {
+    return canManageGames && canAdmin && copy.inventoryNumber != null;
+  }
   // Event-Aktionen haben eigene Rechte, unabhängig von `ludothek:borrow`.
   if (isEventAction(action)) return isEventActionAvailable(action, copy);
   if (action === "lend-member") {

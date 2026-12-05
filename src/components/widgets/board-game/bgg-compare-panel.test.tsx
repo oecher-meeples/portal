@@ -66,6 +66,7 @@ const FORM: BoardGameFormValues = {
   illustrator: "",
   yearPublished: "",
   editionLanguages: "",
+  displayLanguage: "",
   editionMode: "none",
   editionVersionId: "",
   bggVersion: null,

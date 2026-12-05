@@ -5,6 +5,8 @@ import { PageTitle } from "@/components/ui/page-title";
 import { CardCornerOverlay } from "@/components/ui/card-corner-overlay";
 import { BggLinkButton } from "@/components/entities/bgg-link-button";
 import { BggRatingBadge } from "@/components/entities/bgg-rating-badge";
+import { IncludedInCopiesCard } from "@/components/entities/included-in-copies-card";
+import type { IncludingCopy } from "@/lib/ludothek/copy-expansion-read";
 import { GameCoverMedia } from "@/components/entities/game-cover-media";
 import { SharedInterestMeeplesCard } from "@/components/widgets/want-to-play/shared-interest-meeples-card";
 import type { SharedInterestMeeple } from "@/lib/ludothek/shared-interest-meeples";
@@ -22,6 +24,7 @@ export function CatalogTitleView({
   bggId,
   wantToPlay,
   wantToPlayAction,
+  includedIn = [],
 }: {
   title: string;
   imageUrl: string | null;
@@ -30,6 +33,8 @@ export function CatalogTitleView({
   bggId: number | null;
   wantToPlay: SharedInterestMeeple[];
   wantToPlayAction?: ReactNode;
+  /** Basisspiel-Exemplare, in deren Schachtel der Titel liegt (#1068). */
+  includedIn?: IncludingCopy[];
 }) {
   const bggUrl = bggGameUrl(bggId);
   return (
@@ -50,6 +55,7 @@ export function CatalogTitleView({
           </div>
           {bggUrl && <BggLinkButton href={bggUrl} />}
         </div>
+        <IncludedInCopiesCard copies={includedIn} />
         <SharedInterestMeeplesCard
           meeples={wantToPlay}
           action={wantToPlayAction}

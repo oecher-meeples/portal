@@ -446,6 +446,10 @@ export async function removeExpansionAssignment(
   await prisma.gameCollection.deleteMany({
     where: { baseGameId, expansionId },
   });
+  // Ohne Zuordnung liegt die Erweiterung auch in keiner Schachtel (#1068).
+  await prisma.gameCopyExpansion.deleteMany({
+    where: { boardGameId: expansionId, gameCopy: { boardGameId: baseGameId } },
+  });
 
   await revalidateTitlePaths([baseGameId, expansionId]);
   return { success: true as const };

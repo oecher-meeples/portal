@@ -12,6 +12,7 @@ export type CorrectionCopy = {
   id: string;
   inventoryNumber: number | null;
   versionId: string | null;
+  displayLanguage: string | null;
   ruleBookLanguages: RuleBookLanguage[];
   condition: string | null;
   valueCents: number | null;
@@ -90,6 +91,7 @@ export async function listCorrectionTitles(): Promise<CorrectionRow[]> {
           id: true,
           inventoryNumber: true,
           versionId: true,
+          displayLanguage: true,
           ruleBookLanguages: true,
           condition: true,
           valueCents: true,

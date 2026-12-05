@@ -151,6 +151,8 @@ interface BggLinkEntry {
   type?: string;
   id?: string;
   value: string;
+  /** Beziehung in Gegenrichtung — z. B. das Basisspiel einer Erweiterung. */
+  inbound?: string | boolean;
 }
 
 export interface BggVideoEntry {
@@ -441,6 +443,23 @@ export async function fetchBggGame(bggId: number): Promise<BggGameData> {
   }
 
   return mapItem(item);
+}
+
+/** Die Erweiterungen, die BGG zu einem Basisspiel kennt (#1068). */
+export async function fetchBggExpansions(bggId: number): Promise<BggLink[]> {
+  const xml = await fetchBggXml(
+    `/thing?id=${bggId}&stats=1&videos=1&versions=1`,
+    REVALIDATE_SECONDS,
+  );
+  const parsed = parser.parse(xml) as BggThingResponse;
+  const item = toArray(parsed.items?.item)[0];
+  if (!item) {
+    throw new BggNotFoundError(bggId);
+  }
+  return parseBggLinks(
+    toArray(item.link).filter((link) => String(link.inbound) !== "true"),
+    "boardgameexpansion",
+  );
 }
 
 /** Suchergebnisse ändern sich mit neuen BGG-Einträgen — kürzer cachen als Detaildaten. */

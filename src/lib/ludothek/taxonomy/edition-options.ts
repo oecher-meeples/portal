@@ -6,6 +6,9 @@ export type EditionOption = {
   id: string;
   /** Anzeigetext, z. B. „Heidelberger Spieleverlag · German (2015)“. */
   label: string;
+  /** BGG-Sprachnamen und Verlage einzeln — für die Filter der Auswahl (#1060). */
+  languages: string[];
+  publishers: string[];
 };
 
 export const EDITION_OPTION_SELECT = {
@@ -21,10 +24,13 @@ type EditionRecord = Prisma.BoardGameVersionGetPayload<{
 }>;
 
 export function toEditionOption(version: EditionRecord): EditionOption {
+  const publishers = version.publishers.map((p) => p.contributor.name);
   return {
     id: version.id,
+    languages: version.languages,
+    publishers,
     label: describeVersion({
-      publishers: version.publishers.map((p) => p.contributor.name),
+      publishers,
       languages: version.languages,
       yearPublished: version.yearPublished,
       name: version.name,

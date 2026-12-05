@@ -1,3 +1,5 @@
+import { IncludedInCopiesCard } from "@/components/entities/included-in-copies-card";
+import type { IncludingCopy } from "@/lib/ludothek/copy-expansion-read";
 import { bggGameUrl } from "@/lib/bgg/url";
 import { Card, CardTitle } from "@/components/ui/card";
 import { OpenLfgPostsCard } from "@/components/feature/ludothek/open-lfg-posts-card";
@@ -66,6 +68,7 @@ export function GameDetailView({
   copies,
   canManageGames,
   relatedLocationChains,
+  includedIn = [],
   availability,
   openLfgPosts,
   wantToPlay,
@@ -105,6 +108,8 @@ export function GameDetailView({
   canManageGames?: boolean;
   /** Standort per linked base game/expansion id — only set internally (#121). */
   relatedLocationChains?: Record<string, string>;
+  /** Basisspiel-Exemplare, in deren Schachtel dieser Titel liegt (#1068). */
+  includedIn?: IncludingCopy[];
   /** Only set for guests — internal viewers get the full `copies` breakdown instead (#121). */
   availability?: GuestCopyAvailability;
   /** Only set for members (LFG is a members-only feature) — omitted entirely when empty (#34). */
@@ -198,6 +203,7 @@ export function GameDetailView({
                 {game.title}
                 <EditionFlag
                   languages={game.editionLanguages}
+                  displayLanguage={game.displayLanguage}
                   className="ml-2 text-base"
                 />
               </PageTitle>
@@ -418,6 +424,8 @@ export function GameDetailView({
         {/* Zuletzt platziert (Plan-Schritt 6) — bündelt Zustand/Standort,
             Aufenthalts-Aktionen und die Historie je Exemplar in einem
             Bereich statt der früher verstreuten Einzel-Cards. */}
+        <IncludedInCopiesCard copies={includedIn} />
+
         {copies && (
           <GameCopiesSection
             copies={copies}

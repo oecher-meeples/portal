@@ -11,6 +11,7 @@ import {
 import { CopyTitleWithoutBgg } from "@/components/widgets/board-game/copy-title-without-bgg";
 import { EditBoardGameTitle } from "@/components/widgets/board-game/edit-board-game-title";
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
+import { SwapInventoryNumberSuggestion } from "@/components/widgets/board-game/swap-inventory-number-dialog";
 import { TitleConflictPanel } from "@/components/widgets/board-game/title-conflict-panel";
 import { useTitleConflicts } from "@/components/widgets/board-game/use-title-conflicts";
 import type { BggGameData } from "@/lib/bgg/client";
@@ -153,7 +154,13 @@ export function useTitleEditor({
             onMerge={() => setMergeWithId(conflicts.conflict!.owner.id)}
             copyAction={
               conflicts.conflict.field === "bggId" && (
-                <CopyTitleWithoutBgg sourceId={conflicts.conflict.owner.id} />
+                <>
+                  <SwapInventoryNumberSuggestion
+                    boardGameId={boardGameId}
+                    otherBoardGameId={conflicts.conflict.owner.id}
+                  />
+                  <CopyTitleWithoutBgg sourceId={conflicts.conflict.owner.id} />
+                </>
               )
             }
           />

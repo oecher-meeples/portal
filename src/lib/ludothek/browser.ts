@@ -62,6 +62,8 @@ export type LudothekGame = {
   /** Edition (BGG-Version) dieses Exemplars - nur zum Vorbelegen des
    * Exemplar-Editors fuer `games:manage`, nicht zur Anzeige. */
   versionId?: string | null;
+  /** Gewählte „Angezeigte Sprache“ des Exemplars (#1063). */
+  displayLanguage?: string | null;
   bggId: number | null;
   /** BGG-Alternativnamen, ungefiltert (#187) — matcht in der Suche wie der
    * Titel selbst; die Anzeige zeigt nur `secondaryTitle` (falls gesetzt),
@@ -98,6 +100,8 @@ export type LudothekGame = {
   baseGames: LudothekGameRef[];
   /** Expansions in the collection that belong to this base game. */
   expansions: LudothekGameRef[];
+  /** Erweiterungen in der Schachtel dieses Exemplars (#1068). */
+  includedExpansions?: LudothekGameRef[];
   zustand: GameZustand;
   isLoanedOut: boolean;
   responsibleMeepleId: string | null;

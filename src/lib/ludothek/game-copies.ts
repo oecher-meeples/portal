@@ -27,6 +27,7 @@ import {
   validateAcquiredOn,
   validateValueCents,
 } from "@/lib/ludothek/game-copy-acquisition";
+import { nextDisplayLanguage } from "@/lib/ludothek/game-copy-display-language";
 
 import type { DbClient } from "@/lib/utils/prisma";
 
@@ -39,6 +40,9 @@ export type GameCopyInput = {
   /** Edition (BGG-Version) dieses Exemplars — `undefined` lässt sie beim
    * Bearbeiten unverändert, `null` entfernt sie. */
   edition?: EditionSelection | null;
+  /** „Angezeigte Sprache“ beim Bearbeiten (#1063) — `undefined` unverändert,
+   * `null` automatisch. */
+  displayLanguage?: string | null;
   placement?: CopyPlacementInput;
   /** Regelheft-Sprache(n) dieses Exemplars — Mehrfachauswahl (#188). */
   ruleBookLanguages?: RuleBookLanguage[];
@@ -224,7 +228,12 @@ export async function updateGameCopy(id: string, input: GameCopyInput) {
 
   const existing = await prisma.gameCopy.findUnique({
     where: { id },
-    select: { boardGameId: true, inventoryNumber: true },
+    select: {
+      boardGameId: true,
+      inventoryNumber: true,
+      versionId: true,
+      displayLanguage: true,
+    },
   });
   if (!existing) return { error: "Exemplar wurde nicht gefunden." };
 
@@ -254,9 +263,15 @@ export async function updateGameCopy(id: string, input: GameCopyInput) {
         existing.boardGameId,
         input.edition,
       );
+      const displayLanguage = await nextDisplayLanguage(tx, {
+        requested: input.displayLanguage,
+        nextVersionId: versionId,
+        previous: existing,
+      });
       return tx.gameCopy.update({
         where: { id },
         data: {
+          ...(displayLanguage !== undefined ? { displayLanguage } : {}),
           ...(input.condition !== undefined
             ? { condition: input.condition || null }
             : {}),

@@ -1,3 +1,4 @@
+import userEvent from "@testing-library/user-event";
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, fireEvent } from "@testing-library/react";
@@ -51,6 +52,14 @@ vi.mock("@/components/feature/admin-bestand/bestand-export-button", () => ({
   BestandExportButton: () => <div>csv-export-dialog</div>,
 }));
 
+vi.mock("@/components/widgets/board-game/hard-delete-dialog", () => ({
+  HardDeleteDialog: ({ kind, id }: { kind: string; id: string }) => (
+    <div>
+      delete-{kind}-{id}
+    </div>
+  ),
+}));
+
 const { AdminBestandView } = await import("./admin-bestand-view");
 
 const games = [
@@ -87,6 +96,7 @@ const games = [
     valueCents: null,
     acquiredOn: null,
     versionId: null,
+    displayLanguage: null,
     explainerVideoUrl: null,
     alternateNames: [],
     kind: "BOARDGAME" as const,
@@ -133,6 +143,7 @@ const games = [
     valueCents: null,
     acquiredOn: null,
     versionId: null,
+    displayLanguage: null,
     explainerVideoUrl: null,
     alternateNames: [],
     kind: "BOARDGAME" as const,
@@ -302,5 +313,44 @@ describe("AdminBestandView — Sortierung und Treffer-Hervorhebung (#1029)", () 
 
     expect(screen.getByText(/BGG-ID:/)).toBeInTheDocument();
     expect(container.querySelector("mark")?.textContent).toBe("13");
+  });
+});
+
+describe("AdminBestandView: deinventarisierte Exemplare (#1065)", () => {
+  const archived = {
+    ...games[0],
+    status: "DEINVENTARISED" as const,
+    archivedReason: "Wasserschaden",
+  };
+  const view = (canAdmin: boolean) =>
+    render(
+      <AdminBestandView
+        games={[archived]}
+        showDeinventarised
+        canManageGames
+        canAdmin={canAdmin}
+      />,
+    );
+  const openMenu = () =>
+    userEvent.click(screen.getByRole("button", { name: "Aktionen" }));
+
+  it("keeps the reason and offers nothing without admin:access", () => {
+    view(false);
+
+    expect(screen.getByText("Wasserschaden")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Aktionen" })).toBeNull();
+  });
+
+  it.each([
+    ["Exemplar löschen", "delete-copy-1"],
+    ["Titel löschen", "delete-title-bg-1"],
+  ])("lets admins choose „%s“", async (item, dialog) => {
+    view(true);
+    expect(screen.getByText("Wasserschaden")).toBeTruthy();
+
+    await openMenu();
+    await userEvent.click(await screen.findByRole("menuitem", { name: item }));
+
+    expect(screen.getByText(dialog)).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@
 
 import type { ComponentType } from "react";
 import { DeinventoriseBoardGameDialog } from "@/components/widgets/board-game/deinventorise-board-game-dialog";
+import { SwapInventoryNumberDialog } from "@/components/widgets/board-game/swap-inventory-number-dialog";
 import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import { EditBoardGameExemplarDialog } from "@/components/widgets/board-game/edit-board-game-exemplar-dialog";
 import {
@@ -108,10 +109,17 @@ export function CopyActionDialog({
         acquiredOn={copy.acquiredOn}
         boardGameId={boardGameId}
         versionId={copy.versionId}
+        displayLanguage={copy.displayLanguage}
         triggerLabel={COPY_ACTION_LABELS.condition}
         open
         onOpenChange={onOpenChange}
       />
+    );
+  }
+
+  if (action === "swap-inventory-number") {
+    return (
+      <SwapInventoryNumberDialog copyId={copy.id} onOpenChange={onOpenChange} />
     );
   }
 

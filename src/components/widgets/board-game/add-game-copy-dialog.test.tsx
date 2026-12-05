@@ -4,6 +4,10 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AddGameCopyDialog } from "@/components/widgets/board-game/add-game-copy-dialog";
 
+vi.mock("@/lib/ludothek/copy-expansions", () => ({
+  loadCopyExpansionOptions: vi.fn().mockResolvedValue({ error: "-" }),
+  setCopyExpansion: vi.fn(),
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
@@ -68,6 +72,7 @@ describe("AddGameCopyDialog", () => {
       valueCents: null,
       acquiredOn: null,
       edition: null,
+      displayLanguage: null,
     });
   });
 
@@ -88,6 +93,7 @@ describe("AddGameCopyDialog", () => {
       valueCents: null,
       acquiredOn: null,
       edition: null,
+      displayLanguage: null,
     });
   });
 

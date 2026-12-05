@@ -1,4 +1,14 @@
+import { useState } from "react";
 import Link from "next/link";
+import { MoreVertical } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-dialog";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Highlight } from "@/components/ui/highlight";
@@ -9,6 +19,7 @@ import { GameActionsMenu } from "@/components/widgets/game-holding/game-actions-
 import type { AdminBestandMatch } from "@/components/feature/admin-bestand/admin-bestand-search";
 import type { AdminBoardGameRow } from "@/lib/ludothek/admin-bestand-rows";
 import { formatValueCents } from "@/lib/ludothek/game-copy-acquisition";
+import { copyLabelFor } from "@/lib/ludothek/copy-label";
 
 type TitleRef = { id: string; title: string };
 
@@ -41,6 +52,54 @@ function HiddenMatches({
       {entry.label}: <Highlight text={entry.text} term={entry.term} />
     </div>
   ));
+}
+
+/** Notfall-Menü eines deinventarisierten Exemplars (#1065). Ohne „Titel
+ * löschen“ bliebe nach dem letzten Exemplar ein unerreichbarer Titel zurück. */
+function DeinventarisedMenu({
+  game,
+  onDeleteTitle,
+}: {
+  game: AdminBoardGameRow;
+  onDeleteTitle: () => void;
+}) {
+  const [deletingCopy, setDeletingCopy] = useState(false);
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={
+            <Button variant="outline" size="icon-sm">
+              <MoreVertical className="size-4" />
+              <span className="sr-only">Aktionen</span>
+            </Button>
+          }
+        />
+        <DropdownMenuContent align="end" className="w-auto min-w-48">
+          <DropdownMenuItem
+            variant="destructive"
+            onClick={() => setDeletingCopy(true)}
+          >
+            Exemplar löschen
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onClick={onDeleteTitle}>
+            Titel löschen
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {deletingCopy && (
+        <HardDeleteDialog
+          kind="copy"
+          id={game.id}
+          title={game.title}
+          copyLabel={copyLabelFor(game.inventoryNumber)}
+          open
+          onOpenChange={setDeletingCopy}
+        />
+      )}
+    </>
+  );
 }
 
 export function AdminBestandRow({
@@ -121,11 +180,19 @@ export function AdminBestandRow({
       </TableCell>
       <TableCell className="text-right">
         {isDeinventarised ? (
-          game.archivedReason && (
-            <span className="text-muted-foreground text-sm">
-              {game.archivedReason}
-            </span>
-          )
+          <div className="flex items-center justify-end gap-2">
+            {game.archivedReason && (
+              <span className="text-muted-foreground text-sm">
+                {game.archivedReason}
+              </span>
+            )}
+            {canAdmin && (
+              <DeinventarisedMenu
+                game={game}
+                onDeleteTitle={() => onDelete(titleRef)}
+              />
+            )}
+          </div>
         ) : (
           <div className="flex justify-end gap-2">
             <EditBoardGameDialog

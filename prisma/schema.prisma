@@ -1107,6 +1107,8 @@ model BoardGame {
   versions                 BoardGameVersion[]
   eans                     BoardGameEan[]
 
+  includedInCopies GameCopyExpansion[]
+
   @@map("board_games")
 }
 
@@ -1283,6 +1285,9 @@ model GameCopy {
   boardGameId            String
   /// Die Edition (BGG-Version) dieses Exemplars — `null` = unbekannt.
   versionId              String?
+  /// Welche Sprache einer mehrsprachigen Version am Titel erscheint (#1063),
+  /// als BGG-Sprachname — `null` = automatisch.
+  displayLanguage        String?
   /// The single condition note — a defect is recorded here, not in a second field.
   condition              String?
   /// Regelheft-Sprache(n) dieses Exemplars (#188) — mehrere möglich, z. B. eine
@@ -1313,11 +1318,29 @@ model GameCopy {
   checks     GameCopyCheck[]
   disputes   GameHoldingDispute[]
   eventLoans EventLoan[]
+  includedExpansions GameCopyExpansion[]
 
   @@index([boardGameId])
   @@index([versionId])
   @@index([status])
   @@map("game_copies")
+}
+
+/// Eine Erweiterung, die in der Schachtel eines Basisspiel-Exemplars liegt
+/// (#1068). Ohne eigenes Exemplar: Nummer, Zustand, Standort und Ausleihe
+/// laufen über das Basisspiel.
+model GameCopyExpansion {
+  gameCopyId  String
+  /// Der Erweiterungstitel.
+  boardGameId String
+  createdAt   DateTime @default(now())
+
+  gameCopy  GameCopy  @relation(fields: [gameCopyId], references: [id], onDelete: Cascade)
+  boardGame BoardGame @relation(fields: [boardGameId], references: [id], onDelete: Cascade)
+
+  @@id([gameCopyId, boardGameId])
+  @@index([boardGameId])
+  @@map("game_copy_expansions")
 }
 
 /// Eine einzelne Kontrolle eines Exemplars (#599, Prüfbogen). `GameCopy`

@@ -91,6 +91,7 @@ export async function loadCopyActionData(
           ruleBookLanguages: game.ruleBookLanguages,
           inventoryNumber: game.inventoryNumber,
           versionId: game.versionId ?? null,
+          displayLanguage: game.displayLanguage ?? null,
           ...acquisition,
           isMine:
             actor !== null &&
