@@ -12,6 +12,10 @@ import {
 import { closeAndOpen, moveStorageUnit } from "@/lib/ludothek/holdings";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
 import { toResult } from "@/lib/utils/action-result";
+import {
+  moveUnitTreeGames,
+  planUnitTreeMove,
+} from "@/lib/ludothek/unit-tree-move";
 
 export type CreateStorageUnitInput = Omit<
   InsertStorageUnitInput,
@@ -177,5 +181,42 @@ export async function moveUnitContents(
   revalidatePath("/admin/einheiten");
   revalidatePath(`/admin/einheiten/${sourceUnitId}`);
   revalidatePath(`/admin/einheiten/${targetUnitId}`);
+  return { success: true as const };
+}
+
+/** Zahlen für den Bestätigungsdialog von „Alle Spiele umlagern“ (#1031). */
+export async function previewUnitTreeMove(sourceUnitId: string) {
+  await requireActionPermission("games:manage");
+
+  const { movable, skipped } = await planUnitTreeMove(prisma, sourceUnitId);
+  return { movableCount: movable.length, skipped };
+}
+
+/**
+ * Bucht alle Spiele aus `sourceUnitId` und sämtlichen Unterebenen nach
+ * `targetUnitId` — auch in eine Event-Einheit. Regale und Boxen bleiben stehen
+ * (#1031).
+ */
+export async function moveAllUnitGames(
+  sourceUnitId: string,
+  targetUnitId: string,
+) {
+  const { meeple: actor } = await requireActionPermission("games:manage");
+
+  const target = await prisma.storageUnit.findUnique({
+    where: { id: targetUnitId },
+  });
+  if (!target || target.retiredAt) {
+    return { error: "Zieleinheit nicht gefunden oder stillgelegt." };
+  }
+
+  const result = await toResult(() =>
+    moveUnitTreeGames({ sourceUnitId, targetUnitId, actorMeepleId: actor.id }),
+  );
+  if ("error" in result) return result;
+  const { moved } = result.value;
+  if (moved === 0) return { error: "Hier liegt kein umlagerbares Spiel." };
+
+  revalidatePath("/admin/einheiten", "layout");
   return { success: true as const };
 }

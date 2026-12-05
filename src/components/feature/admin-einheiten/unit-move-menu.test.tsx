@@ -9,6 +9,18 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/components/feature/admin-einheiten/actions", () => ({
   moveUnitContents: vi.fn(),
+  moveAllUnitGames: vi.fn(),
+  previewUnitTreeMove: vi.fn().mockResolvedValue({
+    movableCount: 4,
+    skipped: [
+      {
+        gameCopyId: "c",
+        title: "Azul",
+        inventoryNumber: 7,
+        reason: "ungeklärt",
+      },
+    ],
+  }),
   setUnitParent: vi.fn(),
 }));
 
@@ -33,7 +45,14 @@ const units = [
 
 describe("UnitMoveMenu (#1031)", () => {
   function openMenu(gameCount: number) {
-    render(<UnitMoveMenu unitId="a" units={units} gameCount={gameCount} />);
+    render(
+      <UnitMoveMenu
+        unitId="a"
+        units={units}
+        gameCount={gameCount}
+        eventTargets={[]}
+      />,
+    );
     fireEvent.click(screen.getByRole("button", { name: /Umlagern/ }));
   }
 
@@ -59,5 +78,14 @@ describe("UnitMoveMenu (#1031)", () => {
     expect(
       await screen.findByRole("menuitem", { name: "Nur Inhalt umlagern …" }),
     ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("previews moving all games including lower levels", async () => {
+    openMenu(2);
+
+    fireEvent.click(await screen.findByText(/Alle Spiele umlagern/));
+
+    expect(await screen.findByText("Betroffene Spiele: 4")).toBeInTheDocument();
+    expect(screen.getByText(/Azul/)).toHaveTextContent("ungeklärt");
   });
 });

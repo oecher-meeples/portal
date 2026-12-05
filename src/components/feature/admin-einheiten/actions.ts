@@ -11,6 +11,8 @@ import {
   findStorageUnitByCode as libFindStorageUnitByCode,
   setUnitParent as libSetUnitParent,
   moveUnitContents as libMoveUnitContents,
+  moveAllUnitGames as libMoveAllUnitGames,
+  previewUnitTreeMove as libPreviewUnitTreeMove,
   type CreateStorageUnitInput,
 } from "@/lib/ludothek/storage-units";
 
@@ -131,4 +133,15 @@ export async function moveUnitContents(
   targetUnitId: string,
 ) {
   return libMoveUnitContents(sourceUnitId, targetUnitId);
+}
+
+export async function previewUnitTreeMove(sourceUnitId: string) {
+  return libPreviewUnitTreeMove(sourceUnitId);
+}
+
+export async function moveAllUnitGames(
+  sourceUnitId: string,
+  targetUnitId: string,
+) {
+  return libMoveAllUnitGames(sourceUnitId, targetUnitId);
 }

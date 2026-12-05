@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
+import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireMember } from "@/lib/auth/session";
 import { getMembershipState } from "@/lib/members/meeples";
@@ -96,6 +97,7 @@ export default async function AdminEinheitDetailPage({
           unit.keeper?.profilePictureVisibility ?? "INTERN",
         retired: unit.retiredAt !== null,
       }}
+      eventTargets={await loadEventMoveTargets()}
       moveOptions={allUnits.map(({ retiredAt, ...option }) => ({
         ...option,
         retired: retiredAt !== null,
