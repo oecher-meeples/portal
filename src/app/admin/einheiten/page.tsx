@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/utils/prisma";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
-import { unitChainLabel } from "@/lib/ludothek/unit-chain";
+import { resolveUnitKeeper, unitChainLabel } from "@/lib/ludothek/unit-chain";
 import { requireMember } from "@/lib/auth/session";
 import { getMembershipState } from "@/lib/members/meeples";
 import {
@@ -42,11 +42,8 @@ export default async function AdminEinheitenPage({
   const { user, meeple: currentMeeple } = await requireMember();
   const isAdmin = await hasPermission(user.id, "games:manage");
 
-  const [units, gameCounts, meeples] = await Promise.all([
-    // EVENT-Units sind system-verwaltet (lazy per `ensureEventUnit()`, #273)
-    // und gehören nicht in die manuelle Karton/Regal-Verwaltung hier.
+  const [allUnits, gameCounts, meeples] = await Promise.all([
     prisma.storageUnit.findMany({
-      where: { kind: { not: "EVENT" } },
       orderBy: { code: "asc" },
       include: { keeper: { select: { displayName: true } } },
     }),
@@ -64,7 +61,11 @@ export default async function AdminEinheitenPage({
     }),
   ]);
 
-  const unitById = new Map(units.map((u) => [u.id, u]));
+  // EVENT-Units sind system-verwaltet (lazy per `ensureEventUnit()`, #273) und
+  // gehören nicht in die manuelle Karton/Regal-Verwaltung hier — als
+  // übergeordnete Einheit zählen sie in der Kette aber mit.
+  const units = allUnits.filter((unit) => unit.kind !== "EVENT");
+  const unitById = new Map(allUnits.map((u) => [u.id, u]));
   const gameCountByUnitId = new Map(
     gameCounts.map((row) => [row.unitId!, row._count._all]),
   );
@@ -109,19 +110,23 @@ export default async function AdminEinheitenPage({
     })
     .filter((holder) => holder.gameCount > 0 || holder.unitCount > 0);
 
-  const rows: StorageUnitRow[] = units.map((unit) => ({
-    id: unit.id,
-    code: unit.code,
-    // Die Query oben filtert EVENT-Units bereits aus — Prisma engt den
-    // Rückgabetyp dadurch nicht automatisch ein (#273).
-    kind: unit.kind as "BOX" | "SHELF",
-    label: unit.label,
-    locationChain: unitChainLabel(unit.id, unitById),
-    keeperMeepleId: unit.keeperMeepleId,
-    keeperName: unit.keeper?.displayName ?? null,
-    gameCount: gameCountByUnitId.get(unit.id) ?? 0,
-    retired: unit.retiredAt !== null,
-  }));
+  const rows: StorageUnitRow[] = units.map((unit) => {
+    const keeper = resolveUnitKeeper(unit.id, unitById);
+    return {
+      id: unit.id,
+      code: unit.code,
+      // Die Query oben filtert EVENT-Units bereits aus — Prisma engt den
+      // Rückgabetyp dadurch nicht automatisch ein (#273).
+      kind: unit.kind as "BOX" | "SHELF",
+      label: unit.label,
+      locationChain: unitChainLabel(unit.id, unitById),
+      keeperMeepleId: unit.keeperMeepleId,
+      keeperName: keeper?.unit.keeper?.displayName ?? null,
+      keeperInheritedFrom: keeper?.inheritedFrom ?? null,
+      gameCount: gameCountByUnitId.get(unit.id) ?? 0,
+      retired: unit.retiredAt !== null,
+    };
+  });
 
   const keeperOptions = meeples
     .filter((m) => membershipStateOf(m) !== "anonymisiert")

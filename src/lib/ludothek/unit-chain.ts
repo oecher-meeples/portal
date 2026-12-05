@@ -97,3 +97,24 @@ export function unitMoveTargets(unitId: string, units: UnitMoveOption[]) {
       label: `${unit.code} · ${unitChainLabel(unit.id, unitById)}`,
     }));
 }
+
+/**
+ * Wirksamer Verwahrer einer Einheit (#1036): der eigene, sonst der der nächsten
+ * übergeordneten Einheit mit Verwahrer. `unit` ist die Einheit, an der er
+ * hängt, `inheritedFrom` deren Label, wenn er geerbt ist.
+ */
+export function resolveUnitKeeper<U extends UnitChainNode>(
+  unitId: string,
+  unitById: Map<string, U>,
+) {
+  let currentId: string | null = unitId;
+  for (let depth = 0; currentId && depth < MAX_UNIT_CHAIN_DEPTH; depth++) {
+    const unit: U | undefined = unitById.get(currentId);
+    if (!unit) break;
+    if (unit.keeperMeepleId) {
+      return { unit, inheritedFrom: currentId === unitId ? null : unit.label };
+    }
+    currentId = unit.parentUnitId;
+  }
+  return null;
+}
