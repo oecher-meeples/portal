@@ -17,6 +17,7 @@ export function EditBoardGameExemplar({
   boardGameId,
   bggVersions,
   onSelectBggVersion,
+  withDisplayLanguage,
 }: {
   idPrefix: string;
   values: BoardGameFormValues;
@@ -27,6 +28,8 @@ export function EditBoardGameExemplar({
   /** Versionen der BGG-Vorschau — nur im Anlegen-Wizard. */
   bggVersions?: BggVersion[];
   onSelectBggVersion?: (version: BggVersion) => void;
+  /** Nur beim Bearbeiten eines Exemplars (#1063). */
+  withDisplayLanguage?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -65,6 +68,7 @@ export function EditBoardGameExemplar({
         boardGameId={boardGameId}
         bggVersions={bggVersions}
         onSelectBggVersion={onSelectBggVersion}
+        withDisplayLanguage={withDisplayLanguage}
       />
     </div>
   );

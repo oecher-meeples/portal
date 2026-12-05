@@ -31,6 +31,7 @@ export function EditBoardGameExemplarDialog({
   acquiredOn,
   boardGameId,
   versionId,
+  displayLanguage,
   startWithNewEdition = false,
   triggerLabel = "Bearbeiten",
   open,
@@ -48,6 +49,8 @@ export function EditBoardGameExemplarDialog({
   boardGameId?: string;
   /** Aktuelle Edition des Exemplars. */
   versionId?: string | null;
+  /** Gewählte „Angezeigte Sprache“ (#1063). */
+  displayLanguage: string | null;
   /** Öffnet gleich mit der manuellen Eingabe einer neuen Version (#1012). */
   startWithNewEdition?: boolean;
   triggerLabel?: string;
@@ -62,6 +65,7 @@ export function EditBoardGameExemplarDialog({
     acquiredOn: acquiredOn ?? "",
     editionMode: startWithNewEdition ? "new" : versionId ? "existing" : "none",
     editionVersionId: startWithNewEdition ? "" : (versionId ?? ""),
+    displayLanguage: displayLanguage ?? "",
   });
   const [form, setForm] = useState(initialForm);
   const initialInventoryNumber =
@@ -106,6 +110,7 @@ export function EditBoardGameExemplarDialog({
         assigned={inventoryNumber != null}
       />
       <EditBoardGameExemplar
+        withDisplayLanguage
         idPrefix={`copy-${copyId}`}
         boardGameId={boardGameId}
         values={form}

@@ -296,6 +296,7 @@ export function ClubCopyLine({
           valueCents={copy.valueCents}
           acquiredOn={copy.acquiredOn}
           versionId={copy.versionId}
+          displayLanguage={copy.displayLanguage}
           startWithNewEdition={dialog === "version"}
           open
           onOpenChange={closeDialog}

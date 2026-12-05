@@ -108,6 +108,7 @@ export function CopyActionDialog({
         acquiredOn={copy.acquiredOn}
         boardGameId={boardGameId}
         versionId={copy.versionId}
+        displayLanguage={copy.displayLanguage}
         triggerLabel={COPY_ACTION_LABELS.condition}
         open
         onOpenChange={onOpenChange}

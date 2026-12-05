@@ -77,12 +77,15 @@ const FLAGS: Record<
  * Buchstaben. Rendert nichts bei deutscher/unbekannter Edition. */
 export function EditionFlag({
   languages,
+  displayLanguage,
   className,
 }: {
   languages: string[];
+  /** Gewählte „Angezeigte Sprache“ (#1063). */
+  displayLanguage?: string | null;
   className?: string;
 }) {
-  const country = editionFlagCountry(languages);
+  const country = editionFlagCountry(languages, displayLanguage);
   const Flag = country ? FLAGS[country] : undefined;
   if (!Flag) return null;
 

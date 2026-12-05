@@ -1283,6 +1283,9 @@ model GameCopy {
   boardGameId            String
   /// Die Edition (BGG-Version) dieses Exemplars — `null` = unbekannt.
   versionId              String?
+  /// Welche Sprache einer mehrsprachigen Version am Titel erscheint (#1063),
+  /// als BGG-Sprachname — `null` = automatisch.
+  displayLanguage        String?
   /// The single condition note — a defect is recorded here, not in a second field.
   condition              String?
   /// Regelheft-Sprache(n) dieses Exemplars (#188) — mehrere möglich, z. B. eine

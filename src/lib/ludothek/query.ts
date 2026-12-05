@@ -138,6 +138,7 @@ export async function buildLudothekGames({
       ruleBookLanguages: copy.ruleBookLanguages,
       inventoryNumber: copy.inventoryNumber,
       versionId: copy.versionId,
+      displayLanguage: copy.displayLanguage,
       ...versionDisplay(copy.version),
       baseGames: boardGame.expansionCollections.map((c) => c.baseGame),
       expansions: boardGame.baseGameCollections.map((c) => c.expansion),

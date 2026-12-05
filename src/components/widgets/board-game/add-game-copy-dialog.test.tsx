@@ -68,6 +68,7 @@ describe("AddGameCopyDialog", () => {
       valueCents: null,
       acquiredOn: null,
       edition: null,
+      displayLanguage: null,
     });
   });
 
@@ -88,6 +89,7 @@ describe("AddGameCopyDialog", () => {
       valueCents: null,
       acquiredOn: null,
       edition: null,
+      displayLanguage: null,
     });
   });
 

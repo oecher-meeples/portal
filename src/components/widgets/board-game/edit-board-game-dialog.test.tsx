@@ -51,6 +51,7 @@ const GAME: EditableBoardGame = {
   valueCents: 2499,
   acquiredOn: "2026-01-02",
   versionId: "version-1",
+  displayLanguage: null,
   title: "Odd Ville",
   secondaryTitle: null,
   eans: [],

@@ -173,6 +173,7 @@ function copy(overrides: Partial<GameActionsCopy> = {}): GameActionsCopy {
     inventoryNumber: null,
     ruleBookLanguages: [],
     versionId: null,
+    displayLanguage: null,
     valueCents: null,
     acquiredOn: null,
     isMine: false,

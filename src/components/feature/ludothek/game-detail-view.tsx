@@ -198,6 +198,7 @@ export function GameDetailView({
                 {game.title}
                 <EditionFlag
                   languages={game.editionLanguages}
+                  displayLanguage={game.displayLanguage}
                   className="ml-2 text-base"
                 />
               </PageTitle>

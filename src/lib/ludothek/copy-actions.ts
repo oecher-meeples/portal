@@ -187,6 +187,7 @@ export type GameActionsCopy = CopyActionSubject & {
   inventoryNumber: number | null;
   /** Edition (BGG-Version) — Vorbelegung im Exemplar-Editor. */
   versionId: string | null;
+  displayLanguage: string | null;
   /** Wert in Cent und „Erhalten am" (`JJJJ-MM-TT`), #615 — nur mit
    * `games:manage` gefüllt. */
   valueCents: number | null;

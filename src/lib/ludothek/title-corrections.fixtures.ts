@@ -10,6 +10,7 @@ export function correctionCopy(
   return {
     id: "copy-1",
     inventoryNumber: 7,
+    displayLanguage: null,
     versionId: "version-1",
     ruleBookLanguages: ["DE"],
     condition: null,

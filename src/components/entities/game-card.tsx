@@ -73,7 +73,11 @@ export function GameCard({
         <div className="flex flex-1 flex-col gap-1.5 p-4">
           <h3 className="group-hover:brand-underline font-serif text-lg leading-snug font-semibold">
             {game.title}
-            <EditionFlag languages={game.editionLanguages} className="ml-1.5" />
+            <EditionFlag
+              languages={game.editionLanguages}
+              displayLanguage={game.displayLanguage}
+              className="ml-1.5"
+            />
             <CopyCountSuffix copyCount={game.copyCount} />
           </h3>
           <p className="text-muted-foreground text-sm">
