@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import {
   ArrowLeftRight,
+  CalendarMinus,
+  CalendarPlus,
   ClipboardCheck,
   ClipboardList,
   HandCoins,
@@ -20,8 +22,8 @@ import { Explained } from "@/components/ui/explained";
 import { GameZustandPill } from "@/components/entities/game-zustand-pill";
 import {
   COPY_ACTION_DESCRIPTIONS,
-  COPY_ACTION_LABELS,
   availableCopyActions,
+  copyActionLabel,
   type CopyActionKey,
 } from "@/lib/ludothek/copy-actions";
 import { formatShortIdSlug } from "@/lib/short-id/short-id";
@@ -36,6 +38,10 @@ const ACTION_ICONS: Record<CopyActionKey, LucideIcon> = {
   receive: Undo2,
   store: PackagePlus,
   relocate: Package,
+  "event-issue": HandCoins,
+  "event-return": Undo2,
+  "event-add": CalendarPlus,
+  "event-remove": CalendarMinus,
   "check-request": ClipboardList,
   "check-record": ClipboardCheck,
   condition: Pencil,
@@ -135,7 +141,7 @@ function QuickActionBar({
                   onClick={() => onOpenAction(action)}
                 >
                   <Icon className="size-4" />
-                  {COPY_ACTION_LABELS[action]}
+                  {copyActionLabel(action, copy)}
                 </Button>
               </Explained>
             );

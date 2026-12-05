@@ -127,6 +127,14 @@ vi.mock("@/components/widgets/game-holding/copy-extra-dialogs", () => ({
   }) => (open ? <p>Prüfung-Dialog offen für {gameCopyId}</p> : null),
 }));
 
+// Event-Dialoge ziehen Server Actions nach — getestet in game-copy-quick-actions.
+vi.mock("@/components/widgets/game-holding/event-transfer-dialog", () => ({
+  EventTransferDialog: () => null,
+}));
+vi.mock("@/components/widgets/event-loan/event-loan-dialogs", () => ({
+  ControlledEventLoanDialog: () => null,
+}));
+
 const isMobileMock = vi.fn(() => false);
 vi.mock("@/components/ui/use-media-query", () => ({
   useIsMobile: () => isMobileMock(),
