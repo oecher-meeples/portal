@@ -22,7 +22,11 @@ import {
  *
  * Ändert sich diese Liste, muss die Policy in docker-compose.yml mit.
  */
-export const PUBLIC_BLOB_PREFIXES = ["instagram-covers", "legal"] as const;
+export const PUBLIC_BLOB_PREFIXES = [
+  "board-game-covers",
+  "instagram-covers",
+  "legal",
+] as const;
 
 /** Gültigkeit einer signierten GET-URL. Eine Stunde reicht für einen
  * Seitenbesuch samt Nachladen; danach ist ein geleakter Link wertlos. */

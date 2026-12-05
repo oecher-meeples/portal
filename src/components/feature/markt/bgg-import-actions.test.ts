@@ -22,6 +22,11 @@ vi.mock("@/lib/utils/s3", () => ({
   putBlob: (...args: unknown[]) => putMock(...args),
 }));
 
+const downloadMock = vi.fn();
+vi.mock("@/lib/utils/remote-image", () => ({
+  downloadRemoteImage: (...args: unknown[]) => downloadMock(...args),
+}));
+
 const createMarketListingMock = vi.fn();
 vi.mock("@/components/feature/markt/actions", () => ({
   createMarketListing: (...args: unknown[]) => createMarketListingMock(...args),
@@ -50,14 +55,12 @@ beforeEach(() => {
   createMarketListingMock.mockResolvedValue({ success: true, id: "listing-1" });
   boardGameFindUniqueMock.mockReset();
   boardGameFindUniqueMock.mockResolvedValue(null);
-  vi.stubGlobal(
-    "fetch",
-    vi.fn().mockResolvedValue({
-      ok: true,
-      headers: new Headers({ "content-type": "image/jpeg" }),
-      arrayBuffer: async () => new ArrayBuffer(4),
-    }),
-  );
+  downloadMock.mockReset();
+  downloadMock.mockResolvedValue({
+    bytes: Buffer.from("x"),
+    contentType: "image/jpeg",
+    extension: "jpg",
+  });
 });
 
 describe("fetchOwnBggForTradeEntries", () => {
@@ -161,7 +164,7 @@ describe("createMarketListingFromBgg", () => {
   });
 
   it("still creates the listing when the BGG image download fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+    downloadMock.mockRejectedValue(new Error("nicht abrufbar"));
 
     await createMarketListingFromBgg({
       bggId: 1,

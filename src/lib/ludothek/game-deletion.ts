@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { findActionActor } from "@/lib/auth/action-guards";
+import { releaseBoardGameCovers } from "@/lib/ludothek/board-game-covers";
 import { prisma } from "@/lib/utils/prisma";
 import { actionErrorMessage, UserFacingError } from "@/lib/utils/action-result";
 
@@ -149,12 +150,13 @@ export async function deleteBoardGame(boardGameId: string) {
   if (!actor) return { error: "Keine Berechtigung." };
 
   try {
-    const slug = await prisma.$transaction(async (tx) => {
+    const { slug, imageUrl } = await prisma.$transaction(async (tx) => {
       const game = await tx.boardGame.findUnique({
         where: { id: boardGameId },
         select: {
           title: true,
           slug: true,
+          imageUrl: true,
           copies: { select: { id: true } },
           _count: { select: { privateCollectionEntries: true } },
         },
@@ -184,8 +186,9 @@ export async function deleteBoardGame(boardGameId: string) {
       // Titel (Historie geht per Cascade mit den Exemplaren).
       await tx.gameCopy.deleteMany({ where: { boardGameId } });
       await tx.boardGame.delete({ where: { id: boardGameId } });
-      return game.slug;
+      return { slug: game.slug, imageUrl: game.imageUrl };
     });
+    await releaseBoardGameCovers([imageUrl]);
     revalidateAll(slug);
     return { success: true as const };
   } catch (caught) {

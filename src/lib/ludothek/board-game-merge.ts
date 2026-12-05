@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { actionPermissionDenied } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { toResult } from "@/lib/utils/action-result";
+import { releaseBoardGameCovers } from "@/lib/ludothek/board-game-covers";
 import type { MergeFieldChoices } from "@/lib/ludothek/board-game-merge-plan";
 import {
   buildBoardGameMergePreview,
@@ -39,10 +40,13 @@ export async function mergeBoardGames(
   if (forbidden) return forbidden;
 
   return toResult(
-    () =>
-      prisma.$transaction((tx) =>
+    async () => {
+      const { previousCovers, ...slugs } = await prisma.$transaction((tx) =>
         mergeBoardGamesTx(tx, openedId, otherId, choices, expectedVersion),
-      ),
+      );
+      await releaseBoardGameCovers(previousCovers);
+      return slugs;
+    },
     ({ survivorSlug, droppedSlug }) => {
       revalidatePath("/ludothek");
       revalidatePath(`/ludothek/${survivorSlug}`);

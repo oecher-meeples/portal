@@ -196,5 +196,10 @@ export async function mergeBoardGamesTx(
     [resolved.values.title, resolved.values.secondaryTitle],
   );
   await tx.boardGame.delete({ where: { id: dropped.id } });
-  return { survivorSlug: survivor.slug, droppedSlug: dropped.slug };
+  return {
+    survivorSlug: survivor.slug,
+    droppedSlug: dropped.slug,
+    /** Beide bisherigen Cover — nach der Transaktion ggf. aufzuräumen. */
+    previousCovers: [survivor.imageUrl, dropped.imageUrl],
+  };
 }

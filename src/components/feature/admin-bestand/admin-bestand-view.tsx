@@ -34,6 +34,7 @@ import {
   type AdminBestandSortKey,
 } from "@/lib/ludothek/admin-bestand-sort";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
+import { CoverBackfillButton } from "@/components/feature/admin-bestand/cover-backfill-button";
 import { BestandExportButton } from "@/components/feature/admin-bestand/bestand-export-button";
 import { GameCopyQrExportButton } from "@/components/widgets/board-game/game-copy-qr-export-button";
 import type { AdminBoardGameRow } from "@/lib/ludothek/admin-bestand-rows";
@@ -64,6 +65,7 @@ export function AdminBestandView({
   activeLoanCount = 0,
   unconfirmedCount = 0,
   valueSummary,
+  foreignCoverCount = 0,
 }: {
   games: AdminBoardGameRow[];
   showDeinventarised: boolean;
@@ -78,6 +80,8 @@ export function AdminBestandView({
   unconfirmedCount?: number;
   /** Bestandswert ohne deinventarisierte Exemplare (#615). */
   valueSummary?: InventoryValueSummary;
+  /** Titel, deren Cover noch auf eine fremde Adresse zeigt (#1061). */
+  foreignCoverCount?: number;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -212,6 +216,7 @@ export function AdminBestandView({
         <div className="ml-auto flex gap-2">
           {canManageGames && (
             <>
+              <CoverBackfillButton pendingCount={foreignCoverCount} />
               <BestandExportButton />
               <GameCopyQrExportButton
                 label="QR-Codes (gefiltert)"
