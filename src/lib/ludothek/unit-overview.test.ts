@@ -29,18 +29,21 @@ describe("loadUnitOverview (#1041)", () => {
       unit("box", { parentUnitId: "keller" }),
       unit("fest", { kind: "EVENT" }),
     ] as never);
-    prismaMock.gameHolding.findMany.mockResolvedValue([
-      {
-        unitId: "box",
-        vereinsmitgliedId: null,
-        gameCopy: { inventoryNumber: 7, boardGame: { title: "Azul" } },
-      },
-      {
-        unitId: null,
-        vereinsmitgliedId: "member-1",
-        gameCopy: { inventoryNumber: null, boardGame: { title: "Catan" } },
-      },
-    ] as never);
+    prismaMock.gameHolding.findMany
+      .mockResolvedValueOnce([
+        {
+          unitId: "box",
+          unit: { code: "box" },
+          gameCopy: {
+            id: "c",
+            inventoryNumber: 7,
+            status: "ACTIVE",
+            boardGame: { id: "g", slug: "azul", title: "Azul", imageUrl: null },
+            disputes: [],
+          },
+        },
+      ] as never)
+      .mockResolvedValueOnce([{ vereinsmitgliedId: "member-1" }] as never);
     prismaMock.meeple.findMany.mockResolvedValue([
       {
         id: "m-1",

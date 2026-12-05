@@ -36,12 +36,13 @@ export default async function AdminEinheitenPage({
   const { user, meeple: currentMeeple } = await requireMember();
   const isAdmin = await hasPermission(user.id, "games:manage");
 
-  const { rows, resignedHolders, keeperOptions, moveOptions } =
+  const { rows, games, resignedHolders, keeperOptions, moveOptions } =
     await loadUnitOverview();
 
   return (
     <AdminEinheitenView
       units={rows}
+      games={games}
       menuContext={{
         eventTargets: await loadEventMoveTargets(),
         moveOptions,

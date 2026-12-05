@@ -9,6 +9,14 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/components/feature/admin-einheiten/actions", () => ({}));
+vi.mock("@/lib/ludothek/bulk-booking-actions", () => ({}));
+vi.mock("@/lib/ludothek/holding-actions-external", () => ({}));
+vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
+  GameActionsMenu: () => null,
+}));
+vi.mock("@/components/ui/use-media-query", () => ({
+  useIsMobile: () => false,
+}));
 
 const { UnitBrowser } = await import("./unit-browser");
 
@@ -39,6 +47,19 @@ function renderBrowser(isAdmin: boolean) {
   render(
     <UnitBrowser
       units={[unit("REGAL"), unit("KISTE", "REGAL"), unit("TASCHE")]}
+      games={[
+        {
+          copyId: "c",
+          unitId: "KISTE",
+          boardGameId: "g",
+          boardGameSlug: "azul",
+          title: "Azul",
+          imageUrl: null,
+          inventoryNumber: 7,
+          zustand: "frei",
+          deinventorised: null,
+        },
+      ]}
       isAdmin={isAdmin}
       menuContext={{
         moveOptions: [],
@@ -71,6 +92,24 @@ describe("UnitBrowser (#1041)", () => {
     expect(
       screen.getAllByRole("button", { name: "Mir zuweisen" }),
     ).toHaveLength(3);
+  });
+
+  it("shows the games of a branch as flat groups and removes them again", () => {
+    renderBrowser(true);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Spiele von REGAL anzeigen" }),
+    );
+
+    expect(screen.getByText("1 Spiel in der Liste")).toBeInTheDocument();
+    expect(screen.getByText("Inv.-Nr. 7")).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "KISTE aus der Liste nehmen" }),
+    );
+
+    expect(screen.getByText("0 Spiele in der Liste")).toBeInTheDocument();
   });
 
   it("counts units hidden by the search and reveals them on click", () => {

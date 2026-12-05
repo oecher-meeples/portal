@@ -3,6 +3,7 @@ import { prisma } from "@/lib/utils/prisma";
 import { getMembershipState } from "@/lib/members/membership-state";
 import { resolveUnitKeeper, unitChainLabel } from "@/lib/ludothek/unit-chain";
 import type { UnitTreeNode } from "@/lib/ludothek/unit-tree";
+import { loadUnitGames } from "@/lib/ludothek/unit-games";
 
 export type UnitOverviewRow = UnitTreeNode & {
   locationNote: string | null;
@@ -18,23 +19,15 @@ export type ResignedHolderRow = {
 };
 
 export async function loadUnitOverview() {
-  const [units, holdings, meeples] = await Promise.all([
+  const [units, allGames, memberHoldings, meeples] = await Promise.all([
     prisma.storageUnit.findMany({
       orderBy: { code: "asc" },
       include: { keeper: { select: { displayName: true } } },
     }),
+    loadUnitGames(),
     prisma.gameHolding.findMany({
-      where: { endedAt: null },
-      select: {
-        unitId: true,
-        vereinsmitgliedId: true,
-        gameCopy: {
-          select: {
-            inventoryNumber: true,
-            boardGame: { select: { title: true } },
-          },
-        },
-      },
+      where: { endedAt: null, vereinsmitgliedId: { not: null } },
+      select: { vereinsmitgliedId: true },
     }),
     prisma.meeple.findMany({
       include: {
@@ -46,16 +39,19 @@ export async function loadUnitOverview() {
   ]);
 
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
-  const gamesByUnitId = new Map<string, string[]>();
-  for (const { unitId, gameCopy } of holdings) {
-    if (!unitId) continue;
-    const text = `${gameCopy.boardGame.title} ${gameCopy.inventoryNumber ?? ""}`;
-    gamesByUnitId.set(unitId, [...(gamesByUnitId.get(unitId) ?? []), text]);
+  const games = allGames.filter((game) => !game.deinventorised);
+  const textsByUnitId = new Map<string, string[]>();
+  for (const game of games) {
+    const text = `${game.title} ${game.inventoryNumber ?? ""}`;
+    textsByUnitId.set(game.unitId, [
+      ...(textsByUnitId.get(game.unitId) ?? []),
+      text,
+    ]);
   }
 
   const rows: UnitOverviewRow[] = units.map((unit) => {
     const keeper = resolveUnitKeeper(unit.id, unitById);
-    const games = gamesByUnitId.get(unit.id) ?? [];
+    const texts = textsByUnitId.get(unit.id) ?? [];
     return {
       id: unit.id,
       code: unit.code,
@@ -70,8 +66,8 @@ export async function loadUnitOverview() {
       keeperName: keeper?.unit.keeper?.displayName ?? null,
       keeperInheritedFrom: keeper?.inheritedFrom ?? null,
       locationChain: unitChainLabel(unit.id, unitById),
-      gameCount: games.length,
-      gameSearchText: games.join("\n"),
+      gameCount: texts.length,
+      gameSearchText: texts.join("\n"),
     };
   });
 
@@ -90,7 +86,7 @@ export async function loadUnitOverview() {
     .filter(({ state }) => state === "ausgetreten")
     .map(({ meeple }) => ({
       meepleName: meeple.displayName,
-      gameCount: holdings.filter(
+      gameCount: memberHoldings.filter(
         (h) => meeple.member && h.vereinsmitgliedId === meeple.member.id,
       ).length,
       unitCount: units.filter(
@@ -101,6 +97,7 @@ export async function loadUnitOverview() {
 
   return {
     rows,
+    games,
     resignedHolders,
     keeperOptions: withState
       .filter(({ state }) => state !== "anonymisiert")

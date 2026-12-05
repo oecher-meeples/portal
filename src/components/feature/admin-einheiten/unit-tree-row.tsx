@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { ChevronDown, ChevronRight, GripVertical } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  GripVertical,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { StatusPill } from "@/components/ui/status-pill";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { AssignKeeperDialog } from "@/components/feature/admin-einheiten/assign-keeper-dialog";
@@ -28,6 +34,8 @@ export function UnitTreeTableRow({
   collapsed,
   onToggleCollapsed,
   isDropTarget,
+  showsGames,
+  onToggleGames,
 }: {
   row: Extract<UnitTreeRow<UnitOverviewRow>, { type: "unit" }>;
   isAdmin: boolean;
@@ -36,6 +44,8 @@ export function UnitTreeTableRow({
   onToggleCollapsed: () => void;
   /** Ob die gerade gezogene Einheit hier abgelegt werden darf. */
   isDropTarget: boolean;
+  showsGames: boolean;
+  onToggleGames: () => void;
 }) {
   const { unit, depth } = row;
   const isEvent = unit.kind === "EVENT";
@@ -118,6 +128,15 @@ export function UnitTreeTableRow({
       <TableCell>{unit.gameCount}</TableCell>
       <TableCell className="text-right">
         <div className="flex items-center justify-end gap-2">
+          <Button
+            variant={showsGames ? "default" : "outline"}
+            size="icon-sm"
+            aria-pressed={showsGames}
+            aria-label={`Spiele von ${unit.code} anzeigen`}
+            onClick={onToggleGames}
+          >
+            <ArrowRight className="size-4" />
+          </Button>
           {unit.retired ? (
             <StatusPill label="stillgelegt" tone="neutral" />
           ) : isAdmin ? (

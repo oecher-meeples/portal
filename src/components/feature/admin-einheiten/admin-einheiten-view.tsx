@@ -17,15 +17,18 @@ import type {
   ResignedHolderRow,
   UnitOverviewRow,
 } from "@/lib/ludothek/unit-overview";
+import type { UnitGame } from "@/lib/ludothek/unit-games";
 
 export function AdminEinheitenView({
   units,
+  games,
   menuContext,
   resignedHolders,
   isAdmin,
   scannedUnit,
 }: {
   units: UnitOverviewRow[];
+  games: UnitGame[];
   menuContext: UnitMenuContext;
   resignedHolders: ResignedHolderRow[];
   isAdmin: boolean;
@@ -71,7 +74,12 @@ export function AdminEinheitenView({
         </Card>
       )}
 
-      <UnitBrowser units={units} isAdmin={isAdmin} menuContext={menuContext} />
+      <UnitBrowser
+        units={units}
+        games={games}
+        isAdmin={isAdmin}
+        menuContext={menuContext}
+      />
 
       {isAdmin && (
         <Link

@@ -72,6 +72,8 @@ export function UnitTreeTable({
   collapsed,
   onToggleCollapsed,
   onReveal,
+  shownGames,
+  onToggleGames,
 }: {
   rows: UnitTreeRow<UnitOverviewRow>[];
   /** Alle Einheiten, auch ausgeblendete — für die Ablageregeln. */
@@ -83,6 +85,9 @@ export function UnitTreeTable({
   collapsed: ReadonlySet<string>;
   onToggleCollapsed: (unitId: string) => void;
   onReveal: (levelKey: string) => void;
+  /** Einheiten, deren Spiele rechts stehen. */
+  shownGames: ReadonlyMap<string, boolean>;
+  onToggleGames: (unitId: string) => void;
 }) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [drop, setDrop] = useState<{
@@ -158,6 +163,8 @@ export function UnitTreeTable({
                     menuContext={menuContext}
                     collapsed={collapsed.has(row.unit.id)}
                     onToggleCollapsed={() => onToggleCollapsed(row.unit.id)}
+                    showsGames={shownGames.has(row.unit.id)}
+                    onToggleGames={() => onToggleGames(row.unit.id)}
                     isDropTarget={
                       draggedId !== null &&
                       canDropUnit(units, draggedId, row.unit.id)
