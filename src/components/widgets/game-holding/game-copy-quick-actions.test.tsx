@@ -118,3 +118,28 @@ describe("GameCopyQuickActions (#548)", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("GameCopyQuickActions — Event (#1045)", () => {
+  const event = {
+    eventId: "event-1",
+    title: "Spieletag",
+    inEvent: false,
+    onLoan: false,
+    canLoan: true,
+    canMove: true,
+  };
+
+  it.each([
+    ["Zum Event „Spieletag“ hinzufügen", {}, "event-add"],
+    ["Herausgeben", { inEvent: true }, "event-issue"],
+    ["Zurücknehmen", { inEvent: true, onLoan: true }, "event-return"],
+    ["Vom Event entfernen", { inEvent: true }, "event-remove"],
+  ])("offers „%s“ and opens its dialog", async (label, state, action) => {
+    renderBar({ event: { ...event, ...state } });
+    await loadedBar();
+
+    fireEvent.click(screen.getByRole("button", { name: label }));
+
+    expect(screen.getByText(`Dialog ${action} für copy-1`)).toBeInTheDocument();
+  });
+});

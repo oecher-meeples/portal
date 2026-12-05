@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermissionInCurrentView } from "@/lib/auth/session";
 import { findActionActor } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
+import { loadCopyEventStates } from "@/lib/events/copy-event-state";
 import { buildLudothekGames } from "@/lib/ludothek/query";
 import { toGameCopyAcquisition } from "@/lib/ludothek/game-copy-acquisition-read";
 import { isLoanHolding } from "@/lib/ludothek/holding-settlement";
@@ -39,7 +40,12 @@ export async function loadCopyActionData(
     hasPermissionInCurrentView(user.id, "admin:access"),
   ]);
   const context = { canBorrow: actor !== null, canManageGames, canAdmin };
-  if (!context.canBorrow && !canManageGames) return NOTHING;
+  const eventByCopyId = await loadCopyEventStates(gameCopyIds, {
+    canManageGames,
+  });
+  if (!context.canBorrow && !canManageGames && eventByCopyId.size === 0) {
+    return NOTHING;
+  }
 
   const where = { id: { in: gameCopyIds } };
   const [games, rows] = await Promise.all([
@@ -92,6 +98,7 @@ export async function loadCopyActionData(
           isUnconfirmed: atPerson && holding.confirmedAt === null,
           isPassOnly: atPerson && !isLoanHolding(holding),
           needsCheck: row.needsCompletenessCheck,
+          event: eventByCopyId.get(game.id) ?? null,
         },
       ];
     }),
