@@ -41,7 +41,11 @@ const NO_CANDIDATE = "Kein freies Exemplar dieses Titels.";
  */
 export function useEventLoanIssue(
   eventId: string,
-  options?: { onIssued?: (title: IssuedTitle) => void },
+  options?: {
+    onIssued?: (title: IssuedTitle) => void;
+    /** Rückfrage vor der Buchung (#1037) — `false` bricht ohne Buchung ab. */
+    confirmTarget?: (target: EventLoanTarget) => Promise<boolean>;
+  },
 ) {
   const [state, setState] = useState<EventLoanIssueStep>({ step: "idle" });
   const { run, pending, error, setError } = useAction();
@@ -57,6 +61,13 @@ export function useEventLoanIssue(
   ) {
     let failure: string | undefined;
     const ok = await run(async () => {
+      // Nach einem Konflikt wurde dieses Exemplar schon bestätigt.
+      if (!onConflict && options?.confirmTarget) {
+        if (!(await options.confirmTarget(target))) {
+          setState({ step: "idle" });
+          return;
+        }
+      }
       const result: EventLoanActionResult = await issueEventLoanAction(
         eventId,
         target,
@@ -100,6 +111,8 @@ export function useEventLoanIssue(
   }
 
   function pick(candidate: IssueCandidate) {
+    // Die Auswahl schließt vor der Rückfrage, sonst lägen zwei Dialoge übereinander.
+    if (options?.confirmTarget) setState({ step: "idle" });
     return issue(
       candidate.kind === "club"
         ? { gameCopyId: candidate.gameCopyId }

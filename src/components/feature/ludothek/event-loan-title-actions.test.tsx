@@ -6,11 +6,13 @@ vi.mock("next/navigation", () => ({
 }));
 const issueMock = vi.fn();
 const returnMock = vi.fn();
+const noticeMock = vi.fn();
 vi.mock("@/lib/events/event-loan-actions", () => ({
   issueEventLoanAction: (...a: unknown[]) => issueMock(...a),
   returnEventLoanAction: (...a: unknown[]) => returnMock(...a),
   findIssueCandidatesAction: vi.fn(),
   findOpenLoansForTitleAction: vi.fn(),
+  eventLoanNoticeAction: (...a: unknown[]) => noticeMock(...a),
 }));
 
 const { eventLoanTitleAction } = await import("./event-loan-title-actions");
@@ -18,7 +20,13 @@ const { eventLoanTitleAction } = await import("./event-loan-title-actions");
 const STATE = { eventId: "event-1", gameCopyId: "copy-1" };
 const TITLE = { id: "bg-1", title: "Catan", imageUrl: null };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  noticeMock.mockResolvedValue({
+    success: true,
+    value: { title: "Catan", appRequired: null, completeness: null },
+  });
+});
 afterEach(cleanup);
 
 describe("eventLoanTitleAction (#725)", () => {
@@ -89,5 +97,62 @@ describe("eventLoanTitleAction (#725)", () => {
     expect(returnMock).toHaveBeenCalledWith("event-1", {
       gameCopyId: "copy-1",
     });
+  });
+});
+
+describe("Hinweise auf der Spieledetailseite (#1037)", () => {
+  async function submitWithWarning(open: boolean, label: string) {
+    noticeMock.mockResolvedValue({
+      success: true,
+      value: {
+        title: "Catan",
+        appRequired: null,
+        completeness: {
+          checkPending: false,
+          lastCheck: null,
+          remark: "1 Würfel fehlt",
+        },
+      },
+    });
+    issueMock.mockResolvedValue({ success: true, title: TITLE });
+    returnMock.mockResolvedValue({ success: true, title: TITLE });
+    render(<>{eventLoanTitleAction({ ...STATE, open })?.node}</>);
+
+    await act(async () => screen.getByRole("button", { name: label }).click());
+    const submit = (await screen.findAllByRole("button", { name: label })).at(
+      -1,
+    )!;
+    await act(async () => submit.click());
+    expect(await screen.findByText("1 Würfel fehlt")).toBeTruthy();
+  }
+
+  const press = (name: string) =>
+    act(async () => screen.getByRole("button", { name }).click());
+
+  it("issues only after OK", async () => {
+    await submitWithWarning(false, "Herausgeben");
+    expect(issueMock).not.toHaveBeenCalled();
+
+    await press("OK");
+
+    expect(issueMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns only after OK", async () => {
+    await submitWithWarning(true, "Zurücknehmen");
+    expect(returnMock).not.toHaveBeenCalled();
+
+    await press("OK");
+
+    expect(returnMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("books nothing after Abbrechen", async () => {
+    await submitWithWarning(false, "Herausgeben");
+
+    await press("Abbrechen");
+
+    expect(issueMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("1 Würfel fehlt")).toBeNull();
   });
 });

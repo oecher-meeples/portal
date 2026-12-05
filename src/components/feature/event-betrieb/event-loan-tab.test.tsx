@@ -35,8 +35,10 @@ const issueMock = vi.fn();
 const returnMock = vi.fn();
 const candidatesMock = vi.fn();
 const openLoansMock = vi.fn();
+const noticeMock = vi.fn();
 vi.mock("@/lib/events/event-loan-actions", () => ({
   resolveEventLoanCodeAction: (...a: unknown[]) => resolveMock(...a),
+  eventLoanNoticeAction: (...a: unknown[]) => noticeMock(...a),
   issueEventLoanAction: (...a: unknown[]) => issueMock(...a),
   returnEventLoanAction: (...a: unknown[]) => returnMock(...a),
   findIssueCandidatesAction: (...a: unknown[]) => candidatesMock(...a),
@@ -45,12 +47,21 @@ vi.mock("@/lib/events/event-loan-actions", () => ({
 }));
 
 const { EventLoanTab } = await import("./event-loan-tab");
-const { EventMovementPanel, buildRelocateConfirm } =
-  await import("./event-movement-panel");
+const { EventMovementMenu, buildRelocateConfirm } =
+  await import("./event-movement-menu");
 
 const TITLE = { id: "bg-1", title: "Catan", imageUrl: null };
 
-beforeEach(() => vi.clearAllMocks());
+const NO_WARNING = {
+  title: "Catan",
+  appRequired: null,
+  completeness: null,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  noticeMock.mockResolvedValue({ success: true, value: NO_WARNING });
+});
 afterEach(cleanup);
 
 describe("EventLoanTab (#721)", () => {
@@ -174,7 +185,72 @@ describe("EventLoanTab (#721)", () => {
   });
 });
 
-describe("EventMovementPanel (#718)", () => {
+describe("EventLoanTab Hinweise vor der Buchung (#1037)", () => {
+  const WARNING = {
+    title: "Catan",
+    appRequired: { message: "App vorher laden." },
+    completeness: {
+      checkPending: true,
+      lastCheck: null,
+      remark: "1 Würfel fehlt",
+    },
+  };
+
+  async function scanWithWarning() {
+    resolveMock.mockResolvedValue({
+      success: true,
+      value: { kind: "copy", gameCopyId: "c1", boardGameId: "bg-1" },
+    });
+    noticeMock.mockResolvedValue({ success: true, value: WARNING });
+    issueMock.mockResolvedValue({ success: true, title: TITLE });
+    render(<EventLoanTab eventId="event-1" titleOptions={[]} />);
+    await act(async () => screen.getByText("scan-inv-4").click());
+  }
+
+  it("shows the hints and books nothing before OK", async () => {
+    await scanWithWarning();
+
+    expect(await screen.findByText("App erforderlich")).toBeTruthy();
+    expect(screen.getByText("App vorher laden.")).toBeTruthy();
+    expect(screen.getByText("1 Würfel fehlt")).toBeTruthy();
+    expect(issueMock).not.toHaveBeenCalled();
+  });
+
+  it("books after OK", async () => {
+    await scanWithWarning();
+
+    await act(async () =>
+      screen.getAllByRole("button", { name: "OK" }).at(-1)!.click(),
+    );
+
+    expect(issueMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/Catan herausgegeben/)).toBeTruthy();
+  });
+
+  it("books nothing after Abbrechen", async () => {
+    await scanWithWarning();
+
+    await act(async () =>
+      screen.getByRole("button", { name: "Abbrechen" }).click(),
+    );
+
+    expect(issueMock).not.toHaveBeenCalled();
+    expect(screen.queryByText("App erforderlich")).toBeNull();
+  });
+
+  it("cannot be dismissed with Escape", async () => {
+    await scanWithWarning();
+
+    await act(async () => {
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    });
+
+    expect(screen.getByText("App erforderlich")).toBeTruthy();
+    expect(issueMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("EventMovementMenu (#718, #1037)", () => {
   const movement = {
     eventId: "event-1",
     eventTitle: "Spieletag",
@@ -184,32 +260,41 @@ describe("EventMovementPanel (#718)", () => {
     skippedOnLoan: [],
   };
 
-  it("links to the scanner transfer mode with the target preset", () => {
-    render(<EventMovementPanel movement={movement} />);
+  async function openMenu(overrides: Partial<typeof movement> = {}) {
+    render(<EventMovementMenu movement={{ ...movement, ...overrides }} />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Spiele bewegen" }));
+    });
+  }
+
+  it("links to the scanner transfer mode with the target preset", async () => {
+    await openMenu();
 
     expect(
-      screen.getByRole("link", { name: "Spiele zum Event bringen" }),
+      screen.getByRole("menuitem", { name: "Spiele zum Event bringen" }),
     ).toHaveProperty(
       "href",
       expect.stringContaining("/scan?modus=uebergeben&ziel=unit-event"),
     );
     expect(
-      screen.getByRole("link", { name: "Spiele ins Lager bringen" }),
+      screen.getByRole("menuitem", { name: "Spiele ins Lager bringen" }),
     ).toHaveProperty("href", expect.stringContaining("ziel=unit-uns"));
   });
 
-  it("disables the bulk button when nothing can be moved", () => {
-    render(<EventMovementPanel movement={{ ...movement, movableCount: 0 }} />);
+  it("disables the bulk entry when nothing can be moved", async () => {
+    await openMenu({ movableCount: 0 });
 
     expect(
-      screen.getByRole("button", {
-        name: "Alle Event-Spiele direkt in Unsortiert umlagern",
-      }),
-    ).toHaveProperty("disabled", true);
+      screen
+        .getByRole("menuitem", {
+          name: "Alle Event-Spiele direkt in Unsortiert umlagern",
+        })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 
   it("renders nothing without a movement target", () => {
-    const { container } = render(<EventMovementPanel movement={null} />);
+    const { container } = render(<EventMovementMenu movement={null} />);
     expect(container.firstChild).toBeNull();
   });
 

@@ -38,7 +38,7 @@ export function EventBetriebView({
         )
       }
     >
-      <TabsList>
+      <TabsList className="focus-mode:hidden">
         {tabs.map((t) => (
           <TabsTrigger key={t} value={t}>
             {EVENT_BETRIEB_TAB_LABELS[t]}
