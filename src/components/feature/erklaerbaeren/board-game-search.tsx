@@ -11,9 +11,8 @@ const SEARCH_DELAY_MS = 300;
 
 /**
  * Titelsuche über **alle** Spiele — getippt, serverseitig, mit Limit, nie
- * vorgeladen. Gemeinsam für das Hinzufügen in Tab 1 (#663) und den
- * Erklärergesuch in Tab 2 (#662); was bei Auswahl passiert, entscheidet der
- * Aufrufer.
+ * vorgeladen. Für den Erklärergesuch in Tab 2 (#662); was bei Auswahl
+ * passiert, entscheidet der Aufrufer.
  */
 export function BoardGameSearch({
   onSelect,
