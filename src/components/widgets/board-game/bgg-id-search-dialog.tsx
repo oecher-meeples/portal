@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { SearchIcon } from "lucide-react";
 import {
   Dialog,
@@ -12,15 +12,27 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils/cn";
+import { Input } from "@/components/ui/input";
+import { SearchInput } from "@/components/ui/search-input";
+import { BggSearchResultTable } from "@/components/widgets/board-game/bgg-search-result-table";
 import { searchBggGamesAction } from "@/lib/ludothek/board-games-bgg-import";
 import type { BggSearchResult } from "@/lib/bgg/client";
 
+/** Ab so vielen Treffern gibt es ein Suchfeld über der Liste (#1057). */
+const FILTER_FROM = 6;
+
+function matches(result: BggSearchResult, filter: string) {
+  const term = filter.trim().toLocaleLowerCase("de");
+  return `${result.title} ${result.yearPublished ?? ""}`
+    .toLocaleLowerCase("de")
+    .includes(term);
+}
+
 /**
- * Namenssuche-Dialog fürs leere BGG-ID-Feld (#206) — analog
- * `ExplainerVideoSearchDialog`: Lupen-Icon → Dialog mit Tabelle der Treffer
- * (Titel, Jahr) → Auswahl per Doppelklick oder Klick + "Übernehmen" setzt nur
- * die BGG-ID ins Feld, kein voller Import.
+ * Namenssuche-Dialog zum BGG-ID-Feld (#206): Lupen-Icon → Treffer mit Bild,
+ * Titel und Jahr → Auswahl per Doppelklick oder Klick + "Übernehmen" setzt nur
+ * die BGG-ID ins Feld, kein voller Import. Ohne Treffer lässt sich unter einem
+ * anderen Namen suchen (#1059); der Titel des Spiels bleibt dabei unverändert.
  */
 export function BggIdSearchDialog({
   title,
@@ -34,17 +46,23 @@ export function BggIdSearchDialog({
   const [results, setResults] = useState<BggSearchResult[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [searched, setSearched] = useState(title);
+  const [term, setTerm] = useState(title);
+  const [filter, setFilter] = useState("");
+  const latestSearch = useRef(0);
 
-  async function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
-    if (!nextOpen || !title.trim()) return;
-
+  async function search(query: string) {
+    const run = ++latestSearch.current;
+    setSearched(query);
+    setTerm(query);
+    setFilter("");
     setIsLoading(true);
     setError(null);
     setResults([]);
     setSelectedId(null);
     try {
-      const result = await searchBggGamesAction(title);
+      const result = await searchBggGamesAction(query);
+      if (run !== latestSearch.current) return;
       if (!result.success) {
         setError(result.error);
         return;
@@ -55,20 +73,33 @@ export function BggIdSearchDialog({
       }
       setResults(result.results);
     } catch (err) {
+      if (run !== latestSearch.current) return;
       setError(
         err instanceof Error
           ? err.message
           : "Die BGG-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
       );
     } finally {
-      setIsLoading(false);
+      if (run === latestSearch.current) setIsLoading(false);
     }
+  }
+
+  function handleOpenChange(nextOpen: boolean) {
+    setOpen(nextOpen);
+    if (nextOpen && title.trim()) void search(title);
   }
 
   function handleConfirm(bggId: number) {
     onSelect(String(bggId));
     setOpen(false);
   }
+
+  const visible = results.filter((result) => matches(result, filter));
+  const selectable = visible.some((result) => result.bggId === selectedId);
+  // Auch während der erneuten Suche sichtbar, sonst springt der Dialog.
+  const offerNewSearch =
+    results.length === 0 && (error !== null || searched !== title);
+  const canSearch = !isLoading && term.trim().length > 0;
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -89,47 +120,58 @@ export function BggIdSearchDialog({
         <DialogHeader>
           <DialogTitle>BGG-ID auswählen</DialogTitle>
           <DialogDescription>
-            Treffer für „{title}“ auf BoardGameGeek.
+            Treffer für „{searched}“ auf BoardGameGeek.
           </DialogDescription>
         </DialogHeader>
 
         {isLoading && <p className="text-muted-foreground text-sm">Suche…</p>}
         {error && <p className="text-destructive text-sm">{error}</p>}
 
-        {results.length > 0 && (
-          <div className="max-h-96 overflow-y-auto rounded-md border">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-muted/50 sticky top-0">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Titel</th>
-                  <th className="px-3 py-2 font-medium">Jahr</th>
-                </tr>
-              </thead>
-              <tbody>
-                {results.map((result) => (
-                  <tr
-                    key={result.bggId}
-                    onClick={() => setSelectedId(result.bggId)}
-                    onDoubleClick={() => handleConfirm(result.bggId)}
-                    className={cn(
-                      "hover:bg-accent hover:text-accent-foreground cursor-pointer border-t",
-                      selectedId === result.bggId &&
-                        "bg-accent text-accent-foreground",
-                    )}
-                  >
-                    <td className="px-3 py-2">{result.title}</td>
-                    <td className="px-3 py-2">{result.yearPublished ?? "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        {offerNewSearch && (
+          <div className="flex gap-2">
+            <Input
+              aria-label="Mit anderem Namen suchen"
+              value={term}
+              onChange={(event) => setTerm(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter") return;
+                // Enter darf den darunterliegenden Titel-Dialog nicht speichern.
+                event.preventDefault();
+                event.stopPropagation();
+                if (canSearch) void search(term.trim());
+              }}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!canSearch}
+              onClick={() => void search(term.trim())}
+            >
+              Suchen
+            </Button>
           </div>
+        )}
+
+        {results.length >= FILTER_FROM && (
+          <SearchInput
+            value={filter}
+            onChange={setFilter}
+            placeholder="Treffer nach Titel oder Jahr filtern …"
+          />
+        )}
+        {results.length > 0 && (
+          <BggSearchResultTable
+            results={visible}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onConfirm={handleConfirm}
+          />
         )}
 
         <DialogFooter>
           <Button
             type="button"
-            disabled={selectedId === null}
+            disabled={!selectable}
             onClick={() => selectedId !== null && handleConfirm(selectedId)}
           >
             Übernehmen
