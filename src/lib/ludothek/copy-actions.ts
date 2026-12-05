@@ -1,4 +1,5 @@
 import type { RuleBookLanguage } from "@prisma/client";
+import { EVENT_LOAN_BUTTON_LABELS } from "@/lib/events/event-loan-button";
 import type { GameZustand } from "@/lib/ludothek/holdings-lookup";
 
 /**
@@ -16,6 +17,10 @@ export type CopyActionKey =
   | "receive"
   | "store"
   | "relocate"
+  | "event-issue"
+  | "event-return"
+  | "event-add"
+  | "event-remove"
   | "check-request"
   | "check-record"
   | "condition"
@@ -30,6 +35,10 @@ export const COPY_ACTION_LABELS: Record<CopyActionKey, string> = {
   receive: "Erhalten",
   store: "Einlagern",
   relocate: "Umlagern",
+  "event-issue": EVENT_LOAN_BUTTON_LABELS.issue,
+  "event-return": EVENT_LOAN_BUTTON_LABELS.return,
+  "event-add": "Zum Event hinzufügen",
+  "event-remove": "Vom Event entfernen",
   "check-request": "Prüfung anfordern",
   "check-record": "Kontrolle eintragen",
   condition: "Exemplar bearbeiten",
@@ -51,6 +60,11 @@ export const COPY_ACTION_DESCRIPTIONS: Record<CopyActionKey, string> = {
   store:
     "Das Spiel kommt in eine Einheit, damit ist die Rückgabe abgeschlossen. Keine Ausleihe.",
   relocate: "Das Spiel wechselt die Einheit. Keine Ausleihe.",
+  "event-issue": "Herausgabe an einen Gast beim Event. Keine Vereinsausleihe.",
+  "event-return": "Das Exemplar kommt von einem Gast zurück.",
+  "event-add": "Das Spiel kommt in eine Einheit des Events. Keine Ausleihe.",
+  "event-remove":
+    "Das Spiel verlässt das Event und kommt in eine andere Einheit. Keine Ausleihe.",
   "check-request":
     "Markiert das Exemplar zur Prüfung auf Vollständigkeit. Keine Ausleihe.",
   "check-record": "Prüfung ist offen: Prüfbogen ausfüllen. Keine Ausleihe.",
@@ -74,6 +88,10 @@ export const AUFENTHALT_ACTIONS = [
   "give-external",
   "store",
   "relocate",
+  "event-issue",
+  "event-return",
+  "event-add",
+  "event-remove",
   "check-request",
   "check-record",
 ] as const satisfies readonly CopyActionKey[];
@@ -96,7 +114,58 @@ export type CopyActionSubject = {
   isPassOnly: boolean;
   /** Eine Prüfung ist offen (#850). */
   needsCheck: boolean;
+  /** Bezug zum aktuellen Event (#1045) — fehlt ohne Event oder Recht. */
+  event?: CopyEventState | null;
 };
+
+export type CopyEventState = {
+  eventId: string;
+  title: string;
+  /** Liegt in der Event-Einheit oder darunter. */
+  inEvent: boolean;
+  /** Offene Event-Leihe. */
+  onLoan: boolean;
+  /** Herausgeben/Zurücknehmen: Verleih-Recht und das Event läuft. */
+  canLoan: boolean;
+  /** Hinzufügen/Entfernen rund um das Event. */
+  canMove: boolean;
+};
+
+const EVENT_ACTIONS = [
+  "event-issue",
+  "event-return",
+  "event-add",
+  "event-remove",
+] as const satisfies readonly CopyActionKey[];
+
+type EventActionKey = (typeof EVENT_ACTIONS)[number];
+
+function isEventAction(action: CopyActionKey): action is EventActionKey {
+  return (EVENT_ACTIONS as readonly CopyActionKey[]).includes(action);
+}
+
+/** Beschriftung am konkreten Exemplar — „Hinzufügen“ nennt das Event (#1045). */
+export function copyActionLabel(
+  action: CopyActionKey,
+  copy?: Pick<CopyActionSubject, "event">,
+) {
+  return action === "event-add" && copy?.event
+    ? `Zum Event „${copy.event.title}“ hinzufügen`
+    : COPY_ACTION_LABELS[action];
+}
+
+function isEventActionAvailable(
+  action: EventActionKey,
+  { event, zustand }: CopyActionSubject,
+) {
+  if (!event) return false;
+  // Zurücknehmen bleibt auch bei ungeklärten Exemplaren möglich.
+  if (action === "event-return") return event.canLoan && event.onLoan;
+  // Mit offener Leihe erst zurücknehmen.
+  if (zustand === "ungeklaert" || event.onLoan) return false;
+  if (action === "event-issue") return event.canLoan && event.inEvent;
+  return event.canMove && event.inEvent === (action === "event-remove");
+}
 
 export type CopyActionContext = {
   /** `ludothek:borrow` */
@@ -148,6 +217,8 @@ export function isCopyActionAvailable(
     return canManageGames;
   }
   if (action === "delete") return canManageGames && canAdmin;
+  // Event-Aktionen haben eigene Rechte, unabhängig von `ludothek:borrow`.
+  if (isEventAction(action)) return isEventActionAvailable(action, copy);
   if (action === "lend-member") {
     return canManageGames && isInUnitAndFree(copy.zustand);
   }

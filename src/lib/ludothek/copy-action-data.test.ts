@@ -29,9 +29,15 @@ vi.mock("@/lib/ludothek/query", () => ({
   ],
 }));
 
+const eventStatesMock = vi.fn();
+vi.mock("@/lib/events/copy-event-state", () => ({
+  loadCopyEventStates: () => eventStatesMock(),
+}));
+
 const { loadCopyActionData } = await import("./copy-action-data");
 
 beforeEach(() => {
+  eventStatesMock.mockResolvedValue(new Map());
   getCurrentUserMock.mockResolvedValue({ id: "user-1" });
   actorMock.mockResolvedValue({ meeple: { id: "meeple-me" } });
   inViewMock.mockResolvedValue(false);
@@ -81,6 +87,16 @@ describe("loadCopyActionData (#849)", () => {
       valueCents: 4500,
       acquiredOn: "2026-01-02",
     });
+  });
+
+  it("keeps event actions for sessions that only hold an event right (#1045)", async () => {
+    actorMock.mockResolvedValue(null);
+    const state = { eventId: "event-1", canMove: true };
+    eventStatesMock.mockResolvedValue(new Map([["copy-1", state]]));
+
+    const { copies } = await loadCopyActionData(["copy-1"]);
+
+    expect(copies[0].event).toEqual(state);
   });
 
   it.each([
