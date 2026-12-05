@@ -29,7 +29,7 @@ export async function applyAusgetretenRole(meepleId: string) {
   });
   if (alreadyActive) return;
 
-  await assignMeepleRole(meepleId, role.id);
+  await assignMeepleRole(meepleId, role.id, null);
 }
 
 /** Symmetrisches Gegenstück für `revokeResignation` — wird im Plan nicht

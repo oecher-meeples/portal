@@ -159,7 +159,7 @@ export async function assignMeepleRole(
   // Base gate first, before the DB read decides whether to escalate — a
   // caller without any role-management permission at all must never reach
   // the escalation check (and its own DB read) in the first place.
-  await requireActionPermission("members:manage");
+  const { meeple: actor } = await requireActionPermission("members:manage");
 
   const role = await prisma.role.findUniqueOrThrow({
     where: { id: roleId },
@@ -169,7 +169,7 @@ export async function assignMeepleRole(
     await requireActionPermission("admin:access");
   }
 
-  const result = await assignMeepleRoleRecord(meepleId, roleId, window);
+  const result = await assignMeepleRoleRecord(meepleId, roleId, actor, window);
   if ("error" in result) return result;
 
   revalidatePath("/admin/mitglieder");
@@ -241,9 +241,9 @@ export async function setRolePermissions(
   roleId: string,
   permissionIds: string[],
 ) {
-  await requireActionPermission("roles:manage");
+  const { meeple: actor } = await requireActionPermission("roles:manage");
 
-  const result = await setRolePermissionsRecord(roleId, permissionIds);
+  const result = await setRolePermissionsRecord(roleId, permissionIds, actor);
   if ("error" in result) return result;
 
   revalidatePath("/admin/mitglieder");

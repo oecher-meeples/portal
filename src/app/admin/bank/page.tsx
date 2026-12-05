@@ -7,6 +7,7 @@ import {
   maskIban,
 } from "@/lib/utils/crypto";
 import { requireAdminPermission } from "@/lib/auth/session";
+import { listBankPermissionGrants } from "@/lib/auth/bank-permission-log";
 import { AdminBankView } from "@/components/feature/admin-bank/admin-bank-view";
 import { formatDateTime } from "@/lib/utils/format";
 import { listOpenPendingChanges } from "@/lib/members/pending-changes";
@@ -15,7 +16,7 @@ import { memberDisplayName } from "@/lib/members/member-display-name";
 export default async function AdminBankPage() {
   await requireAdminPermission("bank:read");
 
-  const [members, logs, pendingChanges] = await Promise.all([
+  const [members, logs, pendingChanges, grants] = await Promise.all([
     // `revealIban` looks a Member up by its linked Meeple (#328), so this
     // overview is scoped to members with a portal account for now — a Member
     // without one can't exist yet outside this package's data migration.
@@ -44,6 +45,7 @@ export default async function AdminBankPage() {
       },
     }),
     listOpenPendingChanges(),
+    listBankPermissionGrants(),
   ]);
 
   return (
@@ -62,6 +64,14 @@ export default async function AdminBankPage() {
         kind: log.kind,
         accessedBy: log.accessedBy.displayName,
         subject: log.subject?.displayName ?? null,
+      }))}
+      grants={grants.map((grant) => ({
+        id: grant.id,
+        at: formatDateTime(grant.at),
+        permissions: grant.permissionKeys.join(", "),
+        grantedBy: grant.grantedByName,
+        roleName: grant.roleName,
+        target: grant.targetName,
       }))}
       pendingIbanChanges={pendingChanges
         .filter((change) => change.kind === PendingChangeKind.IBAN)
