@@ -28,16 +28,19 @@ type CheckedCopy = {
   }[];
 };
 
-/** `null`, wenn nichts zu melden ist: vollständig und ohne Bemerkung. Eine
- * offene Prüfung zählt nur beim Zurücknehmen, beim Herausgeben nie. */
+/** `null`, wenn nichts zu melden ist. Beim Herausgeben zählt allein die
+ * Bemerkung der letzten Prüfung (#1052); beim Zurücknehmen auch eine offene
+ * Prüfung, ein nicht vollständiges Ergebnis und der Zustandstext. */
 function completenessOf(
   copy: CheckedCopy,
   direction: EventLoanDirection,
 ): EventLoanCompleteness | null {
-  const checkPending = direction === "return" && copy.needsCompletenessCheck;
+  const isReturn = direction === "return";
+  const checkPending = isReturn && copy.needsCompletenessCheck;
   const check = copy.checks[0];
-  const remark = check?.note ?? copy.condition;
-  const incomplete = check !== undefined && check.result !== "COMPLETE";
+  const remark = check?.note ?? (isReturn ? copy.condition : null);
+  const incomplete =
+    isReturn && check !== undefined && check.result !== "COMPLETE";
   if (!checkPending && !incomplete && !remark) return null;
   return {
     checkPending,
