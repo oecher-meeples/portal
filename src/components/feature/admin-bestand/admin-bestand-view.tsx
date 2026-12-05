@@ -25,6 +25,7 @@ import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-di
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { findAdminBestandMatch } from "@/components/feature/admin-bestand/admin-bestand-search";
 import { AdminBestandRow } from "@/components/feature/admin-bestand/admin-bestand-row";
+import { listDistinctMechanics } from "@/lib/ludothek/browser-options";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import {
   nextAdminBestandSort,
@@ -113,6 +114,7 @@ export function AdminBestandView({
     return sortAdminBestandRows(matching, sort);
   }, [games, search, quickFilter, sort]);
 
+  const mechanicsOptions = useMemo(() => listDistinctMechanics(games), [games]);
   const [pageSize, setPageSize] = useResponsivePageSize(10, 25);
   const { page, pageCount, setPage, start, end } = usePagination(
     filtered.length,
@@ -257,6 +259,7 @@ export function AdminBestandView({
                   match={match}
                   search={search}
                   canAdmin={canAdmin}
+                  mechanicsOptions={mechanicsOptions}
                   onMerge={setMergeTitle}
                   onDelete={setDeleteTitle}
                 />
