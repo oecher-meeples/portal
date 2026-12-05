@@ -16,6 +16,8 @@ import {
   RecordCheckDialog,
   RequestCheckDialog,
 } from "@/components/widgets/game-holding/copy-extra-dialogs";
+import { EventTransferDialog } from "@/components/widgets/game-holding/event-transfer-dialog";
+import { ControlledEventLoanDialog } from "@/components/widgets/event-loan/event-loan-dialogs";
 import {
   COPY_ACTION_LABELS,
   type CopyActionKey,
@@ -72,6 +74,23 @@ export function CopyActionDialog({
 
   if (action === "store" || action === "relocate") {
     return <UnitTargetDialog {...shared} action={action} />;
+  }
+
+  if (action === "event-add" || action === "event-remove") {
+    return copy.event ? (
+      <EventTransferDialog {...shared} action={action} event={copy.event} />
+    ) : null;
+  }
+
+  if (action === "event-issue" || action === "event-return") {
+    return copy.event ? (
+      <ControlledEventLoanDialog
+        direction={action === "event-issue" ? "issue" : "return"}
+        eventId={copy.event.eventId}
+        gameCopyId={copy.id}
+        onClose={() => onOpenChange(false)}
+      />
+    ) : null;
   }
 
   if (action === "check-record") {
