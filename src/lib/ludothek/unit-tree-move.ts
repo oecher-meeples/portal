@@ -2,7 +2,7 @@
  * „Alle Spiele umlagern“ (#1031): sammelt die Spiele einer Einheit samt aller
  * Unterebenen ein und bucht nur sie um — Regale und Boxen bleiben stehen.
  */
-import { GameInventoryStatus, HoldingOrigin } from "@prisma/client";
+import { HoldingOrigin } from "@prisma/client";
 import { prisma, type DbClient } from "@/lib/utils/prisma";
 import { closeAndOpen } from "@/lib/ludothek/holdings";
 import { collectUnitTree } from "@/lib/ludothek/event-unit-lifecycle";
@@ -24,7 +24,6 @@ export async function planUnitTreeMove(tx: DbClient, sourceUnitId: string) {
     include: {
       gameCopy: {
         select: {
-          status: true,
           inventoryNumber: true,
           boardGame: { select: { title: true } },
           disputes: { where: { resolvedAt: null }, select: { id: true } },
@@ -38,13 +37,11 @@ export async function planUnitTreeMove(tx: DbClient, sourceUnitId: string) {
   const skipped: SkippedGame[] = [];
   for (const { gameCopy: copy, ...holding } of holdings) {
     const reason =
-      copy.status === GameInventoryStatus.DEINVENTARISED
-        ? "deinventarisiert"
-        : copy.disputes.length > 0
-          ? "ungeklärt"
-          : copy.eventLoans.length > 0
-            ? "beim Event verliehen"
-            : null;
+      copy.disputes.length > 0
+        ? "ungeklärt"
+        : copy.eventLoans.length > 0
+          ? "beim Event verliehen"
+          : null;
     if (reason) {
       skipped.push({
         gameCopyId: holding.gameCopyId,

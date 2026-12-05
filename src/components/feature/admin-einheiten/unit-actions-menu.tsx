@@ -36,6 +36,8 @@ export type MenuUnit = EditableUnit & {
   keeperName: string | null;
   keeperInheritedFrom: string | null;
   gameCount: number;
+  /** Deinventarisierte darin — sie wandern beim Umlagern mit. */
+  deinventorisedCount?: number;
   /** System-verwaltet: nur ihr Inhalt lässt sich umlagern. */
   isEvent?: boolean;
 };
@@ -64,8 +66,9 @@ export function UnitActionsMenu({
   const closeOnDismiss = (open: boolean) => {
     if (!open) close();
   };
+  const copyCount = unit.gameCount + (unit.deinventorisedCount ?? 0);
   const isEmpty =
-    unit.gameCount + countChildUnits(unit.id, context.moveOptions) === 0;
+    copyCount + countChildUnits(unit.id, context.moveOptions) === 0;
 
   return (
     <>
@@ -128,7 +131,7 @@ export function UnitActionsMenu({
           unitId={unit.id}
           units={context.moveOptions}
           eventTargets={context.eventTargets}
-          gameCount={unit.gameCount}
+          gameCount={copyCount}
           onClose={close}
         />
       )}

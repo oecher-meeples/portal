@@ -64,6 +64,7 @@ describe("loadUnitOverview (#1041)", () => {
       keeperInheritedFrom: "keller",
       effectiveKeeperMeepleId: "m-1",
       gameCount: 1,
+      deinventorisedCount: 0,
       gameSearchText: "Azul 7",
     });
     expect(overview.moveOptions[2]).toMatchObject({ event: true });

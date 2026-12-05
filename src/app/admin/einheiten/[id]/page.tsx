@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
-import { resolveUnitKeeper } from "@/lib/ludothek/unit-chain";
+import { resolveUnitKeeper, unitMoveTargets } from "@/lib/ludothek/unit-chain";
+import { loadUnitGames } from "@/lib/ludothek/unit-games";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireMember } from "@/lib/auth/session";
@@ -41,11 +42,9 @@ export default async function AdminEinheitDetailPage({
     notFound();
   }
 
-  const [contents, moves] = await Promise.all([
-    prisma.gameCopy.findMany({
-      where: { holdings: { some: { unitId: unit.id, endedAt: null } } },
-      select: { id: true, slug: true, boardGame: { select: { title: true } } },
-    }),
+  const [games, eventTargets, moves] = await Promise.all([
+    loadUnitGames(unit.id),
+    loadEventMoveTargets(),
     prisma.storageUnitMove.findMany({
       where: { unitId: unit.id },
       orderBy: { startedAt: "desc" },
@@ -73,6 +72,16 @@ export default async function AdminEinheitDetailPage({
     new Map(allUnits.map((u) => [u.id, u])),
   );
 
+  const moveOptions = allUnits.map((u) => ({
+    id: u.id,
+    code: u.code,
+    label: u.label,
+    parentUnitId: u.parentUnitId,
+    retired: u.retiredAt !== null,
+    event: u.kind === "EVENT",
+  }));
+  const activeCount = games.filter((game) => !game.deinventorised).length;
+
   return (
     <UnitDetailView
       unit={{
@@ -84,7 +93,8 @@ export default async function AdminEinheitDetailPage({
         label: unit.label,
         locationNote: unit.locationNote,
         category: unit.category,
-        gameCount: contents.length,
+        gameCount: activeCount,
+        deinventorisedCount: games.length - activeCount,
         keeperMeepleId: unit.keeperMeepleId,
         keeperName: keeper?.unit.keeper?.displayName ?? null,
         keeperInheritedFrom: keeper?.inheritedFrom ?? null,
@@ -95,23 +105,13 @@ export default async function AdminEinheitDetailPage({
         retired: unit.retiredAt !== null,
       }}
       menuContext={{
-        eventTargets: await loadEventMoveTargets(),
-        moveOptions: allUnits.map((u) => ({
-          id: u.id,
-          code: u.code,
-          label: u.label,
-          parentUnitId: u.parentUnitId,
-          retired: u.retiredAt !== null,
-          event: u.kind === "EVENT",
-        })),
+        eventTargets,
+        moveOptions,
         keeperOptions,
         selfMeepleId: currentMeeple.id,
       }}
-      contents={contents.map((copy) => ({
-        id: copy.id,
-        title: copy.boardGame.title,
-        slug: copy.slug,
-      }))}
+      games={games}
+      targets={[...eventTargets, ...unitMoveTargets("", moveOptions)]}
       moves={moves.map((move) => ({
         id: move.id,
         startedAt: formatDateTime(move.startedAt),

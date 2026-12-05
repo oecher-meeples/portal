@@ -39,6 +39,7 @@ function unit(
     keeperInheritedFrom: null,
     locationChain: "",
     gameCount: 0,
+    deinventorisedCount: 0,
     gameSearchText: "",
   };
 }

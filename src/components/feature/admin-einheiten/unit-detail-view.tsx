@@ -18,6 +18,10 @@ import {
   type UnitMenuContext,
 } from "@/components/feature/admin-einheiten/unit-actions-menu";
 import { STORAGE_UNIT_KIND_LABELS } from "@/lib/ludothek/unit-tree";
+import type { UnitGame } from "@/lib/ludothek/unit-games";
+import { UnitGameList } from "@/components/feature/admin-einheiten/unit-game-list";
+import { UnitBulkMenu } from "@/components/feature/admin-einheiten/unit-bulk-menu";
+import type { IdOption } from "@/components/ui/id-combobox";
 import type { ProfilePictureVisibility, StorageUnitKind } from "@prisma/client";
 
 export type UnitDetail = MenuUnit & {
@@ -28,12 +32,6 @@ export type UnitDetail = MenuUnit & {
   keeperProfilePictureUrl: string | null;
   keeperProfilePictureVisibility: ProfilePictureVisibility;
   retired: boolean;
-};
-
-export type UnitContentRow = {
-  id: string;
-  title: string;
-  slug: string;
 };
 
 export type UnitMoveRow = {
@@ -48,16 +46,23 @@ export type UnitMoveRow = {
 export function UnitDetailView({
   unit,
   menuContext,
-  contents,
+  games,
+  targets,
   moves,
   isAdmin,
 }: {
   unit: UnitDetail;
   menuContext: UnitMenuContext;
-  contents: UnitContentRow[];
+  /** Alle Exemplare in der Einheit, deinventarisierte eingeschlossen. */
+  games: UnitGame[];
+  /** Ziele, wohin sich ein Exemplar umlagern lässt. */
+  targets: IdOption[];
   moves: UnitMoveRow[];
   isAdmin: boolean;
 }) {
+  const contents = games.filter((game) => !game.deinventorised);
+  const deinventorised = games.filter((game) => game.deinventorised);
+
   return (
     <PageContainer className="gap-6">
       <PageHeading
@@ -114,20 +119,29 @@ export function UnitDetailView({
           </div>
         </Card>
 
-        <Card>
-          <CardTitle>Inhalt ({contents.length})</CardTitle>
-          {contents.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Leer.</p>
-          ) : (
-            <ul className="flex flex-col divide-y text-sm">
-              {contents.map((game) => (
-                <li key={game.id} className="py-2">
-                  {game.title}
-                </li>
-              ))}
-            </ul>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardTitle>Inhalt ({contents.length})</CardTitle>
+            <UnitGameList games={contents} />
+          </Card>
+          {deinventorised.length > 0 && (
+            <Card>
+              <CardTitle>Deinventarisiert ({deinventorised.length})</CardTitle>
+              <UnitGameList
+                games={deinventorised}
+                renderActions={(game) => (
+                  <UnitBulkMenu
+                    copyIds={[game.copyId]}
+                    targets={targets}
+                    canHandOut={false}
+                    only={["relocate"]}
+                    label={`Aktionen: ${game.title}`}
+                  />
+                )}
+              />
+            </Card>
           )}
-        </Card>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-lg border">

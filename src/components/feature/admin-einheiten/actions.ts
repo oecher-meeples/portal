@@ -5,6 +5,8 @@ import type { ShelfCategory } from "@prisma/client";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { moveStorageUnit } from "@/lib/ludothek/holdings";
+import { retireUnit } from "@/lib/ludothek/unit-retire";
+import { toResult } from "@/lib/utils/action-result";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   createStorageUnit as libCreateStorageUnit,
@@ -62,24 +64,10 @@ export async function updateStorageUnit(
 }
 
 export async function retireStorageUnit(id: string) {
-  await requireActionPermission("games:manage");
+  const { meeple } = await requireActionPermission("games:manage");
 
-  const [openHoldings, childUnits] = await Promise.all([
-    prisma.gameHolding.count({ where: { unitId: id, endedAt: null } }),
-    prisma.storageUnit.count({ where: { parentUnitId: id, retiredAt: null } }),
-  ]);
-
-  if (openHoldings > 0 || childUnits > 0) {
-    return {
-      error:
-        "Diese Einheit ist nicht leer — erst Spiele und untergeordnete Einheiten umlagern.",
-    };
-  }
-
-  await prisma.storageUnit.update({
-    where: { id },
-    data: { retiredAt: new Date() },
-  });
+  const result = await toResult(() => retireUnit(id, meeple.id));
+  if ("error" in result) return result;
 
   revalidatePath("/admin/einheiten", "layout");
   return { success: true as const };

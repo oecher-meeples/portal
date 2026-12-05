@@ -132,9 +132,14 @@ describe("createStorageUnit", () => {
 });
 
 describe("retireStorageUnit", () => {
+  beforeEach(() => {
+    prismaMock.gameHolding.findMany.mockResolvedValue([]);
+    prismaMock.gameHolding.count.mockResolvedValue(0);
+    prismaMock.storageUnit.count.mockResolvedValue(0);
+  });
+
   it("rejects retiring a unit that still holds games", async () => {
     prismaMock.gameHolding.count.mockResolvedValue(1);
-    prismaMock.storageUnit.count.mockResolvedValue(0);
 
     const result = await retireStorageUnit("unit-1");
 
@@ -146,17 +151,14 @@ describe("retireStorageUnit", () => {
   });
 
   it("rejects retiring a unit that still has child units", async () => {
-    prismaMock.gameHolding.count.mockResolvedValue(0);
     prismaMock.storageUnit.count.mockResolvedValue(1);
 
     const result = await retireStorageUnit("unit-1");
 
-    expect(result.error).toMatch(/nicht leer/);
+    expect(result).toHaveProperty("error", expect.stringMatching(/nicht leer/));
   });
 
   it("retires an empty unit", async () => {
-    prismaMock.gameHolding.count.mockResolvedValue(0);
-    prismaMock.storageUnit.count.mockResolvedValue(0);
     prismaMock.storageUnit.update.mockResolvedValue({} as never);
 
     const result = await retireStorageUnit("unit-1");
@@ -377,11 +379,10 @@ describe("moveAllUnitGames (#1031)", () => {
   it("previews movable and skipped games of the whole tree", async () => {
     const preview = await previewUnitTreeMove("keller");
 
-    expect(preview.movableCount).toBe(1);
+    expect(preview.movableCount).toBe(2);
     expect(preview.skipped.map((game) => game.reason)).toEqual([
       "ungeklärt",
       "beim Event verliehen",
-      "deinventarisiert",
     ]);
     expect(prismaMock.gameHolding.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -395,7 +396,7 @@ describe("moveAllUnitGames (#1031)", () => {
       success: true,
     });
 
-    expect(prismaMock.gameHolding.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.gameHolding.create).toHaveBeenCalledTimes(2);
     expect(prismaMock.gameHolding.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         gameCopyId: "copy-azul",

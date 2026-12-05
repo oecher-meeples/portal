@@ -10,6 +10,8 @@ export type UnitOverviewRow = UnitTreeNode & {
   keeperMeepleId: string | null;
   /** Label der Einheit, von der der Verwahrer geerbt ist; sonst `null`. */
   keeperInheritedFrom: string | null;
+  /** Deinventarisierte Exemplare, die noch darin liegen. */
+  deinventorisedCount: number;
 };
 
 export type ResignedHolderRow = {
@@ -67,6 +69,9 @@ export async function loadUnitOverview() {
       keeperInheritedFrom: keeper?.inheritedFrom ?? null,
       locationChain: unitChainLabel(unit.id, unitById),
       gameCount: texts.length,
+      deinventorisedCount: allGames.filter(
+        (game) => game.unitId === unit.id && game.deinventorised,
+      ).length,
       gameSearchText: texts.join("\n"),
     };
   });

@@ -142,19 +142,25 @@ export function UnitBulkMenu({
   copyIds,
   targets,
   canHandOut,
+  only,
+  label = "Aktionen für alle Spiele",
 }: {
   copyIds: string[];
   /** Mögliche Ziel-Einheiten fürs Umlagern. */
   targets: IdOption[];
   /** `games:manage` — Ausgeben an Vereinsmitglieder. */
   canHandOut: boolean;
+  /** Engt die angebotenen Aktionen ein. */
+  only?: BulkKind[];
+  label?: string;
 }) {
   const [open, setOpen] = useState<{ kind: BulkKind; ids: string[] } | null>(
     null,
   );
-  const kinds: BulkKind[] = canHandOut
+  const allowed: BulkKind[] = canHandOut
     ? ["relocate", "borrow", "hand-out"]
     : ["relocate", "borrow"];
+  const kinds = allowed.filter((kind) => !only || only.includes(kind));
 
   return (
     <>
@@ -167,7 +173,7 @@ export function UnitBulkMenu({
               disabled={copyIds.length === 0}
             >
               <MoreHorizontal className="size-4" />
-              <span className="sr-only">Aktionen für alle Spiele</span>
+              <span className="sr-only">{label}</span>
             </Button>
           }
         />
