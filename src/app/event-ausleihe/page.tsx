@@ -8,7 +8,7 @@ import { PageContainer } from "@/components/ui/page-container";
 import { PageHeading } from "@/components/ui/page-heading";
 import { EventBetriebView } from "@/components/feature/event-betrieb/event-betrieb-view";
 import { EventLoanTab } from "@/components/feature/event-betrieb/event-loan-tab";
-import { EventMovementPanel } from "@/components/feature/event-betrieb/event-movement-panel";
+import { EventMovementMenu } from "@/components/feature/event-betrieb/event-movement-menu";
 import { PrivateLoansPanel } from "@/components/feature/event-betrieb/private-loans-panel";
 import { EventInfoTab } from "@/components/feature/event-betrieb/event-info-tab";
 import { EventStatsTab } from "@/components/feature/event-betrieb/event-stats-tab";
@@ -66,39 +66,41 @@ export default async function EventBetriebPage({
 
   return (
     <PageContainer>
-      <PageHeading
-        eyebrow="Mitgliederbereich"
-        title="Event-Betrieb"
-        action={
-          <EventSelect
-            events={events}
-            selectedId={event?.id ?? null}
-            tab={tab}
-          />
-        }
-        description={
-          event
-            ? event.title
-            : "Kein Event im Betriebsfenster — wähle eins aus."
-        }
-      />
+      <div className="focus-mode:hidden">
+        <PageHeading
+          eyebrow="Mitgliederbereich"
+          title="Event-Betrieb"
+          action={
+            <EventSelect
+              events={events}
+              selectedId={event?.id ?? null}
+              tab={tab}
+            />
+          }
+          description={
+            event
+              ? event.title
+              : "Kein Event im Betriebsfenster — wähle eins aus."
+          }
+        />
+      </div>
       <EventBetriebView tab={tab} tabs={tabs} eventId={event?.id}>
         {tab === "verleih" ? (
-          <div className="flex flex-col gap-4">
-            {canGames && (
-              <EventMovementPanel
-                movement={event ? await loadEventMovement(event.id) : null}
-              />
-            )}
-            <EventLoanTab
-              eventId={runningEventId}
-              titleOptions={
-                runningEventId
-                  ? await listEventLoanTitleOptions(runningEventId)
-                  : []
-              }
-            />
-          </div>
+          <EventLoanTab
+            eventId={runningEventId}
+            titleOptions={
+              runningEventId
+                ? await listEventLoanTitleOptions(runningEventId)
+                : []
+            }
+            movementMenu={
+              canGames && (
+                <EventMovementMenu
+                  movement={event ? await loadEventMovement(event.id) : null}
+                />
+              )
+            }
+          />
         ) : tab === "privat" ? (
           <PrivateLoansPanel
             loans={event ? await listOfferedPrivateLoansForEvent(event.id) : []}

@@ -22,6 +22,10 @@ import {
   resolveEventLoanCode,
 } from "@/lib/events/event-loans-lookup";
 import {
+  loadEventLoanNotice,
+  type EventLoanDirection,
+} from "@/lib/events/event-loan-notice";
+import {
   issuePrivateLoan,
   returnPrivateLoan,
 } from "@/lib/ludothek/private-event-loans";
@@ -124,6 +128,15 @@ export async function returnEventLoanAction(
 export async function resolveEventLoanCodeAction(raw: string) {
   await requireEventLoanAccess();
   return toResult(() => resolveEventLoanCode(raw));
+}
+
+export async function eventLoanNoticeAction(
+  eventId: string,
+  target: EventLoanTarget,
+  direction: EventLoanDirection,
+) {
+  await requireEventLoanAccess(eventId);
+  return toResult(() => loadEventLoanNotice(target, direction));
 }
 
 export async function findIssueCandidatesAction(

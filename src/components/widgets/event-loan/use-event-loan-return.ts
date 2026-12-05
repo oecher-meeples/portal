@@ -19,7 +19,11 @@ const NOT_ON_LOAN = "Exemplar ist nicht verliehen.";
  */
 export function useEventLoanReturn(
   eventId: string,
-  options?: { onReturned?: (title: IssuedTitle) => void },
+  options?: {
+    onReturned?: (title: IssuedTitle) => void;
+    /** Rückfrage vor der Buchung (#1037) — `false` bricht ohne Buchung ab. */
+    confirmTarget?: (target: EventLoanTarget) => Promise<boolean>;
+  },
 ) {
   const [openLoans, setOpenLoans] = useState<IssueCandidate[] | null>(null);
   const { run, pending, error, setError } = useAction();
@@ -32,6 +36,9 @@ export function useEventLoanReturn(
   async function giveBack(target: EventLoanTarget) {
     let failure: string | undefined;
     const ok = await run(async () => {
+      if (options?.confirmTarget && !(await options.confirmTarget(target))) {
+        return;
+      }
       const result = await returnEventLoanAction(eventId, target);
       if ("error" in result) {
         failure = result.error;
@@ -61,6 +68,7 @@ export function useEventLoanReturn(
   }
 
   function pick(candidate: IssueCandidate) {
+    if (options?.confirmTarget) setOpenLoans(null);
     return giveBack(
       candidate.kind === "club"
         ? { gameCopyId: candidate.gameCopyId }

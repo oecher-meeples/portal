@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CodeScanner } from "@/components/ui/code-scanner";
+import { FocusModeButton } from "@/components/ui/focus-mode-button";
 import { TextField } from "@/components/ui/field";
 import { IdCombobox, type IdOption } from "@/components/ui/id-combobox";
 import { useAction } from "@/components/ui/use-action";
@@ -14,6 +15,10 @@ import {
   type IssuedTitle,
 } from "@/components/widgets/event-loan/use-event-loan-issue";
 import { useEventLoanReturn } from "@/components/widgets/event-loan/use-event-loan-return";
+import {
+  EventLoanNoticeDialog,
+  useEventLoanNotice,
+} from "@/components/feature/event-betrieb/event-loan-notice-dialog";
 import { resolveEventLoanCodeAction } from "@/lib/events/event-loan-actions";
 
 type Mode = "issue" | "return";
@@ -27,33 +32,42 @@ type Done = { mode: Mode; title: IssuedTitle };
 export function EventLoanTab({
   eventId,
   titleOptions,
+  movementMenu,
 }: {
   eventId: string | null;
   titleOptions: IdOption[];
+  /** Menü „Spiele bewegen“ — auch ohne laufendes Event nutzbar. */
+  movementMenu?: ReactNode;
 }) {
   const [mode, setMode] = useState<Mode>("issue");
   const [code, setCode] = useState("");
   const [titleId, setTitleId] = useState<string | null>(null);
   const [done, setDone] = useState<Done | null>(null);
   const lookup = useAction();
+  const notice = useEventLoanNotice(eventId ?? "");
 
   const issue = useEventLoanIssue(eventId ?? "", {
     onIssued: (title) => setDone({ mode: "issue", title }),
+    confirmTarget: (target) => notice.confirm(target, "issue"),
   });
   const giveBack = useEventLoanReturn(eventId ?? "", {
     onReturned: (title) => setDone({ mode: "return", title }),
+    confirmTarget: (target) => notice.confirm(target, "return"),
   });
   const busy = lookup.pending || issue.pending || giveBack.pending;
   const error = lookup.error ?? issue.error ?? giveBack.error;
 
   if (!eventId) {
     return (
-      <Card>
-        <p className="text-muted-foreground text-sm">
-          Verleih nur während des Events — Herausgeben und Zurücknehmen geht
-          nur, solange das gewählte Event läuft.
-        </p>
-      </Card>
+      <div className="flex flex-col gap-4">
+        {movementMenu && <div className="flex justify-end">{movementMenu}</div>}
+        <Card>
+          <p className="text-muted-foreground text-sm">
+            Verleih nur während des Events — Herausgeben und Zurücknehmen geht
+            nur, solange das gewählte Event läuft.
+          </p>
+        </Card>
+      </div>
     );
   }
 
@@ -95,6 +109,10 @@ export function EventLoanTab({
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="bg-background/95 focus-mode:top-0 sticky top-16 z-20 -my-2 flex justify-end gap-2 py-2 md:static md:my-0 md:bg-transparent md:py-0">
+        {movementMenu}
+        <FocusModeButton />
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>Verleih</CardTitle>
@@ -113,7 +131,10 @@ export function EventLoanTab({
             Zurücknehmen
           </Button>
         </div>
-        <CodeScanner onDetected={(text) => void handleCode(text)} />
+        <CodeScanner
+          onDetected={(text) => void handleCode(text)}
+          pauseLabel={notice.scanLabel}
+        />
         <form
           className="flex items-end gap-2"
           onSubmit={(event) => {
@@ -141,12 +162,13 @@ export function EventLoanTab({
         />
         {error && <p className="text-destructive text-sm">{error}</p>}
         {done && (
-          <p className="text-sm font-medium">
+          <p role="status" className="text-base font-semibold">
             {done.title.title}{" "}
             {done.mode === "issue" ? "herausgegeben" : "zurückgenommen"}.
           </p>
         )}
       </Card>
+      <EventLoanNoticeDialog {...notice.dialog} />
       <EventLoanIssueDialogs issue={issue} />
       <EventLoanCandidatePicker
         candidates={giveBack.openLoans}

@@ -2,13 +2,13 @@
 
 import { Card } from "@/components/ui/card";
 import { useRef, useState, type ReactNode } from "react";
-import { Camera, Maximize2, Minimize2 } from "lucide-react";
+import { Camera } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PillToggle } from "@/components/ui/pill-toggle";
 import { CodeScanner } from "@/components/ui/code-scanner";
 import { PageContainer } from "@/components/ui/page-container";
-import { useFocusMode } from "@/components/ui/use-focus-mode";
+import { FocusModeButton } from "@/components/ui/focus-mode-button";
 import { CheckSeries } from "@/components/feature/scan/check-series";
 import { MarkSeries } from "@/components/feature/scan/mark-series";
 import { ReceiveSeries } from "@/components/feature/scan/receive-series";
@@ -54,7 +54,6 @@ export function ScanView({
   // aus einer Ref, nicht aus der Closure.
   const currentModeRef = useRef(mode);
   const modeRef = useRef<ScanModeHandle>(null);
-  const focusMode = useFocusMode();
 
   function changeMode(next: ScannerPageMode, ziel: string | null = null) {
     setMode(next);
@@ -89,24 +88,7 @@ export function ScanView({
             onChange={(next) => changeMode(next)}
           />
         </div>
-        {focusMode.available && (
-          <Button
-            variant="outline"
-            size="icon"
-            className="shrink-0"
-            aria-label={
-              focusMode.active ? "Fokusmodus beenden" : "Fokusmodus starten"
-            }
-            aria-pressed={focusMode.active}
-            onClick={focusMode.toggle}
-          >
-            {focusMode.active ? (
-              <Minimize2 className="size-4" />
-            ) : (
-              <Maximize2 className="size-4" />
-            )}
-          </Button>
-        )}
+        <FocusModeButton />
       </div>
 
       <div
