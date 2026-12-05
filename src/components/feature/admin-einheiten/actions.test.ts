@@ -22,6 +22,9 @@ vi.mock("@/lib/auth/action-guards", async () =>
 
 const {
   createStorageUnit,
+  moveAllUnitGames,
+  moveUnitContents,
+  previewUnitTreeMove,
   retireStorageUnit,
   setUnitParent,
   updateStorageUnit,
@@ -251,6 +254,168 @@ describe("setUnitParent", () => {
         unitId: "shelf-1",
         parentUnitId: "event-unit-1",
       }),
+    });
+  });
+});
+
+describe("moveUnitContents (#1031)", () => {
+  beforeEach(() => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: "target",
+      parentUnitId: null,
+      retiredAt: null,
+    } as never);
+    prismaMock.gameHolding.findMany.mockResolvedValue([]);
+    prismaMock.storageUnit.findMany.mockResolvedValue([]);
+  });
+
+  it("requires games:manage", async () => {
+    requirePermissionMock.mockRejectedValue(new ForbiddenError("/403"));
+
+    await expect(moveUnitContents("source", "target")).rejects.toThrow(
+      ForbiddenError,
+    );
+  });
+
+  it("rejects the unit itself as target", async () => {
+    const result = await moveUnitContents("source", "source");
+
+    expect(result).toHaveProperty("error");
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects a retired target", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: "target",
+      parentUnitId: null,
+      retiredAt: new Date(),
+    } as never);
+
+    expect(await moveUnitContents("source", "target")).toHaveProperty("error");
+  });
+
+  it("reports an empty unit", async () => {
+    expect(await moveUnitContents("source", "target")).toEqual({
+      error: "Diese Einheit ist leer.",
+    });
+  });
+
+  it("relocates games and child units, keeping their keeper", async () => {
+    prismaMock.gameHolding.findMany.mockResolvedValue([
+      { id: "h1", gameCopyId: "copy-1", unitId: "source" },
+    ] as never);
+    prismaMock.storageUnit.findMany.mockResolvedValue([
+      { id: "child", keeperMeepleId: "keeper", locationNote: "links" },
+    ] as never);
+    prismaMock.gameHolding.create.mockResolvedValue({ id: "h2" } as never);
+
+    const result = await moveUnitContents("source", "target");
+
+    expect(result).toEqual({ success: true });
+    expect(prismaMock.gameHolding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        gameCopyId: "copy-1",
+        unitId: "target",
+        origin: "RELOCATION",
+      }),
+    });
+    expect(prismaMock.storageUnit.update).toHaveBeenCalledWith({
+      where: { id: "child" },
+      data: {
+        parentUnitId: "target",
+        keeperMeepleId: "keeper",
+        locationNote: "links",
+      },
+    });
+    expect(prismaMock.storageUnit.update).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("moveAllUnitGames (#1031)", () => {
+  const holding = (id: string, copy: Record<string, unknown> = {}) => ({
+    id,
+    gameCopyId: `copy-${id}`,
+    unitId: "box",
+    gameCopy: {
+      status: "ACTIVE",
+      inventoryNumber: 1,
+      boardGame: { title: id },
+      disputes: [],
+      eventLoans: [],
+      ...copy,
+    },
+  });
+
+  beforeEach(() => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: "event-unit",
+      retiredAt: null,
+    } as never);
+    // keller → regal → box
+    prismaMock.storageUnit.findMany
+      .mockResolvedValueOnce([{ id: "regal" }] as never)
+      .mockResolvedValueOnce([{ id: "box" }] as never)
+      .mockResolvedValue([]);
+    prismaMock.gameHolding.findMany.mockResolvedValue([
+      holding("azul"),
+      holding("catan", { disputes: [{ id: "d" }] }),
+      holding("dixit", { eventLoans: [{ id: "l" }] }),
+      holding("uno", { status: "DEINVENTARISED" }),
+    ] as never);
+    prismaMock.gameHolding.create.mockResolvedValue({ id: "new" } as never);
+  });
+
+  it("requires games:manage", async () => {
+    requirePermissionMock.mockRejectedValue(new ForbiddenError("/403"));
+
+    await expect(moveAllUnitGames("keller", "event-unit")).rejects.toThrow(
+      ForbiddenError,
+    );
+    await expect(previewUnitTreeMove("keller")).rejects.toThrow(ForbiddenError);
+  });
+
+  it("previews movable and skipped games of the whole tree", async () => {
+    const preview = await previewUnitTreeMove("keller");
+
+    expect(preview.movableCount).toBe(1);
+    expect(preview.skipped.map((game) => game.reason)).toEqual([
+      "ungeklärt",
+      "beim Event verliehen",
+      "deinventarisiert",
+    ]);
+    expect(prismaMock.gameHolding.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { unitId: { in: ["keller", "regal", "box"] }, endedAt: null },
+      }),
+    );
+  });
+
+  it("books only the movable games and leaves the units alone", async () => {
+    expect(await moveAllUnitGames("keller", "event-unit")).toEqual({
+      success: true,
+    });
+
+    expect(prismaMock.gameHolding.create).toHaveBeenCalledTimes(1);
+    expect(prismaMock.gameHolding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        gameCopyId: "copy-azul",
+        unitId: "event-unit",
+      }),
+    });
+    expect(prismaMock.storageUnit.update).not.toHaveBeenCalled();
+  });
+
+  it("rejects a retired target", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+
+    expect(await moveAllUnitGames("keller", "weg")).toHaveProperty("error");
+  });
+
+  it("reports when nothing can be moved", async () => {
+    prismaMock.gameHolding.findMany.mockResolvedValue([]);
+
+    expect(await moveAllUnitGames("keller", "event-unit")).toEqual({
+      error: "Hier liegt kein umlagerbares Spiel.",
     });
   });
 });

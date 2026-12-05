@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/utils/prisma";
+import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
 import { unitChainLabel } from "@/lib/ludothek/unit-chain";
 import { requireMember } from "@/lib/auth/session";
@@ -129,6 +130,14 @@ export default async function AdminEinheitenPage({
   return (
     <AdminEinheitenView
       units={rows}
+      eventTargets={await loadEventMoveTargets()}
+      moveOptions={units.map((unit) => ({
+        id: unit.id,
+        code: unit.code,
+        label: unit.label,
+        parentUnitId: unit.parentUnitId,
+        retired: unit.retiredAt !== null,
+      }))}
       resignedHolders={resignedHolders}
       isAdmin={isAdmin}
       selfMeepleId={currentMeeple.id}

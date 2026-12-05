@@ -24,6 +24,9 @@ import {
   type KeeperOption,
 } from "@/components/feature/admin-einheiten/assign-keeper-dialog";
 import { PageContainer } from "@/components/ui/page-container";
+import { UnitMoveMenu } from "@/components/feature/admin-einheiten/unit-move-menu";
+import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
+import type { IdOption } from "@/components/ui/id-combobox";
 
 export type StorageUnitRow = {
   id: string;
@@ -45,6 +48,8 @@ export type ResignedHolderRow = {
 
 export function AdminEinheitenView({
   units,
+  moveOptions,
+  eventTargets,
   resignedHolders,
   isAdmin,
   selfMeepleId,
@@ -52,6 +57,8 @@ export function AdminEinheitenView({
   scannedUnit,
 }: {
   units: StorageUnitRow[];
+  moveOptions: UnitMoveOption[];
+  eventTargets: IdOption[];
   resignedHolders: ResignedHolderRow[];
   isAdmin: boolean;
   selfMeepleId: string;
@@ -146,6 +153,14 @@ export function AdminEinheitenView({
                         >
                           Details
                         </Link>
+                        {isAdmin && (
+                          <UnitMoveMenu
+                            unitId={unit.id}
+                            units={moveOptions}
+                            eventTargets={eventTargets}
+                            gameCount={unit.gameCount}
+                          />
+                        )}
                       </>
                     )}
                   </div>

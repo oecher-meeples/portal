@@ -31,6 +31,9 @@ import { PageContainer } from "@/components/ui/page-container";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Field } from "@/components/ui/field";
 import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
+import { UnitMoveMenu } from "@/components/feature/admin-einheiten/unit-move-menu";
+import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
+import type { IdOption } from "@/components/ui/id-combobox";
 import type { ProfilePictureVisibility } from "@prisma/client";
 
 export type UnitDetail = {
@@ -67,6 +70,8 @@ export type UnitMoveRow = {
 
 export function UnitDetailView({
   unit,
+  moveOptions,
+  eventTargets,
   contents,
   moves,
   isAdmin,
@@ -74,6 +79,8 @@ export function UnitDetailView({
   keeperOptions,
 }: {
   unit: UnitDetail;
+  moveOptions: UnitMoveOption[];
+  eventTargets: IdOption[];
   contents: UnitContentRow[];
   moves: UnitMoveRow[];
   isAdmin: boolean;
@@ -111,6 +118,16 @@ export function UnitDetailView({
         eyebrow={unit.kind === "BOX" ? "Karton" : "Regal"}
         title={unit.code}
         description={unit.retired ? "Stillgelegt" : undefined}
+        action={
+          isAdmin && !unit.retired ? (
+            <UnitMoveMenu
+              unitId={unit.id}
+              units={moveOptions}
+              eventTargets={eventTargets}
+              gameCount={contents.length}
+            />
+          ) : undefined
+        }
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
