@@ -85,14 +85,19 @@ export function buildShortIdUrl(shortId: ShortId): string {
   return `${SHORT_ID_BASE_URL}/id/${formatShortIdSlug(shortId)}`;
 }
 
-/** Nimmt einen reinen Slug oder eine beliebige URL. Bei einer URL zählt nur
- * der Pfadabschnitt nach `/id/` — der Host wird ignoriert, damit eine lokale
- * Umgebung echte Codes auflöst. */
+/** Link direkt auf der Short-Domain ohne `/id/` (`…org/inv-42`). */
+const BARE_SHORT_URL_PATTERN =
+  /^(?:https?:\/\/)?short\.oecher-meeples\.org\/([^/?#]+)\/?(?:[?#].*)?$/i;
+
+/** Nimmt einen reinen Slug oder eine URL. Bei einer URL zählt der
+ * Pfadabschnitt nach `/id/` — der Host wird ignoriert, damit eine lokale
+ * Umgebung echte Codes auflöst. Ohne `/id/` gilt nur die Short-Domain. */
 function extractSlug(raw: string): string | null {
   const value = raw.trim();
   if (!value.includes("/")) return value || null;
 
-  const match = /\/id\/([^/?#]+)/.exec(value);
+  const match =
+    /\/id\/([^/?#]+)/.exec(value) ?? BARE_SHORT_URL_PATTERN.exec(value);
   if (!match) return null;
   try {
     return decodeURIComponent(match[1]);
