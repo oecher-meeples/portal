@@ -102,15 +102,39 @@ describe("loadEventLoanNotice (#1037)", () => {
   });
 
   it("shows only the remark on issue while a check is pending", async () => {
-    mockCopy({ needsCompletenessCheck: true, condition: "Ecke eingerissen" });
+    mockCopy({
+      needsCompletenessCheck: true,
+      checks: [
+        { result: "COMPLETE", note: "Ecke eingerissen", checkedAt: CHECKED_AT },
+      ],
+    });
 
     const { completeness } = await loadEventLoanNotice(target, "issue");
 
     expect(completeness).toEqual({
       checkPending: false,
-      lastCheck: null,
+      lastCheck: { resultLabel: "Vollständig", checkedAt: CHECKED_AT },
       remark: "Ecke eingerissen",
     });
+  });
+
+  it("ignores a condition text without a remark of the last check on issue (#1052)", async () => {
+    mockCopy({
+      condition: "Ecke eingerissen",
+      checks: [{ result: "COMPLETE", note: null, checkedAt: CHECKED_AT }],
+    });
+
+    const notice = await loadEventLoanNotice(target, "issue");
+
+    expect(hasEventLoanWarning(notice)).toBe(false);
+  });
+
+  it("still reports the condition text on return", async () => {
+    mockCopy({ condition: "Ecke eingerissen" });
+
+    const { completeness } = await loadEventLoanNotice(target, "return");
+
+    expect(completeness?.remark).toBe("Ecke eingerissen");
   });
 
   it("has no completeness hint for a private copy", async () => {

@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -16,6 +22,7 @@ vi.mock("@/lib/events/event-loan-actions", () => ({
 }));
 
 const { eventLoanTitleAction } = await import("./event-loan-title-actions");
+const { GameTitleActions } = await import("./game-title-actions");
 
 const STATE = { eventId: "event-1", gameCopyId: "copy-1" };
 const TITLE = { id: "bg-1", title: "Catan", imageUrl: null };
@@ -145,6 +152,38 @@ describe("Hinweise auf der Spieledetailseite (#1037)", () => {
     await press("OK");
 
     expect(returnMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the notice when issued from the title menu (#1052)", async () => {
+    noticeMock.mockResolvedValue({
+      success: true,
+      value: {
+        title: "Catan",
+        appRequired: null,
+        completeness: {
+          checkPending: false,
+          lastCheck: null,
+          remark: "1 Würfel fehlt",
+        },
+      },
+    });
+    const action = eventLoanTitleAction({ ...STATE, open: false })!;
+    render(<GameTitleActions actions={[action]} />);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Weitere Aktionen" }));
+    });
+    const item = await screen.findByRole("menuitem", { name: "Herausgeben" });
+    await act(async () => {
+      fireEvent.click(item);
+    });
+    const submit = (
+      await screen.findAllByRole("button", { name: "Herausgeben" })
+    ).at(-1)!;
+    await act(async () => submit.click());
+
+    expect(await screen.findByText("1 Würfel fehlt")).toBeTruthy();
+    expect(issueMock).not.toHaveBeenCalled();
   });
 
   it("books nothing after Abbrechen", async () => {
