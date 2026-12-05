@@ -13,12 +13,14 @@ export const REGULAR_MEEPLE_PERMISSION_KEYS: PermissionKey[] = [
   "news:internal:view",
   "lfg:participate",
   "market:participate",
+  // #840: wirkt nur während eines laufenden Events mit Vereinsspielen.
+  "event:operate",
 ];
 
 /** #332: der volle Meeple-Katalog abzüglich Ludothek-/interner-News-/
- * Spielergesuch-Rechte — `market:participate` bleibt (der Marktplatz ist kein
- * Vereinsspiel-Zugang). Wird nur vom Jahreswechsel-Cron gesetzt/entfernt,
- * nie manuell im UI (siehe `year-turn-cron.ts`). */
+ * Spielergesuch-/Event-Betrieb-Rechte — `market:participate` bleibt (der
+ * Marktplatz ist kein Vereinsspiel-Zugang). Wird nur vom
+ * Jahreswechsel-Cron gesetzt/entfernt, nie manuell im UI (siehe `year-turn-cron.ts`). */
 export const AUSGETRETEN_PERMISSION_KEYS =
   REGULAR_MEEPLE_PERMISSION_KEYS.filter(
     (key) =>
@@ -27,6 +29,7 @@ export const AUSGETRETEN_PERMISSION_KEYS =
         "ludothek:borrow",
         "news:internal:view",
         "lfg:participate",
+        "event:operate",
       ].includes(key),
   );
 
