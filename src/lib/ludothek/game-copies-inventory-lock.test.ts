@@ -17,7 +17,7 @@ const { updateGameCopy } = await import("./game-copies");
 
 beforeEach(() => {
   getCurrentUserMock.mockResolvedValue({ id: "user-1" });
-  mockPermissionKeys("all");
+  mockPermissionKeys(["games:manage"]);
   prismaMock.$transaction.mockImplementation((arg) =>
     typeof arg === "function" ? arg(prismaMock) : Promise.all(arg as never),
   );
@@ -42,6 +42,20 @@ describe("updateGameCopy — vergebene Inventarnummer (#1012)", () => {
       error: "Inventarnummer 12 ist vergeben und lässt sich nicht mehr ändern.",
     });
     expect(prismaMock.gameCopy.update).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ändern", 13],
+    ["entfernen", null],
+  ])("lässt Admins sie %s", async (_, inventoryNumber) => {
+    mockPermissionKeys("all");
+
+    expect(await updateGameCopy("copy-1", { inventoryNumber })).toEqual({
+      success: true,
+    });
+    expect(prismaMock.gameCopy.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { inventoryNumber } }),
+    );
   });
 
   it("speichert weiter, wenn sie unverändert mitkommt", async () => {

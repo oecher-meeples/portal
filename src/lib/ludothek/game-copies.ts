@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { GameInventoryStatus, type RuleBookLanguage } from "@prisma/client";
 import { findActionActor } from "@/lib/auth/action-guards";
+import { getCurrentUser } from "@/lib/auth/server";
+import { hasPermissionInCurrentView } from "@/lib/auth/session";
 import { prisma } from "@/lib/utils/prisma";
 import { ensureMeeple } from "@/lib/members/meeples";
 import { ensureUnsortiertUnit } from "@/lib/ludothek/holdings";
@@ -41,8 +43,8 @@ export type GameCopyInput = {
   /** Regelheft-Sprache(n) dieses Exemplars — Mehrfachauswahl (#188). */
   ruleBookLanguages?: RuleBookLanguage[];
   /** Inventarnummer (#270, ganzzahlig seit #543) — vorbelegt per
-   * `getSuggestedInventoryNumber()`. Einmal vergeben nicht mehr änderbar
-   * (#1012). */
+   * `getSuggestedInventoryNumber()`. Einmal vergeben nur noch von Admins
+   * änderbar (#1012). */
   inventoryNumber?: number | null;
   /** Wert in Cent (#615) — `undefined` lässt ihn beim Bearbeiten
    * unverändert, `null` entfernt ihn. */
@@ -207,6 +209,13 @@ export async function createGameCopy(
   return { success: true as const, id: copy.id };
 }
 
+/** Ob die Oberfläche das Feld einer vergebenen Inventarnummer freigeben soll —
+ * nur für Admins in der Admin-Ansicht. */
+export async function canChangeAssignedInventoryNumber() {
+  const user = await getCurrentUser();
+  return user ? hasPermissionInCurrentView(user.id, "admin:access") : false;
+}
+
 export async function updateGameCopy(id: string, input: GameCopyInput) {
   const user = (await findActionActor("games:manage"))?.user;
   if (!user) {
@@ -223,7 +232,9 @@ export async function updateGameCopy(id: string, input: GameCopyInput) {
     existing.inventoryNumber,
     input.inventoryNumber,
   );
-  if (lockError) return { error: lockError };
+  if (lockError && !(await findActionActor("admin:access"))) {
+    return { error: lockError };
+  }
   if (input.inventoryNumber != null) {
     const error = await validateInventoryNumber(
       prisma,
