@@ -45,7 +45,10 @@ export type UnitDetail = {
   /** Feste Regal-Kategorie (#276), manuell vergeben — `null` bis gesetzt. */
   category: ShelfCategory | null;
   keeperMeepleId: string | null;
+  /** Wirksamer Verwahrer — eigener oder aus der Kette geerbter (#1036). */
   keeperName: string | null;
+  keeperInheritedFrom: string | null;
+  effectiveKeeperMeepleId: string | null;
   /** (#412) Verwahrer-Profilbild — Lagereinheiten-Verwaltung ist member-only,
    * Viewer ist daher immer "meeple". */
   keeperProfilePictureUrl: string | null;
@@ -175,10 +178,13 @@ export function UnitDetailView({
                   name={unit.keeperName}
                   profilePictureUrl={unit.keeperProfilePictureUrl}
                   profilePictureVisibility={unit.keeperProfilePictureVisibility}
-                  meepleId={unit.keeperMeepleId ?? undefined}
+                  meepleId={unit.effectiveKeeperMeepleId ?? undefined}
                 />
               ) : (
                 "keiner"
+              )}
+              {unit.keeperInheritedFrom && (
+                <span>(über {unit.keeperInheritedFrom})</span>
               )}
             </p>
             {!unit.retired && (
@@ -186,6 +192,7 @@ export function UnitDetailView({
                 unitId={unit.id}
                 currentKeeperId={unit.keeperMeepleId}
                 currentKeeperName={unit.keeperName}
+                inheritedFrom={unit.keeperInheritedFrom}
                 isAdmin={isAdmin}
                 keeperOptions={keeperOptions}
                 selfMeepleId={selfMeepleId}

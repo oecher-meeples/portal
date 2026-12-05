@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
+import { resolveUnitKeeper } from "@/lib/ludothek/unit-chain";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireMember } from "@/lib/auth/session";
@@ -20,8 +21,11 @@ export default async function AdminEinheitDetailPage({
   const { id } = await params;
 
   const [unit, meeples, allUnits] = await Promise.all([
-    prisma.storageUnit.findUnique({
-      where: { id },
+    prisma.storageUnit.findUnique({ where: { id } }),
+    prisma.meeple.findMany(),
+    // Alle Einheiten: Ziele des Umlagerns und Kette für den Verwahrer.
+    prisma.storageUnit.findMany({
+      orderBy: { code: "asc" },
       include: {
         keeper: {
           select: {
@@ -30,19 +34,6 @@ export default async function AdminEinheitDetailPage({
             profilePictureVisibility: true,
           },
         },
-      },
-    }),
-    prisma.meeple.findMany(),
-    // Ziele des Umlagerns; Event-Units sind system-verwaltet (#273).
-    prisma.storageUnit.findMany({
-      where: { kind: { not: "EVENT" } },
-      orderBy: { code: "asc" },
-      select: {
-        id: true,
-        code: true,
-        label: true,
-        parentUnitId: true,
-        retiredAt: true,
       },
     }),
   ]);
@@ -77,6 +68,11 @@ export default async function AdminEinheitDetailPage({
     )
     .map((m) => ({ id: m.id, displayName: m.displayName }));
 
+  const keeper = resolveUnitKeeper(
+    unit.id,
+    new Map(allUnits.map((u) => [u.id, u])),
+  );
+
   return (
     <UnitDetailView
       unit={{
@@ -91,17 +87,25 @@ export default async function AdminEinheitDetailPage({
         locationNote: unit.locationNote,
         category: unit.category,
         keeperMeepleId: unit.keeperMeepleId,
-        keeperName: unit.keeper?.displayName ?? null,
-        keeperProfilePictureUrl: unit.keeper?.profilePictureUrl ?? null,
+        keeperName: keeper?.unit.keeper?.displayName ?? null,
+        keeperInheritedFrom: keeper?.inheritedFrom ?? null,
+        effectiveKeeperMeepleId: keeper?.unit.keeperMeepleId ?? null,
+        keeperProfilePictureUrl: keeper?.unit.keeper?.profilePictureUrl ?? null,
         keeperProfilePictureVisibility:
-          unit.keeper?.profilePictureVisibility ?? "INTERN",
+          keeper?.unit.keeper?.profilePictureVisibility ?? "INTERN",
         retired: unit.retiredAt !== null,
       }}
       eventTargets={await loadEventMoveTargets()}
-      moveOptions={allUnits.map(({ retiredAt, ...option }) => ({
-        ...option,
-        retired: retiredAt !== null,
-      }))}
+      // Event-Units sind system-verwaltet (#273) und kein Umlager-Ziel.
+      moveOptions={allUnits
+        .filter((u) => u.kind !== "EVENT")
+        .map((u) => ({
+          id: u.id,
+          code: u.code,
+          label: u.label,
+          parentUnitId: u.parentUnitId,
+          retired: u.retiredAt !== null,
+        }))}
       contents={contents.map((copy) => ({
         id: copy.id,
         title: copy.boardGame.title,

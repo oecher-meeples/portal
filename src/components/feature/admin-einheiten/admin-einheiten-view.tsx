@@ -35,7 +35,10 @@ export type StorageUnitRow = {
   label: string;
   locationChain: string;
   keeperMeepleId: string | null;
+  /** Wirksamer Verwahrer — eigener oder aus der Kette geerbter (#1036). */
   keeperName: string | null;
+  /** Label der Einheit, von der der Verwahrer geerbt ist; sonst `null`. */
+  keeperInheritedFrom: string | null;
   gameCount: number;
   retired: boolean;
 };
@@ -131,6 +134,11 @@ export function AdminEinheitenView({
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {unit.keeperName ?? "—"}
+                  {unit.keeperInheritedFrom && (
+                    <span className="block text-xs">
+                      über {unit.keeperInheritedFrom}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell>{unit.gameCount}</TableCell>
                 <TableCell className="text-right">
@@ -143,6 +151,7 @@ export function AdminEinheitenView({
                           unitId={unit.id}
                           currentKeeperId={unit.keeperMeepleId}
                           currentKeeperName={unit.keeperName}
+                          inheritedFrom={unit.keeperInheritedFrom}
                           isAdmin={isAdmin}
                           keeperOptions={keeperOptions}
                           selfMeepleId={selfMeepleId}
