@@ -23,6 +23,9 @@ import {
   correctionRow,
 } from "@/lib/ludothek/title-corrections.fixtures";
 
+vi.mock("@/components/widgets/board-game/copy-title-without-bgg", () => ({
+  CopyTitleWithoutBgg: () => <button>Kopie anlegen (ohne BGG)</button>,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));

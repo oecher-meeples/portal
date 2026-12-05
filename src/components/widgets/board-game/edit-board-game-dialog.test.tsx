@@ -10,6 +10,9 @@ import {
 
 const updateBoardGame = vi.fn().mockResolvedValue({ success: true });
 const updateGameCopy = vi.fn().mockResolvedValue({ success: true });
+vi.mock("@/components/widgets/board-game/copy-title-without-bgg", () => ({
+  CopyTitleWithoutBgg: () => <button>Kopie anlegen (ohne BGG)</button>,
+}));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));

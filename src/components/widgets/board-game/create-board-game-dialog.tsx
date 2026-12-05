@@ -17,6 +17,7 @@ import {
 } from "@/lib/ludothek/board-games-bgg-import";
 import { extractBggIdFromLink, parseBggId } from "@/lib/ludothek/bgg-id";
 import { versionInputFromBgg } from "@/lib/ludothek/board-game-versions";
+import { CopyTitleWithoutBgg } from "@/components/widgets/board-game/copy-title-without-bgg";
 import { CreateBoardGameBggImportStep } from "@/components/widgets/board-game/create-board-game-bgg-import-step";
 import { CreateBoardGameDialogFooter } from "@/components/widgets/board-game/create-board-game-dialog-footer";
 import { BoardGameDuplicateWarning } from "@/components/widgets/board-game/board-game-duplicate-warning";
@@ -100,6 +101,7 @@ export function CreateBoardGameDialog({
     checkDuplicate,
     reset: resetDuplicateGuard,
     selectExistingCopyTarget,
+    targetCopiedTitle,
     loadExistingTitleRecord,
   } = useBoardGameDuplicateGuard({
     step,
@@ -423,6 +425,19 @@ export function CreateBoardGameDialog({
             isSubmitting={isSubmitting}
             onSkipImport={handleSkipImport}
             onUseExistingCopy={handleUseExistingCopy}
+            copyTitleAction={
+              activeDuplicate && (
+                <CopyTitleWithoutBgg
+                  key={activeDuplicate.id}
+                  sourceId={activeDuplicate.id}
+                  onEdited={(copy) => {
+                    targetCopiedTitle(copy);
+                    setError(null);
+                    setStep(3);
+                  }}
+                />
+              )
+            }
             onBack={() => setStep(step === 3 ? 2 : 1)}
             onNext={() => setStep(step === 1 ? 2 : 3)}
             onSubmit={() => handleSubmit()}

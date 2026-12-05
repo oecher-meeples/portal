@@ -8,6 +8,7 @@ import {
   onlyValidEans,
   type BoardGameFormValues,
 } from "@/components/widgets/board-game/board-game-form-values";
+import { CopyTitleWithoutBgg } from "@/components/widgets/board-game/copy-title-without-bgg";
 import { EditBoardGameTitle } from "@/components/widgets/board-game/edit-board-game-title";
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { TitleConflictPanel } from "@/components/widgets/board-game/title-conflict-panel";
@@ -143,6 +144,11 @@ export function useTitleEditor({
             conflict={conflicts.conflict}
             onResolve={conflicts.resolve}
             onMerge={() => setMergeWithId(conflicts.conflict!.owner.id)}
+            copyAction={
+              conflicts.conflict.field === "bggId" && (
+                <CopyTitleWithoutBgg sourceId={conflicts.conflict.owner.id} />
+              )
+            }
           />
         ) : bggData && compareStatus ? (
           <BggComparePanel
