@@ -1,16 +1,6 @@
-"use client";
-
-import { useState } from "react";
-import type { ShelfCategory } from "@prisma/client";
 import { PageHeading } from "@/components/ui/page-heading";
 import { Card, CardTitle } from "@/components/ui/card";
-import {
-  SHELF_CATEGORY_LABELS,
-  SHELF_CATEGORY_VALUES,
-} from "@/lib/ludothek/shelf-category";
-import { useAction } from "@/components/ui/use-action";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { SHELF_CATEGORY_LABELS } from "@/lib/ludothek/shelf-category";
 import {
   Table,
   TableBody,
@@ -19,44 +9,29 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  retireStorageUnit,
-  updateStorageUnit,
-} from "@/components/feature/admin-einheiten/actions";
-import {
-  AssignKeeperDialog,
-  type KeeperOption,
-} from "@/components/feature/admin-einheiten/assign-keeper-dialog";
+import { AssignKeeperDialog } from "@/components/feature/admin-einheiten/assign-keeper-dialog";
 import { PageContainer } from "@/components/ui/page-container";
-import { NativeSelect } from "@/components/ui/native-select";
-import { Field } from "@/components/ui/field";
 import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
-import { UnitMoveMenu } from "@/components/feature/admin-einheiten/unit-move-menu";
-import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
+import {
+  UnitActionsMenu,
+  type MenuUnit,
+  type UnitMenuContext,
+} from "@/components/feature/admin-einheiten/unit-actions-menu";
+import { STORAGE_UNIT_KIND_LABELS } from "@/lib/ludothek/unit-tree";
+import type { UnitGame } from "@/lib/ludothek/unit-games";
+import { UnitGameList } from "@/components/feature/admin-einheiten/unit-game-list";
+import { UnitBulkMenu } from "@/components/feature/admin-einheiten/unit-bulk-menu";
 import type { IdOption } from "@/components/ui/id-combobox";
-import type { ProfilePictureVisibility } from "@prisma/client";
+import type { ProfilePictureVisibility, StorageUnitKind } from "@prisma/client";
 
-export type UnitDetail = {
-  id: string;
-  code: string;
-  kind: "BOX" | "SHELF";
-  label: string;
-  locationNote: string | null;
-  /** Feste Regal-Kategorie (#276), manuell vergeben — `null` bis gesetzt. */
-  category: ShelfCategory | null;
-  keeperMeepleId: string | null;
-  keeperName: string | null;
+export type UnitDetail = MenuUnit & {
+  kind: StorageUnitKind;
+  effectiveKeeperMeepleId: string | null;
   /** (#412) Verwahrer-Profilbild — Lagereinheiten-Verwaltung ist member-only,
    * Viewer ist daher immer "meeple". */
   keeperProfilePictureUrl: string | null;
   keeperProfilePictureVisibility: ProfilePictureVisibility;
   retired: boolean;
-};
-
-export type UnitContentRow = {
-  id: string;
-  title: string;
-  slug: string;
 };
 
 export type UnitMoveRow = {
@@ -70,164 +45,103 @@ export type UnitMoveRow = {
 
 export function UnitDetailView({
   unit,
-  moveOptions,
-  eventTargets,
-  contents,
+  menuContext,
+  games,
+  targets,
   moves,
   isAdmin,
-  selfMeepleId,
-  keeperOptions,
 }: {
   unit: UnitDetail;
-  moveOptions: UnitMoveOption[];
-  eventTargets: IdOption[];
-  contents: UnitContentRow[];
+  menuContext: UnitMenuContext;
+  /** Alle Exemplare in der Einheit, deinventarisierte eingeschlossen. */
+  games: UnitGame[];
+  /** Ziele, wohin sich ein Exemplar umlagern lässt. */
+  targets: IdOption[];
   moves: UnitMoveRow[];
   isAdmin: boolean;
-  selfMeepleId: string;
-  keeperOptions: KeeperOption[];
 }) {
-  const [label, setLabel] = useState(unit.label);
-  const [locationNote, setLocationNote] = useState(unit.locationNote ?? "");
-  const [category, setCategory] = useState<ShelfCategory | "">(
-    unit.category ?? "",
-  );
-  const save = useAction({ refresh: false });
-  // retireStorageUnit revalidiert nur die Übersicht, nicht diese Detailseite.
-  const retire = useAction({ refresh: true });
-
-  function handleSave() {
-    save.run(() =>
-      updateStorageUnit(unit.id, {
-        label,
-        locationNote: locationNote || undefined,
-        category: category || null,
-      }),
-    );
-  }
-
-  function handleRetire() {
-    retire.run(() => retireStorageUnit(unit.id));
-  }
-
-  const error = save.error ?? retire.error;
+  const contents = games.filter((game) => !game.deinventorised);
+  const deinventorised = games.filter((game) => game.deinventorised);
 
   return (
     <PageContainer className="gap-6">
       <PageHeading
-        eyebrow={unit.kind === "BOX" ? "Karton" : "Regal"}
+        eyebrow={STORAGE_UNIT_KIND_LABELS[unit.kind]}
         title={unit.code}
         description={unit.retired ? "Stillgelegt" : undefined}
         action={
           isAdmin && !unit.retired ? (
-            <UnitMoveMenu
-              unitId={unit.id}
-              units={moveOptions}
-              eventTargets={eventTargets}
-              gameCount={contents.length}
-            />
+            <UnitActionsMenu unit={unit} context={menuContext} />
           ) : undefined
         }
       />
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card className="gap-4">
-          <Field label="Label" htmlFor="unit-label">
-            <Input
-              id="unit-label"
-              value={label}
-              onChange={(event) => setLabel(event.target.value)}
-              disabled={unit.retired || !isAdmin}
-            />
-          </Field>
-          <Field label="Ortsangabe" htmlFor="unit-location">
-            <Input
-              id="unit-location"
-              value={locationNote}
-              onChange={(event) => setLocationNote(event.target.value)}
-              placeholder="z. B. Keller links"
-              disabled={unit.retired || !isAdmin}
-            />
-          </Field>
-          <Field label="Regal-Kategorie" htmlFor="unit-category">
-            <NativeSelect
-              id="unit-category"
-              value={category}
-              onChange={(event) =>
-                setCategory(event.target.value as ShelfCategory | "")
-              }
-              disabled={unit.retired || !isAdmin}
-              size="compact"
-            >
-              <option value="">Keine</option>
-              {SHELF_CATEGORY_VALUES.map((value) => (
-                <option key={value} value={value}>
-                  {SHELF_CATEGORY_LABELS[value]}
-                </option>
-              ))}
-            </NativeSelect>
-          </Field>
+        <Card className="gap-3 text-sm">
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+            <dt className="text-muted-foreground">Label</dt>
+            <dd>{unit.label}</dd>
+            <dt className="text-muted-foreground">Ortsangabe</dt>
+            <dd>{unit.locationNote ?? "—"}</dd>
+            <dt className="text-muted-foreground">Regal-Kategorie</dt>
+            <dd>
+              {unit.category ? SHELF_CATEGORY_LABELS[unit.category] : "Keine"}
+            </dd>
+          </dl>
           <div className="flex items-center justify-between gap-2">
-            <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
+            <p className="text-muted-foreground flex items-center gap-1.5">
               Verwahrer:{" "}
               {unit.keeperName ? (
                 <MeepleContact
                   name={unit.keeperName}
                   profilePictureUrl={unit.keeperProfilePictureUrl}
                   profilePictureVisibility={unit.keeperProfilePictureVisibility}
-                  meepleId={unit.keeperMeepleId ?? undefined}
+                  meepleId={unit.effectiveKeeperMeepleId ?? undefined}
                 />
               ) : (
                 "keiner"
               )}
+              {unit.keeperInheritedFrom && (
+                <span>(über {unit.keeperInheritedFrom})</span>
+              )}
             </p>
-            {!unit.retired && (
+            {!unit.retired && !unit.isEvent && !isAdmin && (
               <AssignKeeperDialog
                 unitId={unit.id}
                 currentKeeperId={unit.keeperMeepleId}
                 currentKeeperName={unit.keeperName}
-                isAdmin={isAdmin}
-                keeperOptions={keeperOptions}
-                selfMeepleId={selfMeepleId}
+                inheritedFrom={unit.keeperInheritedFrom}
+                isAdmin={false}
+                keeperOptions={menuContext.keeperOptions}
+                selfMeepleId={menuContext.selfMeepleId}
               />
             )}
           </div>
-          {error && <p className="text-destructive text-sm">{error}</p>}
-          {isAdmin && (
-            <div className="flex gap-2">
-              <Button
-                onClick={handleSave}
-                disabled={save.pending || unit.retired}
-              >
-                {save.pending ? "Speichere…" : "Speichern"}
-              </Button>
-              {!unit.retired && (
-                <Button
-                  variant="outline"
-                  onClick={handleRetire}
-                  disabled={retire.pending}
-                >
-                  Stilllegen
-                </Button>
-              )}
-            </div>
-          )}
         </Card>
 
-        <Card>
-          <CardTitle>Inhalt ({contents.length})</CardTitle>
-          {contents.length === 0 ? (
-            <p className="text-muted-foreground text-sm">Leer.</p>
-          ) : (
-            <ul className="flex flex-col divide-y text-sm">
-              {contents.map((game) => (
-                <li key={game.id} className="py-2">
-                  {game.title}
-                </li>
-              ))}
-            </ul>
+        <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <CardTitle>Inhalt ({contents.length})</CardTitle>
+            <UnitGameList games={contents} />
+          </Card>
+          {deinventorised.length > 0 && (
+            <Card>
+              <CardTitle>Deinventarisiert ({deinventorised.length})</CardTitle>
+              <UnitGameList
+                games={deinventorised}
+                renderActions={(game) => (
+                  <UnitBulkMenu
+                    copyIds={[game.copyId]}
+                    targets={targets}
+                    canHandOut={false}
+                    only={["relocate"]}
+                    label={`Aktionen: ${game.title}`}
+                  />
+                )}
+              />
+            </Card>
           )}
-        </Card>
+        </div>
       </div>
 
       <div className="overflow-hidden rounded-lg border">

@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
+import { resolveUnitKeeper, unitMoveTargets } from "@/lib/ludothek/unit-chain";
+import { loadUnitGames } from "@/lib/ludothek/unit-games";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireMember } from "@/lib/auth/session";
@@ -20,8 +22,11 @@ export default async function AdminEinheitDetailPage({
   const { id } = await params;
 
   const [unit, meeples, allUnits] = await Promise.all([
-    prisma.storageUnit.findUnique({
-      where: { id },
+    prisma.storageUnit.findUnique({ where: { id } }),
+    prisma.meeple.findMany(),
+    // Alle Einheiten: Ziele des Umlagerns und Kette für den Verwahrer.
+    prisma.storageUnit.findMany({
+      orderBy: { code: "asc" },
       include: {
         keeper: {
           select: {
@@ -32,29 +37,14 @@ export default async function AdminEinheitDetailPage({
         },
       },
     }),
-    prisma.meeple.findMany(),
-    // Ziele des Umlagerns; Event-Units sind system-verwaltet (#273).
-    prisma.storageUnit.findMany({
-      where: { kind: { not: "EVENT" } },
-      orderBy: { code: "asc" },
-      select: {
-        id: true,
-        code: true,
-        label: true,
-        parentUnitId: true,
-        retiredAt: true,
-      },
-    }),
   ]);
   if (!unit) {
     notFound();
   }
 
-  const [contents, moves] = await Promise.all([
-    prisma.gameCopy.findMany({
-      where: { holdings: { some: { unitId: unit.id, endedAt: null } } },
-      select: { id: true, slug: true, boardGame: { select: { title: true } } },
-    }),
+  const [games, eventTargets, moves] = await Promise.all([
+    loadUnitGames(unit.id),
+    loadEventMoveTargets(),
     prisma.storageUnitMove.findMany({
       where: { unitId: unit.id },
       orderBy: { startedAt: "desc" },
@@ -77,36 +67,51 @@ export default async function AdminEinheitDetailPage({
     )
     .map((m) => ({ id: m.id, displayName: m.displayName }));
 
+  const keeper = resolveUnitKeeper(
+    unit.id,
+    new Map(allUnits.map((u) => [u.id, u])),
+  );
+
+  const moveOptions = allUnits.map((u) => ({
+    id: u.id,
+    code: u.code,
+    label: u.label,
+    parentUnitId: u.parentUnitId,
+    retired: u.retiredAt !== null,
+    event: u.kind === "EVENT",
+  }));
+  const activeCount = games.filter((game) => !game.deinventorised).length;
+
   return (
     <UnitDetailView
       unit={{
         id: unit.id,
+        kind: unit.kind,
+        // Event-Units (#273) sind system-verwaltet.
+        isEvent: unit.kind === "EVENT",
         code: unit.code,
-        // Event-Units (#273) sind system-verwaltet und werden hier nicht
-        // verlinkt — direkt aufgerufen zeigt diese Detailseite sie
-        // pragmatisch als "Regal" an, statt eine dritte Anzeigevariante
-        // für einen Pfad zu bauen, der praktisch nicht vorkommt.
-        kind: unit.kind as "BOX" | "SHELF",
         label: unit.label,
         locationNote: unit.locationNote,
         category: unit.category,
+        gameCount: activeCount,
+        deinventorisedCount: games.length - activeCount,
         keeperMeepleId: unit.keeperMeepleId,
-        keeperName: unit.keeper?.displayName ?? null,
-        keeperProfilePictureUrl: unit.keeper?.profilePictureUrl ?? null,
+        keeperName: keeper?.unit.keeper?.displayName ?? null,
+        keeperInheritedFrom: keeper?.inheritedFrom ?? null,
+        effectiveKeeperMeepleId: keeper?.unit.keeperMeepleId ?? null,
+        keeperProfilePictureUrl: keeper?.unit.keeper?.profilePictureUrl ?? null,
         keeperProfilePictureVisibility:
-          unit.keeper?.profilePictureVisibility ?? "INTERN",
+          keeper?.unit.keeper?.profilePictureVisibility ?? "INTERN",
         retired: unit.retiredAt !== null,
       }}
-      eventTargets={await loadEventMoveTargets()}
-      moveOptions={allUnits.map(({ retiredAt, ...option }) => ({
-        ...option,
-        retired: retiredAt !== null,
-      }))}
-      contents={contents.map((copy) => ({
-        id: copy.id,
-        title: copy.boardGame.title,
-        slug: copy.slug,
-      }))}
+      menuContext={{
+        eventTargets,
+        moveOptions,
+        keeperOptions,
+        selfMeepleId: currentMeeple.id,
+      }}
+      games={games}
+      targets={[...eventTargets, ...unitMoveTargets("", moveOptions)]}
       moves={moves.map((move) => ({
         id: move.id,
         startedAt: formatDateTime(move.startedAt),
@@ -116,8 +121,6 @@ export default async function AdminEinheitDetailPage({
         recordedByName: move.recordedBy.displayName,
       }))}
       isAdmin={isAdmin}
-      selfMeepleId={currentMeeple.id}
-      keeperOptions={keeperOptions}
     />
   );
 }

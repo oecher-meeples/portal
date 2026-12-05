@@ -1,9 +1,7 @@
-import { prisma } from "@/lib/utils/prisma";
+import { loadUnitOverview } from "@/lib/ludothek/unit-overview";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
-import { unitChainLabel } from "@/lib/ludothek/unit-chain";
 import { requireMember } from "@/lib/auth/session";
-import { getMembershipState } from "@/lib/members/meeples";
 import {
   parseShortId,
   unitCodeFromShortId,
@@ -11,11 +9,7 @@ import {
 } from "@/lib/short-id/short-id";
 import { firstString } from "@/lib/utils/search-params";
 import type { ScannedUnitPrefill } from "@/components/feature/admin-einheiten/create-storage-unit-dialog";
-import {
-  AdminEinheitenView,
-  type ResignedHolderRow,
-  type StorageUnitRow,
-} from "@/components/feature/admin-einheiten/admin-einheiten-view";
+import { AdminEinheitenView } from "@/components/feature/admin-einheiten/admin-einheiten-view";
 
 /** `?neu=box-0001` (#549): Ziel des Short-ID-Routers für ein gescanntes,
  * noch unbekanntes Einheiten-Etikett — nur für Admins wirksam, und nur,
@@ -42,111 +36,26 @@ export default async function AdminEinheitenPage({
   const { user, meeple: currentMeeple } = await requireMember();
   const isAdmin = await hasPermission(user.id, "games:manage");
 
-  const [units, gameCounts, meeples] = await Promise.all([
-    // EVENT-Units sind system-verwaltet (lazy per `ensureEventUnit()`, #273)
-    // und gehören nicht in die manuelle Karton/Regal-Verwaltung hier.
-    prisma.storageUnit.findMany({
-      where: { kind: { not: "EVENT" } },
-      orderBy: { code: "asc" },
-      include: { keeper: { select: { displayName: true } } },
-    }),
-    prisma.gameHolding.groupBy({
-      by: ["unitId"],
-      where: { endedAt: null, unitId: { not: null } },
-      _count: { _all: true },
-    }),
-    prisma.meeple.findMany({
-      include: {
-        member: {
-          select: { id: true, resignedAt: true, membershipEndsAt: true },
-        },
-      },
-    }),
-  ]);
-
-  const unitById = new Map(units.map((u) => [u.id, u]));
-  const gameCountByUnitId = new Map(
-    gameCounts.map((row) => [row.unitId!, row._count._all]),
-  );
-
-  function membershipStateOf(meeple: (typeof meeples)[number]) {
-    return getMembershipState({
-      meepleId: meeple.id,
-      resignedAt: meeple.member?.resignedAt ?? null,
-      membershipEndsAt: meeple.member?.membershipEndsAt ?? null,
-      anonymizedAt: meeple.anonymizedAt,
-    });
-  }
-
-  const resignedMeeples = meeples.filter(
-    (m) => membershipStateOf(m) === "ausgetreten",
-  );
-
-  const [openHoldingsAll, unitsWithKeeper] = await Promise.all([
-    prisma.gameHolding.groupBy({
-      by: ["vereinsmitgliedId"],
-      where: { endedAt: null, vereinsmitgliedId: { not: null } },
-      _count: { _all: true },
-    }),
-    prisma.storageUnit.groupBy({
-      by: ["keeperMeepleId"],
-      where: { retiredAt: null, keeperMeepleId: { not: null } },
-      _count: { _all: true },
-    }),
-  ]);
-
-  const resignedHolders: ResignedHolderRow[] = resignedMeeples
-    .map((meeple) => {
-      const gameCount = meeple.member
-        ? (openHoldingsAll.find(
-            (r) => r.vereinsmitgliedId === meeple.member!.id,
-          )?._count._all ?? 0)
-        : 0;
-      const unitCount =
-        unitsWithKeeper.find((r) => r.keeperMeepleId === meeple.id)?._count
-          ._all ?? 0;
-      return { meepleName: meeple.displayName, gameCount, unitCount };
-    })
-    .filter((holder) => holder.gameCount > 0 || holder.unitCount > 0);
-
-  const rows: StorageUnitRow[] = units.map((unit) => ({
-    id: unit.id,
-    code: unit.code,
-    // Die Query oben filtert EVENT-Units bereits aus — Prisma engt den
-    // Rückgabetyp dadurch nicht automatisch ein (#273).
-    kind: unit.kind as "BOX" | "SHELF",
-    label: unit.label,
-    locationChain: unitChainLabel(unit.id, unitById),
-    keeperMeepleId: unit.keeperMeepleId,
-    keeperName: unit.keeper?.displayName ?? null,
-    gameCount: gameCountByUnitId.get(unit.id) ?? 0,
-    retired: unit.retiredAt !== null,
-  }));
-
-  const keeperOptions = meeples
-    .filter((m) => membershipStateOf(m) !== "anonymisiert")
-    .map((m) => ({ id: m.id, displayName: m.displayName }));
+  const { rows, games, resignedHolders, keeperOptions, moveOptions } =
+    await loadUnitOverview();
 
   return (
     <AdminEinheitenView
       units={rows}
-      eventTargets={await loadEventMoveTargets()}
-      moveOptions={units.map((unit) => ({
-        id: unit.id,
-        code: unit.code,
-        label: unit.label,
-        parentUnitId: unit.parentUnitId,
-        retired: unit.retiredAt !== null,
-      }))}
+      games={games}
+      menuContext={{
+        eventTargets: await loadEventMoveTargets(),
+        moveOptions,
+        keeperOptions,
+        selfMeepleId: currentMeeple.id,
+      }}
       resignedHolders={resignedHolders}
       isAdmin={isAdmin}
-      selfMeepleId={currentMeeple.id}
-      keeperOptions={keeperOptions}
       scannedUnit={
         isAdmin
           ? scannedUnitPrefill(
               firstString((await searchParams).neu),
-              new Set(units.map((unit) => unit.code)),
+              new Set(rows.map((unit) => unit.code)),
             )
           : undefined
       }

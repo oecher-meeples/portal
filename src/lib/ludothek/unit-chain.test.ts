@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_UNIT_CHAIN_DEPTH,
   findUnitAncestor,
+  resolveUnitKeeper,
   unitChainLabel,
   unitMoveTargets,
 } from "./unit-chain";
@@ -76,5 +77,38 @@ describe("unitMoveTargets (#1031)", () => {
       { id: "regal", label: "REGAL · regal" },
       { id: "keller", label: "KELLER · keller" },
     ]);
+  });
+});
+
+describe("resolveUnitKeeper (#1036)", () => {
+  const unit = (
+    label: string,
+    parentUnitId: string | null,
+    keeperMeepleId: string | null = null,
+  ) => ({ label, parentUnitId, keeperMeepleId });
+  const units = new Map([
+    ["keller", unit("Keller", null, "juergen")],
+    ["regal", unit("Regal", "keller")],
+    ["box", unit("Box", "regal")],
+    ["eigene", unit("Eigene", "keller", "alex")],
+    ["lose", unit("Lose", null)],
+  ]);
+
+  it("prefers the own keeper", () => {
+    expect(resolveUnitKeeper("eigene", units)).toMatchObject({
+      unit: { keeperMeepleId: "alex" },
+      inheritedFrom: null,
+    });
+  });
+
+  it("inherits from the nearest ancestor with a keeper", () => {
+    expect(resolveUnitKeeper("box", units)).toMatchObject({
+      unit: { keeperMeepleId: "juergen" },
+      inheritedFrom: "Keller",
+    });
+  });
+
+  it("returns null when nobody in the chain keeps it", () => {
+    expect(resolveUnitKeeper("lose", units)).toBeNull();
   });
 });
