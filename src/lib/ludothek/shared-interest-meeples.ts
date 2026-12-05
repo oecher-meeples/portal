@@ -65,13 +65,20 @@ export async function findSharedInterestMeeples(
 }
 
 /** Titel ohne Vereins-/Privatexemplar, aber mit mindestens einem
- * Want-to-Play-Eintrag (#637) — Grundlage der abgespeckten Katalogseite.
- * `null`, wenn niemand den Titel (noch) auf der Liste hat. */
-export function findWantToPlayCatalogTitle(slug: string) {
+ * Want-to-Play-Eintrag (#637) oder als Erweiterung in einer Schachtel (#1068)
+ * — Grundlage der abgespeckten Katalogseite. Sonst `null`. */
+export function findCatalogTitle(slug: string) {
   return prisma.boardGame.findFirst({
     where: {
       slug,
-      wantToPlayMarks: { some: { meeple: { anonymizedAt: null } } },
+      OR: [
+        { wantToPlayMarks: { some: { meeple: { anonymizedAt: null } } } },
+        {
+          includedInCopies: {
+            some: { gameCopy: { status: { not: "DEINVENTARISED" } } },
+          },
+        },
+      ],
     },
     select: {
       id: true,

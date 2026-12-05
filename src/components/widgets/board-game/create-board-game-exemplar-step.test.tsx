@@ -6,6 +6,10 @@ import { CreateBoardGameExemplarStep } from "@/components/widgets/board-game/cre
 import { EMPTY_BOARD_GAME_FORM } from "@/components/widgets/board-game/board-game-form-values";
 import type { BggGameData, BggVersion } from "@/lib/bgg/client";
 
+vi.mock("@/lib/ludothek/copy-expansions", () => ({
+  loadCopyExpansionOptions: vi.fn().mockResolvedValue({ error: "-" }),
+  setCopyExpansion: vi.fn(),
+}));
 vi.mock("@/lib/ludothek/game-copies", () => ({
   canChangeAssignedInventoryNumber: async () => false,
 }));

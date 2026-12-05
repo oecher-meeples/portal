@@ -65,18 +65,24 @@ describe("findSharedInterestMeeples (#637)", () => {
   });
 });
 
-describe("findWantToPlayCatalogTitle (#637)", () => {
-  it("sucht nur Titel mit Want-to-Play-Eintrag eines nicht anonymisierten Meeples", async () => {
-    const { findWantToPlayCatalogTitle } =
-      await import("./shared-interest-meeples");
+describe("findCatalogTitle (#637)", () => {
+  it("sucht nur Titel mit Want-to-Play-Eintrag oder in einer Schachtel (#1068)", async () => {
+    const { findCatalogTitle } = await import("./shared-interest-meeples");
     prismaMock.boardGame.findFirst.mockResolvedValue(null);
 
-    expect(await findWantToPlayCatalogTitle("wunschspiel")).toBeNull();
+    expect(await findCatalogTitle("wunschspiel")).toBeNull();
     expect(prismaMock.boardGame.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           slug: "wunschspiel",
-          wantToPlayMarks: { some: { meeple: { anonymizedAt: null } } },
+          OR: [
+            { wantToPlayMarks: { some: { meeple: { anonymizedAt: null } } } },
+            {
+              includedInCopies: {
+                some: { gameCopy: { status: { not: "DEINVENTARISED" } } },
+              },
+            },
+          ],
         },
       }),
     );

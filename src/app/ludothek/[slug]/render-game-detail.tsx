@@ -26,6 +26,7 @@ import { loadEventLoanButtonState } from "@/lib/events/event-loan-detail";
 import { eventLoanTitleAction } from "@/components/feature/ludothek/event-loan-title-actions";
 import { getGuestCopyAvailability } from "@/lib/events/guest-area";
 import { loadBoardGameTraitTextsByTrait } from "@/lib/ludothek/board-game-trait-texts";
+import { findCopiesIncluding } from "@/lib/ludothek/copy-expansion-read";
 import { GameDetailView } from "@/components/feature/ludothek/game-detail-view";
 import {
   EMPTY_COPY_HISTORY,
@@ -192,6 +193,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
     ruleBookLanguages: copy.ruleBookLanguages,
     inventoryNumber: copy.inventoryNumber,
     publisher: copy.publisher,
+    includedExpansions: copy.includedExpansions,
     ownUnconfirmedHoldingId: ownUnconfirmed.get(copy.id) ?? null,
     history: historyByCopyId.get(copy.id) ?? EMPTY_COPY_HISTORY,
     isPrivate: copy.isPrivate,
@@ -217,6 +219,11 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
       relatedGames.find((g) => g.boardGameId === id)?.locationChain ?? "",
     ]),
   );
+
+  const includedIn =
+    game.kind === "BOARDGAME_EXPANSION"
+      ? await findCopiesIncluding(game.boardGameId)
+      : [];
 
   const [explainerEntries, openLfgPosts, wantToPlay, forTrade] =
     await Promise.all([
@@ -364,6 +371,7 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
       titleDelete={titleDelete}
       mechanicsOptions={mechanicsOptions}
       relatedLocationChains={relatedLocationChains}
+      includedIn={includedIn}
       copies={copyRows}
       canManageGames={canManageGames}
       openLfgPosts={openLfgPosts}

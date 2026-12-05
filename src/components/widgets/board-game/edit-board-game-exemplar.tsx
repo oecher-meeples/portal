@@ -1,5 +1,6 @@
 import { TextField } from "@/components/ui/field";
 import { RuleBookLanguagesField } from "@/components/widgets/board-game/rule-book-languages-field";
+import { IncludedExpansionsSection } from "@/components/widgets/board-game/included-expansions-section";
 import { EditionFields } from "@/components/widgets/board-game/edition-fields";
 import type { BggVersion } from "@/lib/bgg/client";
 import type { BoardGameFormValues } from "@/components/widgets/board-game/board-game-form-values";
@@ -18,6 +19,7 @@ export function EditBoardGameExemplar({
   bggVersions,
   onSelectBggVersion,
   withDisplayLanguage,
+  copyId,
 }: {
   idPrefix: string;
   values: BoardGameFormValues;
@@ -30,6 +32,9 @@ export function EditBoardGameExemplar({
   onSelectBggVersion?: (version: BggVersion) => void;
   /** Nur beim Bearbeiten eines Exemplars (#1063). */
   withDisplayLanguage?: boolean;
+  /** Bestehendes Exemplar — nur dann lassen sich enthaltene Erweiterungen
+   * schalten (#1068). */
+  copyId?: string;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -70,6 +75,7 @@ export function EditBoardGameExemplar({
         onSelectBggVersion={onSelectBggVersion}
         withDisplayLanguage={withDisplayLanguage}
       />
+      {copyId && <IncludedExpansionsSection copyId={copyId} />}
     </div>
   );
 }

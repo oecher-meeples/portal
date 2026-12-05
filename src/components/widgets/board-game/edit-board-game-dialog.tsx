@@ -90,6 +90,7 @@ export function EditBoardGameDialog({
         {!editor.hasConflict && (
           <EditBoardGameExemplar
             withDisplayLanguage
+            copyId={game.id}
             idPrefix={idPrefix}
             boardGameId={game.boardGameId}
             values={form}

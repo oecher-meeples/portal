@@ -55,6 +55,13 @@ export async function buildLudothekGames({
       ],
       include: {
         version: VERSION_DISPLAY_SELECT,
+        includedExpansions: {
+          select: {
+            boardGame: {
+              select: { id: true, title: true, slug: true, imageUrl: true },
+            },
+          },
+        },
         boardGame: {
           include: {
             ...BOARD_GAME_DISPLAY_SELECT.include,
@@ -142,6 +149,9 @@ export async function buildLudothekGames({
       ...versionDisplay(copy.version),
       baseGames: boardGame.expansionCollections.map((c) => c.baseGame),
       expansions: boardGame.baseGameCollections.map((c) => c.expansion),
+      includedExpansions: (copy.includedExpansions ?? []).map(
+        (row) => row.boardGame,
+      ),
       explainerCount: explainerCounts.get(boardGame.id) ?? 0,
       hasOpenLfg: boardGameIdsWithOpenLfg.has(boardGame.id),
       isPrivate: false,

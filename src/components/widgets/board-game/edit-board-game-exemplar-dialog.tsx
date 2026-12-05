@@ -111,6 +111,7 @@ export function EditBoardGameExemplarDialog({
       />
       <EditBoardGameExemplar
         withDisplayLanguage
+        copyId={copyId}
         idPrefix={`copy-${copyId}`}
         boardGameId={boardGameId}
         values={form}

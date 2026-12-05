@@ -100,6 +100,8 @@ export type LudothekGame = {
   baseGames: LudothekGameRef[];
   /** Expansions in the collection that belong to this base game. */
   expansions: LudothekGameRef[];
+  /** Erweiterungen in der Schachtel dieses Exemplars (#1068). */
+  includedExpansions?: LudothekGameRef[];
   zustand: GameZustand;
   isLoanedOut: boolean;
   responsibleMeepleId: string | null;
