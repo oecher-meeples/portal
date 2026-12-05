@@ -103,7 +103,7 @@ export function EditBoardGameExemplarDialog({
         id={`copy-${copyId}-inventory-number`}
         value={inventoryNumberValue}
         onChange={setInventoryNumberValue}
-        locked={inventoryNumber != null}
+        assigned={inventoryNumber != null}
       />
       <EditBoardGameExemplar
         idPrefix={`copy-${copyId}`}

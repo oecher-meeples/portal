@@ -6,6 +6,9 @@ import { CreateBoardGameExemplarStep } from "@/components/widgets/board-game/cre
 import { EMPTY_BOARD_GAME_FORM } from "@/components/widgets/board-game/board-game-form-values";
 import type { BggGameData, BggVersion } from "@/lib/bgg/client";
 
+vi.mock("@/lib/ludothek/game-copies", () => ({
+  canChangeAssignedInventoryNumber: async () => false,
+}));
 vi.mock("@/lib/ludothek/taxonomy/contributor-actions", () => ({
   listContributorNames: async () => [],
 }));

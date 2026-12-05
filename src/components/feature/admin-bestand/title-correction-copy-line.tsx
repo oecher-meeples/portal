@@ -80,7 +80,7 @@ function InventoryNumberInput({ save }: { save: Save }) {
   function commit() {
     const inventoryNumber = parseInventoryNumber(draft);
     if (inventoryNumber === null) return;
-    const question = `Inventarnummer ${draft.trim()} vergeben? Danach lässt sie sich nicht mehr ändern.`;
+    const question = `Inventarnummer ${draft.trim()} vergeben? Danach kann sie nur noch ein Admin ändern.`;
     if (window.confirm(question)) save({ inventoryNumber });
   }
 

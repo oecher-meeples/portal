@@ -52,7 +52,8 @@ export async function validateInventoryNumber(
 }
 
 /** Eine einmal vergebene Inventarnummer klebt am Karton: sie lässt sich weder
- * ändern noch entfernen (#1012). `requested === undefined` = unverändert. */
+ * ändern noch entfernen (#1012) — Ausnahme: Admins, siehe `updateGameCopy()`.
+ * `requested === undefined` = unverändert. */
 export function inventoryNumberLockError(
   assigned: number | null | undefined,
   requested: number | null | undefined,
