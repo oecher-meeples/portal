@@ -5,8 +5,10 @@ import path from "node:path";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { helperDisplayName, helperKey } from "@/lib/events/helper-identity";
-import { effectiveShiftCapacity } from "@/lib/events/shift-capacity";
-import { buildExportDays } from "@/lib/events/shift-plan-export";
+import {
+  buildShiftPlanDays,
+  SHIFT_PLAN_EVENT_SELECT,
+} from "@/lib/events/shift-plan-source";
 import {
   loadRoundAvatars,
   loadTrimmedLogo,
@@ -102,73 +104,13 @@ export async function exportShiftPlanPdf(
 
   const event = await prisma.event.findUnique({
     where: { id: eventId },
-    select: {
-      title: true,
-      days: {
-        orderBy: { date: "asc" },
-        select: {
-          id: true,
-          date: true,
-        },
-      },
-      shifts: {
-        select: {
-          dayId: true,
-          roleId: true,
-          capacity: true,
-          targetStartsAt: true,
-          targetEndsAt: true,
-          role: { select: { name: true, hasShifts: true } },
-          bookings: {
-            select: {
-              meepleId: true,
-              guestId: true,
-              startsAt: true,
-              endsAt: true,
-              slotIndex: true,
-              meeple: {
-                select: {
-                  displayName: true,
-                  profilePictureUrl: true,
-                  profilePictureVisibility: true,
-                },
-              },
-              guest: { select: { name: true } },
-            },
-          },
-        },
-      },
-    },
+    select: SHIFT_PLAN_EVENT_SELECT,
   });
   if (!event) return { error: "Event wurde nicht gefunden." };
 
-  const exportDays = buildExportDays(
-    (dayIds ? selectExportDays(event.days, dayIds) : event.days).map((day) => ({
-      id: day.id,
-      date: day.date,
-    })),
-    event.shifts.map((shift) => ({
-      dayId: shift.dayId,
-      roleId: shift.roleId,
-      roleName: shift.role.name,
-      capacity: effectiveShiftCapacity(shift),
-      targetStartsAt: shift.targetStartsAt,
-      targetEndsAt: shift.targetEndsAt,
-    })),
-    event.shifts.flatMap((shift) =>
-      shift.bookings.map((booking) => ({
-        dayId: shift.dayId,
-        roleId: shift.roleId,
-        helperId: helperKey(booking),
-        name: helperDisplayName(
-          booking,
-          booking.meeple?.displayName ?? booking.guest?.name ?? "",
-        ),
-        startsAt: booking.startsAt,
-        endsAt: booking.endsAt,
-        slotIndex: booking.slotIndex,
-      })),
-    ),
+  const exportDays = buildShiftPlanDays(
+    dayIds ? selectExportDays(event.days, dayIds) : event.days,
+    event.shifts,
   );
   if (exportDays.length === 0) {
     return { error: "Es sind noch keine Schichten angelegt." };

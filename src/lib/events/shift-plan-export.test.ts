@@ -115,7 +115,7 @@ describe("buildExportDays", () => {
       ],
     );
     expect(result.columns.map((c) => c.roleId)).toEqual(["kueche"]);
-    expect(result.lists).toEqual([
+    expect(result.lists).toMatchObject([
       { roleName: "Erklärer", names: ["Max (Gast)", "Zoe"], count: 2 },
     ]);
   });
@@ -152,5 +152,30 @@ describe("buildExportDays", () => {
     expect(result.emptyCells).not.toContainEqual(
       expect.objectContaining({ column: 1, startRow: 0 }),
     );
+  });
+});
+
+describe("buildExportDays confirmation state (#1032)", () => {
+  it("merges adjacent blocks only with the same state", () => {
+    const [result] = buildExportDays(
+      [day("d1", 4)],
+      [kitchen("d1", 10, 14)],
+      [booking("a", 10, 12), booking("a", 12, 14, { unconfirmed: true })],
+    );
+    expect(result.blocks.map((block) => block.unconfirmed ?? false)).toEqual([
+      false,
+      true,
+    ]);
+  });
+
+  it("lists the helpers of roles without shift planning with their state", () => {
+    const [result] = buildExportDays(
+      [day("d1", 4)],
+      [{ ...kitchen("d1", 10, 18, 0), roleId: "aufbau", roleName: "Aufbau" }],
+      [{ ...listed("d1", "aufbau", "Kim"), unconfirmed: true }],
+    );
+    expect(result.lists[0].helpers).toEqual([
+      { helperId: "Kim", name: "Kim", unconfirmed: true },
+    ]);
   });
 });

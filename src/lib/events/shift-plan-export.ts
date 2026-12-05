@@ -27,6 +27,8 @@ export type ExportBooking = {
   startsAt: Date;
   endsAt: Date;
   slotIndex: number | null;
+  /** Noch nicht bestätigt (#1032) — nur die Webansicht setzt das. */
+  unconfirmed?: boolean;
 };
 
 export type ExportBlock = {
@@ -36,6 +38,7 @@ export type ExportBlock = {
   startRow: number;
   rowSpan: number;
   label: string;
+  unconfirmed?: boolean;
 };
 
 export type ExportGreyCell = {
@@ -44,7 +47,13 @@ export type ExportGreyCell = {
   rowSpan: number;
 };
 
-export type ExportList = { roleName: string; names: string[]; count: number };
+export type ExportList = {
+  roleName: string;
+  names: string[];
+  count: number;
+  /** Dieselben Personen wie `names`, mit ID und Status (Webansicht, #1032). */
+  helpers: { helperId: string; name: string; unconfirmed: boolean }[];
+};
 
 export type ExportDay = {
   dayId: string;
@@ -70,7 +79,19 @@ function rowOf(time: Date, boundaries: Date[]): number {
   return boundaryIndex(boundaries, time);
 }
 
-/** Verschmilzt direkt aufeinanderfolgende Blöcke derselben Person je Spalte. */
+/** Zeilenhöhen eines Tages relativ zur regulären Schicht (kürzere Schicht =
+ * niedriger) — gemeinsam für PDF und Webansicht. */
+export function rowWeights(day: ExportDay): number[] {
+  return day.timeSlots.map(
+    (start, row) =>
+      (day.timeSlotEnds[row].getTime() - start.getTime()) /
+      60_000 /
+      day.regularMinutes,
+  );
+}
+
+/** Verschmilzt direkt aufeinanderfolgende Blöcke derselben Person je Spalte,
+ * sofern sie denselben Bestätigungsstatus haben. */
 function mergeAdjacent(
   blocks: (ExportBlock & { helperId: string })[],
 ): ExportBlock[] {
@@ -84,6 +105,7 @@ function mergeAdjacent(
       last &&
       last.column === block.column &&
       last.helperId === block.helperId &&
+      last.unconfirmed === block.unconfirmed &&
       last.startRow + last.rowSpan === block.startRow
     ) {
       last.rowSpan += block.rowSpan;
@@ -91,13 +113,7 @@ function mergeAdjacent(
       merged.push({ ...block });
     }
   }
-  return merged.map(({ column, startRow, rowSpan, label, helperId }) => ({
-    column,
-    startRow,
-    rowSpan,
-    label,
-    helperId,
-  }));
+  return merged;
 }
 
 /** Nicht vorgesehene Plätze: Spalte j ist in Zeile r grau, wenn weniger als
@@ -174,6 +190,7 @@ function placeBookings(
       rowSpan: endRow - startRow,
       label: booking.name,
       helperId: booking.helperId,
+      ...(booking.unconfirmed && { unconfirmed: true }),
     });
   }
   return placed;
@@ -236,11 +253,16 @@ export function buildExportDays(
     }
     const lists: ExportList[] = [...listRoles].map(([roleId, roleName]) => {
       // Zugewiesene Helfer der Rolle (Füller, ganze Verfügbarkeit).
-      const names = bookings
+      const helpers = bookings
         .filter((b) => b.dayId === day.id && b.roleId === roleId)
-        .map((b) => b.name)
-        .sort((a, b) => a.localeCompare(b, "de"));
-      return { roleName, names, count: names.length };
+        .map(({ helperId, name, unconfirmed = false }) => ({
+          helperId,
+          name,
+          unconfirmed,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name, "de"));
+      const names = helpers.map((helper) => helper.name);
+      return { roleName, names, count: names.length, helpers };
     });
 
     const columns = buildRoleColumns(gridShifts);

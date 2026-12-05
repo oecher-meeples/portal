@@ -9,18 +9,18 @@ describe("visibleEventBetriebTabs (#720)", () => {
   it("shows Verleih and Info with only event:games", () => {
     expect(
       visibleEventBetriebTabs({ canGames: true, canStats: false }),
-    ).toEqual(["verleih", "privat", "info"]);
+    ).toEqual(["verleih", "privat", "info", "schichtplan"]);
   });
 
   it("shows Info and Auswertung with only event:stats", () => {
     expect(
       visibleEventBetriebTabs({ canGames: false, canStats: true }),
-    ).toEqual(["info", "auswertung"]);
+    ).toEqual(["info", "schichtplan", "auswertung"]);
   });
 
-  it("shows all three tabs with both permissions", () => {
+  it("shows all tabs with both permissions", () => {
     expect(visibleEventBetriebTabs({ canGames: true, canStats: true })).toEqual(
-      ["verleih", "privat", "info", "auswertung"],
+      ["verleih", "privat", "info", "schichtplan", "auswertung"],
     );
   });
 

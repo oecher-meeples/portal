@@ -1,15 +1,18 @@
-export type EventBetriebTab = "verleih" | "privat" | "info" | "auswertung";
+export type EventBetriebTab =
+  "verleih" | "privat" | "info" | "schichtplan" | "auswertung";
 
 export const EVENT_BETRIEB_TAB_LABELS: Record<EventBetriebTab, string> = {
   verleih: "Verleih",
   privat: "Private Spiele",
   info: "Info",
+  schichtplan: "Schichtplan",
   auswertung: "Auswertung",
 };
 
 /**
  * Tab-Sichtbarkeit des Event-Betriebs (#720): Verleih und Private Spiele = `event:games`,
  * Info = `event:games` oder `event:stats`, Auswertung = `event:stats`.
+ * Der Schichtplan (#1032) ist für alle da, die überhaupt einen Tab sehen.
  */
 export function visibleEventBetriebTabs({
   canGames,
@@ -20,7 +23,7 @@ export function visibleEventBetriebTabs({
 }): EventBetriebTab[] {
   const tabs: EventBetriebTab[] = [];
   if (canGames) tabs.push("verleih", "privat");
-  if (canGames || canStats) tabs.push("info");
+  if (canGames || canStats) tabs.push("info", "schichtplan");
   if (canStats) tabs.push("auswertung");
   return tabs;
 }
