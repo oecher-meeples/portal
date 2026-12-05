@@ -26,7 +26,11 @@ const NOW = new Date("2026-11-23T14:05:09.123Z");
 
 describe("isPublicBlobKey (#112)", () => {
   it("treats only the listed prefixes as public", () => {
-    expect(PUBLIC_BLOB_PREFIXES).toEqual(["instagram-covers", "legal"]);
+    expect(PUBLIC_BLOB_PREFIXES).toEqual([
+      "board-game-covers",
+      "instagram-covers",
+      "legal",
+    ]);
     expect(isPublicBlobKey("instagram-covers/post.png")).toBe(true);
     expect(isPublicBlobKey("legal/satzung.pdf")).toBe(true);
   });

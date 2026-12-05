@@ -48,6 +48,7 @@ export function AdminBestandRow({
   match,
   search,
   canAdmin,
+  mechanicsOptions,
   onMerge,
   onDelete,
 }: {
@@ -55,6 +56,8 @@ export function AdminBestandRow({
   match: AdminBestandMatch;
   search: string;
   canAdmin: boolean;
+  /** Vorschläge für das Mechaniken-Multiselect im Bearbeiten-Dialog. */
+  mechanicsOptions: string[];
   onMerge: (title: TitleRef) => void;
   onDelete: (title: TitleRef) => void;
 }) {
@@ -125,7 +128,10 @@ export function AdminBestandRow({
           )
         ) : (
           <div className="flex justify-end gap-2">
-            <EditBoardGameDialog game={game} />
+            <EditBoardGameDialog
+              game={game}
+              mechanicsOptions={mechanicsOptions}
+            />
             <GameActionsMenu
               copyIds={[game.id]}
               boardGameId={game.boardGameId}

@@ -4,14 +4,13 @@ import { useState } from "react";
 import { Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActionDialog } from "@/components/ui/action-dialog";
-import { TitleConflictPanel } from "@/components/widgets/board-game/title-conflict-panel";
-import { useTitleConflicts } from "@/components/widgets/board-game/use-title-conflicts";
+import { useTitleEditor } from "@/components/widgets/board-game/use-title-editor";
 import { updateGameCopy } from "@/lib/ludothek/game-copies";
-import { EditBoardGameTitle } from "@/components/widgets/board-game/edit-board-game-title";
+import { valueCentsToInput } from "@/lib/ludothek/game-copy-acquisition";
 import { EditBoardGameExemplar } from "@/components/widgets/board-game/edit-board-game-exemplar";
 import {
-  boardGameFormToTitleInput,
   boardGameToFormValues,
+  exemplarFormToCopyInput,
   type BoardGameFormValues,
   type BoardGameRecord,
 } from "@/components/widgets/board-game/board-game-form-values";
@@ -20,34 +19,51 @@ import {
 export type EditableBoardGame = {
   id: string;
   boardGameId: string;
+  inventoryNumber: number | null;
+  valueCents: number | null;
+  acquiredOn: string | null;
+  versionId: string | null;
 } & BoardGameRecord;
 
-export function EditBoardGameDialog({ game }: { game: EditableBoardGame }) {
-  const [form, setForm] = useState<BoardGameFormValues>(
-    boardGameToFormValues(game),
-  );
+function toFormValues(game: EditableBoardGame): BoardGameFormValues {
+  return {
+    ...boardGameToFormValues(game),
+    value: valueCentsToInput(game.valueCents),
+    acquiredOn: game.acquiredOn ?? "",
+    editionMode: game.versionId ? "existing" : "none",
+    editionVersionId: game.versionId ?? "",
+  };
+}
 
-  function patchForm(patch: Partial<BoardGameFormValues>) {
-    setForm((prev) => ({ ...prev, ...patch }));
-  }
-
-  const titleConflicts = useTitleConflicts({
+/** Titel und Exemplar in einem Dialog (`/admin/bestand`). Der Titelteil ist
+ * derselbe wie in „Titel bearbeiten“ (#1058). */
+export function EditBoardGameDialog({
+  game,
+  mechanicsOptions,
+}: {
+  game: EditableBoardGame;
+  mechanicsOptions?: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const editor = useTitleEditor({
     boardGameId: game.boardGameId,
-    form,
-    onChange: patchForm,
+    storedTitle: game.title,
+    initialValues: () => toFormValues(game),
+    onMerged: () => setOpen(false),
   });
+  const { form, patchForm } = editor;
 
   /** Nacheinander: ohne gespeicherten Titel bleibt auch das Exemplar unverändert. */
   async function save() {
-    const titleResult = await titleConflicts.save(
-      boardGameFormToTitleInput(form),
+    const titleResult = await editor.save();
+    if (titleResult && "error" in titleResult) return titleResult;
+    return updateGameCopy(
+      game.id,
+      exemplarFormToCopyInput(form, game.inventoryNumber?.toString() ?? ""),
     );
-    if ("error" in titleResult) return titleResult;
-    return updateGameCopy(game.id, {
-      condition: form.condition || null,
-      ruleBookLanguages: form.ruleBookLanguages,
-    });
   }
+
+  const idPrefix = `edit-${game.id}`;
 
   return (
     <ActionDialog
@@ -59,35 +75,23 @@ export function EditBoardGameDialog({ game }: { game: EditableBoardGame }) {
       }
       title="Spiel bearbeiten"
       description="Alle Stammdaten korrigieren, u. a. das automatisch übernommene Erklärvideo."
-      contentClassName="sm:max-w-lg"
+      contentClassName="sm:max-w-4xl"
       submitLabel="Speichern"
-      canSubmit={Boolean(form.title.trim()) && !titleConflicts.conflict}
+      canSubmit={editor.canSave}
       action={save}
-      onReset={() => {
-        setForm(boardGameToFormValues(game));
-        titleConflicts.reset();
-      }}
+      open={open}
+      onOpenChange={setOpen}
+      onReset={editor.reset}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
-        {titleConflicts.conflict ? (
-          <TitleConflictPanel
-            key={`${titleConflicts.conflict.field}-${titleConflicts.conflict.value}`}
-            conflict={titleConflicts.conflict}
-            onResolve={titleConflicts.resolve}
+        {editor.render({ idPrefix, mechanicsOptions })}
+        {!editor.hasConflict && (
+          <EditBoardGameExemplar
+            idPrefix={idPrefix}
+            boardGameId={game.boardGameId}
+            values={form}
+            onChange={patchForm}
           />
-        ) : (
-          <>
-            <EditBoardGameTitle
-              idPrefix={`edit-${game.id}`}
-              values={form}
-              onChange={patchForm}
-            />
-            <EditBoardGameExemplar
-              idPrefix={`edit-${game.id}`}
-              values={form}
-              onChange={patchForm}
-            />
-          </>
         )}
       </div>
     </ActionDialog>

@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/utils/prisma";
-import { putBlob } from "@/lib/utils/s3";
+import { rehostRemoteImage } from "@/lib/utils/rehost-image";
 import { requireMeeple } from "@/lib/members/meeples";
 import {
   BggCollectionUnavailableError,
@@ -15,8 +15,6 @@ export type BggForTradeEntry = {
   title: string;
   imageUrl: string | null;
 };
-
-const IMAGE_FETCH_TIMEOUT_MS = 8000;
 
 /** Eigene BGG-Collection, gefiltert auf `forTrade` (#275) — Titel und Bild
  * werden 1:1 aus BGG übernommen, keine weitere Sortierung/Filterung nötig. */
@@ -56,39 +54,6 @@ export async function fetchOwnBggForTradeEntries(): Promise<
   }
 }
 
-/** Lädt das BGG-Bild herunter und übernimmt es in den eigenen Blob Storage
- * (statt eines Hotlinks auf die BGG-URL) — konsistentes Fit-/Lightbox-/
- * Crop-Verhalten mit allen anderen Marktplatz-Bildern (#168–#175), kein
- * Abhängigkeitsrisiko bei BGG-URL-Änderungen. `null` bei jedem Fehler: das
- * Anlegen der Anzeige soll nicht an einem nicht ladbaren BGG-Bild scheitern. */
-async function uploadBggImageToBlob(
-  imageUrl: string,
-  bggId: number,
-): Promise<string | null> {
-  try {
-    const response = await fetch(imageUrl, {
-      signal: AbortSignal.timeout(IMAGE_FETCH_TIMEOUT_MS),
-    });
-    if (!response.ok) return null;
-
-    const contentType = response.headers.get("content-type") ?? "image/jpeg";
-    const extension = contentType.includes("png")
-      ? "png"
-      : contentType.includes("webp")
-        ? "webp"
-        : "jpg";
-    const bytes = await response.arrayBuffer();
-
-    return await putBlob(
-      `market-listings/bgg-${bggId}.${extension}`,
-      Buffer.from(bytes),
-      contentType,
-    );
-  } catch {
-    return null;
-  }
-}
-
 export type CreateMarketListingFromBggInput = {
   bggId: number;
   title: string;
@@ -108,9 +73,15 @@ export async function createMarketListingFromBgg(
 ) {
   await requireMeeple();
 
+  // Das BGG-Bild kommt in den eigenen Speicher statt als Hotlink — gleiches
+  // Fit-/Lightbox-/Crop-Verhalten wie alle Marktplatz-Bilder (#168–#175).
+  // Ist es nicht ladbar, entsteht die Anzeige ohne Bild.
   const imageUrls: string[] = [];
   if (input.imageUrl) {
-    const uploaded = await uploadBggImageToBlob(input.imageUrl, input.bggId);
+    const uploaded = await rehostRemoteImage(
+      input.imageUrl,
+      `market-listings/bgg-${input.bggId}`,
+    );
     if (uploaded) imageUrls.push(uploaded);
   }
 

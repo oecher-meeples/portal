@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 
@@ -13,6 +14,7 @@ export function CreateBoardGameDialogFooter({
   isSubmitting,
   onSkipImport,
   onUseExistingCopy,
+  copyTitleAction,
   onBack,
   onNext,
   onSubmit,
@@ -24,12 +26,15 @@ export function CreateBoardGameDialogFooter({
   isSubmitting: boolean;
   onSkipImport: () => void;
   onUseExistingCopy: () => void;
+  /** „Kopie anlegen (ohne BGG)“, solange ein Duplikat gemeldet ist (#1069). */
+  copyTitleAction?: ReactNode;
   onBack: () => void;
   onNext: () => void;
   onSubmit: () => void;
 }) {
   return (
     <DialogFooter>
+      {step !== 3 && copyTitleAction}
       {step === 1 && (
         <>
           <Button type="button" variant="outline" onClick={onSkipImport}>

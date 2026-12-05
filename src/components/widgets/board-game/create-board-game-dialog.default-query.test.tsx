@@ -1,3 +1,10 @@
+vi.mock("@/lib/ludothek/board-game-cover-upload", () => ({
+  getBoardGameCoverUploadToken: vi.fn(),
+  discardBoardGameCover: vi.fn(),
+}));
+vi.mock("@/components/widgets/board-game/copy-title-without-bgg", () => ({
+  CopyTitleWithoutBgg: () => <button>Kopie anlegen (ohne BGG)</button>,
+}));
 vi.mock("@/lib/ludothek/taxonomy/contributor-actions", () => ({
   listContributorNames: async () => [],
 }));

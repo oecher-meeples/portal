@@ -7,6 +7,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+vi.mock("@/lib/ludothek/board-game-cover-backfill", () => ({
+  rehostBoardGameCoverBatch: vi.fn(),
+}));
 vi.mock("@/components/widgets/board-game/hard-delete-dialog", () => ({
   HardDeleteDialog: () => null,
 }));

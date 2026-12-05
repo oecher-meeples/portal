@@ -4,6 +4,7 @@ import type {
   LanguageDependence,
 } from "@prisma/client";
 import type { BggGameData } from "@/lib/bgg/client";
+import { showsSameCover } from "@/lib/ludothek/board-game-cover-source";
 import { parseMechanics, parseCommaSeparatedList } from "@/lib/ludothek/bgg-id";
 
 /** Nur die vergleichbaren Felder, als eigener Typ statt eines Imports aus
@@ -82,7 +83,7 @@ export function compareBoardGameWithBgg(
       parseFormNumber(form.playTimeMinutes) === bgg.playTimeMinutes,
     weight: parseFormNumber(form.weight) === bgg.weight,
     averageRating: parseFormNumber(form.averageRating) === bgg.averageRating,
-    imageUrl: (form.imageUrl.trim() || null) === bgg.imageUrl,
+    imageUrl: showsSameCover(form.imageUrl.trim() || null, bgg.imageUrl),
     description:
       (form.description.trim() || null) === (bgg.description ?? null),
     mechanics: sameSet(parseMechanics(form.mechanics), bgg.mechanics),

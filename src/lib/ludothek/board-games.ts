@@ -5,6 +5,10 @@ import { BoardGameKind, type RuleBookLanguage } from "@prisma/client";
 import { findActionActor } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import {
+  rehostBoardGameCover,
+  releaseBoardGameCovers,
+} from "@/lib/ludothek/board-game-covers";
+import {
   normaliseAndValidateEans,
   rethrowEanConflict,
   replaceBoardGameEans,
@@ -123,14 +127,13 @@ export async function createBoardGame(input: CreateBoardGameInput) {
   // `findOrCreateBoardGameTitle`) — kein Duplikat. Ohne diesen Fall würde
   // `findOrCreateBoardGameTitle` einen neuen, gleichnamigen Titel anlegen;
   // das verhindern wir hier hart, statt es nur im Dialog zu warnen (#183).
-  const willReuseByBggId = input.bggId
-    ? Boolean(
-        await prisma.boardGame.findUnique({
-          where: { bggId: input.bggId },
-          select: { id: true },
-        }),
-      )
-    : false;
+  const reused = input.bggId
+    ? await prisma.boardGame.findUnique({
+        where: { bggId: input.bggId },
+        select: { id: true, imageUrl: true },
+      })
+    : null;
+  const willReuseByBggId = Boolean(reused);
 
   if (!willReuseByBggId) {
     const collision = await findTitleOnlyMatch(input.title);
@@ -189,6 +192,8 @@ export async function createBoardGame(input: CreateBoardGameInput) {
     return { error: await eanConflictMessage(error, eans) };
   }
   const { copy, boardGameId, boardGameSlug } = created;
+  await rehostBoardGameCover(boardGameId);
+  await releaseBoardGameCovers([reused?.imageUrl]);
 
   revalidatePath("/ludothek");
   revalidatePath("/admin/bestand");
@@ -237,6 +242,11 @@ export async function updateBoardGame(
     };
   }
 
+  const previous = await prisma.boardGame.findUnique({
+    where: { id },
+    select: { imageUrl: true },
+  });
+
   let game;
   try {
     game = await prisma.$transaction(async (tx) => {
@@ -263,6 +273,8 @@ export async function updateBoardGame(
   } catch (error) {
     return { error: await eanConflictMessage(error, eans, id) };
   }
+  await rehostBoardGameCover(id);
+  await releaseBoardGameCovers([previous?.imageUrl]);
 
   revalidatePath("/ludothek");
   revalidatePath(`/ludothek/${game.slug}`);
