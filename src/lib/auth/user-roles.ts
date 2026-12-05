@@ -1,3 +1,7 @@
+import {
+  bankPermissionGrantEntry,
+  type BankGrantActor,
+} from "@/lib/auth/bank-permission-log";
 import { prisma } from "@/lib/utils/prisma";
 
 export type UserRoleActionResult = { error: string } | { success: true };
@@ -43,16 +47,21 @@ export async function listMeepleRoleAssignments(
  * once (#335), e.g. "Vorstand" and later also "Ausgetreten" (#332). A plain
  * assignment (no explicit window) starts now and never ends; an explicit
  * window (a term of office, #264) is the caller's job to gate on
- * `admin:access` — this function itself does not check permissions.
+ * `admin:access` — this function itself does not check permissions. A role
+ * carrying bank rights is logged with `actor` (#1066).
  */
 export async function assignMeepleRole(
   meepleId: string,
   roleId: string,
+  actor: BankGrantActor | null,
   window?: { startsAt: Date; endsAt: Date | null },
 ): Promise<UserRoleActionResult> {
   const [meeple, role] = await Promise.all([
     prisma.meeple.findUniqueOrThrow({ where: { id: meepleId } }),
-    prisma.role.findUniqueOrThrow({ where: { id: roleId } }),
+    prisma.role.findUniqueOrThrow({
+      where: { id: roleId },
+      include: { permissions: { include: { permission: true } } },
+    }),
   ]);
 
   if (meeple.displayName === PROTECTED_ADMIN_DISPLAY_NAME) {
@@ -67,14 +76,24 @@ export async function assignMeepleRole(
   const startsAt = window?.startsAt ?? new Date();
   const endsAt = window?.endsAt ?? null;
 
-  await prisma.userRole.create({
-    data: {
-      neonAuthUserId: meeple.neonAuthUserId,
-      roleId: role.id,
-      startsAt,
-      endsAt,
-    },
+  const grant = bankPermissionGrantEntry({
+    actor,
+    roleName: role.name,
+    permissionKeys: role.permissions.map((entry) => entry.permission.key),
+    target: meeple,
   });
+
+  await prisma.$transaction([
+    prisma.userRole.create({
+      data: {
+        neonAuthUserId: meeple.neonAuthUserId,
+        roleId: role.id,
+        startsAt,
+        endsAt,
+      },
+    }),
+    ...(grant ? [prisma.bankPermissionGrantLog.create({ data: grant })] : []),
+  ]);
 
   return { success: true };
 }
