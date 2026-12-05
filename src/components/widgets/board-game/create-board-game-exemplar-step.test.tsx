@@ -109,7 +109,7 @@ describe("CreateBoardGameExemplarStep — Version & Exemplar", () => {
 
     await user.selectOptions(
       screen.getByLabelText("Version"),
-      screen.getByRole("option", { name: /Feuerland Spiele/ }),
+      screen.getByRole("option", { name: /Feuerland Spiele ·/ }),
     );
 
     expect(onSelectVersion).toHaveBeenCalledWith(GERMAN);
@@ -167,7 +167,9 @@ describe("CreateBoardGameExemplarStep — Version & Exemplar", () => {
       },
     });
 
-    expect(await screen.findByText("Feuerland Spiele")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Feuerland Spiele", { ignore: "option" }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Unbekannter Name")).not.toBeInTheDocument();
   });
 });

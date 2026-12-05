@@ -32,7 +32,14 @@ export function correctionRow(
     bggId: 230802,
     imageUrl: "/azul.jpg",
     eans: ["4002051694104"],
-    versions: [{ id: "version-1", label: "Next Move · German" }],
+    versions: [
+      {
+        id: "version-1",
+        label: "Next Move · German",
+        languages: ["German"],
+        publishers: ["Next Move"],
+      },
+    ],
     copies: [correctionCopy()],
     privateCopies: [],
     ...overrides,
