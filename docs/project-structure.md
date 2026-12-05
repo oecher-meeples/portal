@@ -214,6 +214,7 @@ widgets/
 ├── event-loan/
 │   ├── use-event-loan-issue.ts            Herausgeben-Ablauf (Direktausgabe, Konflikt, Titel-Auswahl) — von `feature/event-betrieb` und der Ludothek-Detailseite genutzt (#721, #725)
 │   ├── use-event-loan-return.ts           Zurücknehmen (direkt oder per Auswahl der offenen Leihen eines Titels)
+│   ├── event-loan-notice-dialog.tsx       Meldung vor jeder Buchung („App erforderlich“, Vollständigkeit) samt Hook (#1037)
 │   ├── event-loan-conflict-dialog.tsx     Konflikt: Alte Ausleihe abschließen/löschen, privates Spiel ausgeben, abbrechen
 │   ├── event-loan-candidate-picker.tsx    Exemplar-Auswahl (Verein #Nr / Eigentümer · pinv-Nr)
 │   └── event-loan-issue-dialogs.tsx       Dialog + Picker zu einem `useEventLoanIssue`

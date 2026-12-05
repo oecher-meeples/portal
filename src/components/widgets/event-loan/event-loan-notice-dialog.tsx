@@ -29,8 +29,9 @@ type Pending = {
 };
 
 /**
- * Rückfrage vor jeder Buchung im Verleih (#1037): zeigt den Spielnamen kurz an
- * und hält bei Hinweisen die Buchung an, bis „OK“ oder „Abbrechen“ fällt.
+ * Rückfrage vor jeder Event-Buchung (#1037), geteilt von Verleih-Tab und
+ * Spieledetailseite: merkt sich den Spielnamen kurz und hält bei Hinweisen die
+ * Buchung an, bis „OK“ oder „Abbrechen“ fällt.
  */
 export function useEventLoanNotice(eventId: string) {
   const [flash, setFlash] = useState<string | null>(null);

@@ -18,7 +18,7 @@ import { useEventLoanReturn } from "@/components/widgets/event-loan/use-event-lo
 import {
   EventLoanNoticeDialog,
   useEventLoanNotice,
-} from "@/components/feature/event-betrieb/event-loan-notice-dialog";
+} from "@/components/widgets/event-loan/event-loan-notice-dialog";
 import { resolveEventLoanCodeAction } from "@/lib/events/event-loan-actions";
 
 type Mode = "issue" | "return";
