@@ -17,8 +17,8 @@ import { useIsMobile } from "@/components/ui/use-media-query";
 import {
   AUFENTHALT_ACTIONS,
   COPY_ACTION_DESCRIPTIONS,
-  COPY_ACTION_LABELS,
   VERWALTUNG_ACTIONS,
+  copyActionLabel,
   isCopyActionAvailable,
   type CopyActionKey,
 } from "@/lib/ludothek/copy-actions";
@@ -87,6 +87,7 @@ export function GameActionsMenu({
   }
 
   function renderItem(action: CopyActionKey) {
+    const label = copyActionLabel(action, eligibleCopies(action)[0]);
     const description = COPY_ACTION_DESCRIPTIONS[action];
     const item = (
       <DropdownMenuItem
@@ -95,7 +96,7 @@ export function GameActionsMenu({
         variant={action === "delete" ? "destructive" : undefined}
         className="flex-col items-start gap-0"
       >
-        {COPY_ACTION_LABELS[action]}
+        {label}
         {isMobile && (
           <span className="text-muted-foreground text-xs whitespace-normal">
             {description}

@@ -208,6 +208,7 @@ widgets/
 │   ├── game-actions-menu.tsx      Rechtebasiertes Aktionen-Dropdown für Listen-/Kompakt-Zeilen (#121/#122) — Dialoge werden außerhalb des Menüs
 │   │                              gerendert (die Typeahead-Suche des Menüs würde sonst Tastatureingaben in deren Textfeldern schlucken)
 │   ├── holding-mini-dialogs.tsx   Ausleihen/Weitergeben/Rückgabe/Umlagern als Mini-Dialoge mit Such-Auswahl oder Scan
+│   ├── event-transfer-dialog.tsx  Zum Event hinzufügen / vom Event entfernen aus ⋮-Menü und Quick-Actions (#1045; Zustand `lib/events/copy-event-state.ts`, Buchung `event-copy-transfer.ts`)
 │   └── holding-target-picker.tsx  Gemeinsamer Ziel-Picker (Person/Einheit: Suche + Scan) für Panel und Mini-Dialoge (#573); im Panel löst die Wahl sofort aus
 ├── bringbuy/
 │   └── register-external-seller-dialog.tsx  Self-Service-Anmeldung externer Bring & Buy-Verkäufer:innen (#266) — vom Gäste-Bereich (`feature/guest-area`) genutzt, darf aber nicht aus `feature/bringbuy` importieren (Layer-Regel), deshalb hier
@@ -217,7 +218,8 @@ widgets/
 │   ├── event-loan-notice-dialog.tsx       Meldung vor jeder Buchung („App erforderlich“, Vollständigkeit) samt Hook (#1037)
 │   ├── event-loan-conflict-dialog.tsx     Konflikt: Alte Ausleihe abschließen/löschen, privates Spiel ausgeben, abbrechen
 │   ├── event-loan-candidate-picker.tsx    Exemplar-Auswahl (Verein #Nr / Eigentümer · pinv-Nr)
-│   └── event-loan-issue-dialogs.tsx       Dialog + Picker zu einem `useEventLoanIssue`
+│   ├── event-loan-issue-dialogs.tsx       Dialog + Picker zu einem `useEventLoanIssue`
+│   └── event-loan-dialogs.tsx             Herausgeben-/Zurücknehmen-Dialog samt Hinweisen — Detailseiten-Kopf, ⋮-Menü und Quick-Actions (#1045)
 ├── want-to-play/
 │   ├── shared-interest-meeples-card.tsx  „(X) Meeple möchten das spielen“ (Akkordeon) + `SharedInterestMeeplesGrid` (Avatar + Kontakt-Dialog) — Spieledetailseite (`feature/ludothek`) und LFG-Tab „Das möchten andere spielen“ (`feature/lfg`, #929)
 │   ├── want-to-play-button.tsx             „Ich will das auch spielen“ bzw. kompakt „+“/„−“ mit `<Explained>`

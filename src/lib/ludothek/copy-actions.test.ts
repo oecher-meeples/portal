@@ -3,6 +3,7 @@ import {
   COPY_ACTION_DESCRIPTIONS,
   COPY_ACTION_LABELS,
   availableCopyActions,
+  copyActionLabel,
   isCopyActionAvailable,
   type CopyActionContext,
   type CopyActionSubject,
@@ -147,5 +148,59 @@ describe("Notfall-Löschung „Exemplar löschen“ (#796)", () => {
   it("is offered for a lent copy too, and never for private collection entries", () => {
     expect(actions(LENT, ADMIN)).toContain("delete");
     expect(actions({ zustand: "privat" }, ADMIN)).toEqual([]);
+  });
+});
+
+describe("Event-Aktionen (#1045)", () => {
+  const event = {
+    eventId: "event-1",
+    title: "Spieletag",
+    inEvent: false,
+    onLoan: false,
+    canLoan: true,
+    canMove: true,
+  };
+  const eventActions = (
+    state: Partial<typeof event>,
+    overrides: Partial<CopyActionSubject> = {},
+  ) =>
+    actions({ ...overrides, event: { ...event, ...state } }, NO_BORROW).filter(
+      (action) => action.startsWith("event-"),
+    );
+
+  it.each([
+    ["not at the event", {}, ["event-add"]],
+    ["at the event", { inEvent: true }, ["event-issue", "event-remove"]],
+    ["on loan", { inEvent: true, onLoan: true }, ["event-return"]],
+    [
+      "outside the running event",
+      { inEvent: true, canLoan: false },
+      ["event-remove"],
+    ],
+    ["without move right", { inEvent: true, canMove: false }, ["event-issue"]],
+  ])("offers for a copy %s", (_name, state, expected) => {
+    expect(eventActions(state)).toEqual(expected);
+  });
+
+  it("books nothing but the return on a disputed copy", () => {
+    expect(eventActions({ inEvent: true }, { zustand: "ungeklaert" })).toEqual(
+      [],
+    );
+    expect(
+      eventActions({ inEvent: true, onLoan: true }, { zustand: "ungeklaert" }),
+    ).toEqual(["event-return"]);
+  });
+
+  it("also adds a copy that is with a person", () => {
+    expect(eventActions({}, LENT)).toEqual(["event-add"]);
+  });
+
+  it("names the event when adding", () => {
+    expect(copyActionLabel("event-add", { event })).toBe(
+      "Zum Event „Spieletag“ hinzufügen",
+    );
+    expect(copyActionLabel("event-remove", { event })).toBe(
+      "Vom Event entfernen",
+    );
   });
 });
