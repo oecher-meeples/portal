@@ -76,6 +76,8 @@ export type UnitMoveOption = {
   label: string;
   parentUnitId: string | null;
   retired: boolean;
+  /** Event-Einheiten sind hier kein Ziel — sie kommen gesondert dazu. */
+  event?: boolean;
 };
 
 /**
@@ -90,6 +92,7 @@ export function unitMoveTargets(unitId: string, units: UnitMoveOption[]) {
     .filter(
       (unit) =>
         !unit.retired &&
+        !unit.event &&
         !findUnitAncestor(unit.id, parentById, (id) => id === unitId),
     )
     .map((unit) => ({

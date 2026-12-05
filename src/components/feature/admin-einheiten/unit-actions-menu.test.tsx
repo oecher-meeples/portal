@@ -47,7 +47,7 @@ const units = [
 ];
 
 describe("UnitActionsMenu (#1031, #1040)", () => {
-  function openMenu(gameCount: number) {
+  function openMenu(gameCount: number, isEvent = false) {
     render(
       <UnitActionsMenu
         unit={{
@@ -60,6 +60,7 @@ describe("UnitActionsMenu (#1031, #1040)", () => {
           keeperName: null,
           keeperInheritedFrom: null,
           gameCount,
+          isEvent,
         }}
         context={{
           moveOptions: units,
@@ -127,6 +128,16 @@ describe("UnitActionsMenu (#1031, #1040)", () => {
     expect(
       await screen.findByText("Aktuell kein Verwahrer."),
     ).toBeInTheDocument();
+  });
+
+  it("offers only content moves for an event unit", async () => {
+    openMenu(2, true);
+
+    expect(
+      await screen.findByText("Nur Inhalt umlagern …"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Einheit verschieben …")).toBeNull();
+    expect(screen.queryByText("Bearbeiten …")).toBeNull();
   });
 
   it("asks before retiring", async () => {

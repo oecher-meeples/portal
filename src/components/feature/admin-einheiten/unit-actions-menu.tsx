@@ -36,6 +36,8 @@ export type MenuUnit = EditableUnit & {
   keeperName: string | null;
   keeperInheritedFrom: string | null;
   gameCount: number;
+  /** System-verwaltet: nur ihr Inhalt lässt sich umlagern. */
+  isEvent?: boolean;
 };
 
 /** Was jedes Einheiten-Menü einer Seite gemeinsam braucht. */
@@ -79,9 +81,11 @@ export function UnitActionsMenu({
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Umlagern</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => setDialog("unit")}>
-              Einheit verschieben …
-            </DropdownMenuItem>
+            {!unit.isEvent && (
+              <DropdownMenuItem onClick={() => setDialog("unit")}>
+                Einheit verschieben …
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               disabled={isEmpty}
               onClick={() => setDialog("contents")}
@@ -95,19 +99,23 @@ export function UnitActionsMenu({
               Alle Spiele umlagern (inkl. Unterebenen) …
             </DropdownMenuItem>
           </DropdownMenuGroup>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => setDialog("edit")}>
-            Bearbeiten …
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setDialog("keeper")}>
-            Verwahrer zuweisen …
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onClick={() => setDialog("retire")}
-          >
-            Stilllegen …
-          </DropdownMenuItem>
+          {!unit.isEvent && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setDialog("edit")}>
+                Bearbeiten …
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDialog("keeper")}>
+                Verwahrer zuweisen …
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setDialog("retire")}
+              >
+                Stilllegen …
+              </DropdownMenuItem>
+            </>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 

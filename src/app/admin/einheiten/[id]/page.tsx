@@ -77,11 +77,9 @@ export default async function AdminEinheitDetailPage({
     <UnitDetailView
       unit={{
         id: unit.id,
-        // Event-Units (#273) sind system-verwaltet und werden hier nicht
-        // verlinkt — direkt aufgerufen zeigt diese Detailseite sie
-        // pragmatisch als "Regal" an, statt eine dritte Anzeigevariante
-        // für einen Pfad zu bauen, der praktisch nicht vorkommt.
-        kind: unit.kind as "BOX" | "SHELF",
+        kind: unit.kind,
+        // Event-Units (#273) sind system-verwaltet.
+        isEvent: unit.kind === "EVENT",
         code: unit.code,
         label: unit.label,
         locationNote: unit.locationNote,
@@ -98,16 +96,14 @@ export default async function AdminEinheitDetailPage({
       }}
       menuContext={{
         eventTargets: await loadEventMoveTargets(),
-        // Event-Units sind system-verwaltet (#273) und kein Umlager-Ziel.
-        moveOptions: allUnits
-          .filter((u) => u.kind !== "EVENT")
-          .map((u) => ({
-            id: u.id,
-            code: u.code,
-            label: u.label,
-            parentUnitId: u.parentUnitId,
-            retired: u.retiredAt !== null,
-          })),
+        moveOptions: allUnits.map((u) => ({
+          id: u.id,
+          code: u.code,
+          label: u.label,
+          parentUnitId: u.parentUnitId,
+          retired: u.retiredAt !== null,
+          event: u.kind === "EVENT",
+        })),
         keeperOptions,
         selfMeepleId: currentMeeple.id,
       }}

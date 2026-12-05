@@ -17,10 +17,11 @@ import {
   type MenuUnit,
   type UnitMenuContext,
 } from "@/components/feature/admin-einheiten/unit-actions-menu";
-import type { ProfilePictureVisibility } from "@prisma/client";
+import { STORAGE_UNIT_KIND_LABELS } from "@/lib/ludothek/unit-tree";
+import type { ProfilePictureVisibility, StorageUnitKind } from "@prisma/client";
 
 export type UnitDetail = MenuUnit & {
-  kind: "BOX" | "SHELF";
+  kind: StorageUnitKind;
   effectiveKeeperMeepleId: string | null;
   /** (#412) Verwahrer-Profilbild — Lagereinheiten-Verwaltung ist member-only,
    * Viewer ist daher immer "meeple". */
@@ -60,7 +61,7 @@ export function UnitDetailView({
   return (
     <PageContainer className="gap-6">
       <PageHeading
-        eyebrow={unit.kind === "BOX" ? "Karton" : "Regal"}
+        eyebrow={STORAGE_UNIT_KIND_LABELS[unit.kind]}
         title={unit.code}
         description={unit.retired ? "Stillgelegt" : undefined}
         action={
@@ -99,7 +100,7 @@ export function UnitDetailView({
                 <span>(über {unit.keeperInheritedFrom})</span>
               )}
             </p>
-            {!unit.retired && !isAdmin && (
+            {!unit.retired && !unit.isEvent && !isAdmin && (
               <AssignKeeperDialog
                 unitId={unit.id}
                 currentKeeperId={unit.keeperMeepleId}
