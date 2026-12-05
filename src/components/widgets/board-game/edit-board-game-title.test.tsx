@@ -1,3 +1,7 @@
+vi.mock("@/lib/ludothek/board-game-cover-upload", () => ({
+  getBoardGameCoverUploadToken: vi.fn(),
+  discardBoardGameCover: vi.fn(),
+}));
 vi.mock("@/lib/ludothek/taxonomy/contributor-actions", () => ({
   listContributorNames: async () => [],
 }));

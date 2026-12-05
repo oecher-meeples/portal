@@ -122,7 +122,7 @@ src/lib/
 │               und Meeple-Profil-Toggle ohne Double-Opt-in (`subscribers.ts`) —, Versand-Queue
 │               analog zur Instagram-Queue (`dispatch.ts`), deutsche Kategorie-Labels (`labels.ts`)
 └── utils/      Fachfrei: cn(), Datums-Formatter, nav-config (Menüeinträge, Rechte-Filter) und `nav-groups.ts` (Themengruppen in „Administration“ mit Eltern-Seiten unter `/admin/bereich/<gruppe>`, aktiver Eintrag), prisma-Client, `use-blob-upload.ts` (geteilter Blob-Upload-Hook, Browser → SeaweedFS per Presigned POST), `search-params.ts`,
-                `require-env.ts` (Pflicht-Env-Var mit klarer Fehlermeldung statt `!`), `s3.ts` (S3-Client für SeaweedFS, `putBlob()` → Key),
+                `require-env.ts` (Pflicht-Env-Var mit klarer Fehlermeldung statt `!`), `rehost-image.ts` (`rehostRemoteImage()`, #1061: fremdes Bild in den Blob-Speicher übernehmen), `remote-image.ts` (`downloadRemoteImage()` mit Größenlimit, Timeout und Formatprüfung), `public-address.ts` (SSRF-Schutz für serverseitige Abrufe), `s3.ts` (S3-Client für SeaweedFS, `putBlob()` → Key),
                 `blob-url.ts` (Public-URL ↔ Key, Endpoint/Bucket, ohne SDK/`server-only`), `blob-access.ts` (#112: `PUBLIC_BLOB_PREFIXES`, `signedBlobUrl()`
                 (synchrone SigV4-Signatur, 1 h), `toStoredBlobRef()` (Client-Verweis → Key mit Präfixprüfung)); die Prisma-Result-Extension in `prisma.ts`
                 liefert private `…Key`-Spalten unter den alten Feldnamen (`profilePictureUrl`, `fileUrl`, `imageUrls`, `iconUrl`, `LfgAttachment.url`)
@@ -131,6 +131,8 @@ src/lib/
                 `action-result.ts` (`toResult`/`actionErrorMessage`/`UserFacingError` — catch-all für Server Actions mit `unstable_rethrow`),
                 `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`), `cron-run-log.ts` (`withCronRunLog(job, run)` protokolliert jeden Cron-Lauf, #714)
 ```
+
+Spiel-Cover (#1061, #1070) liegen im öffentlichen Präfix `board-game-covers/`: `ludothek/board-game-covers.ts` (`rehostBoardGameCover` nach jedem Speichern, `releaseBoardGameCovers` löscht nur unreferenzierte Bilder), `board-game-cover-source.ts` (Präfix, `showsSameCover` für den BGG-Abgleich), `board-game-cover-backfill.ts` (Nachlauf im Bestand), `board-game-cover-upload.ts` (eigener Upload, UI `widgets/board-game/cover-field.tsx`). `board-game-title-copy.ts` (#1069) dupliziert einen Titel ohne BGG-ID.
 
 Deutschsprachige **Labels** für Domänen-Enums (`MEMBERSHIP_STATE_LABELS`, `SHIFT_TYPE_LABELS`, …) liegen hier — sie sind Fachvokabular. Wie ein Zustand **aussieht** (Farbe/Tone) liegt dagegen in `components/entities/`.
 
