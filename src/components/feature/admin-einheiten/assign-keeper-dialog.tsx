@@ -20,6 +20,8 @@ export function AssignKeeperDialog({
   isAdmin,
   keeperOptions,
   selfMeepleId,
+  open,
+  onOpenChange,
 }: {
   unitId: string;
   currentKeeperId: string | null;
@@ -30,6 +32,9 @@ export function AssignKeeperDialog({
   isAdmin: boolean;
   keeperOptions: KeeperOption[];
   selfMeepleId: string;
+  /** Von außen gesteuert (Menüeintrag) — dann ohne eigenen Button. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [selected, setSelected] = useState(currentKeeperId ?? "");
   const keeperText =
@@ -60,10 +65,14 @@ export function AssignKeeperDialog({
 
   return (
     <ActionDialog
+      open={open}
+      onOpenChange={onOpenChange}
       trigger={
-        <Button size="sm" variant="outline">
-          Verwahrer zuweisen
-        </Button>
+        open === undefined ? (
+          <Button size="sm" variant="outline">
+            Verwahrer zuweisen
+          </Button>
+        ) : undefined
       }
       title="Verwahrer zuweisen"
       description={

@@ -77,15 +77,16 @@ export default async function AdminEinheitDetailPage({
     <UnitDetailView
       unit={{
         id: unit.id,
-        code: unit.code,
         // Event-Units (#273) sind system-verwaltet und werden hier nicht
         // verlinkt — direkt aufgerufen zeigt diese Detailseite sie
         // pragmatisch als "Regal" an, statt eine dritte Anzeigevariante
         // für einen Pfad zu bauen, der praktisch nicht vorkommt.
         kind: unit.kind as "BOX" | "SHELF",
+        code: unit.code,
         label: unit.label,
         locationNote: unit.locationNote,
         category: unit.category,
+        gameCount: contents.length,
         keeperMeepleId: unit.keeperMeepleId,
         keeperName: keeper?.unit.keeper?.displayName ?? null,
         keeperInheritedFrom: keeper?.inheritedFrom ?? null,
@@ -95,17 +96,21 @@ export default async function AdminEinheitDetailPage({
           keeper?.unit.keeper?.profilePictureVisibility ?? "INTERN",
         retired: unit.retiredAt !== null,
       }}
-      eventTargets={await loadEventMoveTargets()}
-      // Event-Units sind system-verwaltet (#273) und kein Umlager-Ziel.
-      moveOptions={allUnits
-        .filter((u) => u.kind !== "EVENT")
-        .map((u) => ({
-          id: u.id,
-          code: u.code,
-          label: u.label,
-          parentUnitId: u.parentUnitId,
-          retired: u.retiredAt !== null,
-        }))}
+      menuContext={{
+        eventTargets: await loadEventMoveTargets(),
+        // Event-Units sind system-verwaltet (#273) und kein Umlager-Ziel.
+        moveOptions: allUnits
+          .filter((u) => u.kind !== "EVENT")
+          .map((u) => ({
+            id: u.id,
+            code: u.code,
+            label: u.label,
+            parentUnitId: u.parentUnitId,
+            retired: u.retiredAt !== null,
+          })),
+        keeperOptions,
+        selfMeepleId: currentMeeple.id,
+      }}
       contents={contents.map((copy) => ({
         id: copy.id,
         title: copy.boardGame.title,
@@ -120,8 +125,6 @@ export default async function AdminEinheitDetailPage({
         recordedByName: move.recordedBy.displayName,
       }))}
       isAdmin={isAdmin}
-      selfMeepleId={currentMeeple.id}
-      keeperOptions={keeperOptions}
     />
   );
 }

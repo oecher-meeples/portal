@@ -1,15 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontal } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
-import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { IdCombobox, type IdOption } from "@/components/ui/id-combobox";
 import {
   moveAllUnitGames,
@@ -25,7 +17,7 @@ import {
 /** Auswahlwert für „aus der übergeordneten Einheit herausnehmen“. */
 const TOP_LEVEL = "top-level";
 
-type Mode = "unit" | "contents" | "all-games";
+export type UnitMoveMode = "unit" | "contents" | "all-games";
 
 type Preview = Awaited<ReturnType<typeof previewUnitTreeMove>>;
 
@@ -86,42 +78,38 @@ function AllGamesDialog({
   );
 }
 
-/** „…“-Menü zum schnellen Umlagern (#1031): die Einheit selbst in eine andere
- * stellen, nur ihren Inhalt in eine andere räumen oder alle Spiele darunter. */
-export function UnitMoveMenu({
+/** Die drei Umlager-Dialoge (#1031): die Einheit selbst in eine andere stellen,
+ * nur ihren Inhalt räumen oder alle Spiele darunter umbuchen. */
+export function UnitMoveDialogs({
+  mode,
   unitId,
   units,
   eventTargets,
   gameCount,
+  onClose,
 }: {
+  mode: UnitMoveMode;
   unitId: string;
   /** Alle Einheiten, daraus ergeben sich Ziele und Untereinheiten. */
   units: UnitMoveOption[];
   /** Event-Einheiten — Ziel nur für „Alle Spiele“. */
   eventTargets: IdOption[];
   gameCount: number;
+  onClose: () => void;
 }) {
-  const [mode, setMode] = useState<Mode | null>(null);
   const [targetId, setTargetId] = useState<string | null>(null);
 
   const unit = units.find((candidate) => candidate.id === unitId);
   if (!unit) return null;
-  const childCount = units.filter(
-    (candidate) => candidate.parentUnitId === unitId && !candidate.retired,
-  ).length;
+  const childCount = countChildUnits(unitId, units);
   const targets = unitMoveTargets(unitId, units);
-
-  function close() {
-    setMode(null);
-    setTargetId(null);
-  }
 
   const dialogProps = {
     open: true,
     onOpenChange: (open: boolean) => {
-      if (!open) close();
+      if (!open) onClose();
     },
-    onReset: close,
+    onReset: onClose,
     canSubmit: targetId !== null,
     submitLabel: "Umlagern",
     pendingLabel: "Lagere um…",
@@ -130,34 +118,6 @@ export function UnitMoveMenu({
 
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <Button variant="outline" size="icon-sm">
-              <MoreHorizontal className="size-4" />
-              <span className="sr-only">Umlagern: {unit.code}</span>
-            </Button>
-          }
-        />
-        <DropdownMenuContent align="end" className="w-auto">
-          <DropdownMenuItem onClick={() => setMode("unit")}>
-            Einheit verschieben …
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={gameCount + childCount === 0}
-            onClick={() => setMode("contents")}
-          >
-            Nur Inhalt umlagern …
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={gameCount + childCount === 0}
-            onClick={() => setMode("all-games")}
-          >
-            Alle Spiele umlagern (inkl. Unterebenen) …
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-
       {mode === "unit" && (
         <ActionDialog
           {...dialogProps}
@@ -201,9 +161,15 @@ export function UnitMoveMenu({
         <AllGamesDialog
           unit={unit}
           targets={[...eventTargets, ...targets]}
-          onClose={close}
+          onClose={onClose}
         />
       )}
     </>
   );
+}
+
+export function countChildUnits(unitId: string, units: UnitMoveOption[]) {
+  return units.filter(
+    (candidate) => candidate.parentUnitId === unitId && !candidate.retired,
+  ).length;
 }

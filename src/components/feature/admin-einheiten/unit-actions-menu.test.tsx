@@ -22,9 +22,12 @@ vi.mock("@/components/feature/admin-einheiten/actions", () => ({
     ],
   }),
   setUnitParent: vi.fn(),
+  retireStorageUnit: vi.fn(),
+  updateStorageUnit: vi.fn(),
+  assignStorageUnitKeeper: vi.fn(),
 }));
 
-const { UnitMoveMenu } = await import("./unit-move-menu");
+const { UnitActionsMenu } = await import("./unit-actions-menu");
 
 const units = [
   {
@@ -43,17 +46,30 @@ const units = [
   },
 ];
 
-describe("UnitMoveMenu (#1031)", () => {
+describe("UnitActionsMenu (#1031, #1040)", () => {
   function openMenu(gameCount: number) {
     render(
-      <UnitMoveMenu
-        unitId="a"
-        units={units}
-        gameCount={gameCount}
-        eventTargets={[]}
+      <UnitActionsMenu
+        unit={{
+          id: "a",
+          code: "OM-BOX-0001",
+          label: "A",
+          locationNote: "Keller",
+          category: null,
+          keeperMeepleId: null,
+          keeperName: null,
+          keeperInheritedFrom: null,
+          gameCount,
+        }}
+        context={{
+          moveOptions: units,
+          eventTargets: [],
+          keeperOptions: [],
+          selfMeepleId: "me",
+        }}
       />,
     );
-    fireEvent.click(screen.getByRole("button", { name: /Umlagern/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Aktionen/ }));
   }
 
   it("opens the dialog for moving the unit", async () => {
@@ -87,5 +103,39 @@ describe("UnitMoveMenu (#1031)", () => {
 
     expect(await screen.findByText("Betroffene Spiele: 4")).toBeInTheDocument();
     expect(screen.getByText(/Azul/)).toHaveTextContent("ungeklärt");
+  });
+
+  it("heads the move actions with „Umlagern“", async () => {
+    openMenu(0);
+
+    expect(await screen.findByText("Umlagern")).toBeInTheDocument();
+  });
+
+  it("opens the edit dialog with the current values", async () => {
+    openMenu(0);
+
+    fireEvent.click(await screen.findByText("Bearbeiten …"));
+
+    expect(await screen.findByLabelText("Ortsangabe")).toHaveValue("Keller");
+  });
+
+  it("opens the keeper dialog", async () => {
+    openMenu(0);
+
+    fireEvent.click(await screen.findByText("Verwahrer zuweisen …"));
+
+    expect(
+      await screen.findByText("Aktuell kein Verwahrer."),
+    ).toBeInTheDocument();
+  });
+
+  it("asks before retiring", async () => {
+    openMenu(0);
+
+    fireEvent.click(await screen.findByText("Stilllegen …"));
+
+    expect(
+      await screen.findByText(/Nur eine leere Einheit/),
+    ).toBeInTheDocument();
   });
 });

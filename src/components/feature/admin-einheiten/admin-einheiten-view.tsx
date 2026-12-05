@@ -19,27 +19,17 @@ import {
   CreateStorageUnitDialog,
   type ScannedUnitPrefill,
 } from "@/components/feature/admin-einheiten/create-storage-unit-dialog";
-import {
-  AssignKeeperDialog,
-  type KeeperOption,
-} from "@/components/feature/admin-einheiten/assign-keeper-dialog";
+import { AssignKeeperDialog } from "@/components/feature/admin-einheiten/assign-keeper-dialog";
 import { PageContainer } from "@/components/ui/page-container";
-import { UnitMoveMenu } from "@/components/feature/admin-einheiten/unit-move-menu";
-import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
-import type { IdOption } from "@/components/ui/id-combobox";
+import {
+  UnitActionsMenu,
+  type MenuUnit,
+  type UnitMenuContext,
+} from "@/components/feature/admin-einheiten/unit-actions-menu";
 
-export type StorageUnitRow = {
-  id: string;
-  code: string;
+export type StorageUnitRow = MenuUnit & {
   kind: "BOX" | "SHELF";
-  label: string;
   locationChain: string;
-  keeperMeepleId: string | null;
-  /** Wirksamer Verwahrer — eigener oder aus der Kette geerbter (#1036). */
-  keeperName: string | null;
-  /** Label der Einheit, von der der Verwahrer geerbt ist; sonst `null`. */
-  keeperInheritedFrom: string | null;
-  gameCount: number;
   retired: boolean;
 };
 
@@ -51,21 +41,15 @@ export type ResignedHolderRow = {
 
 export function AdminEinheitenView({
   units,
-  moveOptions,
-  eventTargets,
+  menuContext,
   resignedHolders,
   isAdmin,
-  selfMeepleId,
-  keeperOptions,
   scannedUnit,
 }: {
   units: StorageUnitRow[];
-  moveOptions: UnitMoveOption[];
-  eventTargets: IdOption[];
+  menuContext: UnitMenuContext;
   resignedHolders: ResignedHolderRow[];
   isAdmin: boolean;
-  selfMeepleId: string;
-  keeperOptions: KeeperOption[];
   /** Gescanntes, unbekanntes Etikett (`?neu=box-0001`, #549) — öffnet den
    * Anlegen-Dialog mit festem Code. Nur für Admins gesetzt. */
   scannedUnit?: ScannedUnitPrefill;
@@ -124,7 +108,14 @@ export function AdminEinheitenView({
           <TableBody>
             {units.map((unit) => (
               <TableRow key={unit.id}>
-                <TableCell className="font-mono">{unit.code}</TableCell>
+                <TableCell className="font-mono">
+                  <Link
+                    href={`/admin/einheiten/${unit.id}`}
+                    className="link-brand"
+                  >
+                    {unit.code}
+                  </Link>
+                </TableCell>
                 <TableCell>
                   {unit.kind === "BOX" ? "Karton" : "Regal"}
                 </TableCell>
@@ -145,32 +136,18 @@ export function AdminEinheitenView({
                   <div className="flex items-center justify-end gap-3">
                     {unit.retired ? (
                       <StatusPill label="stillgelegt" tone="neutral" />
+                    ) : isAdmin ? (
+                      <UnitActionsMenu unit={unit} context={menuContext} />
                     ) : (
-                      <>
-                        <AssignKeeperDialog
-                          unitId={unit.id}
-                          currentKeeperId={unit.keeperMeepleId}
-                          currentKeeperName={unit.keeperName}
-                          inheritedFrom={unit.keeperInheritedFrom}
-                          isAdmin={isAdmin}
-                          keeperOptions={keeperOptions}
-                          selfMeepleId={selfMeepleId}
-                        />
-                        <Link
-                          href={`/admin/einheiten/${unit.id}`}
-                          className="link-brand text-sm"
-                        >
-                          Details
-                        </Link>
-                        {isAdmin && (
-                          <UnitMoveMenu
-                            unitId={unit.id}
-                            units={moveOptions}
-                            eventTargets={eventTargets}
-                            gameCount={unit.gameCount}
-                          />
-                        )}
-                      </>
+                      <AssignKeeperDialog
+                        unitId={unit.id}
+                        currentKeeperId={unit.keeperMeepleId}
+                        currentKeeperName={unit.keeperName}
+                        inheritedFrom={unit.keeperInheritedFrom}
+                        isAdmin={false}
+                        keeperOptions={menuContext.keeperOptions}
+                        selfMeepleId={menuContext.selfMeepleId}
+                      />
                     )}
                   </div>
                 </TableCell>

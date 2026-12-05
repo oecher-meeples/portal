@@ -57,7 +57,7 @@ export async function updateStorageUnit(
     },
   });
 
-  revalidatePath("/admin/einheiten");
+  revalidatePath("/admin/einheiten", "layout");
   return { success: true as const };
 }
 
@@ -81,7 +81,7 @@ export async function retireStorageUnit(id: string) {
     data: { retiredAt: new Date() },
   });
 
-  revalidatePath("/admin/einheiten");
+  revalidatePath("/admin/einheiten", "layout");
   return { success: true as const };
 }
 

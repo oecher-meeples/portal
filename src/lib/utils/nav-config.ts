@@ -1,4 +1,5 @@
 import {
+  Archive,
   Home,
   Newspaper,
   HeartHandshake,
@@ -322,6 +323,15 @@ export const NAV_GROUPS: NavGroup[] = [
         permission: "games:manage",
         subgroup: "ludothek",
         description: "Spiele, Exemplare und Inventur",
+      },
+      {
+        label: "Aufbewahrungseinheiten",
+        href: "/admin/einheiten",
+        icon: Archive,
+        section: "Administration",
+        permission: "games:manage",
+        subgroup: "ludothek",
+        description: "Kartons und Regale verwalten",
       },
       {
         label: "Ausleihen",

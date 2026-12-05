@@ -119,6 +119,8 @@ export default async function AdminEinheitenPage({
       // Rückgabetyp dadurch nicht automatisch ein (#273).
       kind: unit.kind as "BOX" | "SHELF",
       label: unit.label,
+      locationNote: unit.locationNote,
+      category: unit.category,
       locationChain: unitChainLabel(unit.id, unitById),
       keeperMeepleId: unit.keeperMeepleId,
       keeperName: keeper?.unit.keeper?.displayName ?? null,
@@ -135,18 +137,20 @@ export default async function AdminEinheitenPage({
   return (
     <AdminEinheitenView
       units={rows}
-      eventTargets={await loadEventMoveTargets()}
-      moveOptions={units.map((unit) => ({
-        id: unit.id,
-        code: unit.code,
-        label: unit.label,
-        parentUnitId: unit.parentUnitId,
-        retired: unit.retiredAt !== null,
-      }))}
+      menuContext={{
+        eventTargets: await loadEventMoveTargets(),
+        moveOptions: units.map((unit) => ({
+          id: unit.id,
+          code: unit.code,
+          label: unit.label,
+          parentUnitId: unit.parentUnitId,
+          retired: unit.retiredAt !== null,
+        })),
+        keeperOptions,
+        selfMeepleId: currentMeeple.id,
+      }}
       resignedHolders={resignedHolders}
       isAdmin={isAdmin}
-      selfMeepleId={currentMeeple.id}
-      keeperOptions={keeperOptions}
       scannedUnit={
         isAdmin
           ? scannedUnitPrefill(

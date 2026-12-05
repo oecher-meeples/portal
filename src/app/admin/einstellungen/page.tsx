@@ -25,7 +25,6 @@ export default async function AdminSettingsPage() {
 
   const [
     connection,
-    storageUnitCount,
     defaultInviteDays,
     tshirtSizeCount,
     shiftSizeMinutes,
@@ -34,7 +33,6 @@ export default async function AdminSettingsPage() {
     newsUpcomingCount,
   ] = await Promise.all([
     prisma.instagramConnection.findFirst(),
-    prisma.storageUnit.count(),
     getDefaultInviteDays(),
     prisma.tshirtSize.count(),
     getShiftSizeMinutes(),
@@ -44,12 +42,6 @@ export default async function AdminSettingsPage() {
   ]);
 
   const modules = [
-    {
-      title: "Aufbewahrungseinheiten",
-      description: "Lagerorte für den Spielebestand verwalten.",
-      href: "/admin/einheiten",
-      count: storageUnitCount,
-    },
     {
       title: "Spiel-Traits",
       description:
