@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { CopyTitleWithoutBgg } from "@/components/widgets/board-game/copy-title-without-bgg";
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
+import { SwapInventoryNumberSuggestion } from "@/components/widgets/board-game/swap-inventory-number-dialog";
 import { PartyCard } from "@/components/widgets/board-game/title-conflict-panel";
 import { TITLE_CONFLICT_FIELD_LABELS } from "@/lib/ludothek/title-conflict-fields";
 import type { TitleConflict } from "@/lib/ludothek/title-conflicts";
@@ -55,6 +56,10 @@ export function TitleCollisionDialog({
         </div>
         {conflict.field === "bggId" && (
           <div className="flex flex-col items-start gap-1">
+            <SwapInventoryNumberSuggestion
+              boardGameId={boardGameId}
+              otherBoardGameId={conflict.owner.id}
+            />
             <CopyTitleWithoutBgg
               sourceId={conflict.owner.id}
               onFinished={() => onClose(false)}

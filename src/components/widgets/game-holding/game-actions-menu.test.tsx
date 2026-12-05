@@ -3,6 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { GameActionsCopy } from "@/lib/ludothek/copy-actions";
 
+vi.mock("@/lib/ludothek/inventory-number-swap", () => ({
+  loadSwapCopies: vi.fn().mockResolvedValue({ error: "Keine Berechtigung." }),
+  swapInventoryNumbers: vi.fn(),
+}));
 vi.mock("@/components/widgets/board-game/hard-delete-dialog", () => ({
   HardDeleteDialog: ({
     kind,

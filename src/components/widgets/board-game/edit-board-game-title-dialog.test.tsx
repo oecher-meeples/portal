@@ -1,3 +1,7 @@
+vi.mock("@/lib/ludothek/inventory-number-swap", () => ({
+  loadSwapCopies: vi.fn().mockResolvedValue({ error: "Keine Berechtigung." }),
+  swapInventoryNumbers: vi.fn(),
+}));
 vi.mock("@/lib/ludothek/board-game-cover-upload", () => ({
   getBoardGameCoverUploadToken: vi.fn(),
   discardBoardGameCover: vi.fn(),
