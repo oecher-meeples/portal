@@ -1,9 +1,34 @@
 import { normaliseEan } from "@/lib/inventory/ean";
+import { parseInventoryNumber } from "@/lib/ludothek/game-copy-inventory-number";
 
-/** Client-side search matching for the admin-bestand table (see {@link AdminBestandView}). */
-export function matchesAdminBestandSearch(
+/** Welche Angaben eines Exemplars der Suchbegriff getroffen hat (#1029). */
+export type AdminBestandMatch = {
+  title: boolean;
+  inventoryNumber: boolean;
+  bggId: boolean;
+  ean: string | null;
+  alternateName: string | null;
+};
+
+const NO_MATCH: AdminBestandMatch = {
+  title: false,
+  inventoryNumber: false,
+  bggId: false,
+  ean: null,
+  alternateName: null,
+};
+
+/**
+ * Client-side search matching for the admin-bestand table (see
+ * {@link AdminBestandView}). Titel und Alternativnamen matchen als Teilstring,
+ * Inventarnummer, EAN und BGG-ID nur exakt — eine Zahl darf dabei mehrere
+ * davon treffen. `null` = kein Treffer; ein leerer Suchbegriff liefert einen
+ * Treffer ohne Hervorhebung.
+ */
+export function findAdminBestandMatch(
   game: {
     title: string;
+    inventoryNumber: number | null;
     eans: string[];
     bggId: number | null;
     /** BGG-Alternativnamen, z. B. der deutsche Titel neben einem englischen
@@ -11,15 +36,23 @@ export function matchesAdminBestandSearch(
     alternateNames?: string[];
   },
   search: string,
-): boolean {
-  const term = search.trim().toLowerCase();
-  if (!term) return true;
+): AdminBestandMatch | null {
+  const trimmed = search.trim();
+  const term = trimmed.toLowerCase();
+  if (!term) return NO_MATCH;
 
-  if (game.title.toLowerCase().includes(term)) return true;
-  if (game.eans.includes(normaliseEan(search))) return true;
-  if (game.bggId !== null && String(game.bggId) === search.trim()) return true;
-  if (game.alternateNames?.some((name) => name.toLowerCase().includes(term)))
-    return true;
+  const ean = normaliseEan(trimmed);
+  const match: AdminBestandMatch = {
+    title: game.title.toLowerCase().includes(term),
+    inventoryNumber:
+      game.inventoryNumber !== null &&
+      game.inventoryNumber === parseInventoryNumber(trimmed),
+    bggId: game.bggId !== null && String(game.bggId) === trimmed,
+    ean: game.eans.includes(ean) ? ean : null,
+    alternateName:
+      game.alternateNames?.find((name) => name.toLowerCase().includes(term)) ??
+      null,
+  };
 
-  return false;
+  return Object.values(match).some(Boolean) ? match : null;
 }

@@ -53,6 +53,8 @@ export type AdminBoardGameRow = GameCopyAcquisition & {
   status: "ACTIVE" | "MAINTENANCE" | "DEINVENTARISED";
   needsCompletenessCheck: boolean;
   lastCheckedAt: string | null;
+  /** Roher Zeitpunkt zu `lastCheckedAt`, für die Spaltensortierung (#1029). */
+  lastCheckedAtMs: number | null;
   archivedReason: string | null;
   zustand: GameZustand;
   /** Offene Weitergabe/Ausleihe, die die empfangende Person noch nicht
@@ -302,6 +304,7 @@ export async function buildAdminBoardGameRows({
         lastCheckedAt: copy.lastCheckedAt
           ? formatDatePlain(copy.lastCheckedAt)
           : null,
+        lastCheckedAtMs: copy.lastCheckedAt?.getTime() ?? null,
         archivedReason: copy.archivedReason,
         zustand,
         isUnconfirmed:

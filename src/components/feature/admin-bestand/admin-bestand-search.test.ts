@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { matchesAdminBestandSearch } from "./admin-bestand-search";
+import { findAdminBestandMatch } from "./admin-bestand-search";
 
-const game = { title: "Catan", eans: ["4001504311892"], bggId: 13 };
+const game = {
+  title: "Catan",
+  inventoryNumber: 42,
+  eans: ["4001504311892"],
+  bggId: 13,
+};
+
+function matchesAdminBestandSearch(
+  ...args: Parameters<typeof findAdminBestandMatch>
+) {
+  return findAdminBestandMatch(...args) !== null;
+}
 
 describe("matchesAdminBestandSearch", () => {
   it("matches on a title substring, case-insensitively", () => {
@@ -37,7 +48,7 @@ describe("matchesAdminBestandSearch", () => {
   it("does not match a numeric search against a null EAN/BGG-ID", () => {
     expect(
       matchesAdminBestandSearch(
-        { title: "Catan", eans: [], bggId: null },
+        { title: "Catan", inventoryNumber: null, eans: [], bggId: null },
         "13",
       ),
     ).toBe(false);
@@ -55,5 +66,37 @@ describe("matchesAdminBestandSearch", () => {
 
   it("does not match when alternateNames is omitted entirely", () => {
     expect(matchesAdminBestandSearch(game, "siedler")).toBe(false);
+  });
+});
+
+describe("findAdminBestandMatch — Inventarnummer und Trefferstellen (#1029)", () => {
+  it("matches on an exact inventory number only", () => {
+    expect(findAdminBestandMatch(game, " 42 ")?.inventoryNumber).toBe(true);
+    expect(findAdminBestandMatch(game, "4")).toBeNull();
+  });
+
+  it("reports every field a number hits", () => {
+    expect(
+      findAdminBestandMatch({ ...game, inventoryNumber: 13 }, "13"),
+    ).toMatchObject({ inventoryNumber: true, bggId: true, ean: null });
+  });
+
+  it("returns the matched EAN and alternate name", () => {
+    expect(findAdminBestandMatch(game, "400-1504311892")?.ean).toBe(
+      "4001504311892",
+    );
+    expect(
+      findAdminBestandMatch(
+        { ...game, alternateNames: ["Die Siedler"] },
+        "siedler",
+      ),
+    ).toMatchObject({ title: false, alternateName: "Die Siedler" });
+  });
+
+  it("highlights nothing for an empty search term", () => {
+    expect(findAdminBestandMatch(game, "  ")).toMatchObject({
+      title: false,
+      inventoryNumber: false,
+    });
   });
 });
