@@ -37,6 +37,21 @@ describe("resolveEventLoanCode (#721)", () => {
     });
   });
 
+  it.each([
+    "https://short.oecher-meeples.org/inv-42",
+    "https://short.oecher-meeples.org/id/inv-42",
+  ])("resolves the scanned link %s to the copy", async (raw) => {
+    prismaMock.gameCopy.findUnique.mockResolvedValue({
+      id: "copy-42",
+      boardGameId: "bg-1",
+    } as never);
+
+    expect((await resolveEventLoanCode(raw)).kind).toBe("copy");
+    expect(prismaMock.gameCopy.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { inventoryNumber: 42 } }),
+    );
+  });
+
   it("resolves a bare number as club inventory number", async () => {
     prismaMock.gameCopy.findUnique.mockResolvedValue({
       id: "copy-1",

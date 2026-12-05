@@ -69,6 +69,9 @@ describe("parseShortId", () => {
     "https://portal.example/id/inv-123?utm=x#top",
     "https://short.oecher-meeples.org/id/inv-123/",
     "  INV-123  ",
+    "https://short.oecher-meeples.org/inv-123",
+    "HTTPS://SHORT.OECHER-MEEPLES.ORG/INV-123/",
+    "short.oecher-meeples.org/inv-123?utm=x",
   ])("parses %s as inventory number 123", (raw) => {
     expect(parseShortId(raw)).toEqual({ kind: "inv", id: 123 });
   });
@@ -103,7 +106,9 @@ describe("parseShortId", () => {
     "box-A-1",
     "meeple-a b",
     "OM-BOX-0001",
-    "https://short.oecher-meeples.org/inv-123",
+    "https://example.org/inv-123",
+    "https://short.oecher-meeples.org.example.org/inv-123",
+    "https://short.oecher-meeples.org/foo/inv-123",
     "https://short.oecher-meeples.org/id/",
     "4006381333931",
   ])("rejects %s", (raw) => {
