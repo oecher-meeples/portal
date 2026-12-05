@@ -10,6 +10,7 @@ import {
   createStorageUnit as libCreateStorageUnit,
   findStorageUnitByCode as libFindStorageUnitByCode,
   setUnitParent as libSetUnitParent,
+  moveUnitContents as libMoveUnitContents,
   type CreateStorageUnitInput,
 } from "@/lib/ludothek/storage-units";
 
@@ -123,4 +124,11 @@ export async function setUnitParent(
   parentUnitId: string | null,
 ) {
   return libSetUnitParent(unitId, parentUnitId);
+}
+
+export async function moveUnitContents(
+  sourceUnitId: string,
+  targetUnitId: string,
+) {
+  return libMoveUnitContents(sourceUnitId, targetUnitId);
 }

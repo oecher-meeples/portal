@@ -22,6 +22,7 @@ vi.mock("@/lib/auth/action-guards", async () =>
 
 const {
   createStorageUnit,
+  moveUnitContents,
   retireStorageUnit,
   setUnitParent,
   updateStorageUnit,
@@ -252,5 +253,78 @@ describe("setUnitParent", () => {
         parentUnitId: "event-unit-1",
       }),
     });
+  });
+});
+
+describe("moveUnitContents (#1031)", () => {
+  beforeEach(() => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: "target",
+      parentUnitId: null,
+      retiredAt: null,
+    } as never);
+    prismaMock.gameHolding.findMany.mockResolvedValue([]);
+    prismaMock.storageUnit.findMany.mockResolvedValue([]);
+  });
+
+  it("requires games:manage", async () => {
+    requirePermissionMock.mockRejectedValue(new ForbiddenError("/403"));
+
+    await expect(moveUnitContents("source", "target")).rejects.toThrow(
+      ForbiddenError,
+    );
+  });
+
+  it("rejects the unit itself as target", async () => {
+    const result = await moveUnitContents("source", "source");
+
+    expect(result).toHaveProperty("error");
+    expect(prismaMock.$transaction).not.toHaveBeenCalled();
+  });
+
+  it("rejects a retired target", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: "target",
+      parentUnitId: null,
+      retiredAt: new Date(),
+    } as never);
+
+    expect(await moveUnitContents("source", "target")).toHaveProperty("error");
+  });
+
+  it("reports an empty unit", async () => {
+    expect(await moveUnitContents("source", "target")).toEqual({
+      error: "Diese Einheit ist leer.",
+    });
+  });
+
+  it("relocates games and child units, keeping their keeper", async () => {
+    prismaMock.gameHolding.findMany.mockResolvedValue([
+      { id: "h1", gameCopyId: "copy-1", unitId: "source" },
+    ] as never);
+    prismaMock.storageUnit.findMany.mockResolvedValue([
+      { id: "child", keeperMeepleId: "keeper", locationNote: "links" },
+    ] as never);
+    prismaMock.gameHolding.create.mockResolvedValue({ id: "h2" } as never);
+
+    const result = await moveUnitContents("source", "target");
+
+    expect(result).toEqual({ success: true });
+    expect(prismaMock.gameHolding.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        gameCopyId: "copy-1",
+        unitId: "target",
+        origin: "RELOCATION",
+      }),
+    });
+    expect(prismaMock.storageUnit.update).toHaveBeenCalledWith({
+      where: { id: "child" },
+      data: {
+        parentUnitId: "target",
+        keeperMeepleId: "keeper",
+        locationNote: "links",
+      },
+    });
+    expect(prismaMock.storageUnit.update).toHaveBeenCalledTimes(1);
   });
 });

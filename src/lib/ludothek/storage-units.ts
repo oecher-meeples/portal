@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { HoldingOrigin } from "@prisma/client";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { normalizeUnitCode } from "@/lib/inventory/codes";
@@ -8,7 +9,9 @@ import {
   insertStorageUnit,
   type InsertStorageUnitInput,
 } from "@/lib/ludothek/storage-unit-create";
-import { moveStorageUnit } from "@/lib/ludothek/holdings";
+import { closeAndOpen, moveStorageUnit } from "@/lib/ludothek/holdings";
+import { applyUnitMove } from "@/lib/ludothek/unit-move";
+import { toResult } from "@/lib/utils/action-result";
 
 export type CreateStorageUnitInput = Omit<
   InsertStorageUnitInput,
@@ -104,5 +107,75 @@ export async function setUnitParent(
   });
 
   revalidatePath("/admin/einheiten");
+  revalidatePath(`/admin/einheiten/${unitId}`);
+  return { success: true as const };
+}
+
+/**
+ * Lagert den Inhalt von `sourceUnitId` — Spiele und direkt darin stehende
+ * Einheiten — nach `targetUnitId` um; die Einheit selbst bleibt, wo sie ist
+ * (#1031). Alles oder nichts: lässt sich ein Exemplar nicht buchen (z. B.
+ * ungeklärt), bleibt der gesamte Inhalt liegen.
+ */
+export async function moveUnitContents(
+  sourceUnitId: string,
+  targetUnitId: string,
+) {
+  const { meeple: actor } = await requireActionPermission("games:manage");
+
+  if (await wouldCreateCycle(sourceUnitId, targetUnitId)) {
+    return {
+      error:
+        "Das Ziel darf nicht die Einheit selbst oder darin enthalten sein.",
+    };
+  }
+
+  const target = await prisma.storageUnit.findUnique({
+    where: { id: targetUnitId },
+  });
+  if (!target || target.retiredAt) {
+    return { error: "Zieleinheit nicht gefunden oder stillgelegt." };
+  }
+
+  const result = await toResult(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const holdings = await tx.gameHolding.findMany({
+          where: { unitId: sourceUnitId, endedAt: null },
+        });
+        const childUnits = await tx.storageUnit.findMany({
+          where: { parentUnitId: sourceUnitId, retiredAt: null },
+        });
+
+        for (const holding of holdings) {
+          await closeAndOpen(tx, {
+            gameCopyId: holding.gameCopyId,
+            previous: holding,
+            target: { unitId: targetUnitId },
+            origin: HoldingOrigin.RELOCATION,
+            recordedByMeepleId: actor.id,
+            confirmedAt: new Date(),
+          });
+        }
+        for (const unit of childUnits) {
+          await applyUnitMove(tx, unit.id, {
+            recordedByMeepleId: actor.id,
+            keeperMeepleId: unit.keeperMeepleId,
+            locationNote: unit.locationNote,
+            parentUnitId: targetUnitId,
+          });
+        }
+        return holdings.length + childUnits.length;
+      },
+      // Ein volles Regal braucht mehr als die 5 s Standard-Timeout.
+      { timeout: 60_000 },
+    ),
+  );
+  if ("error" in result) return result;
+  if (result.value === 0) return { error: "Diese Einheit ist leer." };
+
+  revalidatePath("/admin/einheiten");
+  revalidatePath(`/admin/einheiten/${sourceUnitId}`);
+  revalidatePath(`/admin/einheiten/${targetUnitId}`);
   return { success: true as const };
 }

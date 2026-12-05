@@ -69,3 +69,31 @@ export function findUnitAncestor(
   }
   return null;
 }
+
+export type UnitMoveOption = {
+  id: string;
+  code: string;
+  label: string;
+  parentUnitId: string | null;
+  retired: boolean;
+};
+
+/**
+ * Mögliche Ziele beim Umlagern aus bzw. von `unitId` (#1031): alle aktiven
+ * Einheiten außer ihr selbst und allem, was in ihr steht (sonst entstünde ein
+ * Kreis). Das Label zeigt Code und vollen Pfad.
+ */
+export function unitMoveTargets(unitId: string, units: UnitMoveOption[]) {
+  const unitById = new Map(units.map((unit) => [unit.id, unit]));
+  const parentById = new Map(units.map((u) => [u.id, u.parentUnitId]));
+  return units
+    .filter(
+      (unit) =>
+        !unit.retired &&
+        !findUnitAncestor(unit.id, parentById, (id) => id === unitId),
+    )
+    .map((unit) => ({
+      id: unit.id,
+      label: `${unit.code} · ${unitChainLabel(unit.id, unitById)}`,
+    }));
+}

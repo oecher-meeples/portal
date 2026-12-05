@@ -129,6 +129,13 @@ export default async function AdminEinheitenPage({
   return (
     <AdminEinheitenView
       units={rows}
+      moveOptions={units.map((unit) => ({
+        id: unit.id,
+        code: unit.code,
+        label: unit.label,
+        parentUnitId: unit.parentUnitId,
+        retired: unit.retiredAt !== null,
+      }))}
       resignedHolders={resignedHolders}
       isAdmin={isAdmin}
       selfMeepleId={currentMeeple.id}

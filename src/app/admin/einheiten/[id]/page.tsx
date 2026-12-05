@@ -18,7 +18,7 @@ export default async function AdminEinheitDetailPage({
   const isAdmin = await hasPermission(user.id, "games:manage");
   const { id } = await params;
 
-  const [unit, meeples] = await Promise.all([
+  const [unit, meeples, allUnits] = await Promise.all([
     prisma.storageUnit.findUnique({
       where: { id },
       include: {
@@ -32,6 +32,18 @@ export default async function AdminEinheitDetailPage({
       },
     }),
     prisma.meeple.findMany(),
+    // Ziele des Umlagerns; Event-Units sind system-verwaltet (#273).
+    prisma.storageUnit.findMany({
+      where: { kind: { not: "EVENT" } },
+      orderBy: { code: "asc" },
+      select: {
+        id: true,
+        code: true,
+        label: true,
+        parentUnitId: true,
+        retiredAt: true,
+      },
+    }),
   ]);
   if (!unit) {
     notFound();
@@ -84,6 +96,10 @@ export default async function AdminEinheitDetailPage({
           unit.keeper?.profilePictureVisibility ?? "INTERN",
         retired: unit.retiredAt !== null,
       }}
+      moveOptions={allUnits.map(({ retiredAt, ...option }) => ({
+        ...option,
+        retired: retiredAt !== null,
+      }))}
       contents={contents.map((copy) => ({
         id: copy.id,
         title: copy.boardGame.title,
