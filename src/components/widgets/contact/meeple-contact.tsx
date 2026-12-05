@@ -25,6 +25,7 @@ import type { ContactDialogMeeple } from "@/lib/members/contact";
  */
 export function MeepleContact({
   name,
+  displayName = name,
   profilePictureUrl,
   profilePictureVisibility,
   meepleId,
@@ -39,6 +40,8 @@ export function MeepleContact({
   nameClassName,
 }: {
   name: string;
+  /** Gekürzte Beschriftung; Dialog und Bild nutzen weiter `name` (#1053). */
+  displayName?: string;
   profilePictureUrl: string | null;
   /** Mit Freigabe wird das Bild für Meeples geprüft; ohne gilt die URL als
    * bereits serverseitig geprüft. */
@@ -80,7 +83,7 @@ export function MeepleContact({
         nameClassName,
       )}
     >
-      {name}
+      {displayName}
     </span>
   );
   const content = (
@@ -115,7 +118,7 @@ export function MeepleContact({
       {showName &&
         (href ? (
           <Link href={href} className={cn("link-brand", nameClassName)}>
-            {name}
+            {displayName}
           </Link>
         ) : (
           label

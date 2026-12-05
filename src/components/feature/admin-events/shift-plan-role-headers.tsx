@@ -18,12 +18,15 @@ export function ShiftPlanRoleHeaders({
   shifts,
   bookings,
   shiftSizeMinutes,
+  scale = 1,
 }: {
   day: PlanDay;
   columns: RoleColumnGroup[];
   shifts: PlanShift[];
   bookings: PlanBooking[];
   shiftSizeMinutes: number;
+  /** Zoomfaktor des Rasters (#1053). */
+  scale?: number;
 }) {
   return (
     <>
@@ -35,12 +38,16 @@ export function ShiftPlanRoleHeaders({
             title={
               fullyCovered ? "Voll geplant — lückenlos abgedeckt" : undefined
             }
-            className={`sticky top-0 z-20 border-b border-l px-2 py-1.5 text-center text-xs font-semibold ${
+            className={`sticky top-0 z-20 min-w-0 border-b border-l px-2 py-1.5 text-center text-xs font-semibold break-words ${
               fullyCovered
                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
                 : "bg-muted/50"
             }`}
-            style={{ gridColumn: `span ${group.capacity}`, gridRow: 1 }}
+            style={{
+              gridColumn: `span ${group.capacity}`,
+              gridRow: 1,
+              fontSize: scale === 1 ? undefined : Math.max(8, 12 * scale),
+            }}
           >
             <span className="inline-flex items-center justify-center gap-1.5">
               {group.roleName}
