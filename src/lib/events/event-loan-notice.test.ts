@@ -93,6 +93,26 @@ describe("loadEventLoanNotice (#1037)", () => {
     });
   });
 
+  it("never mentions a pending check on issue", async () => {
+    mockCopy({ needsCompletenessCheck: true });
+
+    const notice = await loadEventLoanNotice(target, "issue");
+
+    expect(hasEventLoanWarning(notice)).toBe(false);
+  });
+
+  it("shows only the remark on issue while a check is pending", async () => {
+    mockCopy({ needsCompletenessCheck: true, condition: "Ecke eingerissen" });
+
+    const { completeness } = await loadEventLoanNotice(target, "issue");
+
+    expect(completeness).toEqual({
+      checkPending: false,
+      lastCheck: null,
+      remark: "Ecke eingerissen",
+    });
+  });
+
   it("has no completeness hint for a private copy", async () => {
     prismaMock.privateGameCollectionEntry.findUnique.mockResolvedValue({
       boardGame: { title: "Azul", traits: [] },

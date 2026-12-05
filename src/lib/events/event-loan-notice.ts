@@ -28,14 +28,19 @@ type CheckedCopy = {
   }[];
 };
 
-/** `null`, wenn nichts zu melden ist: kontrolliert, vollständig, ohne Bemerkung. */
-function completenessOf(copy: CheckedCopy): EventLoanCompleteness | null {
+/** `null`, wenn nichts zu melden ist: vollständig und ohne Bemerkung. Eine
+ * offene Prüfung zählt nur beim Zurücknehmen, beim Herausgeben nie. */
+function completenessOf(
+  copy: CheckedCopy,
+  direction: EventLoanDirection,
+): EventLoanCompleteness | null {
+  const checkPending = direction === "return" && copy.needsCompletenessCheck;
   const check = copy.checks[0];
   const remark = check?.note ?? copy.condition;
   const incomplete = check !== undefined && check.result !== "COMPLETE";
-  if (!copy.needsCompletenessCheck && !incomplete && !remark) return null;
+  if (!checkPending && !incomplete && !remark) return null;
   return {
-    checkPending: copy.needsCompletenessCheck,
+    checkPending,
     lastCheck: check
       ? {
           resultLabel: GAME_COPY_CHECK_RESULT_LABELS[check.result],
@@ -46,7 +51,10 @@ function completenessOf(copy: CheckedCopy): EventLoanCompleteness | null {
   };
 }
 
-async function loadTarget(target: EventLoanTarget) {
+async function loadTarget(
+  target: EventLoanTarget,
+  direction: EventLoanDirection,
+) {
   if ("gameCopyId" in target) {
     const copy = await prisma.gameCopy.findUnique({
       where: { id: target.gameCopyId },
@@ -62,7 +70,10 @@ async function loadTarget(target: EventLoanTarget) {
       },
     });
     return copy
-      ? { boardGame: copy.boardGame, completeness: completenessOf(copy) }
+      ? {
+          boardGame: copy.boardGame,
+          completeness: completenessOf(copy, direction),
+        }
       : null;
   }
   // Private Exemplare haben keine Kontrollen.
@@ -77,7 +88,7 @@ export async function loadEventLoanNotice(
   target: EventLoanTarget,
   direction: EventLoanDirection,
 ): Promise<EventLoanNotice> {
-  const loaded = await loadTarget(target);
+  const loaded = await loadTarget(target, direction);
   if (!loaded) throw new UserFacingError("Exemplar wurde nicht gefunden.");
   const { boardGame, completeness } = loaded;
   const needsApp =
