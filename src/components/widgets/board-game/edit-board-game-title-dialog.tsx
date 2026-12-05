@@ -8,7 +8,6 @@ import { cn } from "@/lib/utils/cn";
 import { useTitleEditor } from "@/components/widgets/board-game/use-title-editor";
 import {
   boardGameToFormValues,
-  type BoardGameFormValues,
   type BoardGameRecord,
 } from "@/components/widgets/board-game/board-game-form-values";
 
@@ -51,33 +50,16 @@ export function EditBoardGameTitleDialog({
    * Detailseite (#503); in Karten-Overlays bleibt es Icon-only. */
   showLabel?: boolean;
 }) {
-  const [form, setForm] = useState<BoardGameFormValues>(() =>
-    toFormValues(game),
-  );
   const [internalOpen, setInternalOpen] = useState(false);
   const open = controlledOpen ?? internalOpen;
   const setOpen = onOpenChange ?? setInternalOpen;
 
-  function patchForm(patch: Partial<BoardGameFormValues>) {
-    setForm((prev) => ({ ...prev, ...patch }));
-  }
-
   const editor = useTitleEditor({
     boardGameId: game.boardGameId,
     storedTitle: game.title,
-    form,
-    onChange: patchForm,
-    // Der bearbeitete Titel kann gelöscht sein: Dialog schließen.
-    onMerged: () => {
-      setOpen(false);
-      reset();
-    },
+    initialValues: () => toFormValues(game),
+    onMerged: () => setOpen(false),
   });
-
-  function reset() {
-    setForm(toFormValues(game));
-    editor.reset();
-  }
 
   return (
     <ActionDialog
@@ -108,7 +90,7 @@ export function EditBoardGameTitleDialog({
       action={editor.save}
       open={open}
       onOpenChange={setOpen}
-      onReset={reset}
+      onReset={editor.reset}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
         {editor.render({

@@ -45,27 +45,13 @@ export function EditBoardGameDialog({
   mechanicsOptions?: string[];
 }) {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState(() => toFormValues(game));
-
-  function patchForm(patch: Partial<BoardGameFormValues>) {
-    setForm((prev) => ({ ...prev, ...patch }));
-  }
-
   const editor = useTitleEditor({
     boardGameId: game.boardGameId,
     storedTitle: game.title,
-    form,
-    onChange: patchForm,
-    onMerged: () => {
-      setOpen(false);
-      reset();
-    },
+    initialValues: () => toFormValues(game),
+    onMerged: () => setOpen(false),
   });
-
-  function reset() {
-    setForm(toFormValues(game));
-    editor.reset();
-  }
+  const { form, patchForm } = editor;
 
   /** Nacheinander: ohne gespeicherten Titel bleibt auch das Exemplar unverändert. */
   async function save() {
@@ -95,7 +81,7 @@ export function EditBoardGameDialog({
       action={save}
       open={open}
       onOpenChange={setOpen}
-      onReset={reset}
+      onReset={editor.reset}
     >
       <div className="flex max-h-[60vh] flex-col gap-3 overflow-y-auto pr-1">
         {editor.render({ idPrefix, mechanicsOptions })}

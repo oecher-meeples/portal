@@ -27,17 +27,23 @@ import { parseBggId } from "@/lib/ludothek/bgg-id";
 export function useTitleEditor({
   boardGameId,
   storedTitle,
-  form,
-  onChange,
+  initialValues,
   onMerged,
 }: {
   boardGameId: string;
   storedTitle: string;
-  form: BoardGameFormValues;
-  onChange: (patch: Partial<BoardGameFormValues>) => void;
-  /** Der bearbeitete Titel kann nach dem Zusammenführen gelöscht sein. */
+  /** Gespeicherter Stand — Startwert des Formulars und Ziel von `reset`. */
+  initialValues: () => BoardGameFormValues;
+  /** Der bearbeitete Titel kann nach dem Zusammenführen gelöscht sein; der
+   * Dialog schließt sich. */
   onMerged: () => void;
 }) {
+  const [form, setForm] = useState(initialValues);
+
+  function onChange(patch: Partial<BoardGameFormValues>) {
+    setForm((prev) => ({ ...prev, ...patch }));
+  }
+
   const [bggData, setBggData] = useState<BggGameData | null>(null);
   const [isComparing, setIsComparing] = useState(false);
   const [compareError, setCompareError] = useState<string | null>(null);
@@ -98,6 +104,7 @@ export function useTitleEditor({
   }
 
   function reset() {
+    setForm(initialValues());
     resetCompare();
     conflicts.reset();
     setDecidedTitles([]);
@@ -179,7 +186,10 @@ export function useTitleEditor({
             otherId={mergeWithId}
             open
             onOpenChange={(next) => !next && setMergeWithId(null)}
-            onMerged={onMerged}
+            onMerged={() => {
+              onMerged();
+              reset();
+            }}
           />
         )}
       </>
@@ -187,6 +197,8 @@ export function useTitleEditor({
   }
 
   return {
+    form,
+    patchForm: onChange,
     render,
     save,
     reset,
