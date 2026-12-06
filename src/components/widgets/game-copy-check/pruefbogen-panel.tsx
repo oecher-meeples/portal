@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useEffect, useState } from "react";
 import { CheckReportList } from "@/components/entities/loan-hint-details";
 import { Button } from "@/components/ui/button";
@@ -85,8 +86,13 @@ export function PruefbogenPanel({
     setError(null);
     try {
       await actions.confirm(gameCopyId, condition, fullyChecked);
-    } catch {
-      setError("Die Kontrolle konnte nicht gespeichert werden.");
+    } catch (caught) {
+      setError(
+        caughtActionErrorText(
+          caught,
+          "Die Kontrolle konnte nicht gespeichert werden.",
+        ),
+      );
       return;
     } finally {
       setBusy(false);

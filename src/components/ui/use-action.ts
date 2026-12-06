@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 
 /** Shape every server action in this project returns on failure. */
 export type ActionResult = {
@@ -46,9 +47,7 @@ export function useAction(options?: {
       if (refresh) router.refresh();
       return true;
     } catch (caught) {
-      setError(
-        caught instanceof Error ? caught.message : "Unbekannter Fehler.",
-      );
+      setError(caughtActionErrorText(caught));
       return false;
     } finally {
       setPending(false);

@@ -8,6 +8,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { EventTestBanner } from "@/components/layout/event-test-banner";
 import { BackgroundPattern } from "@/components/layout/background-pattern";
 import { CryptoRandomUuidPolyfill } from "@/components/layout/crypto-randomuuid-polyfill";
+import { StaleDeploymentNotice } from "@/components/ui/stale-deployment-notice";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -57,6 +58,7 @@ export default async function RootLayout({
         >
           <EventTestBanner />
           <AppShell>{children}</AppShell>
+          <StaleDeploymentNotice />
         </ThemeProvider>
         {trackPageViews && <PageViewBeacon />}
       </body>

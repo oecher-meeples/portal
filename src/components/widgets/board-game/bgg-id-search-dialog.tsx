@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useRef, useState } from "react";
 import { SearchIcon } from "lucide-react";
 import {
@@ -75,9 +76,10 @@ export function BggIdSearchDialog({
     } catch (err) {
       if (run !== latestSearch.current) return;
       setError(
-        err instanceof Error
-          ? err.message
-          : "Die BGG-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Die BGG-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
+        ),
       );
     } finally {
       if (run === latestSearch.current) setIsLoading(false);

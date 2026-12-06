@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { BggComparePanel } from "@/components/widgets/board-game/bgg-compare-panel";
@@ -74,9 +75,10 @@ export function useTitleEditor({
       setBggData(result.data);
     } catch (err) {
       setCompareError(
-        err instanceof Error
-          ? err.message
-          : "Die BGG-Daten konnten nicht geladen werden. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Die BGG-Daten konnten nicht geladen werden. Bitte erneut versuchen.",
+        ),
       );
     } finally {
       setIsComparing(false);

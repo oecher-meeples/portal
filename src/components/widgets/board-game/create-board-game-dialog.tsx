@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import {
@@ -180,9 +181,10 @@ export function CreateBoardGameDialog({
       setError(null);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Der Titel konnte nicht geladen werden. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Der Titel konnte nicht geladen werden. Bitte erneut versuchen.",
+        ),
       );
     }
   }
@@ -233,9 +235,10 @@ export function CreateBoardGameDialog({
       return true;
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Die BGG-Vorschau konnte nicht geladen werden. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Die BGG-Vorschau konnte nicht geladen werden. Bitte erneut versuchen.",
+        ),
       );
       return false;
     }
@@ -255,9 +258,10 @@ export function CreateBoardGameDialog({
       }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Die BGG-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Die BGG-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
+        ),
       );
     }
   }

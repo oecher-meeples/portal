@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useState } from "react";
 import { SearchIcon } from "lucide-react";
 import {
@@ -86,9 +87,10 @@ export function ExplainerVideoSearchDialog({
       setSource(result.source);
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Das Video konnte nicht geladen werden. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Das Video konnte nicht geladen werden. Bitte erneut versuchen.",
+        ),
       );
     } finally {
       setIsLoading(false);
