@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 let nextScannedText = "";
 vi.mock("@/components/ui/scan-search-dialog", () => ({
@@ -78,5 +79,22 @@ describe("HoldingTargetPicker", () => {
 
     expect(onPick).not.toHaveBeenCalled();
     expect(screen.getByText("Kein passendes Ziel erkannt.")).toBeVisible();
+  });
+});
+
+describe("HoldingTargetPicker mit Handscanner (#1076)", () => {
+  it("picks the unit when a short link is typed and confirmed", async () => {
+    const user = userEvent.setup();
+    const onPick = vi.fn();
+    render(
+      <HoldingTargetPicker targets={UNITS} value={null} onPick={onPick} />,
+    );
+
+    await user.type(
+      screen.getByRole("combobox"),
+      "https://short.oecher-meeples.org/box-10{Enter}",
+    );
+
+    expect(onPick).toHaveBeenCalledWith("unit-10", "scan");
   });
 });

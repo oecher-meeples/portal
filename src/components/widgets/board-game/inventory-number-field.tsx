@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { TextField } from "@/components/ui/field";
+import { handleScanEnter } from "@/components/ui/scan-enter";
+import { shortenScannedText } from "@/lib/short-id/short-id";
 import { canChangeAssignedInventoryNumber } from "@/lib/ludothek/game-copies";
 
-/** Inventarnummer-Eingabe der Exemplar-Dialoge (#543) — nur positive
- * Ganzzahlen. Der Wert bleibt Text (leer = keine Nummer); geparst wird erst
+/** Inventarnummer-Eingabe der Exemplar-Dialoge (#543) — positive Ganzzahl,
+ * auch als `inv-<n>` oder Exemplar-Link vom Handscanner (#1076). Der Wert bleibt Text (leer = keine Nummer); geparst wird erst
  * in `exemplarFormToCopyInput()`, geprüft serverseitig. */
 export function InventoryNumberField({
   id,
@@ -29,12 +31,13 @@ export function InventoryNumberField({
     <TextField
       id={id}
       label="Inventarnummer"
-      type="number"
       inputMode="numeric"
-      min={1}
-      step={1}
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      onKeyDown={(event) =>
+        handleScanEnter(event, (text) => onChange(shortenScannedText(text)))
+      }
+      onBlur={(event) => onChange(shortenScannedText(event.target.value))}
       disabled={locked}
       hint={
         assigned &&

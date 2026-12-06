@@ -83,7 +83,7 @@ describe("CreateBoardGameExemplarStep — Inventarnummer (#549)", () => {
     const props = renderStep({ inventoryNumber: "42" });
 
     const field = screen.getByLabelText("Inventarnummer");
-    expect(field).toHaveValue(42);
+    expect(field).toHaveValue("42");
 
     fireEvent.change(field, { target: { value: "43" } });
     expect(props.onInventoryNumberChange).toHaveBeenCalledWith("43");

@@ -1,5 +1,7 @@
 "use client";
 
+import { handleScanEnter } from "@/components/ui/scan-enter";
+import { shortenScannedText } from "@/lib/short-id/short-id";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CoverMedia } from "@/components/ui/cover-media";
@@ -137,6 +139,11 @@ export function TitleConflictPanel({
             inputMode="numeric"
             value={correction}
             onChange={(event) => setCorrection(event.target.value)}
+            onKeyDown={(event) =>
+              handleScanEnter(event, (text) =>
+                setCorrection(shortenScannedText(text)),
+              )
+            }
           />
           <div className="flex flex-wrap justify-end gap-2">
             <Button
@@ -160,7 +167,9 @@ export function TitleConflictPanel({
               type="button"
               size="sm"
               disabled={!canCorrect}
-              onClick={() => onResolve(winner, correction.trim())}
+              onClick={() =>
+                onResolve(winner, shortenScannedText(correction.trim()))
+              }
             >
               Korrektur übernehmen
             </Button>

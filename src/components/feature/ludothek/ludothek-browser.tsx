@@ -23,7 +23,8 @@ import {
 import { nextSort, sortUrlPatch } from "@/lib/ludothek/browser-sort";
 import { CreateBoardGameDialog } from "@/components/widgets/board-game/create-board-game-dialog";
 import { buildHref } from "@/lib/utils/query-string";
-import { classifyScannedSearch } from "@/lib/short-id/short-id";
+import { handleScanEnter } from "@/components/ui/scan-enter";
+import { classifyScannedSearch, parseScanEntry } from "@/lib/short-id/short-id";
 import type { BoardGameTrait } from "@prisma/client";
 import type { BoardGameTraitTextData } from "@/lib/ludothek/board-game-traits";
 import type { LudothekFilters, LudothekViewMode } from "@/lib/ludothek/browser";
@@ -246,6 +247,18 @@ export function LudothekBrowser({
     if (input.kind === "search") setSearch(input.text);
   }
 
+  /** Enter (auch vom Handscanner) und „Suchen“: ein getippter Etikett-Code
+   * verhält sich wie ein Kamera-Scan (#1076). */
+  function submitSearch(raw: string) {
+    if (!parseScanEntry(raw)) {
+      router.replace(href({ q: raw || undefined }));
+      return;
+    }
+    // Zurück auf den Stand der URL, sonst sucht der Debounce nach dem Link.
+    setSearch(filters.search ?? "");
+    handleScanned(raw);
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <Card size="sm">
@@ -253,7 +266,7 @@ export function LudothekBrowser({
           action={basePath}
           onSubmit={(event) => {
             event.preventDefault();
-            router.replace(href({ q: search || undefined }));
+            submitSearch(search);
           }}
           className="flex gap-2"
         >
@@ -277,6 +290,7 @@ export function LudothekBrowser({
               name="q"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              onKeyDown={(event) => handleScanEnter(event, submitSearch)}
               placeholder="Spiel, EAN oder BGG-ID suchen …"
               className={search ? "pr-8" : undefined}
             />
