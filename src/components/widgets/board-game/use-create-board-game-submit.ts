@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -116,9 +117,10 @@ export function useCreateBoardGameSubmit({
       router.refresh();
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Das Spiel konnte nicht angelegt werden. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Das Spiel konnte nicht angelegt werden. Bitte erneut versuchen.",
+        ),
       );
     } finally {
       setIsSubmitting(false);

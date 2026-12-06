@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useEffect, useState } from "react";
 import { PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { Field } from "@/components/ui/field";
@@ -141,9 +142,10 @@ export function EanField({
       await runSearch(trimmedTitle);
     } catch (err) {
       setMessage(
-        err instanceof Error
-          ? err.message
-          : "Die EAN-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Die EAN-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
+        ),
       );
     } finally {
       setIsSearching(false);

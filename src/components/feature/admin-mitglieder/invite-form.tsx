@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useState } from "react";
 import { UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -73,9 +74,7 @@ export function InviteForm({
       setResult(created);
     } catch (caught) {
       setError(
-        caught instanceof Error
-          ? caught.message
-          : "Einladung konnte nicht erzeugt werden.",
+        caughtActionErrorText(caught, "Einladung konnte nicht erzeugt werden."),
       );
     } finally {
       setIsPending(false);

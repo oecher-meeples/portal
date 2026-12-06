@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { shortenScannedText } from "@/lib/short-id/short-id";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -128,9 +129,10 @@ export function BulkImportBoardGamesDialog() {
       }
     } catch (err) {
       setError(
-        err instanceof Error
-          ? err.message
-          : "Der Massenimport ist fehlgeschlagen. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Der Massenimport ist fehlgeschlagen. Bitte erneut versuchen.",
+        ),
       );
     } finally {
       setIsImporting(false);

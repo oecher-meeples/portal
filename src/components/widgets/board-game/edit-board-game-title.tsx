@@ -1,5 +1,6 @@
 "use client";
 
+import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { useEffect, useState } from "react";
 import { BoardGameKind, LanguageDependence } from "@prisma/client";
 import { Field, TextField, TextAreaField } from "@/components/ui/field";
@@ -118,9 +119,10 @@ export function EditBoardGameTitle({
       onChange({ description: result.text });
     } catch (err) {
       setTranslationError(
-        err instanceof Error
-          ? err.message
-          : "Die Übersetzung ist fehlgeschlagen. Bitte erneut versuchen.",
+        caughtActionErrorText(
+          err,
+          "Die Übersetzung ist fehlgeschlagen. Bitte erneut versuchen.",
+        ),
       );
     } finally {
       setIsTranslating(false);
