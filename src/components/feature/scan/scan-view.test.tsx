@@ -9,7 +9,9 @@ afterEach(() => {
 });
 
 vi.mock("@/components/ui/code-scanner", () => ({
-  CodeScanner: () => <div>camera</div>,
+  CodeScanner: ({ autoStart }: { autoStart?: boolean }) => (
+    <div data-autostart={String(Boolean(autoStart))}>camera</div>
+  ),
 }));
 vi.mock("@/components/widgets/game-holding/game-holding-panel", () => ({
   GameHoldingPanel: ({ gameCopyId }: { gameCopyId: string }) => (
@@ -242,6 +244,23 @@ describe("ScanView — Ergebnis statt Kamera im Einzel-Scan (#573)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Nächster Scan" }));
     expect(screen.getByText("camera")).toBeInTheDocument();
     expect(screen.getByText("game-panel-copy-1")).toBeInTheDocument();
+  });
+
+  it("readies the input and autostarts via Nächster Scan (#1080)", async () => {
+    render(<ScanView canManageGames={false} initialMode="einzel" />);
+    const camera = () => screen.getByText("camera");
+    expect(camera()).toHaveAttribute("data-autostart", "false");
+
+    scanResolveCodeMock.mockResolvedValueOnce({ kind: "unknown", raw: "x" });
+    scan("x");
+    const input = screen.getByLabelText("Manuelle Eingabe");
+    expect(input).toHaveValue("");
+    expect(input).toHaveFocus();
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Nächster Scan" }),
+    );
+    expect(camera()).toHaveAttribute("data-autostart", "true");
   });
 
   it("keeps the camera running in series modes", async () => {

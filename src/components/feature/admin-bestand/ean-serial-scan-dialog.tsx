@@ -80,6 +80,7 @@ export function EanSerialScanDialog() {
         <div className="grid items-start gap-4 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-3">
             <CodeScanner
+              autoStart
               onDetected={(text) => void scan.handleDetected(text)}
               onLog={scan.addLog}
               pauseLabel={
