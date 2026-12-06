@@ -9,6 +9,7 @@ import {
   type BggGameData,
   type BggSearchResult,
 } from "@/lib/bgg/client";
+import { fetchBggImages } from "@/lib/bgg/search-images";
 import { translateToGerman } from "@/lib/bgg/translate";
 import { resolveBggTagLabels } from "@/lib/ludothek/taxonomy/tags";
 import { prisma } from "@/lib/utils/prisma";
@@ -208,6 +209,19 @@ export async function previewBggImport(bggId: number) {
           "BoardGameGeek ist aktuell nicht erreichbar. Bitte später erneut versuchen.",
       };
     }
+    throw error;
+  }
+}
+
+/** Vorschaubilder zu Suchtreffern (#1067), höchstens ein Stapel je Aufruf. */
+export async function loadBggImagesAction(bggIds: number[]) {
+  const user = (await findActionActor("games:manage"))?.user;
+  if (!user) return {};
+  try {
+    return await fetchBggImages(bggIds);
+  } catch (error) {
+    // Ohne Bilder bleibt die Suche benutzbar.
+    if (error instanceof BggApiError) return {};
     throw error;
   }
 }

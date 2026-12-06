@@ -3,6 +3,7 @@ import {
   hasPermissionInCurrentView,
 } from "@/lib/auth/session";
 import { getCurrentUser } from "@/lib/auth/server";
+import { countForeignBoardGameCovers } from "@/lib/ludothek/board-game-cover-pending";
 import { buildAdminBoardGameRows } from "@/lib/ludothek/admin-bestand-rows";
 import { countActiveMeepleHoldings } from "@/lib/ludothek/holdings-by-meeple";
 import { countUnconfirmedHoldings } from "@/lib/ludothek/unconfirmed-holdings-queue";
@@ -34,13 +35,19 @@ export default async function AdminBestandPage({
     ? await hasPermissionInCurrentView(user.id, "admin:access")
     : false;
 
-  const [rows, activeLoanCount, unconfirmedCount, valueSummary] =
-    await Promise.all([
-      buildAdminBoardGameRows({ showDeinventarised }),
-      countActiveMeepleHoldings(),
-      countUnconfirmedHoldings(),
-      getInventoryValueSummary(),
-    ]);
+  const [
+    rows,
+    activeLoanCount,
+    unconfirmedCount,
+    valueSummary,
+    foreignCoverCount,
+  ] = await Promise.all([
+    buildAdminBoardGameRows({ showDeinventarised }),
+    countActiveMeepleHoldings(),
+    countUnconfirmedHoldings(),
+    getInventoryValueSummary(),
+    canManageGames ? countForeignBoardGameCovers() : 0,
+  ]);
 
   return (
     <AdminBestandView
@@ -53,6 +60,7 @@ export default async function AdminBestandPage({
       activeLoanCount={activeLoanCount}
       unconfirmedCount={unconfirmedCount}
       valueSummary={valueSummary}
+      foreignCoverCount={foreignCoverCount}
     />
   );
 }

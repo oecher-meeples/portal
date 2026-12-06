@@ -79,6 +79,12 @@ export function useBoardGameDuplicateGuard({
     return activeDuplicate;
   }
 
+  /** Merkt eine frisch angelegte Titel-Kopie (#1069) als Ziel vor. */
+  function targetCopiedTitle(copy: DuplicateBoardGameMatch) {
+    setExistingBoardGame(copy);
+    setCorrectingExistingTitle(false);
+  }
+
   /** Lädt die vollen Titel-Felder des Treffers — Aufrufer übernimmt sie ins
    * Formular. `null` bei fehlendem Treffer oder falls der Titel inzwischen
    * gelöscht wurde. */
@@ -106,6 +112,7 @@ export function useBoardGameDuplicateGuard({
     checkDuplicate,
     reset,
     selectExistingCopyTarget,
+    targetCopiedTitle,
     loadExistingTitleRecord,
   };
 }

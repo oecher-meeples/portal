@@ -25,6 +25,7 @@ import { HardDeleteDialog } from "@/components/widgets/board-game/hard-delete-di
 import { MergeBoardGameDialog } from "@/components/widgets/board-game/merge-board-game-dialog";
 import { findAdminBestandMatch } from "@/components/feature/admin-bestand/admin-bestand-search";
 import { AdminBestandRow } from "@/components/feature/admin-bestand/admin-bestand-row";
+import { listDistinctMechanics } from "@/lib/ludothek/browser-options";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import {
   nextAdminBestandSort,
@@ -33,6 +34,7 @@ import {
   type AdminBestandSortKey,
 } from "@/lib/ludothek/admin-bestand-sort";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
+import { CoverBackfillButton } from "@/components/feature/admin-bestand/cover-backfill-button";
 import { handleScanEnter } from "@/components/ui/scan-enter";
 import {
   parseScanEntry,
@@ -69,6 +71,7 @@ export function AdminBestandView({
   activeLoanCount = 0,
   unconfirmedCount = 0,
   valueSummary,
+  foreignCoverCount = 0,
 }: {
   games: AdminBoardGameRow[];
   showDeinventarised: boolean;
@@ -83,6 +86,8 @@ export function AdminBestandView({
   unconfirmedCount?: number;
   /** Bestandswert ohne deinventarisierte Exemplare (#615). */
   valueSummary?: InventoryValueSummary;
+  /** Titel, deren Cover noch auf eine fremde Adresse zeigt (#1061). */
+  foreignCoverCount?: number;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -130,6 +135,7 @@ export function AdminBestandView({
     return sortAdminBestandRows(matching, sort);
   }, [games, search, quickFilter, sort]);
 
+  const mechanicsOptions = useMemo(() => listDistinctMechanics(games), [games]);
   const [pageSize, setPageSize] = useResponsivePageSize(10, 25);
   const { page, pageCount, setPage, start, end } = usePagination(
     filtered.length,
@@ -228,6 +234,7 @@ export function AdminBestandView({
         <div className="ml-auto flex gap-2">
           {canManageGames && (
             <>
+              <CoverBackfillButton pendingCount={foreignCoverCount} />
               <BestandExportButton />
               <GameCopyQrExportButton
                 label="QR-Codes (gefiltert)"
@@ -275,6 +282,7 @@ export function AdminBestandView({
                   match={match}
                   search={search}
                   canAdmin={canAdmin}
+                  mechanicsOptions={mechanicsOptions}
                   onMerge={setMergeTitle}
                   onDelete={setDeleteTitle}
                 />

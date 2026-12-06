@@ -480,7 +480,8 @@ idempotent nach dem SeaweedFS-Healthcheck und
 1. legt den Bucket `S3_BUCKET` an (`aws s3 mb`, falls nicht vorhanden),
 2. setzt per `aws s3api put-bucket-policy` eine Bucket-Policy, die anonymes
    Lesen (`Principal: "*"`, `Action: s3:GetObject`) **nur für die
-   öffentlichen Präfixe** `instagram-covers/` (News-Cover, Instagram lädt sie
+   öffentlichen Präfixe** `board-game-covers/` (Spiel-Cover der Ludothek),
+   `instagram-covers/` (News-Cover, Instagram lädt sie
    selbst) und `legal/` (Rechtstexte) erlaubt. Das Auflisten des Buckets gibt
    die Policy nicht frei. `put-bucket-policy` ersetzt die Policy vollständig,
    eine ältere „ganzer Bucket öffentlich"-Policy ist nach dem nächsten `up`
@@ -930,7 +931,8 @@ Browser aufgerufen wird (Schema, Host, ohne `/` am Ende). Weitere Origins in
 - `S3_PUBLIC_ENDPOINT` ist im Browser nicht erreichbar → Proxy-Eintrag für
   den Datei-Host prüfen; `https://<S3_DOMAIN>/<S3_BUCKET>/` sollte eine
   XML-Fehlerantwort von SeaweedFS liefern (die Bucket-Policy gibt nur das
-  Lesen einzelner Dateien unter `instagram-covers/` und `legal/` frei, nicht
+  Lesen einzelner Dateien unter `board-game-covers/`, `instagram-covers/` und
+  `legal/` frei, nicht
   das Auflisten).
 - Private Bilder/Downloads liefern **403** → erwartet für eine rohe URL ohne
   Signatur (#112). Kommt die 403 auch über die Portal-Seite, ist die

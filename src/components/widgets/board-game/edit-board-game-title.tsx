@@ -9,6 +9,7 @@ import { MultiSelectCombobox } from "@/components/ui/multi-select-combobox";
 import { NativeSelect } from "@/components/ui/native-select";
 import { BoardGameTraitsField } from "@/components/widgets/board-game/board-game-traits-field";
 import { EanField } from "@/components/widgets/board-game/ean-field";
+import { CoverField } from "@/components/widgets/board-game/cover-field";
 import { BggIdField } from "@/components/widgets/board-game/bgg-id-field";
 import { TitleOverviewDialog } from "@/components/widgets/board-game/title-overview-dialog";
 import { cn } from "@/lib/utils/cn";
@@ -339,13 +340,11 @@ export function EditBoardGameTitle({
         />
       )}
 
-      <TextField
-        id={`${idPrefix}-image-url`}
-        label="Bild-URL"
+      <CoverField
+        idPrefix={idPrefix}
         className={diffClassName(compareStatus?.imageUrl)}
         value={values.imageUrl}
-        onChange={(event) => onChange({ imageUrl: event.target.value })}
-        placeholder="https://…"
+        onChange={(imageUrl) => onChange({ imageUrl })}
       />
       <ExplainerVideoField
         idPrefix={idPrefix}

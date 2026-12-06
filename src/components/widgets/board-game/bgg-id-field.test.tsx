@@ -31,7 +31,7 @@ describe("BggIdField", () => {
     ).toBeInTheDocument();
   });
 
-  it("hides the search-dialog trigger once a BGG-ID is entered (#206)", () => {
+  it("keeps the search trigger once a BGG-ID is entered (#1057)", () => {
     render(
       <BggIdField
         idPrefix="test"
@@ -42,8 +42,27 @@ describe("BggIdField", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: "BGG-ID per Namenssuche finden" }),
-    ).not.toBeInTheDocument();
+      screen.getByRole("button", { name: "BGG-ID per Namenssuche finden" }),
+    ).toBeEnabled();
+  });
+
+  it("clears and commits the BGG-ID with × (#1057)", () => {
+    const onChange = vi.fn();
+    const onCommit = vi.fn();
+    render(
+      <BggIdField
+        idPrefix="test"
+        value="342942"
+        title="Ark Nova"
+        onChange={onChange}
+        onCommit={onCommit}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "BGG-ID entfernen" }));
+
+    expect(onChange).toHaveBeenCalledWith("");
+    expect(onCommit).toHaveBeenCalledWith("");
   });
 
   it("reports a manually typed BGG-ID via onChange", () => {

@@ -2,7 +2,7 @@
 
 import { handleScanEnter } from "@/components/ui/scan-enter";
 import { shortenScannedText } from "@/lib/short-id/short-id";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CoverMedia } from "@/components/ui/cover-media";
 import { TextField } from "@/components/ui/field";
@@ -73,8 +73,11 @@ export function TitleConflictPanel({
   conflict,
   onResolve,
   onMerge,
+  copyAction,
 }: {
   conflict: TitleConflict;
+  /** „Kopie anlegen (ohne BGG)“ bei einer BGG-ID-Kollision (#1069). */
+  copyAction?: ReactNode;
   onResolve: (winner: TitleConflictWinner, replacement: string | null) => void;
   /** Dritter Weg (#892): beide Titel sind dasselbe Spiel → zusammenführen. */
   onMerge?: () => void;
@@ -111,6 +114,9 @@ export function TitleConflictPanel({
         >
           Dasselbe Spiel? Titel zusammenführen
         </Button>
+      )}
+      {winner === null && copyAction && (
+        <div className="flex flex-col items-start gap-1">{copyAction}</div>
       )}
       {winner === null ? (
         <div className="grid grid-cols-2 gap-2">

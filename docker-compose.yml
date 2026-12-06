@@ -178,6 +178,7 @@ services:
               "Principal": "*",
               "Action": "s3:GetObject",
               "Resource": [
+                "arn:aws:s3:::$$S3_BUCKET/board-game-covers/*",
                 "arn:aws:s3:::$$S3_BUCKET/instagram-covers/*",
                 "arn:aws:s3:::$$S3_BUCKET/legal/*"
               ]
