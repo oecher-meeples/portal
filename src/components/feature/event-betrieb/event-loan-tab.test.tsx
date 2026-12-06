@@ -7,6 +7,10 @@ import {
   screen,
 } from "@testing-library/react";
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -55,7 +59,7 @@ const TITLE = { id: "bg-1", title: "Catan", imageUrl: null };
 const NO_WARNING = {
   title: "Catan",
   appRequired: null,
-  completeness: null,
+  reports: [],
 };
 
 beforeEach(() => {
@@ -189,11 +193,14 @@ describe("EventLoanTab Hinweise vor der Buchung (#1037)", () => {
   const WARNING = {
     title: "Catan",
     appRequired: { message: "App vorher laden." },
-    completeness: {
-      checkPending: true,
-      lastCheck: null,
-      remark: "1 Würfel fehlt",
-    },
+    reports: [
+      {
+        checkedAt: new Date("2026-11-01T10:00:00Z"),
+        result: "INCOMPLETE",
+        note: "1 Würfel fehlt",
+        fullyChecked: false,
+      },
+    ],
   };
 
   async function scanWithWarning() {

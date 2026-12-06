@@ -7,6 +7,10 @@ import {
   screen,
 } from "@testing-library/react";
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -31,7 +35,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   noticeMock.mockResolvedValue({
     success: true,
-    value: { title: "Catan", appRequired: null, completeness: null },
+    value: { title: "Catan", appRequired: null, reports: [] },
   });
 });
 afterEach(cleanup);
@@ -114,11 +118,14 @@ describe("Hinweise auf der Spieledetailseite (#1037)", () => {
       value: {
         title: "Catan",
         appRequired: null,
-        completeness: {
-          checkPending: false,
-          lastCheck: null,
-          remark: "1 Würfel fehlt",
-        },
+        reports: [
+          {
+            checkedAt: new Date("2026-11-01T10:00:00Z"),
+            result: "INCOMPLETE",
+            note: "1 Würfel fehlt",
+            fullyChecked: false,
+          },
+        ],
       },
     });
     issueMock.mockResolvedValue({ success: true, title: TITLE });
@@ -160,11 +167,14 @@ describe("Hinweise auf der Spieledetailseite (#1037)", () => {
       value: {
         title: "Catan",
         appRequired: null,
-        completeness: {
-          checkPending: false,
-          lastCheck: null,
-          remark: "1 Würfel fehlt",
-        },
+        reports: [
+          {
+            checkedAt: new Date("2026-11-01T10:00:00Z"),
+            result: "INCOMPLETE",
+            note: "1 Würfel fehlt",
+            fullyChecked: false,
+          },
+        ],
       },
     });
     const action = eventLoanTitleAction({ ...STATE, open: false })!;

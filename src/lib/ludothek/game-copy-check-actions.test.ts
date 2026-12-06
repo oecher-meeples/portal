@@ -36,7 +36,7 @@ beforeEach(() => {
 
 describe("confirmGameCondition", () => {
   it("records the check as the acting Meeple (#599)", async () => {
-    const result = await confirmGameCondition("game-1", "Neuwertig");
+    const result = await confirmGameCondition("game-1", "Neuwertig", true);
 
     expect(result).toEqual({ success: true });
     expect(requirePermissionMock).toHaveBeenCalledWith("ludothek:borrow");
@@ -44,13 +44,14 @@ describe("confirmGameCondition", () => {
       "game-1",
       "warden-meeple",
       "Neuwertig",
+      true,
     );
   });
 
   it("rejects without games:manage (#563)", async () => {
     requirePermissionMock.mockRejectedValue(new ForbiddenError("/403"));
 
-    await expect(confirmGameCondition("game-1", "ok")).rejects.toThrow(
+    await expect(confirmGameCondition("game-1", "ok", false)).rejects.toThrow(
       ForbiddenError,
     );
     expect(confirmMock).not.toHaveBeenCalled();
@@ -59,7 +60,12 @@ describe("confirmGameCondition", () => {
 
 describe("reportGameDefect", () => {
   it("records the defect as the acting Meeple (#599)", async () => {
-    const result = await reportGameDefect("game-1", "beschaedigt", "Riss");
+    const result = await reportGameDefect(
+      "game-1",
+      "beschaedigt",
+      "Riss",
+      false,
+    );
 
     expect(result).toEqual({ success: true });
     expect(reportMock).toHaveBeenCalledWith(
@@ -67,6 +73,7 @@ describe("reportGameDefect", () => {
       "warden-meeple",
       "beschaedigt",
       "Riss",
+      false,
     );
   });
 
@@ -74,7 +81,7 @@ describe("reportGameDefect", () => {
     requirePermissionMock.mockRejectedValue(new ForbiddenError("/403"));
 
     await expect(
-      reportGameDefect("game-1", "beschaedigt", "Mangel"),
+      reportGameDefect("game-1", "beschaedigt", "Mangel", false),
     ).rejects.toThrow(ForbiddenError);
     expect(reportMock).not.toHaveBeenCalled();
   });

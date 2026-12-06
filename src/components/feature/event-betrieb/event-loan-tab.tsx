@@ -48,11 +48,11 @@ export function EventLoanTab({
 
   const issue = useEventLoanIssue(eventId ?? "", {
     onIssued: (title) => setDone({ mode: "issue", title }),
-    confirmTarget: (target) => notice.confirm(target, "issue"),
+    confirmTarget: (target) => notice.confirm(target),
   });
   const giveBack = useEventLoanReturn(eventId ?? "", {
     onReturned: (title) => setDone({ mode: "return", title }),
-    confirmTarget: (target) => notice.confirm(target, "return"),
+    confirmTarget: (target) => notice.confirm(target),
   });
   const busy = lookup.pending || issue.pending || giveBack.pending;
   const error = lookup.error ?? issue.error ?? giveBack.error;

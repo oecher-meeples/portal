@@ -1329,6 +1329,9 @@ model GameCopyCheck {
   checkedByMeepleId String
   checkedAt         DateTime            @default(now())
   result            GameCopyCheckResult
+  /// „Vollständig geprüft" (#1075): nur dann setzt die Kontrolle „zuletzt
+  /// geprüft" und den Zustand neu; ihre Notiz fasst ältere Meldungen zusammen.
+  fullyChecked      Boolean             @default(false)
   /// Zustand/Mangel-Notiz — wird bei Anonymisierung des Urhebers geleert.
   note              String?
 

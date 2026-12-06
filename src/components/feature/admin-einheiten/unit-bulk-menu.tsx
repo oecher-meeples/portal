@@ -15,6 +15,10 @@ import {
   MemberCombobox,
   type MemberOption,
 } from "@/components/entities/member-combobox";
+import {
+  LoanSummaryDialog,
+  useLoanSummary,
+} from "@/components/widgets/loan-hint/loan-summary-dialog";
 import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
 import {
   bookInBulk,
@@ -41,11 +45,14 @@ function BulkDialog({
   copyIds,
   targets,
   onClose,
+  onLoaned,
 }: {
   kind: BulkKind;
   copyIds: string[];
   targets: IdOption[];
   onClose: () => void;
+  /** Exemplare, für die eine Ausleihe entstanden ist (#1075). */
+  onLoaned: (gameCopyIds: string[]) => void;
 }) {
   const [targetUnitId, setTargetUnitId] = useState<string | null>(null);
   const [memberId, setMemberId] = useState<string | null>(null);
@@ -91,7 +98,14 @@ function BulkDialog({
       pendingLabel="Buche…"
       canSubmit={booking !== null && (preview?.movableCount ?? 0) > 0}
       refresh
-      action={() => bookInBulk(copyIds, booking!)}
+      action={async () => {
+        const result = await bookInBulk(copyIds, booking!);
+        const isLoan =
+          booking!.kind === "borrow" ||
+          (booking!.kind === "hand-out" && booking!.mode === "loan");
+        if (isLoan && "bookedIds" in result) onLoaned(result.bookedIds);
+        return result;
+      }}
     >
       <p className="text-sm">
         {preview ? `Betroffene Spiele: ${preview.movableCount}` : "Zähle…"}
@@ -157,6 +171,7 @@ export function UnitBulkMenu({
   const [open, setOpen] = useState<{ kind: BulkKind; ids: string[] } | null>(
     null,
   );
+  const loans = useLoanSummary();
   const allowed: BulkKind[] = canHandOut
     ? ["relocate", "borrow", "hand-out"]
     : ["relocate", "borrow"];
@@ -195,8 +210,14 @@ export function UnitBulkMenu({
           copyIds={open.ids}
           targets={targets}
           onClose={() => setOpen(null)}
+          onLoaned={(ids) => {
+            loans.add(...ids);
+            void loans.show();
+          }}
         />
       )}
+      {loans.error && <p className="text-destructive text-sm">{loans.error}</p>}
+      <LoanSummaryDialog {...loans.dialog} />
     </>
   );
 }

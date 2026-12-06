@@ -33,7 +33,7 @@ export function EventIssueDialog({
 }) {
   const notice = useEventLoanNotice(eventId);
   const issue = useEventLoanIssue(eventId, {
-    confirmTarget: (target) => notice.confirm(target, "issue"),
+    confirmTarget: (target) => notice.confirm(target),
   });
   const done =
     dialog.open === false && issue.state.step === "idle" && !issue.pending;
@@ -66,7 +66,7 @@ export function EventReturnDialog({
 }: LoanDialogProps) {
   const notice = useEventLoanNotice(eventId);
   const giveBack = useEventLoanReturn(eventId, {
-    confirmTarget: (target) => notice.confirm(target, "return"),
+    confirmTarget: (target) => notice.confirm(target),
   });
   return (
     <ActionDialog

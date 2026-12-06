@@ -15,6 +15,10 @@ import {
   type MemberOption,
 } from "@/components/entities/member-combobox";
 import { PruefbogenPanel } from "@/components/widgets/game-copy-check/pruefbogen-panel";
+import {
+  LoanHintDialog,
+  useLoanHint,
+} from "@/components/widgets/loan-hint/loan-hint-dialog";
 import { requestCompletenessCheck } from "@/lib/ludothek/game-copies";
 import {
   scanHandOverToExternal,
@@ -38,6 +42,7 @@ export function ExternalGiveDialog({
   onOpenChange,
 }: DialogProps) {
   const [name, setName] = useState("");
+  const hint = useLoanHint();
   return (
     <ActionDialog
       refresh
@@ -47,7 +52,11 @@ export function ExternalGiveDialog({
       description="Für Personen ohne Portal. Die Ausleihe läuft auf das Sammelkonto, der Name wird für den Spielewart notiert."
       submitLabel="Weitergeben"
       canSubmit={name.trim() !== ""}
-      action={() => scanHandOverToExternal(gameCopyId, name)}
+      action={() =>
+        hint.afterHint(gameCopyId, () =>
+          scanHandOverToExternal(gameCopyId, name),
+        )
+      }
       onReset={() => setName("")}
     >
       <TextField
@@ -56,6 +65,7 @@ export function ExternalGiveDialog({
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
+      <LoanHintDialog {...hint.dialog} />
     </ActionDialog>
   );
 }
@@ -69,6 +79,7 @@ export function LendToMemberDialog({
 }: DialogProps) {
   const [members, setMembers] = useState<MemberOption[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
+  const hint = useLoanHint();
   return (
     <ActionDialog
       refresh
@@ -79,7 +90,11 @@ export function LendToMemberDialog({
       submitLabel="Ausgeben"
       canSubmit={selected !== null}
       onOpen={async () => setMembers(await scanListMembers())}
-      action={() => scanLendToMember(gameCopyId, selected!)}
+      action={() =>
+        hint.afterHint(gameCopyId, () =>
+          scanLendToMember(gameCopyId, selected!),
+        )
+      }
       onReset={() => setSelected(null)}
     >
       <MemberCombobox
@@ -87,6 +102,7 @@ export function LendToMemberDialog({
         value={selected}
         onValueChange={setSelected}
       />
+      <LoanHintDialog {...hint.dialog} />
     </ActionDialog>
   );
 }

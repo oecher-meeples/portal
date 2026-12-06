@@ -2,6 +2,10 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -13,11 +17,8 @@ vi.mock("@/lib/events/event-loan-actions", () => ({
   findIssueCandidatesAction: vi.fn(),
   findOpenLoansForTitleAction: vi.fn(),
   eventLoanNoticeAction: async () => ({
-    value: { title: "Azul", needsCheck: false, openDispute: false },
+    value: { title: "Azul", appRequired: null, reports: [] },
   }),
-}));
-vi.mock("@/lib/events/event-loan-notice-types", () => ({
-  hasEventLoanWarning: () => false,
 }));
 
 const { ControlledEventLoanDialog } = await import("./event-loan-dialogs");

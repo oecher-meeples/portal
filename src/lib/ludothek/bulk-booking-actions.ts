@@ -46,10 +46,11 @@ export async function bookInBulk(gameCopyIds: string[], booking: BulkBooking) {
     }),
   );
   if ("error" in result) return result;
-  if (result.value === 0) return { error: "Kein Spiel ließ sich buchen." };
+  const bookedIds = result.value ?? [];
+  if (bookedIds.length === 0) return { error: "Kein Spiel ließ sich buchen." };
 
   revalidatePath("/admin/einheiten", "layout");
   revalidatePath("/ludothek");
   revalidatePath("/admin/bestand");
-  return { success: true as const };
+  return { success: true as const, bookedIds };
 }

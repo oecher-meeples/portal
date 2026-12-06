@@ -21,10 +21,7 @@ import {
   findOpenLoansForTitle,
   resolveEventLoanCode,
 } from "@/lib/events/event-loans-lookup";
-import {
-  loadEventLoanNotice,
-  type EventLoanDirection,
-} from "@/lib/events/event-loan-notice";
+import { loadLoanHint, loadTitleHint } from "@/lib/ludothek/loan-hints";
 import {
   issuePrivateLoan,
   returnPrivateLoan,
@@ -133,10 +130,21 @@ export async function resolveEventLoanCodeAction(raw: string) {
 export async function eventLoanNoticeAction(
   eventId: string,
   target: EventLoanTarget,
-  direction: EventLoanDirection,
 ) {
   await requireEventLoanAccess(eventId);
-  return toResult(() => loadEventLoanNotice(target, direction));
+  return toResult(() => loadLoanHint(target));
+}
+
+/** App-Hinweis vor dem Ausgeben eines freigegebenen privaten Spiels (#1075). */
+export async function privateLoanHintAction(loanId: string) {
+  await requireEventLoanAccess();
+  return toResult(async () => {
+    const loan = await prisma.privateEventLoan.findUniqueOrThrow({
+      where: { id: loanId },
+      select: { boardGame: { select: { title: true, traits: true } } },
+    });
+    return loadTitleHint(loan.boardGame);
+  });
 }
 
 export async function findIssueCandidatesAction(
