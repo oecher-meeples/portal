@@ -1,5 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/events/event-loan-actions", () => ({
+  returnAllEventLoansAction: vi.fn(),
+}));
 import { EventInfoTab } from "./event-info-tab";
 import { EventStatsTab } from "./event-stats-tab";
 
@@ -12,6 +17,7 @@ describe("EventInfoTab (#723)", () => {
   it("shows the open-loan badge, duration and prediction when available", () => {
     render(
       <EventInfoTab
+        eventId="event-1"
         now={NOW}
         openLoans={[
           {
@@ -41,6 +47,7 @@ describe("EventInfoTab (#723)", () => {
   it("shows the empty hint and marks corrections in the scan log", () => {
     render(
       <EventInfoTab
+        eventId="event-1"
         now={NOW}
         openLoans={[]}
         scanLog={[

@@ -15,6 +15,7 @@ import {
 import {
   EventLoanConflictError,
   issueEventLoan,
+  returnAllEventLoans,
   returnEventLoan,
   type EventLoanConflictResolution,
   type EventLoanTarget,
@@ -189,4 +190,13 @@ export async function returnPrivateLoanAction(loanId: string) {
     const outcome = await returnPrivateLoan(loanId);
     if ("error" in outcome) throw new UserFacingError(outcome.error);
   }, revalidateEventLoanViews);
+}
+
+/** „Alles zurücknehmen“ im Info-Tab: schließt alle offenen Leihen des Events. */
+export async function returnAllEventLoansAction(eventId: string) {
+  const actor = await requireEventLoanAccess(eventId);
+  return toResult(
+    () => returnAllEventLoans({ eventId, actorMeepleId: actor.meeple.id }),
+    revalidateEventLoanViews,
+  );
 }

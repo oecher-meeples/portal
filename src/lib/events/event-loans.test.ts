@@ -7,8 +7,12 @@ vi.mock("@/lib/events/guest-area", () => ({
   isGameInEventRoom: (...args: unknown[]) => isGameInEventRoomMock(...args),
 }));
 
-const { issueEventLoan, returnEventLoan, EventLoanConflictError } =
-  await import("./event-loans");
+const {
+  issueEventLoan,
+  returnAllEventLoans,
+  returnEventLoan,
+  EventLoanConflictError,
+} = await import("./event-loans");
 
 const EVENT = "event-1";
 const ACTOR = "meeple-1";
@@ -193,5 +197,19 @@ describe("returnEventLoan (#721)", () => {
     await expect(
       returnEventLoan({ eventId: EVENT, target: COPY, actorMeepleId: ACTOR }),
     ).rejects.toThrow("Exemplar ist nicht verliehen.");
+  });
+});
+
+describe("returnAllEventLoans", () => {
+  it("closes every open loan of the event", async () => {
+    prismaMock.eventLoan.updateMany.mockResolvedValue({ count: 3 } as never);
+
+    expect(
+      await returnAllEventLoans({ eventId: EVENT, actorMeepleId: ACTOR }),
+    ).toEqual({ count: 3 });
+    expect(prismaMock.eventLoan.updateMany).toHaveBeenCalledWith({
+      where: { eventId: EVENT, returnedAt: null },
+      data: { returnedAt: expect.any(Date), returnedByMeepleId: ACTOR },
+    });
   });
 });

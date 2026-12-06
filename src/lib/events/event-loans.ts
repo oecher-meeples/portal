@@ -192,3 +192,21 @@ export async function returnEventLoan({
     data: { returnedAt: new Date(), returnedByMeepleId: actorMeepleId },
   });
 }
+
+/**
+ * Nimmt alle offenen Leihen eines Events auf einmal zurück (Info-Tab) —
+ * auch nach Eventende, damit liegengebliebene Leihen aufgeräumt werden können.
+ */
+export async function returnAllEventLoans({
+  eventId,
+  actorMeepleId,
+}: {
+  eventId: string;
+  actorMeepleId: string;
+}) {
+  const { count } = await prisma.eventLoan.updateMany({
+    where: { eventId, returnedAt: null },
+    data: { returnedAt: new Date(), returnedByMeepleId: actorMeepleId },
+  });
+  return { count };
+}

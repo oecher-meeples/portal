@@ -1,9 +1,12 @@
 "use client";
 
+import { Undo2 } from "lucide-react";
+import { ActionButton } from "@/components/ui/action-button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import { HistoryList } from "@/components/ui/history-list";
 import { formatTimePlain } from "@/lib/utils/format";
+import { returnAllEventLoansAction } from "@/lib/events/event-loan-actions";
 
 export type InfoOpenLoan = {
   id: string;
@@ -32,10 +35,12 @@ function minutesSince(from: Date, now: Date) {
  * Hydration dieselbe Dauer zeigen.
  */
 export function EventInfoTab({
+  eventId,
   openLoans,
   scanLog,
   now,
 }: {
+  eventId: string;
   openLoans: InfoOpenLoan[];
   scanLog: InfoScanEntry[];
   now: Date;
@@ -45,7 +50,19 @@ export function EventInfoTab({
       <Card>
         <CardHeader>
           <CardTitle>Ausgeliehen</CardTitle>
-          <Badge>{openLoans.length}</Badge>
+          <CardAction className="flex items-center gap-2">
+            <Badge>{openLoans.length}</Badge>
+            {openLoans.length > 0 && (
+              <ActionButton
+                action={returnAllEventLoansAction.bind(null, eventId)}
+                confirm={`Alle ${openLoans.length} ausgeliehenen Spiele zurücknehmen?`}
+                variant="outline"
+                size="sm"
+              >
+                <Undo2 /> Alles zurücknehmen
+              </ActionButton>
+            )}
+          </CardAction>
         </CardHeader>
         {openLoans.length === 0 ? (
           <p className="text-muted-foreground text-sm">
