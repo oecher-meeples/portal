@@ -111,9 +111,15 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   }
 
   // Merged Exemplare-Bereich (Plan-Schritt 6): Historien je Exemplar (#599).
+  // #796: Notfall-Löschung nur mit `admin:access` zusätzlich zu `games:manage`.
+  const canEmergencyDelete =
+    canManageGames &&
+    !!user &&
+    (await hasPermissionInCurrentView(user.id, "admin:access"));
   const historyByCopyId = await loadCopyHistories(
     copies.map((c) => c.id),
     canManageGames,
+    canEmergencyDelete,
   );
 
   // Names come straight from `buildLudothekGames()` — only the contact links
@@ -261,13 +267,9 @@ export async function renderGameDetail(slug: string, selectedCopyId?: string) {
   const mechanicsOptions = canManageGames
     ? listDistinctMechanics(await buildLudothekGames())
     : undefined;
-  // #796: Notfall-Löschung nur mit `admin:access` zusätzlich zu `games:manage`.
-  const titleDelete =
-    canManageGames &&
-    !!user &&
-    (await hasPermissionInCurrentView(user.id, "admin:access"))
-      ? { id: game.boardGameId, title: game.title }
-      : undefined;
+  const titleDelete = canEmergencyDelete
+    ? { id: game.boardGameId, title: game.title }
+    : undefined;
   const titleEdit = canManageGames
     ? {
         boardGameId: game.boardGameId,

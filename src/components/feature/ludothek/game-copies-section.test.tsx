@@ -16,6 +16,7 @@ vi.mock("@/components/widgets/game-holding/game-actions-menu", () => ({
   ),
 }));
 
+vi.mock("@/lib/ludothek/game-deletion", () => ({ deleteGameHolding: vi.fn() }));
 vi.mock("@/lib/ludothek/scanner-actions", () => ({
   scanReceiveGame: vi.fn(),
 }));

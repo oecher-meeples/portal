@@ -36,6 +36,8 @@ enum BankDataAccessKind {
 enum GameDeletionKind {
   COPY
   TITLE
+  /// Einzelner Aufenthalt aus der Historie eines Exemplars.
+  HOLDING
 }
 
 enum GameInventoryStatus {

@@ -16,6 +16,7 @@ vi.mock("@/lib/auth/action-guards", async () =>
 const {
   deleteBoardGame,
   deleteGameCopy,
+  deleteGameHolding,
   previewBoardGameDeletion,
   previewGameCopyDeletion,
 } = await import("./game-deletion");
@@ -178,5 +179,55 @@ describe("Vorschau der Folgen (#796)", () => {
       copies: 2,
       privateEntries: 1,
     });
+  });
+});
+
+describe("deleteGameHolding — Aufenthalt löschen", () => {
+  const HOLDING = {
+    gameCopyId: "copy-1",
+    startedAt: new Date("2026-12-01"),
+    endedAt: null,
+    gameCopy: COPY,
+  };
+
+  it("refuses without admin:access", async () => {
+    mockPermissionKeys(["games:manage"]);
+    expect(await deleteGameHolding("h1")).toEqual({
+      error: "Keine Berechtigung.",
+    });
+    expect(prismaMock.gameHolding.delete).not.toHaveBeenCalled();
+  });
+
+  it("logs, deletes and reopens the previous holding when the current one goes", async () => {
+    mockPermissionKeys("all");
+    prismaMock.gameHolding.findUnique.mockResolvedValue(HOLDING as never);
+    prismaMock.gameHolding.findFirst.mockResolvedValue({ id: "h0" } as never);
+
+    expect(await deleteGameHolding("h1")).toEqual({ success: true });
+    expect(prismaMock.gameDeletionLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        kind: "HOLDING",
+        inventoryNumber: 42,
+        holdingsCount: 1,
+      }),
+    });
+    expect(prismaMock.gameHolding.delete).toHaveBeenCalledWith({
+      where: { id: "h1" },
+    });
+    expect(prismaMock.gameHolding.update).toHaveBeenCalledWith({
+      where: { id: "h0" },
+      data: { endedAt: null },
+    });
+  });
+
+  it("leaves other holdings alone when a closed one goes", async () => {
+    mockPermissionKeys("all");
+    prismaMock.gameHolding.findUnique.mockResolvedValue({
+      ...HOLDING,
+      endedAt: new Date("2026-12-02"),
+    } as never);
+
+    expect(await deleteGameHolding("h1")).toEqual({ success: true });
+    expect(prismaMock.gameHolding.update).not.toHaveBeenCalled();
   });
 });
