@@ -6,6 +6,8 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
+import { handleScanEnter } from "@/components/ui/scan-enter";
+import { parseScanEntry, shortenScannedText } from "@/lib/short-id/short-id";
 import { normaliseEan } from "@/lib/inventory/ean";
 import { searchEanForBoardGame } from "@/lib/ludothek/ean-search";
 import type { EanSearchResult } from "@/lib/upc-lookup/client";
@@ -91,10 +93,20 @@ export function EanField({
     onChange(values.filter((value) => value !== ean));
   }
 
+  /** Ein Etikett-Code ist keine EAN — gekürzt stehen lassen und melden. */
+  function rejectLabelCode(raw: string) {
+    if (!parseScanEntry(raw)) return false;
+    const code = shortenScannedText(raw);
+    setDraft(code);
+    setMessage(`${code} ist ein Etikett-Code, keine EAN.`);
+    return true;
+  }
+
   function handleAddDraft() {
-    if (!draft.trim()) return;
+    if (!draft.trim() || rejectLabelCode(draft)) return;
     addEans([draft]);
     setDraft("");
+    setMessage(null);
   }
 
   /** Treffer werden nur vorgeschlagen; übernommen wird, was angehakt wird. */
@@ -199,12 +211,7 @@ export function EanField({
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onBlur={addDraftOnBlur ? handleAddDraft : undefined}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              handleAddDraft();
-            }
-          }}
+          onKeyDown={(event) => handleScanEnter(event, handleAddDraft)}
           placeholder="EAN vom Barcode auf der Schachtel"
         />
         <Button
@@ -227,7 +234,11 @@ export function EanField({
         >
           <SearchIcon className="size-4" />
         </Button>
-        <ScanSearchDialog onScanned={(text) => addEans([text])} />
+        <ScanSearchDialog
+          onScanned={(text) => {
+            if (!rejectLabelCode(text)) addEans([text]);
+          }}
+        />
       </div>
       {message && <p className="text-muted-foreground text-xs">{message}</p>}
       {candidates && candidates.length > 0 && (

@@ -100,3 +100,18 @@ describe("findAdminBestandMatch — Inventarnummer und Trefferstellen (#1029)", 
     });
   });
 });
+
+describe("Etikett-Codes in der Suche (#1076)", () => {
+  it.each([
+    "inv-42",
+    "https://short.oecher-meeples.org/inv-42",
+    "https://short.oecher-meeples.org/id/inv-42",
+  ])("finds the copy for %s", (search) => {
+    expect(findAdminBestandMatch(game, search)?.inventoryNumber).toBe(true);
+  });
+
+  it("does not take a unit or BGG-ID for the prefixed number", () => {
+    expect(findAdminBestandMatch(game, "box-42")).toBeNull();
+    expect(findAdminBestandMatch(game, "inv-13")).toBeNull();
+  });
+});

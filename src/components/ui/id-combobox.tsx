@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { flushSync } from "react-dom";
 import {
   Combobox,
   ComboboxEmpty,
@@ -43,6 +44,7 @@ export function IdCombobox({
   initialInput,
   onInputChange,
   renderOption,
+  onSubmitText,
 }: {
   options: IdOption[];
   value: string | null;
@@ -55,6 +57,9 @@ export function IdCombobox({
   /** Darstellung einer Zeile in der Liste (#878); `label` bleibt Suchtext und
    * Anzeige des Eingabefelds. Ohne Angabe steht nur das Label. */
   renderOption?: (option: IdOption) => ReactNode;
+  /** Enter auf getipptem Text, bevor die Liste ihn verarbeitet (Handscanner).
+   * Rückgabe: neuer Feldinhalt, danach markiert; `null` = nicht zuständig. */
+  onSubmitText?: (text: string) => string | null;
 }) {
   const keyed = withUniqueKeys(options);
   const selectedLabel =
@@ -79,7 +84,19 @@ export function IdCombobox({
         onValueChange(selected?.id ?? null);
       }}
     >
-      <ComboboxInput placeholder={placeholder} />
+      <ComboboxInput
+        placeholder={placeholder}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !onSubmitText) return;
+          const input = event.currentTarget;
+          const next = onSubmitText(input.value);
+          if (next === null) return;
+          event.preventDefault();
+          event.preventBaseUIHandler();
+          flushSync(() => setInputValue(next));
+          input.select();
+        }}
+      />
       <ComboboxPopup>
         <ComboboxEmpty>Keine Treffer.</ComboboxEmpty>
         <ComboboxList>

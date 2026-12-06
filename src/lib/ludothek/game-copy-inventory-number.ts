@@ -9,15 +9,17 @@ export const INVALID_INVENTORY_NUMBER_ERROR =
   "Inventarnummer muss eine positive ganze Zahl sein.";
 
 /**
- * Formular-/Import-Text → Inventarnummer (#543). Leer → `null` (keine
- * Nummer); alles, was keine reine Ziffernfolge ist, wird zu `NaN` und fällt
- * damit bei `validateInventoryNumber()` durch — die eigentliche Prüfung lebt
+ * Formular-/Import-Text → Inventarnummer (#543), als reine Zahl oder mit dem
+ * Etikett-Präfix (`inv-162`, #1076). Leer → `null` (keine Nummer); alles
+ * andere, auch ein fremdes Präfix (`box-162`, `pinv-3`), wird zu `NaN` und
+ * fällt damit bei `validateInventoryNumber()` durch — die eigentliche Prüfung lebt
  * serverseitig an genau einer Stelle.
  */
 export function parseInventoryNumber(raw: string): number | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN;
+  const match = /^(?:inv-)?(\d+)$/i.exec(trimmed);
+  return match ? Number(match[1]) : Number.NaN;
 }
 
 export function isValidInventoryNumber(value: number): boolean {

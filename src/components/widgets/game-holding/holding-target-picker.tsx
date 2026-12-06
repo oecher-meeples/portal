@@ -4,6 +4,7 @@ import { useState } from "react";
 import { IdCombobox } from "@/components/ui/id-combobox";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
 import { parseScannedCode } from "@/lib/inventory/codes";
+import { shortenScannedText } from "@/lib/short-id/short-id";
 
 /** Ein wählbares Ziel. Gegen `matchValue` wird ein gescannter Text
  * abgeglichen (Einheiten: der Code, Personen: der Anzeigename). */
@@ -88,6 +89,23 @@ export function HoldingTargetPicker({
 }) {
   const [scanError, setScanError] = useState<string | null>(null);
 
+  function pickScanned(text: string) {
+    const match = matchScannedTarget(targets, text);
+    setScanError(match ? null : "Kein passendes Ziel erkannt.");
+    if (match) onPick(match.id, match.source);
+    return match;
+  }
+
+  /** Enter des Handscanners: Etikett-Codes wie beim Kamera-Scan (#1076),
+   * getippte Namen bleiben bei der Auswahlliste. */
+  function submitCode(text: string) {
+    const { kind } = parseScannedCode(text);
+    if (kind !== "copy" && kind !== "unit" && kind !== "meeple") return null;
+    const match = pickScanned(text);
+    const target = targets.find((candidate) => candidate.id === match?.id);
+    return target?.label ?? shortenScannedText(text);
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-2">
@@ -100,15 +118,10 @@ export function HoldingTargetPicker({
               onPick(id, "input");
             }}
             placeholder={placeholder}
+            onSubmitText={submitCode}
           />
         </div>
-        <ScanSearchDialog
-          onScanned={(text) => {
-            const match = matchScannedTarget(targets, text);
-            setScanError(match ? null : "Kein passendes Ziel erkannt.");
-            if (match) onPick(match.id, match.source);
-          }}
-        />
+        <ScanSearchDialog onScanned={pickScanned} />
       </div>
       {scanError && <p className="text-destructive text-sm">{scanError}</p>}
     </div>
