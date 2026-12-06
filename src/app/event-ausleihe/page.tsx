@@ -111,7 +111,11 @@ export default async function EventBetriebPage({
             Noch kein Event vorhanden.
           </p>
         ) : tab === "info" ? (
-          <EventInfoTab {...await loadEventInfo(event.id)} now={new Date()} />
+          <EventInfoTab
+            eventId={event.id}
+            {...await loadEventInfo(event.id)}
+            now={new Date()}
+          />
         ) : tab === "schichtplan" ? (
           <ShiftPlanTab
             key={event.id}
