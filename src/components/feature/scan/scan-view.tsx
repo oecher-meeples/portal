@@ -50,6 +50,10 @@ export function ScanView({
   // „Nächster Scan“ sie wieder einblendet (Unmount stoppt den Stream).
   const [cameraPaused, setCameraPaused] = useState(false);
   const showCamera = mode !== "einzel" || !cameraPaused;
+  // #1080: Nur nach „Nächster Scan“ startet die Kamera von selbst, nicht beim
+  // Seitenaufruf oder Moduswechsel.
+  const [cameraResumed, setCameraResumed] = useState(false);
+  const manualInputRef = useRef<HTMLInputElement>(null);
   // Die Kamera hält `handleCode` ab dem Start fest — der Modus kommt daher
   // aus einer Ref, nicht aus der Closure.
   const currentModeRef = useRef(mode);
@@ -60,6 +64,7 @@ export function ScanView({
     currentModeRef.current = next;
     setTargetUnitId(ziel);
     setCameraPaused(false);
+    setCameraResumed(false);
     // Ohne Server-Roundtrip — die Kamera läuft weiter (Next.js integriert
     // `replaceState` in den Router).
     window.history.replaceState(null, "", scannerModeHref(next, ziel));
@@ -68,6 +73,24 @@ export function ScanView({
   async function handleCode(raw: string) {
     if (currentModeRef.current === "einzel") setCameraPaused(true);
     await modeRef.current?.handleCode(raw);
+  }
+
+  function resumeCamera() {
+    setCameraPaused(false);
+    setCameraResumed(true);
+  }
+
+  function submitManualInput() {
+    const code = manualInput.trim();
+    if (!code) return;
+    // #1080: Im Einzel-Scan ist das Feld sofort wieder bereit für den nächsten
+    // Code (Handscanner), das Ergebnis steht in der Card darunter. Kamera-Scans
+    // fokussieren nicht, sonst klappt am Handy die Tastatur auf.
+    if (mode === "einzel") {
+      setManualInput("");
+      manualInputRef.current?.focus();
+    }
+    void handleCode(code);
   }
 
   return (
@@ -99,13 +122,9 @@ export function ScanView({
         }
       >
         {showCamera ? (
-          <CodeScanner onDetected={handleCode} />
+          <CodeScanner autoStart={cameraResumed} onDetected={handleCode} />
         ) : (
-          <Button
-            size="lg"
-            className="w-full sm:w-fit"
-            onClick={() => setCameraPaused(false)}
-          >
+          <Button size="lg" className="w-full sm:w-fit" onClick={resumeCamera}>
             <Camera className="size-4" />
             Nächster Scan
           </Button>
@@ -117,7 +136,7 @@ export function ScanView({
               className="flex flex-col gap-1.5"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (manualInput.trim()) void handleCode(manualInput.trim());
+                submitManualInput();
               }}
             >
               <label htmlFor="manual-code" className="text-sm font-medium">
@@ -126,6 +145,7 @@ export function ScanView({
               <div className="flex gap-2">
                 <Input
                   id="manual-code"
+                  ref={manualInputRef}
                   value={manualInput}
                   onChange={(event) => setManualInput(event.target.value)}
                   placeholder="inv-123, OM-BOX-0001 oder EAN"
