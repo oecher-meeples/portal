@@ -221,6 +221,7 @@ widgets/
 │   ├── event-loan-notice-dialog.tsx       Rückfrage vor jeder Event-Buchung (#1037): `loan-hint` plus Spielname über dem Kamerabild
 │   ├── event-loan-conflict-dialog.tsx     Konflikt: Alte Ausleihe abschließen/löschen, privates Spiel ausgeben, abbrechen
 │   ├── event-loan-candidate-picker.tsx    Exemplar-Auswahl (Verein #Nr / Eigentümer · pinv-Nr)
+│   ├── event-return-follow-up.tsx         Dialog nach jeder Event-Rückgabe: Weiter, Kontrolle einreichen, Wieder ausgeben (#1079); Actions in `lib/events/event-return-actions.ts`
 │   ├── event-loan-issue-dialogs.tsx       Dialog + Picker zu einem `useEventLoanIssue`
 │   └── event-loan-dialogs.tsx             Herausgeben-/Zurücknehmen-Dialog samt Hinweisen — Detailseiten-Kopf, ⋮-Menü und Quick-Actions (#1045)
 ├── want-to-play/

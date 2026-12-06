@@ -8,6 +8,11 @@ import {
 } from "@testing-library/react";
 
 vi.mock(
+  "@/lib/events/event-return-actions",
+  () => import("@/lib/__mocks__/event-return-actions"),
+);
+vi.mock("@/lib/ludothek/game-copy-check-actions", () => ({}));
+vi.mock(
   "@/lib/ludothek/loan-hint-actions",
   () => import("@/lib/__mocks__/loan-hint-actions"),
 );

@@ -21,17 +21,45 @@ import {
 import { loanHintsAction } from "@/lib/ludothek/loan-hint-actions";
 import type { OpenCheckReport } from "@/lib/ludothek/loan-hint-types";
 
+/** Woher der Prüfbogen liest und wohin er speichert. Eine Event-Rückgabe
+ * (#1079) prüft die Rechte anders als die Ludothek. */
+export type CheckActions = {
+  loadReports: (gameCopyId: string) => Promise<OpenCheckReport[]>;
+  confirm: (
+    gameCopyId: string,
+    condition: string,
+    fullyChecked: boolean,
+  ) => Promise<unknown>;
+  report: (
+    gameCopyId: string,
+    kind: GameIssueKind,
+    note: string,
+    fullyChecked: boolean,
+  ) => Promise<{ error?: string }>;
+};
+
+const LUDOTHEK_ACTIONS: CheckActions = {
+  loadReports: async (gameCopyId) => {
+    const result = await loanHintsAction([gameCopyId]);
+    return ("value" in result && result.value?.[0]?.reports) || [];
+  },
+  confirm: (...args) => confirmGameCondition(...args),
+  report: (...args) => reportGameDefect(...args),
+};
+
 export function PruefbogenPanel({
   gameCopyId,
   title,
   inventoryNumber,
   onDone,
+  actions = LUDOTHEK_ACTIONS,
 }: {
   gameCopyId: string;
   title: string;
   /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543). */
   inventoryNumber?: number | null;
   onDone: () => void;
+  actions?: CheckActions;
 }) {
   const [mode, setMode] = useState<"idle" | GameIssueKind>("idle");
   const [condition, setCondition] = useState("");
@@ -43,20 +71,20 @@ export function PruefbogenPanel({
 
   useEffect(() => {
     let stale = false;
-    void loanHintsAction([gameCopyId]).then((result) => {
-      if (stale || !("value" in result)) return;
-      setReports(result.value?.[0]?.reports ?? []);
+    void actions.loadReports(gameCopyId).then((loaded) => {
+      if (!stale) setReports(loaded);
     });
     return () => {
       stale = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `actions` ist meist ein frisches Objekt
   }, [gameCopyId]);
 
   async function handleConfirm() {
     setBusy(true);
     setError(null);
     try {
-      await confirmGameCondition(gameCopyId, condition, fullyChecked);
+      await actions.confirm(gameCopyId, condition, fullyChecked);
     } catch {
       setError("Die Kontrolle konnte nicht gespeichert werden.");
       return;
@@ -69,7 +97,7 @@ export function PruefbogenPanel({
   async function handleReportDefect(kind: GameIssueKind) {
     setBusy(true);
     setError(null);
-    const result = await reportGameDefect(gameCopyId, kind, note, fullyChecked);
+    const result = await actions.report(gameCopyId, kind, note, fullyChecked);
     setBusy(false);
 
     if (result.error) {

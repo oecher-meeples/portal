@@ -7,6 +7,11 @@ import {
   screen,
 } from "@testing-library/react";
 
+vi.mock("@/lib/ludothek/game-copy-check-actions", () => ({}));
+vi.mock(
+  "@/lib/events/event-return-actions",
+  () => import("@/lib/__mocks__/event-return-actions"),
+);
 vi.mock(
   "@/lib/ludothek/loan-hint-actions",
   () => import("@/lib/__mocks__/loan-hint-actions"),
@@ -152,13 +157,19 @@ describe("Hinweise auf der Spieledetailseite (#1037)", () => {
     expect(issueMock).toHaveBeenCalledTimes(1);
   });
 
-  it("returns only after OK", async () => {
-    await submitWithWarning(true, "Zurücknehmen");
-    expect(returnMock).not.toHaveBeenCalled();
+  it("books a return at once and then offers the next step (#1079)", async () => {
+    returnMock.mockResolvedValue({ success: true, title: TITLE });
+    render(<>{eventLoanTitleAction({ ...STATE, open: true })?.node}</>);
 
-    await press("OK");
+    await press("Zurücknehmen");
+    const submit = (
+      await screen.findAllByRole("button", { name: "Zurücknehmen" })
+    ).at(-1)!;
+    await act(async () => submit.click());
 
     expect(returnMock).toHaveBeenCalledTimes(1);
+    expect(noticeMock).not.toHaveBeenCalled();
+    expect(await screen.findByText("Catan zurückgenommen")).toBeTruthy();
   });
 
   it("shows the notice when issued from the title menu (#1052)", async () => {

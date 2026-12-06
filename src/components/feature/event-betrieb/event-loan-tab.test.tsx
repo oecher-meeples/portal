@@ -7,6 +7,11 @@ import {
   screen,
 } from "@testing-library/react";
 
+vi.mock("@/lib/ludothek/game-copy-check-actions", () => ({}));
+vi.mock(
+  "@/lib/events/event-return-actions",
+  () => import("@/lib/__mocks__/event-return-actions"),
+);
 vi.mock(
   "@/lib/ludothek/loan-hint-actions",
   () => import("@/lib/__mocks__/loan-hint-actions"),
@@ -108,7 +113,11 @@ describe("EventLoanTab (#721)", () => {
     expect(returnMock).toHaveBeenCalledWith("event-1", {
       privateEntryId: "e1",
     });
-    expect(await screen.findByText(/Catan zurückgenommen/)).toBeTruthy();
+    // Sofort gebucht, danach der Rückgabe-Dialog (#1079).
+    expect(
+      await screen.findByRole("button", { name: "Wieder ausgeben" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Catan zurückgenommen./)).toBeTruthy();
   });
 
   it("shows a conflict dialog when the copy is already on loan", async () => {

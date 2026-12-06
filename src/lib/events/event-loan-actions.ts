@@ -1,9 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
+import {
+  requireEventLoanAccess,
+  revalidateEventLoanViews,
+} from "@/lib/events/event-loan-access";
 import {
   UserFacingError,
   actionErrorMessage,
@@ -36,19 +39,6 @@ const EVENT_GAMES = "event:games";
 /** `event:games` dauerhaft oder über eine Helferrolle für die Eventdauer (#739). */
 function requireEventGames(eventId?: string) {
   return requireActionPermission(EVENT_GAMES, { eventRole: { eventId } });
-}
-
-/** Verleih-Aktionen (#840): zusätzlich `event:operate` während eines Events mit Vereinsspielen. */
-function requireEventLoanAccess(eventId?: string) {
-  return requireActionPermission(EVENT_GAMES, {
-    eventRole: { eventId },
-    eventOperate: { eventId },
-  });
-}
-
-function revalidateEventLoanViews() {
-  revalidatePath("/event-ausleihe");
-  revalidatePath("/ludothek", "layout");
 }
 
 async function titleOf(boardGameId: string) {
@@ -115,7 +105,7 @@ export async function returnEventLoanAction(
       target,
       actorMeepleId: actor.meeple.id,
     });
-    revalidateEventLoanViews();
+    // Ohne Neuladen: erst nach dem Rückgabe-Dialog (`finishEventReturnAction`).
     return { success: true, title: await titleOf(loan.boardGameId) };
   } catch (error) {
     return { error: actionErrorMessage(error) };
