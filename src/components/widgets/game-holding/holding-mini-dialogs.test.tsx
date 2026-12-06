@@ -8,6 +8,10 @@ import {
   within,
 } from "@testing-library/react";
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -86,7 +90,9 @@ describe("BorrowGameDialog", () => {
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Ausleihen" }));
 
-    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", "loan");
+    await vi.waitFor(() =>
+      expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", "loan"),
+    );
   });
 });
 
@@ -120,7 +126,9 @@ describe("ReceiveGameDialog (#852)", () => {
     choose(dialog, option);
     fireEvent.click(within(dialog).getByRole("button", { name: "Erhalten" }));
 
-    expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", mode);
+    await vi.waitFor(() =>
+      expect(scanReceiveGameMock).toHaveBeenCalledWith("copy-1", mode),
+    );
   });
 });
 
@@ -138,11 +146,13 @@ describe("GiveToMeepleDialog", () => {
       within(dialog).getByRole("button", { name: "Weitergeben" }),
     );
 
-    expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
-      "copy-1",
-      "meeple-2",
-      "loan",
-      false,
+    await vi.waitFor(() =>
+      expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
+        "copy-1",
+        "meeple-2",
+        "loan",
+        false,
+      ),
     );
   });
 
@@ -159,11 +169,13 @@ describe("GiveToMeepleDialog", () => {
       within(dialog).getByRole("button", { name: "Weitergeben" }),
     );
 
-    expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
-      "copy-1",
-      "meeple-2",
-      "loan",
-      false,
+    await vi.waitFor(() =>
+      expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
+        "copy-1",
+        "meeple-2",
+        "loan",
+        false,
+      ),
     );
   });
 
@@ -181,11 +193,13 @@ describe("GiveToMeepleDialog", () => {
       within(dialog).getByRole("button", { name: "Weitergeben" }),
     );
 
-    expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
-      "copy-1",
-      "meeple-2",
-      "loan",
-      true,
+    await vi.waitFor(() =>
+      expect(scanGiveToMeepleMock).toHaveBeenCalledWith(
+        "copy-1",
+        "meeple-2",
+        "loan",
+        true,
+      ),
     );
   });
 });

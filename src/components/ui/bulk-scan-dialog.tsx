@@ -64,7 +64,7 @@ export function BulkScanDialog({
             Code wird der Liste hinzugefügt, der Scanner bleibt aktiv.
           </DialogDescription>
         </DialogHeader>
-        <CodeScanner onDetected={handleDetected} />
+        <CodeScanner autoStart onDetected={handleDetected} />
         <p className="text-muted-foreground text-sm">
           {scannedCount === 0
             ? "Noch nichts gescannt."

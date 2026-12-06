@@ -6,6 +6,7 @@ vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 const {
   getMyExplainerGames,
   searchBoardGames,
+  searchExplainerCandidates,
   countWantedGamesWithoutMyLevel,
 } = await import("@/lib/explainer/game-list-queries");
 const { parseExplainerGameFilter } = await import("@/lib/explainer/game-list");
@@ -157,6 +158,26 @@ describe("searchBoardGames", () => {
       ],
     });
     expect(call?.take).toBe(10);
+  });
+});
+
+describe("searchExplainerCandidates (#1062)", () => {
+  it("returns full rows with my level for games outside the list", async () => {
+    prismaMock.boardGame.findMany.mockResolvedValue([
+      game("g-1", "Azul", { levels: ["BY_HEART"] }),
+    ] as never);
+
+    const rows = await searchExplainerCandidates("meeple-1", " azu ", ["x"]);
+
+    expect(rows).toMatchObject([{ boardGameId: "g-1", level: "BY_HEART" }]);
+    expect(prismaMock.boardGame.findMany.mock.calls[0][0]?.where).toMatchObject(
+      { id: { notIn: ["x"] } },
+    );
+  });
+
+  it("returns nothing for an empty query", async () => {
+    expect(await searchExplainerCandidates("meeple-1", " ")).toEqual([]);
+    expect(prismaMock.boardGame.findMany).not.toHaveBeenCalled();
   });
 });
 

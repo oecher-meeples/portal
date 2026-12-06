@@ -11,6 +11,15 @@ vi.mock("@/lib/ludothek/inventory-number-swap", () => ({
   loadSwapCopies: vi.fn().mockResolvedValue({ error: "Keine Berechtigung." }),
   swapInventoryNumbers: vi.fn(),
 }));
+vi.mock(
+  "@/lib/events/event-return-actions",
+  () => import("@/lib/__mocks__/event-return-actions"),
+);
+vi.mock("@/lib/ludothek/game-copy-check-actions", () => ({}));
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -55,11 +64,14 @@ vi.mock("@/lib/events/event-loan-actions", () => ({
     value: {
       title: "Azul",
       appRequired: null,
-      completeness: {
-        checkPending: false,
-        lastCheck: null,
-        remark: "1 Stein fehlt",
-      },
+      reports: [
+        {
+          checkedAt: new Date("2026-11-01T10:00:00Z"),
+          result: "INCOMPLETE",
+          note: "1 Stein fehlt",
+          fullyChecked: false,
+        },
+      ],
     },
   }),
 }));

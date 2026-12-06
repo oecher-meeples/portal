@@ -36,6 +36,7 @@ export async function seedDemoChecks(spielewartMeepleId: string) {
     prisma.gameCopyCheck.createMany({
       data: checks.map((check) => ({
         ...check,
+        fullyChecked: check.result === "COMPLETE",
         checkedByMeepleId: spielewartMeepleId,
       })),
     }),

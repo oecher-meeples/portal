@@ -14,21 +14,23 @@ vi.mock("next/navigation", () => ({
 
 const addExplainerGame = vi.fn().mockResolvedValue({ success: true });
 const removeExplainerGame = vi.fn().mockResolvedValue({ success: true });
-const addExplainerGameFromSearch = vi.fn().mockResolvedValue({ success: true });
-const searchBoardGamesAction = vi.fn().mockResolvedValue([
+const searchExplainerCandidatesAction = vi.fn().mockResolvedValue([
   {
-    id: "g-9",
-    title: "Azul",
+    boardGameId: "g-9",
+    boardGameTitle: "Azul",
     secondaryTitle: "Azul – Die Fliesen",
     imageUrl: null,
+    slug: "azul",
+    isExpansion: false,
+    wanted: false,
+    level: null,
   },
 ]);
 vi.mock("@/lib/explainer/actions", () => ({
   addExplainerGame: (...a: unknown[]) => addExplainerGame(...a),
   removeExplainerGame: (...a: unknown[]) => removeExplainerGame(...a),
-  addExplainerGameFromSearch: (...a: unknown[]) =>
-    addExplainerGameFromSearch(...a),
-  searchBoardGamesAction: (...a: unknown[]) => searchBoardGamesAction(...a),
+  searchExplainerCandidatesAction: (...a: unknown[]) =>
+    searchExplainerCandidatesAction(...a),
 }));
 
 const { MyGamesTab } = await import("./my-games-tab");
@@ -125,10 +127,25 @@ describe("MyGamesTab (#663)", () => {
     expect(removeExplainerGame).toHaveBeenCalledWith("g-2");
   });
 
-  it("adds a searched game with the default level via the server search", async () => {
-    render(<MyGamesTab games={[]} filter="relevant" />);
+  it("filters the list while typing and resets with × (#1062)", async () => {
+    render(<MyGamesTab games={GAMES} filter="relevant" />);
 
-    await userEvent.type(screen.getByPlaceholderText(/Spiel suchen/), "azu");
+    await userEvent.type(screen.getByPlaceholderText(/Spiel suchen/), "wing");
+
+    expect(screen.getByRole("link", { name: /Wingspan/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Ahnen/ })).toBeNull();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "Suche zurücksetzen" }),
+    );
+    expect(screen.getByRole("link", { name: /Ahnen/ })).toBeInTheDocument();
+  });
+
+  it("offers the level picker for another game and saves only a chosen level (#1062)", async () => {
+    render(<MyGamesTab games={[]} filter="relevant" />);
+    const input = screen.getByPlaceholderText(/Spiel suchen/);
+
+    await userEvent.type(input, "azu");
     await userEvent.click(
       await screen.findByRole(
         "button",
@@ -137,10 +154,17 @@ describe("MyGamesTab (#663)", () => {
       ),
     );
 
+    expect(addExplainerGame).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Sehr sicher" }));
+
+    expect(addExplainerGame).toHaveBeenCalledWith("g-9", "WITHOUT_MANUAL");
     await waitFor(() =>
-      expect(addExplainerGameFromSearch).toHaveBeenCalledWith("g-9"),
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "„Azul“ eingetragen",
+      ),
     );
-    expect(searchBoardGamesAction).toHaveBeenCalledWith("azu", []);
+    expect(input).toHaveValue("azu");
+    expect(searchExplainerCandidatesAction).toHaveBeenCalledWith("azu", []);
   });
 
   it("explains the active filter below the filter pills", () => {

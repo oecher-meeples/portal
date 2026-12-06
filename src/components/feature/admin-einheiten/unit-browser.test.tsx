@@ -5,6 +5,10 @@ import type { UnitOverviewRow } from "@/lib/ludothek/unit-overview";
 
 afterEach(cleanup);
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn() }),
 }));

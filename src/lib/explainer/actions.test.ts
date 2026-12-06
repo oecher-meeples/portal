@@ -19,13 +19,15 @@ vi.mock("@/lib/auth/action-guards", () => ({
 }));
 
 const searchBoardGamesMock = vi.fn();
+const searchExplainerCandidatesMock = vi.fn();
 vi.mock("@/lib/explainer/game-list-queries", () => ({
   searchBoardGames: searchBoardGamesMock,
+  searchExplainerCandidates: searchExplainerCandidatesMock,
 }));
 
 const {
-  addExplainerGameFromSearch,
   searchBoardGamesAction,
+  searchExplainerCandidatesAction,
   setExplainerWanted,
   addExplainerGame,
   updateExplainerGameLevel,
@@ -158,30 +160,17 @@ describe("removeAllExplainerGames", () => {
   });
 });
 
-describe("addExplainerGameFromSearch", () => {
-  it("creates with WITH_MANUAL but never overwrites an existing level", async () => {
-    prismaMock.explainerGame.upsert.mockResolvedValue({} as never);
+describe("searchExplainerCandidatesAction (#1062)", () => {
+  it("searches with the own meeple and writes nothing", async () => {
+    searchExplainerCandidatesMock.mockResolvedValue([]);
 
-    const result = await addExplainerGameFromSearch("game-1");
+    expect(await searchExplainerCandidatesAction("azu", ["x"])).toEqual([]);
 
-    expect(result).toEqual({ success: true });
-    expect(prismaMock.explainerGame.upsert).toHaveBeenCalledWith({
-      where: {
-        meepleId_boardGameId: { meepleId: "meeple-1", boardGameId: "game-1" },
-      },
-      update: {},
-      create: {
-        meepleId: "meeple-1",
-        boardGameId: "game-1",
-        level: "WITH_MANUAL",
-      },
-    });
-  });
-
-  it("rejects an empty game id", async () => {
-    expect(await addExplainerGameFromSearch("")).toEqual({
-      error: "Bitte ein Spiel auswählen.",
-    });
+    expect(searchExplainerCandidatesMock).toHaveBeenCalledWith(
+      "meeple-1",
+      "azu",
+      ["x"],
+    );
     expect(prismaMock.explainerGame.upsert).not.toHaveBeenCalled();
   });
 });

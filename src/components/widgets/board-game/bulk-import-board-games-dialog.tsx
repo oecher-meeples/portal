@@ -1,5 +1,6 @@
 "use client";
 
+import { shortenScannedText } from "@/lib/short-id/short-id";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Upload } from "lucide-react";
@@ -42,6 +43,15 @@ const DELIMITER_OPTIONS: PillOption<"none" | BulkImportDelimiter>[] = [
   { label: "|", value: "|" },
 ];
 
+/** Kürzt Short-Links in abgeschlossenen Zeilen (Handscanner mit Enter,
+ * #1076) — die Zeile, in der noch getippt wird, bleibt unangetastet. */
+function shortenFinishedLines(text: string) {
+  const lines = text.split("\n");
+  return lines
+    .map((line, i) => (i < lines.length - 1 ? shortenScannedText(line) : line))
+    .join("\n");
+}
+
 export function BulkImportBoardGamesDialog() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -76,7 +86,7 @@ export function BulkImportBoardGamesDialog() {
     setNamesText((current) =>
       mergeBulkImportEntries(
         current.split("\n").filter((line) => line.trim()),
-        entries,
+        entries.map(shortenScannedText),
       ).join("\n"),
     );
   }
@@ -200,7 +210,9 @@ export function BulkImportBoardGamesDialog() {
                   id="bulk-import-names"
                   label="Spieletitel oder EAN"
                   value={namesText}
-                  onChange={(event) => setNamesText(event.target.value)}
+                  onChange={(event) =>
+                    setNamesText(shortenFinishedLines(event.target.value))
+                  }
                   placeholder={"Ark Nova\nWingspan\n4001504311896"}
                   rows={8}
                   readOnly={isImporting}

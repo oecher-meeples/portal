@@ -1,6 +1,8 @@
 import { prisma } from "../src/lib/utils/prisma";
 import {
   PERMISSIONS,
+  SYSADMIN_PERMISSION_KEYS,
+  SYSADMIN_ROLE_NAME,
   type PermissionKey,
 } from "../src/lib/auth/permission-keys";
 
@@ -42,9 +44,9 @@ type SeedRole = {
 
 const ROLES: SeedRole[] = [
   {
-    name: "sysadmin",
-    description: "Vollzugriff",
-    permissionKeys: PERMISSIONS.map((p) => p.key),
+    name: SYSADMIN_ROLE_NAME,
+    description: "Vollzugriff außer Bankdaten",
+    permissionKeys: SYSADMIN_PERMISSION_KEYS,
     isSystemRole: true,
   },
   {
@@ -57,6 +59,7 @@ const ROLES: SeedRole[] = [
       "invites:manage",
       "events:manage",
       "event:games",
+      "event:stats",
       "games:manage",
       "downloads:manage",
       "legal:manage",
@@ -73,7 +76,7 @@ const ROLES: SeedRole[] = [
   {
     name: "Spielewart",
     description: "Ludothek verwalten",
-    permissionKeys: ["games:manage", "event:games"],
+    permissionKeys: ["games:manage", "event:games", "event:stats"],
   },
   {
     name: "Redakteur",

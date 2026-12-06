@@ -35,6 +35,12 @@ import {
 } from "@/lib/ludothek/admin-bestand-sort";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
 import { CoverBackfillButton } from "@/components/feature/admin-bestand/cover-backfill-button";
+import { handleScanEnter } from "@/components/ui/scan-enter";
+import {
+  parseScanEntry,
+  shortenScannedText,
+  shortIdRouterPath,
+} from "@/lib/short-id/short-id";
 import { BestandExportButton } from "@/components/feature/admin-bestand/bestand-export-button";
 import { GameCopyQrExportButton } from "@/components/widgets/board-game/game-copy-qr-export-button";
 import type { AdminBoardGameRow } from "@/lib/ludothek/admin-bestand-rows";
@@ -100,6 +106,17 @@ export function AdminBestandView({
   );
 
   const [sort, setSort] = useState<AdminBestandSort | null>(null);
+
+  /** Kamera-Scan und Enter (Handscanner): Einheiten-Etiketten öffnen ihr
+   * Ziel, alles andere filtert die Liste (#1076). */
+  function applySearch(raw: string) {
+    const entry = parseScanEntry(raw);
+    if (entry?.kind === "box" || entry?.kind === "shelf") {
+      router.push(shortIdRouterPath(entry));
+      return;
+    }
+    setSearch(shortenScannedText(raw));
+  }
 
   const filtered = useMemo(() => {
     const matching = games.filter((game) => {
@@ -191,9 +208,10 @@ export function AdminBestandView({
             className="pl-9"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => handleScanEnter(event, applySearch)}
           />
         </div>
-        <ScanSearchDialog onScanned={setSearch} />
+        <ScanSearchDialog onScanned={applySearch} />
         <div className="flex flex-wrap gap-2 text-sm">
           {(
             [

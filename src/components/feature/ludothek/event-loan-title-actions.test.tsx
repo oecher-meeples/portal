@@ -7,6 +7,15 @@ import {
   screen,
 } from "@testing-library/react";
 
+vi.mock("@/lib/ludothek/game-copy-check-actions", () => ({}));
+vi.mock(
+  "@/lib/events/event-return-actions",
+  () => import("@/lib/__mocks__/event-return-actions"),
+);
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -31,7 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   noticeMock.mockResolvedValue({
     success: true,
-    value: { title: "Catan", appRequired: null, completeness: null },
+    value: { title: "Catan", appRequired: null, reports: [] },
   });
 });
 afterEach(cleanup);
@@ -114,11 +123,14 @@ describe("Hinweise auf der Spieledetailseite (#1037)", () => {
       value: {
         title: "Catan",
         appRequired: null,
-        completeness: {
-          checkPending: false,
-          lastCheck: null,
-          remark: "1 Würfel fehlt",
-        },
+        reports: [
+          {
+            checkedAt: new Date("2026-11-01T10:00:00Z"),
+            result: "INCOMPLETE",
+            note: "1 Würfel fehlt",
+            fullyChecked: false,
+          },
+        ],
       },
     });
     issueMock.mockResolvedValue({ success: true, title: TITLE });
@@ -145,13 +157,19 @@ describe("Hinweise auf der Spieledetailseite (#1037)", () => {
     expect(issueMock).toHaveBeenCalledTimes(1);
   });
 
-  it("returns only after OK", async () => {
-    await submitWithWarning(true, "Zurücknehmen");
-    expect(returnMock).not.toHaveBeenCalled();
+  it("books a return at once and then offers the next step (#1079)", async () => {
+    returnMock.mockResolvedValue({ success: true, title: TITLE });
+    render(<>{eventLoanTitleAction({ ...STATE, open: true })?.node}</>);
 
-    await press("OK");
+    await press("Zurücknehmen");
+    const submit = (
+      await screen.findAllByRole("button", { name: "Zurücknehmen" })
+    ).at(-1)!;
+    await act(async () => submit.click());
 
     expect(returnMock).toHaveBeenCalledTimes(1);
+    expect(noticeMock).not.toHaveBeenCalled();
+    expect(await screen.findByText("Catan zurückgenommen")).toBeTruthy();
   });
 
   it("shows the notice when issued from the title menu (#1052)", async () => {
@@ -160,11 +178,14 @@ describe("Hinweise auf der Spieledetailseite (#1037)", () => {
       value: {
         title: "Catan",
         appRequired: null,
-        completeness: {
-          checkPending: false,
-          lastCheck: null,
-          remark: "1 Würfel fehlt",
-        },
+        reports: [
+          {
+            checkedAt: new Date("2026-11-01T10:00:00Z"),
+            result: "INCOMPLETE",
+            note: "1 Würfel fehlt",
+            fullyChecked: false,
+          },
+        ],
       },
     });
     const action = eventLoanTitleAction({ ...STATE, open: false })!;

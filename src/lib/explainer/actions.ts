@@ -5,7 +5,10 @@ import type { ExplainerExperienceLevel } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
 import { requireMeeple } from "@/lib/members/meeples";
 import { requireActionPermission } from "@/lib/auth/action-guards";
-import { searchBoardGames } from "@/lib/explainer/game-list-queries";
+import {
+  searchBoardGames,
+  searchExplainerCandidates,
+} from "@/lib/explainer/game-list-queries";
 
 export async function addExplainerGame(
   boardGameId: string,
@@ -68,26 +71,16 @@ export async function removeAllExplainerGames() {
   return { success: true as const };
 }
 
-/** Spiel per Suche hinzufügen (#663): neues Niveau „Mit Anleitung“, ein
- * bereits eingetragenes Niveau bleibt unverändert. */
-export async function addExplainerGameFromSearch(boardGameId: string) {
+/** „Weitere Spiele“ in Tab „Meine Spiele“ (#1062). */
+export async function searchExplainerCandidatesAction(
+  query: string,
+  excludeIds: string[] = [],
+) {
   const meeple = await requireMeeple();
-
-  if (!boardGameId) {
-    return { error: "Bitte ein Spiel auswählen." };
-  }
-
-  await prisma.explainerGame.upsert({
-    where: { meepleId_boardGameId: { meepleId: meeple.id, boardGameId } },
-    update: {},
-    create: { meepleId: meeple.id, boardGameId, level: "WITH_MANUAL" },
-  });
-
-  revalidatePath("/erklaerbaeren");
-  return { success: true as const };
+  return searchExplainerCandidates(meeple.id, query, excludeIds);
 }
 
-/** Titelsuche über alle Spiele (serverseitig, limitiert) für Tab 1 und Tab 2. */
+/** Titelsuche über alle Spiele (serverseitig, limitiert) für Tab 2. */
 export async function searchBoardGamesAction(
   query: string,
   excludeIds: string[] = [],

@@ -137,7 +137,9 @@ export function TransferSeries({
               ? " — bestätigt"
               : ` — unbestätigt, wartet auf ${target.displayName}`
             : "";
+        const isLoan = outcome === "handover" || outcome === "external";
         return {
+          loanedCopyId: isLoan ? game.id : undefined,
           label: `${verb} → ${targetName(target)}${status}`,
           tone: "success",
           counts: 1,

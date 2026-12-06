@@ -7,6 +7,7 @@ import {
   MAX_UNBROKEN_SHIFT_HOURS,
 } from "@/lib/events/shift-plan";
 import { isWithinAvailability } from "@/lib/events/booking-availability";
+import { shortHelperName } from "@/lib/events/helper-short-name";
 import { formatTimePlain } from "@/lib/utils/format";
 import { useHelperEntry } from "@/components/feature/admin-events/helper-entry-context";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -41,6 +42,7 @@ export function AssignedBlock({
   rowEnd,
   maxRow,
   rowHeightPx,
+  zoomScale = 1,
   boundaries,
   onUnassign,
   onResize,
@@ -59,6 +61,8 @@ export function AssignedBlock({
   maxRow: number;
   /** Aktuelle Zeilenhöhe — Drag-Rechnung und Skalierung von Schrift/Bild (#834). */
   rowHeightPx: number;
+  /** Pinch-Zoom (#1053): kürzt den Namen, solange der Block nicht fokussiert ist. */
+  zoomScale?: number;
   /** Schichtgrenzen des Tages (#768) — Zeilenlinie `n` liegt auf
    * `boundaries[n - 2]`; Resize/Verschieben rasten darauf ein. */
   boundaries: Date[];
@@ -139,6 +143,17 @@ export function AssignedBlock({
       }
     }
 
+    // #1053: ein zweiter Finger beginnt eine Zoom-Geste — nichts verschieben.
+    function handleCancel() {
+      dragRef.current = null;
+      setDrag(null);
+    }
+    function handleExtraPointer(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerType === "touch" && !pointerEvent.isPrimary) {
+        handleCancel();
+      }
+    }
+
     function handleUp() {
       const current = dragRef.current;
       setDrag(null);
@@ -171,9 +186,13 @@ export function AssignedBlock({
 
     window.addEventListener("pointermove", handleMove);
     window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointerdown", handleExtraPointer);
+    window.addEventListener("pointercancel", handleCancel);
     return () => {
       window.removeEventListener("pointermove", handleMove);
       window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointerdown", handleExtraPointer);
+      window.removeEventListener("pointercancel", handleCancel);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rowStart/rowEnd/maxRow/boundaries/slot/columnCount are stable per render pass
   }, [drag !== null]);
@@ -294,7 +313,11 @@ export function AssignedBlock({
             <AvatarFallback>{booking.displayName.slice(0, 1)}</AvatarFallback>
           </Avatar>
         )}
-        <span>{booking.displayName}</span>
+        <span className="max-w-full break-words">
+          {focused
+            ? booking.displayName
+            : shortHelperName(booking.displayName, zoomScale)}
+        </span>
       </div>
       {focused && (
         <>

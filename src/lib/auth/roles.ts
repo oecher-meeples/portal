@@ -1,4 +1,9 @@
 import { Prisma } from "@prisma/client";
+import {
+  bankPermissionGrantEntry,
+  type BankGrantActor,
+} from "@/lib/auth/bank-permission-log";
+import { BANK_PERMISSION_KEYS } from "@/lib/auth/permission-keys";
 import { prisma } from "@/lib/utils/prisma";
 
 export type RoleActionResult = { error: string } | { success: true };
@@ -91,17 +96,45 @@ export async function deleteRole(roleId: string): Promise<RoleActionResult> {
   return { success: true };
 }
 
+/** Protokolleintrag, falls unter den neu hinzukommenden Rechten Bankrechte sind. */
+async function newBankGrant(
+  roleId: string,
+  addedPermissionIds: string[],
+  actor: BankGrantActor,
+) {
+  if (addedPermissionIds.length === 0) return null;
+  const added = await prisma.permission.findMany({
+    where: {
+      id: { in: addedPermissionIds },
+      key: { in: [...BANK_PERMISSION_KEYS] },
+    },
+    select: { key: true },
+  });
+  if (added.length === 0) return null;
+  const { name } = await prisma.role.findUniqueOrThrow({
+    where: { id: roleId },
+    select: { name: true },
+  });
+  return bankPermissionGrantEntry({
+    actor,
+    roleName: name,
+    permissionKeys: added.map((permission) => permission.key),
+  });
+}
+
 /**
  * Sets a role's permissions to exactly the given list — removes any
  * RolePermission rows not in `permissionIds` and adds the missing ones.
  * An empty list clears all permissions from the role. Refuses outright for
  * the role that currently grants "admin:access" (see
  * ADMIN_ACCESS_PERMISSION_KEY) — that one always keeps all rights.
+ * Newly added bank rights are logged with `actor` (#1066).
  * Does not check permissions — that is the caller's job.
  */
 export async function setRolePermissions(
   roleId: string,
   permissionIds: string[],
+  actor: BankGrantActor,
 ): Promise<RoleActionResult> {
   const currentPermissions = await prisma.rolePermission.findMany({
     where: { roleId },
@@ -113,9 +146,17 @@ export async function setRolePermissions(
   if (isSystemAdminRole) {
     return {
       error:
-        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte — sie können nicht einzeln entzogen werden.",
+        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte außer den Bankrechten — sie können nicht einzeln geändert werden.",
     };
   }
+
+  const grant = await newBankGrant(
+    roleId,
+    permissionIds.filter(
+      (id) => !currentPermissions.some((entry) => entry.permissionId === id),
+    ),
+    actor,
+  );
 
   await prisma.$transaction([
     prisma.rolePermission.deleteMany({
@@ -128,6 +169,7 @@ export async function setRolePermissions(
         update: {},
       }),
     ),
+    ...(grant ? [prisma.bankPermissionGrantLog.create({ data: grant })] : []),
   ]);
 
   return { success: true };

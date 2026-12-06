@@ -12,6 +12,10 @@ import {
 } from "@/components/widgets/game-holding/holding-target-picker";
 import { cn } from "@/lib/utils/cn";
 import {
+  LoanHintDialog,
+  useLoanHint,
+} from "@/components/widgets/loan-hint/loan-hint-dialog";
+import {
   scanGiveToMeeple,
   scanListMeeples,
   scanListUnits,
@@ -65,6 +69,7 @@ export function BorrowGameDialog({
   open,
   onOpenChange,
 }: { gameCopyId: string } & ControlledDialogProps) {
+  const hint = useLoanHint();
   return (
     <ActionDialog
       refresh
@@ -80,8 +85,12 @@ export function BorrowGameDialog({
       title={withCopyLabel("Spiel ausleihen", copyLabel)}
       description="Du buchst das Exemplar auf dich selbst aus."
       submitLabel="Ausleihen"
-      action={() => scanReceiveGame(gameCopyId, "loan")}
-    />
+      action={() =>
+        hint.afterHint(gameCopyId, () => scanReceiveGame(gameCopyId, "loan"))
+      }
+    >
+      <LoanHintDialog {...hint.dialog} />
+    </ActionDialog>
   );
 }
 
@@ -98,6 +107,7 @@ export function ReceiveGameDialog({
   TriggerClassNameProp &
   TriggerVariantProp) {
   const [mode, setMode] = useState<HandoverMode | null>(null);
+  const hint = useLoanHint();
 
   return (
     <ActionDialog
@@ -119,7 +129,10 @@ export function ReceiveGameDialog({
       description="Du bekommst das Spiel. Wähle, wofür — dein Erhalt ist damit bestätigt."
       submitLabel="Erhalten"
       canSubmit={mode !== null}
-      action={() => scanReceiveGame(gameCopyId, mode!)}
+      action={async () => {
+        const book = () => scanReceiveGame(gameCopyId, mode!);
+        return mode === "loan" ? hint.afterHint(gameCopyId, book) : book();
+      }}
       onReset={() => setMode(null)}
     >
       <HandoverModeChoice
@@ -127,6 +140,7 @@ export function ReceiveGameDialog({
         onChange={setMode}
         descriptions={RECEIVE_MODE_DESCRIPTIONS}
       />
+      <LoanHintDialog {...hint.dialog} />
     </ActionDialog>
   );
 }
@@ -148,6 +162,7 @@ export function GiveToMeepleDialog({
   const [mode, setMode] = useState<HandoverMode | null>(null);
   // #465: QR-Scan des Ziel-Meeples bestätigt sofort.
   const [viaMeepleQrScan, setViaMeepleQrScan] = useState(false);
+  const hint = useLoanHint();
 
   return (
     <ActionDialog
@@ -174,9 +189,11 @@ export function GiveToMeepleDialog({
       submitLabel="Weitergeben"
       canSubmit={selected !== "" && mode !== null}
       onOpen={async () => setTargets(meepleTargets(await scanListMeeples()))}
-      action={() =>
-        scanGiveToMeeple(gameCopyId, selected, mode!, viaMeepleQrScan)
-      }
+      action={async () => {
+        const book = () =>
+          scanGiveToMeeple(gameCopyId, selected, mode!, viaMeepleQrScan);
+        return mode === "loan" ? hint.afterHint(gameCopyId, book) : book();
+      }}
       onReset={() => {
         setMode(null);
         setSelected("");
@@ -198,6 +215,7 @@ export function GiveToMeepleDialog({
           onChange={setMode}
           descriptions={GIVE_MODE_DESCRIPTIONS}
         />
+        <LoanHintDialog {...hint.dialog} />
       </div>
     </ActionDialog>
   );

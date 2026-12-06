@@ -6,6 +6,8 @@ import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
+import { handleScanEnter } from "@/components/ui/scan-enter";
+import { parseScanEntry, shortenScannedText } from "@/lib/short-id/short-id";
 import { normalizeUnitCode } from "@/lib/inventory/codes";
 import {
   createStorageUnit,
@@ -40,6 +42,17 @@ export function CreateBoardGameLocationField({
     const trimmed = code.trim();
     if (!trimmed) return;
 
+    // Sonst würde ein Fehlscan als neue Einheit zum Anlegen angeboten.
+    const entry = parseScanEntry(trimmed);
+    if (entry?.kind === "inv" || entry?.kind === "meeple") {
+      setStatus({
+        kind: "error",
+        message: `${shortenScannedText(trimmed)} ist kein Standort-Etikett.`,
+      });
+      onResolved(null);
+      return;
+    }
+
     setStatus({ kind: "checking" });
     const unit = await findStorageUnitByCode(trimmed);
     if (unit) {
@@ -49,6 +62,12 @@ export function CreateBoardGameLocationField({
       setStatus({ kind: "not-found" });
       onResolved(null);
     }
+  }
+
+  function applyCode(raw: string) {
+    const code = shortenScannedText(raw);
+    setCodeInput(code);
+    void checkCode(code);
   }
 
   async function createAndAssignToSelf() {
@@ -90,14 +109,10 @@ export function CreateBoardGameLocationField({
           value={codeInput}
           onChange={(event) => setCodeInput(event.target.value)}
           onBlur={() => checkCode(codeInput)}
+          onKeyDown={(event) => handleScanEnter(event, applyCode)}
           placeholder="Code der Aufbewahrungseinheit"
         />
-        <ScanSearchDialog
-          onScanned={(text) => {
-            setCodeInput(text);
-            checkCode(text);
-          }}
-        />
+        <ScanSearchDialog onScanned={applyCode} />
         <Button type="button" variant="outline" onClick={assignToSelf}>
           Mir zuweisen
         </Button>

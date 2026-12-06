@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useAction } from "@/components/ui/use-action";
 import { useScanLog } from "@/components/feature/scan/use-scan-log";
+import { useLoanSummary } from "@/components/widgets/loan-hint/loan-summary-dialog";
 import {
   SERIES_SCAN_LOG_POLICY,
   type ScanLogEntry,
@@ -29,6 +30,8 @@ export type SeriesBooking = {
   href?: string;
   /** Beitrag zum Serien-Zähler („N Spiele erhalten"), Standard 0. */
   counts?: number;
+  /** Exemplar, für das eine Ausleihe entstanden ist (#1075). */
+  loanedCopyId?: string;
 };
 
 /** Persistiert pro Modus (#574) — `key`/`at` vergibt `useScanLog`. */
@@ -114,10 +117,12 @@ export function useScanSeries({
   const [count, setCount] = useState(0);
   const [choice, setChoice] = useState<CopyChoice[] | null>(null);
   const { run, pending, error } = useAction();
+  const loans = useLoanSummary();
   const busyRef = useRef(false);
   const lastScanRef = useRef<{ raw: string; at: number } | null>(null);
 
-  function log(booking: SeriesBooking) {
+  function log({ loanedCopyId, ...booking }: SeriesBooking) {
+    if (loanedCopyId) loans.add(loanedCopyId);
     add(booking);
     setCount((current) => current + (booking.counts ?? 0));
   }
@@ -183,6 +188,8 @@ export function useScanSeries({
     setChoice(null);
     await exclusive(async () => {
       for (const game of games) await bookAndLog(game);
+      // Eine ganze Einheit ist eine abgeschlossene Serie.
+      await loans.show();
     });
   }
 
@@ -197,6 +204,7 @@ export function useScanSeries({
     cancelChoice: () => setChoice(null),
     pending,
     error,
+    loans,
   };
 }
 

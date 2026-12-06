@@ -27,6 +27,7 @@ async function revalidateCopy(gameCopyId: string) {
 export async function confirmGameCondition(
   gameCopyId: string,
   condition: string,
+  fullyChecked: boolean,
 ) {
   const actor = await requireActionPermission("ludothek:borrow");
 
@@ -34,6 +35,7 @@ export async function confirmGameCondition(
     gameCopyId,
     actor.meeple.id,
     condition,
+    fullyChecked,
   );
   await revalidateCopy(gameCopyId);
   return result;
@@ -43,6 +45,7 @@ export async function reportGameDefect(
   gameCopyId: string,
   kind: GameIssueKind,
   note: string,
+  fullyChecked: boolean,
 ) {
   const actor = await requireActionPermission("ludothek:borrow");
 
@@ -51,6 +54,7 @@ export async function reportGameDefect(
     actor.meeple.id,
     kind,
     note,
+    fullyChecked,
   );
   await revalidateCopy(gameCopyId);
   return result;

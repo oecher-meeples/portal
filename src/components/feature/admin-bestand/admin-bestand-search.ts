@@ -1,5 +1,6 @@
 import { normaliseEan } from "@/lib/inventory/ean";
 import { parseInventoryNumber } from "@/lib/ludothek/game-copy-inventory-number";
+import { shortenScannedText } from "@/lib/short-id/short-id";
 
 /** Welche Angaben eines Exemplars der Suchbegriff getroffen hat (#1029). */
 export type AdminBestandMatch = {
@@ -22,7 +23,8 @@ const NO_MATCH: AdminBestandMatch = {
  * Client-side search matching for the admin-bestand table (see
  * {@link AdminBestandView}). Titel und Alternativnamen matchen als Teilstring,
  * Inventarnummer, EAN und BGG-ID nur exakt — eine Zahl darf dabei mehrere
- * davon treffen. `null` = kein Treffer; ein leerer Suchbegriff liefert einen
+ * davon treffen, `inv-<n>` oder ein Exemplar-Link nur die Inventarnummer.
+ * `null` = kein Treffer; ein leerer Suchbegriff liefert einen
  * Treffer ohne Hervorhebung.
  */
 export function findAdminBestandMatch(
@@ -46,7 +48,8 @@ export function findAdminBestandMatch(
     title: game.title.toLowerCase().includes(term),
     inventoryNumber:
       game.inventoryNumber !== null &&
-      game.inventoryNumber === parseInventoryNumber(trimmed),
+      game.inventoryNumber ===
+        parseInventoryNumber(shortenScannedText(trimmed)),
     bggId: game.bggId !== null && String(game.bggId) === trimmed,
     ean: game.eans.includes(ean) ? ean : null,
     alternateName:

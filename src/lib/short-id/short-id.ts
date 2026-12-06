@@ -1,8 +1,5 @@
 import type { StorageUnitKind } from "@prisma/client";
-import {
-  isValidInventoryNumber,
-  parseInventoryNumber,
-} from "@/lib/ludothek/game-copy-inventory-number";
+import { isValidInventoryNumber } from "@/lib/ludothek/game-copy-inventory-number";
 
 /**
  * QR-Short-IDs (Epic #542): jeder gedruckte Code kodiert
@@ -123,8 +120,8 @@ export function parseShortId(raw: string): ShortId | null {
 
   switch (kind) {
     case "inv": {
-      const inventoryNumber = parseInventoryNumber(id);
-      return inventoryNumber !== null && isValidInventoryNumber(inventoryNumber)
+      const inventoryNumber = /^\d+$/.test(id) ? Number(id) : Number.NaN;
+      return isValidInventoryNumber(inventoryNumber)
         ? { kind, id: inventoryNumber }
         : null;
     }
@@ -134,6 +131,22 @@ export function parseShortId(raw: string): ShortId | null {
     case "meeple":
       return /^[A-Za-z0-9_-]+$/.test(id) ? { kind, id } : null;
   }
+}
+
+/** Eingabe in ein Textfeld, die eindeutig von einem Etikett stammt (#1076):
+ * ein Short-Link oder `inv-<n>`. Andere Slugs ohne Link bleiben Freitext —
+ * `box-office` ist ein möglicher Spieltitel. */
+export function parseScanEntry(raw: string): ShortId | null {
+  const shortId = parseShortId(raw);
+  if (!shortId) return null;
+  return shortId.kind === "inv" || raw.includes("/") ? shortId : null;
+}
+
+/** Kürzt einen gescannten Short-Link auf den Slug (`…org/inv-161` →
+ * `inv-161`), alles andere bleibt unverändert (#1076). */
+export function shortenScannedText(raw: string): string {
+  const shortId = parseScanEntry(raw);
+  return shortId ? formatShortIdSlug(shortId) : raw;
 }
 
 /** Exemplar-Segment der Detailseiten-URL: Short-ID oder nur die

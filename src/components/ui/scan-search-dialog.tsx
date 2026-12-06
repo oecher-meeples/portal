@@ -57,7 +57,7 @@ export function ScanSearchDialog({
             EAN oder QR-Code in den Rahmen halten.
           </DialogDescription>
         </DialogHeader>
-        <CodeScanner stopOnDetect onDetected={handleDetected} />
+        <CodeScanner autoStart stopOnDetect onDetected={handleDetected} />
       </DialogContent>
     </Dialog>
   );

@@ -27,6 +27,8 @@ import {
 import { versionInputFromBgg } from "@/lib/ludothek/board-game-versions";
 import { updateGameCopy, type GameCopyInput } from "@/lib/ludothek/game-copies";
 import { parseInventoryNumber } from "@/lib/ludothek/game-copy-inventory-number";
+import { handleScanEnter } from "@/components/ui/scan-enter";
+import { shortenScannedText } from "@/lib/short-id/short-id";
 import { RULE_BOOK_LANGUAGE_LABELS } from "@/lib/ludothek/language-dependence";
 import { formatPrivateInventoryNumber } from "@/lib/ludothek/private-inventory-number";
 import type {
@@ -78,9 +80,10 @@ function InventoryNumberInput({ save }: { save: Save }) {
   const [draft, setDraft] = useState("");
 
   function commit() {
-    const inventoryNumber = parseInventoryNumber(draft);
+    const code = shortenScannedText(draft.trim());
+    const inventoryNumber = parseInventoryNumber(code);
     if (inventoryNumber === null) return;
-    const question = `Inventarnummer ${draft.trim()} vergeben? Danach kann sie nur noch ein Admin ändern.`;
+    const question = `Inventarnummer ${code} vergeben? Danach kann sie nur noch ein Admin ändern.`;
     if (window.confirm(question)) save({ inventoryNumber });
   }
 
@@ -92,6 +95,9 @@ function InventoryNumberInput({ save }: { save: Save }) {
       className={WARN_CLASS}
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
+      onKeyDown={(event) =>
+        handleScanEnter(event, (text) => setDraft(shortenScannedText(text)))
+      }
       onBlur={commit}
     />
   );
