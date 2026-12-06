@@ -285,6 +285,7 @@ export async function seedReleaseInventory(adminMeepleId: string) {
             checkedByMeepleId: adminMeepleId,
             checkedAt,
             result,
+            fullyChecked: result === "COMPLETE",
             note: condition,
           },
         });

@@ -12,7 +12,13 @@ import { cn } from "@/lib/utils/cn";
 
 /** Eine Zeile von Tab „Meine Spiele“: Bild, Titel mit Link, Niveau-Auswahl;
  * Abmelden entfernt nur mein Niveau (das Spiel bleibt in „Gesucht“). */
-export function ExplainerGameRow({ game }: { game: Row }) {
+export function ExplainerGameRow({
+  game,
+  onLevelSaved,
+}: {
+  game: Row;
+  onLevelSaved?: () => void;
+}) {
   const { run, pending, error } = useAction();
 
   return (
@@ -49,7 +55,11 @@ export function ExplainerGameRow({ game }: { game: Row }) {
             value={game.level}
             disabled={pending}
             onChange={(level) =>
-              run(() => addExplainerGame(game.boardGameId, level))
+              run(async () => {
+                const result = await addExplainerGame(game.boardGameId, level);
+                if (!("error" in result)) onLevelSaved?.();
+                return result;
+              })
             }
             onRemove={() => run(() => removeExplainerGame(game.boardGameId))}
           />

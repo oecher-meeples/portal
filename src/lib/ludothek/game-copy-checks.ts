@@ -31,22 +31,27 @@ export class GameCopyNotFoundError extends Error {
 
 /**
  * Eine Kontrolle durchführen (#599) — der einzige Weg für „Vollständig
- * bestätigen" und „Mangel melden". In einer Transaktion: Datensatz anlegen,
- * `GameCopy` auf den neuen Stand (`condition`, `lastCheckedAt` = Zeitpunkt
- * des Datensatzes, Flag „Kontrolle nötig" aus, Status nach
- * `statusAfterCheck`). Die Autorisierung liegt bei der Server Action.
+ * bestätigen" und „Mangel melden". In einer Transaktion: Datensatz anlegen
+ * und, nur bei „vollständig geprüft" (#1075), `GameCopy` auf den neuen Stand
+ * (`condition`, `lastCheckedAt` = Zeitpunkt des Datensatzes, Flag „Kontrolle
+ * nötig" aus, Status nach `statusAfterCheck`). Ohne Haken bleibt das
+ * Exemplar unverändert, nur „Nicht spielbar" führt es in die Wartung. Die
+ * Autorisierung liegt bei der Server Action.
  */
 export async function applyCheck({
   gameCopyId,
   checkedByMeepleId,
   result,
   condition,
+  fullyChecked,
 }: {
   gameCopyId: string;
   checkedByMeepleId: string;
   result: GameCopyCheckResult;
-  /** Der neue `condition`-Text — zugleich die Notiz des Datensatzes. */
+  /** Die Notiz des Datensatzes — bei vollständiger Prüfung zugleich der neue
+   * `condition`-Text. */
   condition: string | null;
+  fullyChecked: boolean;
 }) {
   return prisma.$transaction(async (tx) => {
     const copy = await tx.gameCopy.findUnique({
@@ -56,17 +61,31 @@ export async function applyCheck({
     if (!copy) throw new GameCopyNotFoundError();
 
     const check = await tx.gameCopyCheck.create({
-      data: { gameCopyId, checkedByMeepleId, result, note: condition },
-    });
-    await tx.gameCopy.update({
-      where: { id: gameCopyId },
       data: {
-        condition,
-        lastCheckedAt: check.checkedAt,
-        needsCompletenessCheck: false,
-        status: statusAfterCheck(result, copy.status),
+        gameCopyId,
+        checkedByMeepleId,
+        result,
+        note: condition,
+        fullyChecked,
       },
     });
+    const status = statusAfterCheck(result, copy.status);
+    if (fullyChecked) {
+      await tx.gameCopy.update({
+        where: { id: gameCopyId },
+        data: {
+          condition,
+          lastCheckedAt: check.checkedAt,
+          needsCompletenessCheck: false,
+          status,
+        },
+      });
+    } else if (result === GameCopyCheckResult.UNPLAYABLE) {
+      await tx.gameCopy.update({
+        where: { id: gameCopyId },
+        data: { status },
+      });
+    }
     // #848: wer das Spiel hat und es kontrolliert, hat es erhalten.
     await confirmByAction(tx, gameCopyId, checkedByMeepleId);
     return check;
@@ -78,12 +97,14 @@ export async function confirmGameCopyCheck(
   gameCopyId: string,
   checkedByMeepleId: string,
   condition: string,
+  fullyChecked: boolean,
 ) {
   await applyCheck({
     gameCopyId,
     checkedByMeepleId,
     result: GameCopyCheckResult.COMPLETE,
     condition: condition.trim() || null,
+    fullyChecked: fullyChecked === true,
   });
   return { success: true as const };
 }
@@ -98,6 +119,7 @@ export async function reportGameCopyDefect(
   checkedByMeepleId: string,
   kind: unknown,
   note: string,
+  fullyChecked: boolean,
 ) {
   if (!isGameIssueKind(kind)) {
     return { error: "Unbekannte Mangel-Art." };
@@ -111,6 +133,7 @@ export async function reportGameCopyDefect(
     checkedByMeepleId,
     result: GAME_ISSUE_CHECK_RESULT[kind],
     condition: formatDefectCondition(kind, note),
+    fullyChecked: fullyChecked === true,
   });
   return { success: true as const };
 }

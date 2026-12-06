@@ -410,6 +410,8 @@ model Meeple {
   bankDataAccessesMade        BankDataAccessLog[]          @relation("BankDataAccessActor")
   bankDataAccessesReceived    BankDataAccessLog[]          @relation("BankDataAccessSubject")
   gameDeletionsMade           GameDeletionLog[]            @relation("GameDeletionActor")
+  bankPermissionsGranted      BankPermissionGrantLog[]     @relation("BankPermissionGrantActor")
+  bankPermissionsReceived     BankPermissionGrantLog[]     @relation("BankPermissionGrantTarget")
   keptUnits                   StorageUnit[]                @relation("StorageUnitKeeper")
   recordedUnitMoves           StorageUnitMove[]            @relation("StorageUnitMoveRecorder")
   movedUnitsAsKeeper          StorageUnitMove[]            @relation("StorageUnitMoveKeeper")
@@ -670,6 +672,25 @@ model GameDeletionLog {
 
   @@index([at])
   @@map("game_deletion_logs")
+}
+
+/// Audit-Spur der Vergaben von Bankrechten (#1066): wer, wann, an wen (Rolle
+/// zugewiesen) bzw. in welche Rolle (ohne Ziel-Meeple), welches Recht.
+model BankPermissionGrantLog {
+  id                String   @id @default(cuid())
+  grantedByMeepleId String?
+  grantedByName     String
+  targetMeepleId    String?
+  targetName        String?
+  roleName          String
+  permissionKeys    String[]
+  at                DateTime @default(now())
+
+  grantedBy Meeple? @relation("BankPermissionGrantActor", fields: [grantedByMeepleId], references: [id], onDelete: SetNull)
+  target    Meeple? @relation("BankPermissionGrantTarget", fields: [targetMeepleId], references: [id], onDelete: SetNull)
+
+  @@index([at])
+  @@map("bank_permission_grant_logs")
 }
 
 /// Generischer Rate-Limiter-Zustand (#326) — Postgres statt eines eigenen
@@ -1329,6 +1350,9 @@ model GameCopyCheck {
   checkedByMeepleId String
   checkedAt         DateTime            @default(now())
   result            GameCopyCheckResult
+  /// „Vollständig geprüft" (#1075): nur dann setzt die Kontrolle „zuletzt
+  /// geprüft" und den Zustand neu; ihre Notiz fasst ältere Meldungen zusammen.
+  fullyChecked      Boolean             @default(false)
   /// Zustand/Mangel-Notiz — wird bei Anonymisierung des Urhebers geleert.
   note              String?
 

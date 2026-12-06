@@ -2,6 +2,10 @@
 
 import { useEffect, useState, type ReactElement } from "react";
 import { ActionDialog } from "@/components/ui/action-dialog";
+import {
+  EventReturnFollowUpDialog,
+  useEventReturnFollowUp,
+} from "@/components/widgets/event-loan/event-return-follow-up";
 import { EventLoanIssueDialogs } from "@/components/widgets/event-loan/event-loan-issue-dialogs";
 import {
   EventLoanNoticeDialog,
@@ -33,7 +37,7 @@ export function EventIssueDialog({
 }) {
   const notice = useEventLoanNotice(eventId);
   const issue = useEventLoanIssue(eventId, {
-    confirmTarget: (target) => notice.confirm(target, "issue"),
+    confirmTarget: (target) => notice.confirm(target),
   });
   const done =
     dialog.open === false && issue.state.step === "idle" && !issue.pending;
@@ -59,30 +63,43 @@ export function EventIssueDialog({
   );
 }
 
+/** Zurücknehmen bucht sofort, danach folgt der Rückgabe-Dialog (#1079). */
 export function EventReturnDialog({
   eventId,
   gameCopyId,
+  onSettled,
   ...dialog
-}: LoanDialogProps) {
-  const notice = useEventLoanNotice(eventId);
+}: LoanDialogProps & {
+  /** Der Dialog ist zu und auch der Rückgabe-Dialog erledigt. */
+  onSettled?: () => void;
+}) {
+  const followUp = useEventReturnFollowUp(eventId);
   const giveBack = useEventLoanReturn(eventId, {
-    confirmTarget: (target) => notice.confirm(target, "return"),
+    onReturned: (title, target) => followUp.open(target, title),
   });
+  const done =
+    dialog.open === false && followUp.openTitle === null && !giveBack.pending;
+
+  useEffect(() => {
+    if (done) onSettled?.();
+  }, [done, onSettled]);
+
   return (
-    <ActionDialog
-      {...dialog}
-      title="Exemplar zurücknehmen"
-      description="Das Exemplar kommt von einem Gast zurück."
-      submitLabel={EVENT_LOAN_BUTTON_LABELS.return}
-      action={() => giveBack.giveBack({ gameCopyId })}
-    >
-      <EventLoanNoticeDialog {...notice.dialog} />
-    </ActionDialog>
+    <>
+      <ActionDialog
+        {...dialog}
+        title="Exemplar zurücknehmen"
+        description="Das Exemplar kommt von einem Gast zurück."
+        submitLabel={EVENT_LOAN_BUTTON_LABELS.return}
+        action={() => giveBack.giveBack({ gameCopyId })}
+      />
+      <EventReturnFollowUpDialog {...followUp.dialog} />
+    </>
   );
 }
 
 /** Für ⋮-Menü und Quick-Actions (#1045): sofort offen, `onClose` erst, wenn
- * auch ein nachgelagerter Konfliktdialog erledigt ist. */
+ * auch ein nachgelagerter Dialog (Konflikt, Rückgabe) erledigt ist. */
 export function ControlledEventLoanDialog({
   direction,
   onClose,
@@ -105,10 +122,8 @@ export function ControlledEventLoanDialog({
     <EventReturnDialog
       {...target}
       open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (!next) onClose();
-      }}
+      onOpenChange={setOpen}
+      onSettled={onClose}
     />
   );
 }

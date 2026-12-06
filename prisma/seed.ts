@@ -26,6 +26,7 @@ import {
 import { randomDemoContactFields } from "./seed-data/demo-contacts";
 import { seedPermissions, seedRoles, assignRole } from "./seed-roles";
 import { seedHelperRoles } from "./seed-helper-roles";
+import { syncSystemAdminPermissions } from "../src/lib/auth/sysadmin-permissions";
 import { seedDemoFamily } from "./seed-family";
 import {
   seedDemoResignedMember,
@@ -420,6 +421,8 @@ async function main() {
 
   if (process.env.SEED_ONLY_IF_EMPTY === "true") {
     if ((await prisma.authUser.count()) > 0) {
+      // #1066: neue Rechte erreichen den Systemadmin auch ohne Seed.
+      await syncSystemAdminPermissions();
       console.log("Seed übersprungen: Datenbank enthält bereits Auth-User.");
       return;
     }

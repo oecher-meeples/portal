@@ -10,6 +10,7 @@ export const MEEPLE_RELATED_MODELS = [
   "Meeple",
   "Member",
   "BankDataAccessLog",
+  "BankPermissionGrantLog",
   "GameDeletionLog",
   "DeletionRequest",
   "EventLoan",
@@ -116,6 +117,7 @@ export async function collectMeeplePersonalData(
 
   const [
     bankDataAccessLogs,
+    bankPermissionGrantLogs,
     gameDeletionLogs,
     deletionRequests,
     explainerAttendances,
@@ -146,6 +148,13 @@ export async function collectMeeplePersonalData(
     prisma.bankDataAccessLog.findMany({
       where: {
         OR: [{ accessedByMeepleId: meepleId }, { subjectMeepleId: meepleId }],
+      },
+      orderBy: { at: "desc" },
+    }),
+    // #1066: Bankrechte, die dieses Meeple vergeben oder erhalten hat.
+    prisma.bankPermissionGrantLog.findMany({
+      where: {
+        OR: [{ grantedByMeepleId: meepleId }, { targetMeepleId: meepleId }],
       },
       orderBy: { at: "desc" },
     }),
@@ -296,6 +305,7 @@ export async function collectMeeplePersonalData(
       Meeple: meepleFields,
       Member: member,
       BankDataAccessLog: bankDataAccessLogs,
+      BankPermissionGrantLog: bankPermissionGrantLogs,
       GameDeletionLog: gameDeletionLogs,
       DeletionRequest: deletionRequests,
       ExplainerAttendance: explainerAttendances,

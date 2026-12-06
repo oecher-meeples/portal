@@ -123,3 +123,24 @@ export const PERMISSIONS = [
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
+
+/** Zugriff auf Bankdaten (#1066): die einzige Ausnahme vom Vollzugriff des
+ * Systemadmins. Jede Vergabe wird protokolliert (`bank-permission-log.ts`). */
+export const BANK_PERMISSION_KEYS: readonly PermissionKey[] = [
+  "bank:read",
+  "bank:write",
+];
+
+export function isBankPermissionKey(key: string) {
+  return (BANK_PERMISSION_KEYS as readonly string[]).includes(key);
+}
+
+/** Name der seed-erzeugten Systemadmin-Rolle. */
+export const SYSADMIN_ROLE_NAME = "sysadmin";
+
+/** Alle Rechte des Systemadmins: der ganze Katalog außer den Bankrechten —
+ * neue Keys gehören damit automatisch dazu. */
+export const SYSADMIN_PERMISSION_KEYS: readonly PermissionKey[] =
+  PERMISSIONS.map((permission) => permission.key).filter(
+    (key) => !isBankPermissionKey(key),
+  );

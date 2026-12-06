@@ -68,6 +68,38 @@ export async function getMyExplainerGames(
   return groupExpansionsUnderBase(games.map(toRow));
 }
 
+function whereTitleContains(
+  term: string,
+  excludeIds: string[],
+): Prisma.BoardGameWhereInput {
+  return {
+    OR: [
+      { title: { contains: term, mode: "insensitive" } },
+      { secondaryTitle: { contains: term, mode: "insensitive" } },
+    ],
+    ...(excludeIds.length > 0 && { id: { notIn: excludeIds } }),
+  };
+}
+
+/** „Weitere Spiele“ in Tab „Meine Spiele“ (#1062): Treffer außerhalb der
+ * Liste als vollständige Zeilen samt eigenem Niveau. */
+export async function searchExplainerCandidates(
+  meepleId: string,
+  query: string,
+  excludeIds: string[] = [],
+  limit = 10,
+): Promise<ExplainerGameRow[]> {
+  const term = query.trim();
+  if (!term) return [];
+  const games = await prisma.boardGame.findMany({
+    where: whereTitleContains(term, excludeIds),
+    orderBy: { title: "asc" },
+    take: limit,
+    select: ROW_SELECT(meepleId),
+  });
+  return games.map((game) => toRow(game).row);
+}
+
 /** Serverseitige Suche über Titel und Zweittitel **aller** Spiele — kein
  * Vorladen aller Titel. */
 export async function searchBoardGames(
@@ -78,13 +110,7 @@ export async function searchBoardGames(
   const term = query.trim();
   if (!term) return [];
   return prisma.boardGame.findMany({
-    where: {
-      OR: [
-        { title: { contains: term, mode: "insensitive" } },
-        { secondaryTitle: { contains: term, mode: "insensitive" } },
-      ],
-      ...(excludeIds.length > 0 && { id: { notIn: excludeIds } }),
-    },
+    where: whereTitleContains(term, excludeIds),
     orderBy: { title: "asc" },
     take: limit,
     select: { id: true, title: true, secondaryTitle: true, imageUrl: true },

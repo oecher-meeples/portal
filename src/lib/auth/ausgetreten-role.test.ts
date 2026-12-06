@@ -62,6 +62,7 @@ describe("applyAusgetretenRole", () => {
     expect(assignMeepleRoleMock).toHaveBeenCalledWith(
       "meeple-1",
       "role-ausgetreten",
+      null,
     );
   });
 });

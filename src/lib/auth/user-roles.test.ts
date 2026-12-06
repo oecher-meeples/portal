@@ -6,6 +6,8 @@ vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 const { assignMeepleRole, removeMeepleRole, listMeepleRoleAssignments } =
   await import("./user-roles");
 
+const ACTOR = { id: "actor-1", displayName: "Admin Adam" };
+
 beforeEach(() => {
   vi.useRealTimers();
 });
@@ -18,10 +20,12 @@ describe("assignMeepleRole", () => {
     } as never);
     prismaMock.role.findUniqueOrThrow.mockResolvedValue({
       id: "role-vorstand",
+      name: "Vorstand",
+      permissions: [],
     } as never);
     vi.setSystemTime(new Date("2026-08-30T10:00:00Z"));
 
-    expect(await assignMeepleRole("meeple-1", "role-vorstand")).toEqual({
+    expect(await assignMeepleRole("meeple-1", "role-vorstand", ACTOR)).toEqual({
       success: true,
     });
 
@@ -43,9 +47,11 @@ describe("assignMeepleRole", () => {
     } as never);
     prismaMock.role.findUniqueOrThrow.mockResolvedValue({
       id: "role-vorstand",
+      name: "Vorstand",
+      permissions: [],
     } as never);
 
-    await assignMeepleRole("meeple-1", "role-vorstand", {
+    await assignMeepleRole("meeple-1", "role-vorstand", ACTOR, {
       startsAt: new Date("2026-01-01T00:00:00Z"),
       endsAt: new Date("2027-01-01T00:00:00Z"),
     });
@@ -67,9 +73,11 @@ describe("assignMeepleRole", () => {
     } as never);
     prismaMock.role.findUniqueOrThrow.mockResolvedValue({
       id: "role-vorstand",
+      name: "Vorstand",
+      permissions: [],
     } as never);
 
-    expect(await assignMeepleRole("meeple-1", "role-vorstand")).toEqual({
+    expect(await assignMeepleRole("meeple-1", "role-vorstand", ACTOR)).toEqual({
       error:
         "Die Rollen des Benutzers „Admin“ sind geschützt und können nicht geändert werden.",
     });
@@ -83,12 +91,45 @@ describe("assignMeepleRole", () => {
     } as never);
     prismaMock.role.findUniqueOrThrow.mockResolvedValue({
       id: "role-vorstand",
+      name: "Vorstand",
+      permissions: [],
     } as never);
 
-    expect(await assignMeepleRole("meeple-1", "role-vorstand")).toEqual({
+    expect(await assignMeepleRole("meeple-1", "role-vorstand", ACTOR)).toEqual({
       error: "Dieses Mitglied hat kein Login-Konto.",
     });
     expect(prismaMock.userRole.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("assignMeepleRole with bank rights (#1066)", () => {
+  it("logs who gave which bank right to whom", async () => {
+    prismaMock.meeple.findUniqueOrThrow.mockResolvedValue({
+      id: "meeple-1",
+      displayName: "Erika Musterfrau",
+      neonAuthUserId: "user-1",
+    } as never);
+    prismaMock.role.findUniqueOrThrow.mockResolvedValue({
+      id: "role-kasse",
+      name: "Kassenwart",
+      permissions: [
+        { permission: { key: "bank:read" } },
+        { permission: { key: "posts:public" } },
+      ],
+    } as never);
+
+    await assignMeepleRole("meeple-1", "role-kasse", ACTOR);
+
+    expect(prismaMock.bankPermissionGrantLog.create).toHaveBeenCalledWith({
+      data: {
+        grantedByMeepleId: "actor-1",
+        grantedByName: "Admin Adam",
+        targetMeepleId: "meeple-1",
+        targetName: "Erika Musterfrau",
+        roleName: "Kassenwart",
+        permissionKeys: ["bank:read"],
+      },
+    });
   });
 });
 

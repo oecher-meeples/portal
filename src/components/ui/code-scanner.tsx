@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { Camera, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export function CodeScanner({
   stopOnDetect = false,
   onLog,
   pauseLabel = null,
+  autoStart = false,
 }: {
   onDetected: (text: string) => void;
   /** Gesetzt = Scanpause: Erkennungen werden verworfen, der Text liegt über
@@ -39,6 +41,9 @@ export function CodeScanner({
   frame?: boolean;
   /** Stop the camera as soon as a code is detected, instead of continuing to scan. */
   stopOnDetect?: boolean;
+  /** Kamera schon beim Einblenden starten (#1080) — nur, wenn jemand den
+   * Scanner gerade gezielt geöffnet hat, nicht beim Seitenaufruf. */
+  autoStart?: boolean;
 }) {
   const { videoRef, status, start, stop, justDetected } = useCodeScanner({
     onDetected: (text) => {
@@ -48,6 +53,12 @@ export function CodeScanner({
     onLog,
     paused: pauseLabel !== null,
   });
+
+  // Nur beim Einblenden: nach „Stoppen“ bleibt die Kamera aus.
+  useEffect(() => {
+    if (autoStart) void start();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div

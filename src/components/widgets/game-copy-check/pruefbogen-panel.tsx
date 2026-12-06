@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CheckReportList } from "@/components/entities/loan-hint-details";
 import { Button } from "@/components/ui/button";
 import { Explained } from "@/components/ui/explained";
 import { SCAN_ACTION_DESCRIPTIONS } from "@/lib/ludothek/scanner-modes";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   confirmGameCondition,
   reportGameDefect,
@@ -15,30 +18,73 @@ import {
   GAME_ISSUE_LABELS,
   type GameIssueKind,
 } from "@/lib/ludothek/game-issue";
+import { loanHintsAction } from "@/lib/ludothek/loan-hint-actions";
+import type { OpenCheckReport } from "@/lib/ludothek/loan-hint-types";
+
+/** Woher der Prüfbogen liest und wohin er speichert. Eine Event-Rückgabe
+ * (#1079) prüft die Rechte anders als die Ludothek. */
+export type CheckActions = {
+  loadReports: (gameCopyId: string) => Promise<OpenCheckReport[]>;
+  confirm: (
+    gameCopyId: string,
+    condition: string,
+    fullyChecked: boolean,
+  ) => Promise<unknown>;
+  report: (
+    gameCopyId: string,
+    kind: GameIssueKind,
+    note: string,
+    fullyChecked: boolean,
+  ) => Promise<{ error?: string }>;
+};
+
+const LUDOTHEK_ACTIONS: CheckActions = {
+  loadReports: async (gameCopyId) => {
+    const result = await loanHintsAction([gameCopyId]);
+    return ("value" in result && result.value?.[0]?.reports) || [];
+  },
+  confirm: (...args) => confirmGameCondition(...args),
+  report: (...args) => reportGameDefect(...args),
+};
 
 export function PruefbogenPanel({
   gameCopyId,
   title,
   inventoryNumber,
   onDone,
+  actions = LUDOTHEK_ACTIONS,
 }: {
   gameCopyId: string;
   title: string;
   /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543). */
   inventoryNumber?: number | null;
   onDone: () => void;
+  actions?: CheckActions;
 }) {
   const [mode, setMode] = useState<"idle" | GameIssueKind>("idle");
   const [condition, setCondition] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fullyChecked, setFullyChecked] = useState(false);
+  const [reports, setReports] = useState<OpenCheckReport[]>([]);
+
+  useEffect(() => {
+    let stale = false;
+    void actions.loadReports(gameCopyId).then((loaded) => {
+      if (!stale) setReports(loaded);
+    });
+    return () => {
+      stale = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `actions` ist meist ein frisches Objekt
+  }, [gameCopyId]);
 
   async function handleConfirm() {
     setBusy(true);
     setError(null);
     try {
-      await confirmGameCondition(gameCopyId, condition);
+      await actions.confirm(gameCopyId, condition, fullyChecked);
     } catch {
       setError("Die Kontrolle konnte nicht gespeichert werden.");
       return;
@@ -51,7 +97,7 @@ export function PruefbogenPanel({
   async function handleReportDefect(kind: GameIssueKind) {
     setBusy(true);
     setError(null);
-    const result = await reportGameDefect(gameCopyId, kind, note);
+    const result = await actions.report(gameCopyId, kind, note, fullyChecked);
     setBusy(false);
 
     if (result.error) {
@@ -67,6 +113,28 @@ export function PruefbogenPanel({
       <p className="text-muted-foreground text-sm">
         Prüfbogen{inventoryNumber ? ` · Inv.-Nr. ${inventoryNumber}` : ""}
       </p>
+
+      {reports.length > 0 && (
+        <div className="flex max-h-48 flex-col gap-1 overflow-y-auto rounded-md border p-3 text-sm">
+          <p className="font-semibold">Offene Meldungen</p>
+          <CheckReportList reports={reports} />
+        </div>
+      )}
+
+      <Label htmlFor={`fully-checked-${gameCopyId}`} className="font-normal">
+        <Switch
+          id={`fully-checked-${gameCopyId}`}
+          checked={fullyChecked}
+          onCheckedChange={setFullyChecked}
+        />
+        Vollständig geprüft
+      </Label>
+      {fullyChecked && (
+        <p className="bg-primary/10 rounded-md p-2 text-sm">
+          Die Bemerkung ersetzt alle bisherigen Meldungen: Sie muss jeden noch
+          bestehenden Mangel nennen und bleibt sonst leer.
+        </p>
+      )}
 
       {mode === "idle" && (
         <div className="flex flex-col gap-3">
@@ -128,7 +196,9 @@ export function PruefbogenPanel({
               disabled={busy || !note.trim()}
               onClick={() => handleReportDefect(mode)}
             >
-              Speichern (→ Wartung)
+              {mode === "nicht_spielbar"
+                ? "Speichern (→ Wartung)"
+                : "Speichern"}
             </Button>
             <Button
               size="sm"

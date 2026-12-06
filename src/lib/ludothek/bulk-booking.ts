@@ -126,7 +126,7 @@ async function bookingTarget(
   };
 }
 
-/** Bucht alle buchbaren Exemplare in einer Transaktion. */
+/** Bucht alle buchbaren Exemplare in einer Transaktion und liefert deren Ids. */
 export async function runBulkBooking({
   gameCopyIds,
   booking,
@@ -159,7 +159,7 @@ export async function runBulkBooking({
           confirmedAt,
         });
       }
-      return movable.length;
+      return movable.map((holding) => holding.gameCopyId);
     },
     // Eine lange Liste braucht mehr als die 5 s Standard-Timeout.
     { timeout: 120_000 },
