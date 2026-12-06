@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Copy, ScanBarcode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CodeScanner } from "@/components/ui/code-scanner";
 import { CopyButton } from "@/components/ui/copy-button";
+import { TextField } from "@/components/ui/field";
+import { handleScanEnter } from "@/components/ui/scan-enter";
 import {
   Dialog,
   DialogContent,
@@ -51,6 +53,15 @@ function ScanLog({ entries }: { entries: ScanEntry[] }) {
 export function EanSerialScanDialog() {
   const [open, setOpen] = useState(false);
   const scan = useEanSerialScan();
+  const scannerInput = useRef<HTMLInputElement>(null);
+  const focusScanner = () => scannerInput.current?.focus();
+
+  // Nach dem Kollisionsdialog zurück ins Handscanner-Feld (#1102).
+  useEffect(() => {
+    if (!open || scan.collision) return;
+    const timeout = window.setTimeout(focusScanner, 0);
+    return () => window.clearTimeout(timeout);
+  }, [open, scan.collision]);
 
   return (
     <Dialog
@@ -73,12 +84,31 @@ export function EanSerialScanDialog() {
           <DialogTitle>EAN-Serienscan</DialogTitle>
           <DialogDescription>
             Je Spiel erst den QR-Code des Exemplars scannen, dann die EAN auf
-            der Schachtel. Die EAN wird am Titel gespeichert, danach kommt das
-            nächste Exemplar.
+            der Schachtel – per Kamera oder Handscanner. Die EAN wird am Titel
+            gespeichert, danach kommt das nächste Exemplar.
           </DialogDescription>
         </DialogHeader>
         <div className="grid items-start gap-4 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-3">
+            <TextField
+              id="ean-serial-scan-handscanner"
+              label="Handscanner"
+              ref={scannerInput}
+              autoFocus
+              inputMode="none"
+              autoComplete="off"
+              autoCorrect="off"
+              autoCapitalize="off"
+              spellCheck={false}
+              onKeyDown={(event) =>
+                handleScanEnter(
+                  event,
+                  (text) =>
+                    void scan.handleDetected(text, { source: "keyboard" }),
+                  { clear: true },
+                )
+              }
+            />
             <CodeScanner
               autoStart
               onDetected={(text) => void scan.handleDetected(text)}
@@ -96,7 +126,14 @@ export function EanSerialScanDialog() {
                     2. EAN scannen für „{scan.copy.title}“ (inv-
                     {scan.copy.inventoryNumber})
                   </p>
-                  <Button size="sm" variant="outline" onClick={scan.skip}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      scan.skip();
+                      focusScanner();
+                    }}
+                  >
                     Exemplar überspringen
                   </Button>
                 </div>
