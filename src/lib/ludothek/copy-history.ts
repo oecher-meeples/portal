@@ -35,6 +35,8 @@ export type CopyHistory = {
   holdingsTruncated: boolean;
   /** `null` = keine Berechtigung (`games:manage`), nicht „keine Kontrollen". */
   checks: CheckHistoryEntry[] | null;
+  /** Notfall-Löschung einzelner Aufenthalte (nur Admins, #796). */
+  canDeleteHoldings?: boolean;
 };
 
 export const EMPTY_COPY_HISTORY: CopyHistory = {
@@ -105,6 +107,7 @@ async function loadHoldingHistory(gameCopyId: string, canManageGames: boolean) {
 export async function loadCopyHistories(
   gameCopyIds: string[],
   canManageGames: boolean,
+  canDeleteHoldings = false,
 ): Promise<Map<string, CopyHistory>> {
   const [holdingHistories, checkHistories] = await Promise.all([
     Promise.all(
@@ -120,6 +123,7 @@ export async function loadCopyHistories(
         holdings: holdingHistories[index].entries,
         holdingsTruncated: holdingHistories[index].truncated,
         checks: checkHistories ? (checkHistories.get(id) ?? []) : null,
+        canDeleteHoldings,
       },
     ]),
   );

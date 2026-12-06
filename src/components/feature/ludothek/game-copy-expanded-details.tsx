@@ -1,7 +1,10 @@
 import { StatusPill } from "@/components/ui/status-pill";
 import { HistoryList } from "@/components/ui/history-list";
 import { GameCopyCheckResultPill } from "@/components/entities/game-copy-check-result-pill";
+import { Trash2 } from "lucide-react";
+import { ActionButton } from "@/components/ui/action-button";
 import type { CopyHistory } from "@/lib/ludothek/copy-history";
+import { deleteGameHolding } from "@/lib/ludothek/game-deletion";
 
 /**
  * Die Historien eines Exemplars hinter seinem Akkordeon (#849: nur noch
@@ -37,6 +40,18 @@ export function GameCopyExpandedDetails({ history }: { history: CopyHistory }) {
                 {entry.endedAt ? ` – ${entry.endedAt}` : " – aktuell"} · erfasst
                 von {entry.recordedByName}
               </span>
+              {history.canDeleteHoldings && (
+                <ActionButton
+                  action={deleteGameHolding.bind(null, entry.id)}
+                  confirm="Notfall: Diesen Aufenthalt unwiderruflich löschen? Die Löschung wird protokolliert."
+                  variant="ghost"
+                  size="sm"
+                  className="text-destructive self-start"
+                  wrapperClassName="items-start"
+                >
+                  <Trash2 /> Löschen
+                </ActionButton>
+              )}
             </>
           )}
         />

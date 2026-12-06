@@ -1,0 +1,1 @@
+ALTER TYPE "GameDeletionKind" ADD VALUE 'HOLDING';

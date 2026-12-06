@@ -142,6 +142,70 @@ export async function deleteGameCopy(copyId: string) {
   }
 }
 
+/**
+ * Löscht einen einzelnen Aufenthalt aus der Historie eines Exemplars.
+ * War er der aktuelle (offen), wird der vorherige wieder zum aktuellen,
+ * damit das Exemplar nicht ohne Standort dasteht.
+ */
+export async function deleteGameHolding(holdingId: string) {
+  const actor = await requireEmergencyActor();
+  if (!actor) return { error: "Keine Berechtigung." };
+
+  try {
+    const slug = await prisma.$transaction(async (tx) => {
+      const holding = await tx.gameHolding.findUnique({
+        where: { id: holdingId },
+        select: {
+          gameCopyId: true,
+          startedAt: true,
+          endedAt: true,
+          gameCopy: {
+            select: {
+              inventoryNumber: true,
+              boardGame: { select: { title: true, slug: true } },
+            },
+          },
+        },
+      });
+      if (!holding) throw new UserFacingError("Aufenthalt nicht gefunden.");
+
+      await tx.gameDeletionLog.create({
+        data: {
+          deletedByMeepleId: actor.meeple.id,
+          deletedByName: actor.meeple.displayName,
+          kind: "HOLDING",
+          title: holding.gameCopy.boardGame.title,
+          inventoryNumber: holding.gameCopy.inventoryNumber,
+          holdingsCount: 1,
+        },
+      });
+      await tx.gameHolding.delete({ where: { id: holdingId } });
+
+      if (!holding.endedAt) {
+        const previous = await tx.gameHolding.findFirst({
+          where: {
+            gameCopyId: holding.gameCopyId,
+            startedAt: { lte: holding.startedAt },
+          },
+          orderBy: { startedAt: "desc" },
+          select: { id: true },
+        });
+        if (previous) {
+          await tx.gameHolding.update({
+            where: { id: previous.id },
+            data: { endedAt: null },
+          });
+        }
+      }
+      return holding.gameCopy.boardGame.slug;
+    });
+    revalidateAll(slug);
+    return { success: true as const };
+  } catch (caught) {
+    return { error: actionErrorMessage(caught) };
+  }
+}
+
 /** Löscht einen Titel samt aller Exemplare und deren Historie. Einträge
  * privater Sammlungen (`onDelete: Restrict`) blockieren: sie gehören den
  * Mitgliedern, nicht dem Bestand. */

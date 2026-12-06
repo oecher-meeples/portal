@@ -1,8 +1,11 @@
 import "@testing-library/jest-dom/vitest";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { GameCopyExpandedDetails } from "@/components/feature/ludothek/game-copy-expanded-details";
 import type { CopyHistory } from "@/lib/ludothek/copy-history";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+vi.mock("@/lib/ludothek/game-deletion", () => ({ deleteGameHolding: vi.fn() }));
 
 afterEach(() => {
   cleanup();
