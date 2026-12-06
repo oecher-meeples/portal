@@ -80,6 +80,7 @@ describe("assignMeepleRole", () => {
     expect(assignMeepleRoleRecordMock).toHaveBeenCalledWith(
       "meeple-1",
       "role-admin",
+      { id: "admin-user" },
       undefined,
     );
   });
@@ -224,20 +225,22 @@ describe("setRolePermissions", () => {
     expect(await setRolePermissions("role-1", ["perm-a"])).toEqual({
       success: true,
     });
-    expect(setRolePermissionsRecordMock).toHaveBeenCalledWith("role-1", [
-      "perm-a",
-    ]);
+    expect(setRolePermissionsRecordMock).toHaveBeenCalledWith(
+      "role-1",
+      ["perm-a"],
+      { id: "admin-user" },
+    );
   });
 
   it("passes a rule violation straight back (e.g. the system-admin role)", async () => {
     setRolePermissionsRecordMock.mockResolvedValue({
       error:
-        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte — sie können nicht einzeln entzogen werden.",
+        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte außer den Bankrechten — sie können nicht einzeln geändert werden.",
     });
 
     expect(await setRolePermissions("role-admin", [])).toEqual({
       error:
-        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte — sie können nicht einzeln entzogen werden.",
+        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte außer den Bankrechten — sie können nicht einzeln geändert werden.",
     });
   });
 });

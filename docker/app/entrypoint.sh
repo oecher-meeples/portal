@@ -3,7 +3,8 @@
 #   1. prisma migrate deploy   — bei jedem Start, idempotent
 #   2. Seed, nur bei leerer DB — Admin-Account (+ Rechte/Rollen, Rechtliches)
 #      immer, danach je nach SEED_PROFILE der echte Vereinsbestand
-#      (release, Default) oder Demo-Daten (develop)
+#      (release, Default) oder Demo-Daten (develop). Auf einer gefüllten DB
+#      gleicht er nur die Rechte des Systemadmins mit dem Katalog ab (#1066)
 #   3. exec node server.js     — Next.js-standalone-Server als PID 1
 set -eu
 

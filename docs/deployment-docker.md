@@ -280,8 +280,10 @@ Der Entrypoint des App-Containers (`docker/app/entrypoint.sh`) führt bei
      `Leere Datenbank: SEED_ADMIN_EMAIL und SEED_ADMIN_PASSWORD müssen für den ersten Start gesetzt sein.`
      Der Container startet nicht. Es gibt bewusst kein Default-Passwort.
    - **Leere DB, beide gesetzt** → Grundbestand: Admin-Konto mit der Rolle
-     `sysadmin`, alle Rechte und Rollen, Spieleigenschafts-Texte sowie die
+     `sysadmin`, alle Rechte und Rollen (`sysadmin` ohne die Bankrechte), Spieleigenschafts-Texte sowie die
      Rechtliches-Seiten und Downloads.
+   - **Gefüllte DB** → kein Seed; nur die Rechte des `sysadmin` werden mit dem
+     Katalog abgeglichen: alle außer `bank:read`/`bank:write` (#1066).
    - Danach je nach **`SEED_PROFILE`** (#603):
      - `release` (Default): echter Vereinsbestand aus
        `prisma/seed-data/release-inventory.csv` — Titel, Exemplare mit

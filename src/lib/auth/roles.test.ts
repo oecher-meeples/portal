@@ -7,6 +7,8 @@ vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 const { createRole, updateRole, deleteRole, setRolePermissions, reorderRoles } =
   await import("./roles");
 
+const ACTOR = { id: "actor-1", displayName: "Admin Adam" };
+
 function uniqueConstraintError() {
   return new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
     code: "P2002",
@@ -18,6 +20,7 @@ beforeEach(() => {
   prismaMock.$transaction.mockImplementation((arg) =>
     typeof arg === "function" ? arg(prismaMock) : Promise.all(arg as never),
   );
+  prismaMock.permission.findMany.mockResolvedValue([]);
   prismaMock.role.aggregate.mockResolvedValue({
     _max: { sortOrder: 4 },
   } as never);
@@ -126,7 +129,9 @@ describe("setRolePermissions", () => {
   it("sets the RolePermission rows to exactly the given list", async () => {
     prismaMock.rolePermission.findMany.mockResolvedValue([]);
 
-    expect(await setRolePermissions("role-1", ["perm-a", "perm-b"])).toEqual({
+    expect(
+      await setRolePermissions("role-1", ["perm-a", "perm-b"], ACTOR),
+    ).toEqual({
       success: true,
     });
 
@@ -155,10 +160,44 @@ describe("setRolePermissions", () => {
   it("clears all permissions for an empty list", async () => {
     prismaMock.rolePermission.findMany.mockResolvedValue([]);
 
-    expect(await setRolePermissions("role-1", [])).toEqual({ success: true });
+    expect(await setRolePermissions("role-1", [], ACTOR)).toEqual({
+      success: true,
+    });
 
     expect(prismaMock.rolePermission.deleteMany).toHaveBeenCalledWith({
       where: { roleId: "role-1", permissionId: { notIn: [] } },
+    });
+  });
+
+  it("logs a bank right newly added to a role (#1066)", async () => {
+    prismaMock.rolePermission.findMany.mockResolvedValue([
+      { permissionId: "perm-a", permission: { key: "posts:public" } },
+    ] as never);
+    prismaMock.permission.findMany.mockResolvedValue([
+      { key: "bank:read" },
+    ] as never);
+    prismaMock.role.findUniqueOrThrow.mockResolvedValue({
+      name: "Finanzteam",
+    } as never);
+
+    await setRolePermissions("role-1", ["perm-a", "perm-bank"], ACTOR);
+
+    expect(prismaMock.permission.findMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["perm-bank"] },
+        key: { in: ["bank:read", "bank:write"] },
+      },
+      select: { key: true },
+    });
+    expect(prismaMock.bankPermissionGrantLog.create).toHaveBeenCalledWith({
+      data: {
+        grantedByMeepleId: "actor-1",
+        grantedByName: "Admin Adam",
+        targetMeepleId: null,
+        targetName: null,
+        roleName: "Finanzteam",
+        permissionKeys: ["bank:read"],
+      },
     });
   });
 
@@ -167,9 +206,9 @@ describe("setRolePermissions", () => {
       { permission: { key: "admin:access" } },
     ] as never);
 
-    expect(await setRolePermissions("role-admin", ["perm-a"])).toEqual({
+    expect(await setRolePermissions("role-admin", ["perm-a"], ACTOR)).toEqual({
       error:
-        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte — sie können nicht einzeln entzogen werden.",
+        "Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte außer den Bankrechten — sie können nicht einzeln geändert werden.",
     });
     expect(prismaMock.$transaction).not.toHaveBeenCalled();
   });

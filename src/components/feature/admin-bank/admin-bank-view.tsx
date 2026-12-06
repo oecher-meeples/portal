@@ -28,6 +28,10 @@ import {
   revealMemberIban,
   revealPendingMemberIban,
 } from "@/lib/members/iban-reveal-actions";
+import {
+  BankGrantLogCard,
+  type BankGrantLogRow,
+} from "@/components/feature/admin-bank/bank-grant-log-card";
 import { BankCsvExportDialog } from "@/components/feature/admin-bank/bank-csv-export-dialog";
 import {
   PendingChangesPanel,
@@ -61,10 +65,12 @@ export function AdminBankView({
   rows,
   logs,
   pendingIbanChanges,
+  grants,
 }: {
   rows: BankDataRow[];
   logs: BankAccessLogRow[];
   pendingIbanChanges: PendingChangeRow[];
+  grants: BankGrantLogRow[];
 }) {
   const [error, setError] = useState<string | null>(null);
   // Pro Zeile ein eigener Aufdeck-Zustand — der aufgedeckte Wert löst die
@@ -195,6 +201,8 @@ export function AdminBankView({
           </ul>
         )}
       </Card>
+
+      <BankGrantLogCard grants={grants} />
     </PageContainer>
   );
 }

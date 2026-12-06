@@ -287,7 +287,7 @@ function EditRoleDialog({
       {isSystemAdminRole ? (
         <p className="text-muted-foreground bg-muted rounded-md p-3 text-sm">
           Diese Rolle gewährt Systemzugriff und behält deshalb immer alle Rechte
-          — sie können hier nicht bearbeitet werden.
+          außer den Bankrechten — sie können hier nicht bearbeitet werden.
         </p>
       ) : (
         <RolePermissionsEditor
