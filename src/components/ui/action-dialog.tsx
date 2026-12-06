@@ -45,6 +45,15 @@ export function ActionDialogOpenOverride({
 }
 
 /**
+ * Liest den Open-Override von außen (#1103) — für Wrapper, die selbst einen
+ * Open-State halten und ihn an `ActionDialog` durchreichen; sonst würde ihr
+ * eigenes `open` den Override überdecken.
+ */
+export function useActionDialogOpenOverride() {
+  return useContext(OpenOverrideContext);
+}
+
+/**
  * The dialog skeleton every mutating dialog in this app shares: open state,
  * reset-on-close, an error slot, and a footer submit button that closes the
  * dialog on success (route refresh only with `refresh`, see `useAction`).

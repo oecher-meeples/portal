@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { Pencil } from "lucide-react";
-import { ActionDialog } from "@/components/ui/action-dialog";
+import {
+  ActionDialog,
+  useActionDialogOpenOverride,
+} from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils/cn";
 import { useTitleEditor } from "@/components/widgets/board-game/use-title-editor";
@@ -50,9 +53,12 @@ export function EditBoardGameTitleDialog({
    * Detailseite (#503); in Karten-Overlays bleibt es Icon-only. */
   showLabel?: boolean;
 }) {
+  // Auch den Override aus dem „⋯"-Menü beachten (#1103): Das eigene `open`
+  // geht immer an `ActionDialog` und würde ihn sonst überdecken.
+  const override = useActionDialogOpenOverride();
   const [internalOpen, setInternalOpen] = useState(false);
-  const open = controlledOpen ?? internalOpen;
-  const setOpen = onOpenChange ?? setInternalOpen;
+  const open = controlledOpen ?? override?.open ?? internalOpen;
+  const setOpen = onOpenChange ?? override?.onOpenChange ?? setInternalOpen;
 
   const editor = useTitleEditor({
     boardGameId: game.boardGameId,
