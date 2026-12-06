@@ -5,6 +5,7 @@ import {
   formatShortIdSlug,
   parseCopySlug,
   parseShortId,
+  shortenScannedText,
   shortIdFromUnitCode,
   unitCodeFromShortId,
   unitKindFromShortId,
@@ -158,4 +159,22 @@ describe("unit code mapping", () => {
     expect(unitKindFromShortId({ kind: "box", id: "1" })).toBe("BOX");
     expect(unitKindFromShortId({ kind: "shelf", id: "1" })).toBe("SHELF");
   });
+});
+
+describe("shortenScannedText (#1076)", () => {
+  it.each([
+    ["https://short.oecher-meeples.org/inv-161", "inv-161"],
+    ["https://short.oecher-meeples.org/id/inv-161", "inv-161"],
+    ["https://short.oecher-meeples.org/id/box-0001", "box-0001"],
+    ["INV-161", "inv-161"],
+  ])("shortens %s", (raw, expected) => {
+    expect(shortenScannedText(raw)).toBe(expected);
+  });
+
+  it.each(["box-office", "161", "4001504311892", "https://example.org/x"])(
+    "leaves %s untouched",
+    (raw) => {
+      expect(shortenScannedText(raw)).toBe(raw);
+    },
+  );
 });
