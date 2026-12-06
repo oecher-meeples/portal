@@ -1,3 +1,6 @@
+"use client";
+
+import { usePinchZoom } from "@/components/ui/use-pinch-zoom";
 import { ShiftPlanPerson } from "@/components/feature/event-betrieb/shift-plan-person";
 import { rowWeights, type ExportDay } from "@/lib/events/shift-plan-export";
 import type { ShiftPlanHelper } from "@/lib/events/shift-plan-view";
@@ -13,6 +16,11 @@ const HEADER_CLASS = "bg-yellow-300 text-yellow-950";
 const HATCH_CLASS =
   "bg-[repeating-linear-gradient(135deg,transparent,transparent_6px,var(--color-yellow-500)_6px,var(--color-yellow-500)_7px)] opacity-40";
 
+/** Kopfschrift folgt dem Zoom, bleibt aber lesbar (#1053). */
+function headerFontSize(scale: number) {
+  return Math.max(9, 14 * scale);
+}
+
 /** Zelle bzw. Block im Raster; Zeile 1 und Spalte 1 sind die Beschriftungen. */
 function area(column: number, startRow: number, columns = 1, rows = 1) {
   return {
@@ -22,7 +30,8 @@ function area(column: number, startRow: number, columns = 1, rows = 1) {
 }
 
 /** Raster Zeit × Rolle eines Tages wie im PDF-Export, horizontal scrollbar mit
- * stehender Zeitspalte (#1032). */
+ * stehender Zeitspalte (#1032). Auf Touch-Geräten mit zwei Fingern zoombar;
+ * dann scrollt es auch senkrecht in sich mit stehender Kopfzeile (#1053). */
 export function ShiftPlanDayGrid({
   day,
   helpers,
@@ -30,22 +39,30 @@ export function ShiftPlanDayGrid({
   day: ExportDay;
   helpers: Record<string, ShiftPlanHelper>;
 }) {
+  const { attach, scale, enabled, touchAction } = usePinchZoom();
   const rows = rowWeights(day).map(
     (weight) =>
-      `minmax(${Math.max(MIN_ROW_PX, weight * REGULAR_ROW_PX)}px, auto)`,
+      `minmax(${Math.max(MIN_ROW_PX, weight * REGULAR_ROW_PX) * scale}px, auto)`,
   );
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div
+      ref={attach}
+      className={cn(
+        "overflow-x-auto rounded-lg border",
+        enabled && "max-h-[75vh] overflow-y-auto",
+      )}
+      style={{ touchAction }}
+    >
       <div
         className="grid min-w-full text-sm"
         style={{
-          gridTemplateColumns: `4.5rem repeat(${day.columnCount}, minmax(10rem, 1fr))`,
+          gridTemplateColumns: `4.5rem repeat(${day.columnCount}, minmax(${10 * scale}rem, 1fr))`,
           gridTemplateRows: `auto ${rows.join(" ")}`,
         }}
       >
         <div
-          className="bg-card sticky left-0 z-20 border-r border-b"
+          className="bg-card sticky top-0 left-0 z-30 border-r border-b"
           style={{ gridColumn: 1, gridRow: 1 }}
         />
         {day.columns.map((group) => (
@@ -53,11 +70,12 @@ export function ShiftPlanDayGrid({
             key={group.roleId}
             className={cn(
               HEADER_CLASS,
-              "border-foreground/40 border-r border-b px-2 py-1.5 text-center font-semibold",
+              "border-foreground/40 sticky top-0 z-20 min-w-0 border-r border-b px-2 py-1.5 text-center font-semibold break-words",
             )}
             style={{
               gridColumn: `${group.startColumn + 2} / span ${group.capacity}`,
               gridRow: 1,
+              fontSize: headerFontSize(scale),
             }}
           >
             {group.roleName}
@@ -104,11 +122,15 @@ export function ShiftPlanDayGrid({
               )}
               style={area(block.column, block.startRow, 1, block.rowSpan)}
             >
-              <ShiftPlanPerson
-                name={block.label}
-                helper={helper}
-                unconfirmed={block.unconfirmed}
-              />
+              {/* `zoom` skaliert Schrift, Bild und Abzeichen gemeinsam. */}
+              <span className="min-w-0" style={{ zoom: scale }}>
+                <ShiftPlanPerson
+                  name={block.label}
+                  helper={helper}
+                  unconfirmed={block.unconfirmed}
+                  scale={scale}
+                />
+              </span>
             </div>
           );
         })}

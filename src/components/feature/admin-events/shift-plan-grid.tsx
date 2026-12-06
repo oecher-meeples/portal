@@ -20,6 +20,7 @@ import {
   planSlotDrop,
 } from "@/lib/events/shift-drop";
 import { formatTimePlain } from "@/lib/utils/format";
+import { usePinchZoom } from "@/components/ui/use-pinch-zoom";
 import { ShiftPlanRoleHeaders } from "@/components/feature/admin-events/shift-plan-role-headers";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
@@ -123,6 +124,9 @@ export function ShiftPlanGrid({
     window.addEventListener("mouseup", handleUp);
     return () => window.removeEventListener("mouseup", handleUp);
   }, [isDragging]);
+  // #1053: Pinch skaliert Spalten, Zeilen und Blöcke gemeinsam.
+  const { attach, scale, touchAction } = usePinchZoom();
+  const zoomedRowHeight = rowHeight * scale;
   // #768: Zeilen sind ganze Schichten, nicht 30-Minuten-Schritte.
   const boundaries = buildDayShiftBoundaries(
     { date: new Date(day.date) },
@@ -180,17 +184,19 @@ export function ShiftPlanGrid({
   return (
     <div>
       <div
+        ref={attach}
         className="overflow-auto rounded-lg border"
         // Unterhalb der Standardhöhe begrenzt; vergrößert wächst die Tabelle frei.
         style={{
           maxHeight: rowHeight > SHIFT_ROW_HEIGHT_PX ? undefined : "80vh",
+          touchAction,
         }}
       >
         <div
           className="grid"
           style={{
-            gridTemplateColumns: `5rem repeat(${columnCount}, minmax(4rem, 1fr))`,
-            gridTemplateRows: `auto repeat(${timeSlots.length}, ${rowHeight}px)`,
+            gridTemplateColumns: `5rem repeat(${columnCount}, minmax(${4 * scale}rem, 1fr))`,
+            gridTemplateRows: `auto repeat(${timeSlots.length}, ${zoomedRowHeight}px)`,
           }}
         >
           <div
@@ -203,6 +209,7 @@ export function ShiftPlanGrid({
             shifts={shifts}
             bookings={bookings}
             shiftSizeMinutes={shiftSizeMinutes}
+            scale={scale}
           />
 
           {timeSlots.map((slot, rowIndex) => {
@@ -332,7 +339,8 @@ export function ShiftPlanGrid({
                 rowStart={rowStart}
                 rowEnd={rowEnd}
                 maxRow={boundaries.length + 1}
-                rowHeightPx={rowHeight}
+                rowHeightPx={zoomedRowHeight}
+                zoomScale={scale}
                 boundaries={boundaries}
                 onUnassign={onUnassign}
                 onResize={onResize}
