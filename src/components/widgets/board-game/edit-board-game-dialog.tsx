@@ -23,6 +23,7 @@ export type EditableBoardGame = {
   valueCents: number | null;
   acquiredOn: string | null;
   versionId: string | null;
+  displayLanguage: string | null;
 } & BoardGameRecord;
 
 function toFormValues(game: EditableBoardGame): BoardGameFormValues {
@@ -32,6 +33,7 @@ function toFormValues(game: EditableBoardGame): BoardGameFormValues {
     acquiredOn: game.acquiredOn ?? "",
     editionMode: game.versionId ? "existing" : "none",
     editionVersionId: game.versionId ?? "",
+    displayLanguage: game.displayLanguage ?? "",
   };
 }
 
@@ -87,6 +89,8 @@ export function EditBoardGameDialog({
         {editor.render({ idPrefix, mechanicsOptions })}
         {!editor.hasConflict && (
           <EditBoardGameExemplar
+            withDisplayLanguage
+            copyId={game.id}
             idPrefix={idPrefix}
             boardGameId={game.boardGameId}
             values={form}

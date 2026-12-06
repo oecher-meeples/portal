@@ -134,6 +134,8 @@ src/lib/
 
 Spiel-Cover (#1061, #1070) liegen im öffentlichen Präfix `board-game-covers/`: `ludothek/board-game-covers.ts` (`rehostBoardGameCover` nach jedem Speichern, `releaseBoardGameCovers` löscht nur unreferenzierte Bilder), `board-game-cover-source.ts` (Präfix, `showsSameCover` für den BGG-Abgleich), `board-game-cover-backfill.ts` (Nachlauf im Bestand), `board-game-cover-upload.ts` (eigener Upload, UI `widgets/board-game/cover-field.tsx`). `board-game-title-copy.ts` (#1069) dupliziert einen Titel ohne BGG-ID.
 
+Erweiterungen in der Schachtel eines Basisspiel-Exemplars (#1068, Modell `GameCopyExpansion`) haben kein eigenes Exemplar: `ludothek/copy-expansions.ts` (Auswahl aus BGG, Titel anlegen, Schalter), `copy-expansion-read.ts` (Seite der Erweiterung). `ludothek/inventory-number-swap.ts` (#1064) tauscht Inventarnummern, `edition-filters.ts` (#1060) filtert die Versionsauswahl.
+
 Deutschsprachige **Labels** für Domänen-Enums (`MEMBERSHIP_STATE_LABELS`, `SHIFT_TYPE_LABELS`, …) liegen hier — sie sind Fachvokabular. Wie ein Zustand **aussieht** (Farbe/Tone) liegt dagegen in `components/entities/`.
 
 `BoardGame.kind` (`BoardGameKind`: `BOARDGAME` / `BOARDGAME_EXPANSION`) und das Verknüpfungsmodell `GameCollection` (m:n, zusammengesetzter PK `[baseGameId, expansionId]`) bilden die Beziehung Basisspiel ↔ Erweiterung ab — m:n statt einer einzelnen `baseGameId`-Spalte, weil BGG Crossover-Erweiterungen zu mehreren Basisspielen kennt. Die Zuordnung wird manuell im Admin-Bereich gepflegt (`assignExpansion`/`removeExpansionAssignment` in `board-games.ts`), solange der BGG-Import blockiert ist.

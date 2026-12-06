@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import Link from "next/link";
 import { Card, CardAction, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ReactNode } from "react";
 import {
@@ -51,6 +53,8 @@ export type GameCopyRow = {
   inventoryNumber: number | null;
   /** Verlag(e) der Edition dieses Exemplars; leer ohne Edition. */
   publisher: string[];
+  /** Erweiterungen in der Schachtel dieses Exemplars (#1068). */
+  includedExpansions?: { id: string; title: string; slug: string }[];
   /** Mein noch unbestätigter Aufenthalt — dann steht „Bestätigen" unter
    * „Standort/Kontakt" (#852). */
   ownUnconfirmedHoldingId?: string | null;
@@ -92,6 +96,24 @@ function CopyLocation({ copy }: { copy: GameCopyRow }) {
         unitChain={copy.unitChain}
         isUnconfirmed={copy.isUnconfirmed}
       />
+      {copy.includedExpansions && copy.includedExpansions.length > 0 && (
+        <StopRowNavigation>
+          <p className="text-muted-foreground text-xs">
+            Enthält:{" "}
+            {copy.includedExpansions.map((expansion, index) => (
+              <Fragment key={expansion.id}>
+                {index > 0 && ", "}
+                <Link
+                  href={`/ludothek/${expansion.slug}`}
+                  className="link-brand"
+                >
+                  {expansion.title}
+                </Link>
+              </Fragment>
+            ))}
+          </p>
+        </StopRowNavigation>
+      )}
       {copy.ownUnconfirmedHoldingId && (
         <StopRowNavigation>
           <ActionButton

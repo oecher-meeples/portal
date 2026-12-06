@@ -46,6 +46,7 @@ const ACTION_ICONS: Record<CopyActionKey, LucideIcon> = {
   "check-record": ClipboardCheck,
   condition: Pencil,
   deinventorise: Trash2,
+  "swap-inventory-number": ArrowLeftRight,
   delete: Trash2,
 };
 
@@ -114,7 +115,8 @@ function QuickActionBar({
   const copy = data?.copies[0];
   if (!copy) return null;
   const actions = availableCopyActions(copy, data.context).filter(
-    (action) => action !== "deinventorise" && action !== "delete",
+    (action) =>
+      !["swap-inventory-number", "deinventorise", "delete"].includes(action),
   );
 
   return (

@@ -1,3 +1,4 @@
+import { groupDisplayLanguage } from "@/lib/ludothek/edition-language";
 import type { GameZustand } from "@/lib/ludothek/holdings";
 
 /** Best-Zustand-Priorität für die aggregierte Titel-Pille (Plan-Schritt 8):
@@ -23,6 +24,8 @@ type GroupableGame = {
   /** Verlage/Sprachen der Edition dieses Exemplars. */
   publisher?: string[];
   editionLanguages?: string[];
+  /** Gewählte „Angezeigte Sprache“ des Exemplars (#1063). */
+  displayLanguage?: string | null;
 };
 
 /** Vereinigung der Werte über alle Exemplare, ohne Dubletten. */
@@ -116,7 +119,10 @@ export function groupGamesByTitle<G extends GroupableGame>(
         ? { publisher: unionOf(copies, "publisher") }
         : {}),
       ...(representative.editionLanguages
-        ? { editionLanguages: unionOf(copies, "editionLanguages") }
+        ? {
+            editionLanguages: unionOf(copies, "editionLanguages"),
+            displayLanguage: groupDisplayLanguage(copies),
+          }
         : {}),
       copyCount: copies.length,
       copyIds: copies.map((c) => c.id),

@@ -94,6 +94,7 @@ export type AdminBoardGameRow = GameCopyAcquisition & {
   /** Inventarnummer des Exemplars (#270, ganzzahlig seit #543). */
   inventoryNumber: number | null;
   versionId: string | null;
+  displayLanguage: string | null;
   kind: BoardGameKind;
   explainerVideoUrl: string | null;
   languageDependence: LanguageDependence | null;
@@ -313,6 +314,7 @@ export async function buildAdminBoardGameRows({
         inventoryNumber: copy.inventoryNumber,
         ...toGameCopyAcquisition(copy),
         versionId: copy.versionId,
+        displayLanguage: copy.displayLanguage,
         ...versionDisplay(copy.version),
         ruleBookLanguages: copy.ruleBookLanguages,
         responsibleName,

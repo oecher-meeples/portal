@@ -7,6 +7,10 @@ import {
   screen,
 } from "@testing-library/react";
 
+vi.mock("@/lib/ludothek/inventory-number-swap", () => ({
+  loadSwapCopies: vi.fn().mockResolvedValue({ error: "Keine Berechtigung." }),
+  swapInventoryNumbers: vi.fn(),
+}));
 vi.mock(
   "@/lib/events/event-return-actions",
   () => import("@/lib/__mocks__/event-return-actions"),

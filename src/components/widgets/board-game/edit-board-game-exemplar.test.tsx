@@ -5,6 +5,10 @@ import userEvent from "@testing-library/user-event";
 import { EditBoardGameExemplar } from "@/components/widgets/board-game/edit-board-game-exemplar";
 import { EMPTY_BOARD_GAME_FORM } from "@/components/widgets/board-game/board-game-form-values";
 
+vi.mock("@/lib/ludothek/copy-expansions", () => ({
+  loadCopyExpansionOptions: vi.fn().mockResolvedValue({ error: "-" }),
+  setCopyExpansion: vi.fn(),
+}));
 vi.mock("@/lib/ludothek/taxonomy/contributor-actions", () => ({
   listContributorNames: async () => [],
 }));

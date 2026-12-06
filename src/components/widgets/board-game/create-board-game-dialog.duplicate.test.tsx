@@ -1,3 +1,7 @@
+vi.mock("@/lib/ludothek/copy-expansions", () => ({
+  loadCopyExpansionOptions: vi.fn().mockResolvedValue({ error: "-" }),
+  setCopyExpansion: vi.fn(),
+}));
 vi.mock("@/lib/ludothek/board-game-cover-upload", () => ({
   getBoardGameCoverUploadToken: vi.fn(),
   discardBoardGameCover: vi.fn(),

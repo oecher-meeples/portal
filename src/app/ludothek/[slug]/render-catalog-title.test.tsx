@@ -8,8 +8,11 @@ vi.mock("next/navigation", () => ({ notFound: () => notFoundMock() }));
 const findTitleMock = vi.fn();
 const findMeeplesMock = vi.fn();
 vi.mock("@/lib/ludothek/shared-interest-meeples", () => ({
-  findWantToPlayCatalogTitle: (...args: unknown[]) => findTitleMock(...args),
+  findCatalogTitle: (...args: unknown[]) => findTitleMock(...args),
   findSharedInterestMeeples: (...args: unknown[]) => findMeeplesMock(...args),
+}));
+vi.mock("@/lib/ludothek/copy-expansion-read", () => ({
+  findCopiesIncluding: () => Promise.resolve([]),
 }));
 vi.mock("@/lib/members/meeples", () => ({
   getCurrentMeeple: () => Promise.resolve({ id: "m1" }),

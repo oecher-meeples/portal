@@ -10,6 +10,10 @@ import {
 
 const updateBoardGame = vi.fn().mockResolvedValue({ success: true });
 const updateGameCopy = vi.fn().mockResolvedValue({ success: true });
+vi.mock("@/lib/ludothek/inventory-number-swap", () => ({
+  loadSwapCopies: vi.fn().mockResolvedValue({ error: "Keine Berechtigung." }),
+  swapInventoryNumbers: vi.fn(),
+}));
 vi.mock("@/components/widgets/board-game/copy-title-without-bgg", () => ({
   CopyTitleWithoutBgg: () => <button>Kopie anlegen (ohne BGG)</button>,
 }));
@@ -51,6 +55,7 @@ const GAME: EditableBoardGame = {
   valueCents: 2499,
   acquiredOn: "2026-01-02",
   versionId: "version-1",
+  displayLanguage: null,
   title: "Odd Ville",
   secondaryTitle: null,
   eans: [],

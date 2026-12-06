@@ -243,6 +243,28 @@ async function moveCollections(tx: DbClient, { survivorId, droppedId }: Ids) {
   }
 }
 
+/** In Schachteln enthaltene Erweiterungen (#1068), ohne Doppelung und ohne
+ * Selbstbezug. Läuft, bevor die Exemplare umgehängt werden. */
+async function moveIncludedExpansions(
+  tx: DbClient,
+  { survivorId, droppedId }: Ids,
+) {
+  const both = { in: [survivorId, droppedId] };
+  await tx.gameCopyExpansion.deleteMany({
+    where: { boardGameId: both, gameCopy: { boardGameId: both } },
+  });
+  await tx.gameCopyExpansion.deleteMany({
+    where: {
+      boardGameId: droppedId,
+      gameCopy: { includedExpansions: { some: { boardGameId: survivorId } } },
+    },
+  });
+  await tx.gameCopyExpansion.updateMany({
+    where: { boardGameId: droppedId },
+    data: { boardGameId: survivorId },
+  });
+}
+
 /** Alternativnamen, die der verbleibende Titel schon hat, nicht doppelt. */
 async function dropDuplicateAlternateNames(
   tx: DbClient,
@@ -297,6 +319,7 @@ export async function moveTitleReferences(tx: DbClient, ids: Ids) {
   await moveWantToPlay(tx, ids);
   await moveContributorsAndTags(tx, ids);
   await moveCollections(tx, ids);
+  await moveIncludedExpansions(tx, ids);
   await dropDuplicateAlternateNames(tx, ids);
   await moveSimpleReferences(tx, ids);
   return droppedPrivateInventoryNumbers;

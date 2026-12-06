@@ -88,6 +88,8 @@ export type BoardGameFormValues = {
   yearPublished: string;
   /** BGG-Sprachnamen der Edition, kommagetrennt (z. B. `English`). */
   editionLanguages: string;
+  /** „Angezeigte Sprache“ des Exemplars (#1063), leer = automatisch. */
+  displayLanguage: string;
   /** BGGs Family-Signale mit Verleih-Auswirkung (#487-Konzept) — Mehrfach-
    * auswahl, Teil des BGG-Abgleichs (anders als `notes`). */
   traits: BoardGameTrait[];
@@ -125,6 +127,7 @@ export const EMPTY_BOARD_GAME_FORM: BoardGameFormValues = {
   illustrator: "",
   yearPublished: "",
   editionLanguages: "",
+  displayLanguage: "",
   traits: [],
   notes: "",
 };
@@ -188,6 +191,7 @@ export function boardGameToFormValues(
     illustrator: formatCommaSeparatedList(game.illustrator),
     yearPublished: game.yearPublished?.toString() ?? "",
     editionLanguages: "",
+    displayLanguage: "",
     traits: game.traits,
     notes: game.notes ?? "",
   };
@@ -285,6 +289,7 @@ export function exemplarFormToCopyInput(
     inventoryNumber: parseInventoryNumber(inventoryNumber),
     ...exemplarAcquisitionFromForm(form),
     edition: editionSelectionFromForm(form),
+    displayLanguage: form.displayLanguage || null,
   };
 }
 

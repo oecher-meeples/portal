@@ -23,6 +23,10 @@ import {
   correctionRow,
 } from "@/lib/ludothek/title-corrections.fixtures";
 
+vi.mock("@/lib/ludothek/inventory-number-swap", () => ({
+  loadSwapCopies: vi.fn().mockResolvedValue({ error: "Keine Berechtigung." }),
+  swapInventoryNumbers: vi.fn(),
+}));
 vi.mock("@/components/widgets/board-game/copy-title-without-bgg", () => ({
   CopyTitleWithoutBgg: () => <button>Kopie anlegen (ohne BGG)</button>,
 }));

@@ -6,6 +6,10 @@ import { CreateBoardGameExemplarStep } from "@/components/widgets/board-game/cre
 import { EMPTY_BOARD_GAME_FORM } from "@/components/widgets/board-game/board-game-form-values";
 import type { BggGameData, BggVersion } from "@/lib/bgg/client";
 
+vi.mock("@/lib/ludothek/copy-expansions", () => ({
+  loadCopyExpansionOptions: vi.fn().mockResolvedValue({ error: "-" }),
+  setCopyExpansion: vi.fn(),
+}));
 vi.mock("@/lib/ludothek/game-copies", () => ({
   canChangeAssignedInventoryNumber: async () => false,
 }));
@@ -109,7 +113,7 @@ describe("CreateBoardGameExemplarStep — Version & Exemplar", () => {
 
     await user.selectOptions(
       screen.getByLabelText("Version"),
-      screen.getByRole("option", { name: /Feuerland Spiele/ }),
+      screen.getByRole("option", { name: /Feuerland Spiele ·/ }),
     );
 
     expect(onSelectVersion).toHaveBeenCalledWith(GERMAN);
@@ -167,7 +171,9 @@ describe("CreateBoardGameExemplarStep — Version & Exemplar", () => {
       },
     });
 
-    expect(await screen.findByText("Feuerland Spiele")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Feuerland Spiele", { ignore: "option" }),
+    ).toBeInTheDocument();
     expect(screen.queryByLabelText("Unbekannter Name")).not.toBeInTheDocument();
   });
 });
