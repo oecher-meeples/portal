@@ -18,6 +18,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { BoardGameKind } from "@prisma/client";
 import { EditBoardGameTitleDialog } from "@/components/widgets/board-game/edit-board-game-title-dialog";
+import { ActionDialogOpenOverride } from "@/components/ui/action-dialog";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -363,5 +364,32 @@ describe("EditBoardGameTitleDialog — ungültige EAN beim Speichern (#322)", ()
       ),
     ).toBeInTheDocument();
     confirmSpy.mockRestore();
+  });
+});
+
+describe("EditBoardGameTitleDialog — Öffnen aus dem „⋯“-Menü (#1103)", () => {
+  it("opens when an ActionDialogOpenOverride sets it open", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <ActionDialogOpenOverride open onOpenChange={onOpenChange}>
+        <EditBoardGameTitleDialog game={GAME_WITHOUT_BGG_ID} />
+      </ActionDialogOpenOverride>,
+    );
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("closes through the override's onOpenChange", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(
+      <ActionDialogOpenOverride open onOpenChange={onOpenChange}>
+        <EditBoardGameTitleDialog game={GAME_WITHOUT_BGG_ID} />
+      </ActionDialogOpenOverride>,
+    );
+
+    await user.keyboard("{Escape}");
+
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
