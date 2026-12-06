@@ -41,6 +41,21 @@ export function groupExpansionsUnderBase<
     ]);
 }
 
+/** Listenfilter der Suche in Tab „Meine Spiele“ (#1062): Titel und
+ * Zweittitel, ohne Beachtung der Groß-/Kleinschreibung. */
+export function matchesGameSearch(
+  game: Pick<ExplainerGameRow, "boardGameTitle" | "secondaryTitle">,
+  query: string,
+) {
+  const term = query.trim().toLocaleLowerCase("de");
+  return (
+    !term ||
+    [game.boardGameTitle, game.secondaryTitle].some((title) =>
+      title?.toLocaleLowerCase("de").includes(term),
+    )
+  );
+}
+
 /** Exklusive Filter von Tab 1 (#663): `relevant` = Vereinigung der übrigen. */
 export const EXPLAINER_GAME_FILTERS = [
   "relevant",
