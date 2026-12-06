@@ -8,6 +8,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 let nextScannedText = "";
 vi.mock("@/components/ui/scan-search-dialog", () => ({
   ScanSearchDialog: ({ onScanned }: { onScanned: (text: string) => void }) => (

@@ -87,6 +87,7 @@ describe("applyCheck", () => {
       checkedByMeepleId: "meeple-1",
       result: "COMPLETE",
       condition: null,
+      fullyChecked: true,
     });
 
     expect(prismaMock.gameCopyCheck.create).toHaveBeenCalledWith({
@@ -95,6 +96,7 @@ describe("applyCheck", () => {
         checkedByMeepleId: "meeple-1",
         result: "COMPLETE",
         note: null,
+        fullyChecked: true,
       },
     });
     expect(prismaMock.gameCopy.update).toHaveBeenCalledWith({
@@ -116,6 +118,7 @@ describe("applyCheck", () => {
       checkedByMeepleId: "meeple-1",
       result: "UNPLAYABLE",
       condition: "Nicht spielbar: Wasserschaden",
+      fullyChecked: true,
     });
 
     expect(prismaMock.gameCopyCheck.create).toHaveBeenCalled();
@@ -135,6 +138,7 @@ describe("applyCheck", () => {
         checkedByMeepleId: "meeple-1",
         result: "COMPLETE",
         condition: null,
+        fullyChecked: true,
       }),
     ).rejects.toThrow(GameCopyNotFoundError);
     expect(prismaMock.gameCopyCheck.create).not.toHaveBeenCalled();
@@ -142,14 +146,56 @@ describe("applyCheck", () => {
   });
 });
 
+describe("applyCheck ohne „vollständig geprüft“ (#1075)", () => {
+  it.each(["COMPLETE", "INCOMPLETE", "DAMAGED"] as const)(
+    "%s only records the check",
+    async (result) => {
+      await applyCheck({
+        gameCopyId: "game-1",
+        checkedByMeepleId: "meeple-1",
+        result,
+        condition: "Karte fehlt",
+        fullyChecked: false,
+      });
+
+      expect(prismaMock.gameCopyCheck.create).toHaveBeenCalled();
+      expect(prismaMock.gameCopy.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ needsCompletenessCheck: false }),
+        }),
+      );
+      expect(prismaMock.gameCopy.update).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: expect.anything() }),
+        }),
+      );
+    },
+  );
+
+  it("still sends an unplayable copy to maintenance", async () => {
+    await applyCheck({
+      gameCopyId: "game-1",
+      checkedByMeepleId: "meeple-1",
+      result: "UNPLAYABLE",
+      condition: "Wasserschaden",
+      fullyChecked: false,
+    });
+
+    expect(prismaMock.gameCopy.update).toHaveBeenCalledWith({
+      where: { id: "game-1" },
+      data: { status: "MAINTENANCE" },
+    });
+  });
+});
+
 describe("confirmGameCopyCheck", () => {
   it("records a COMPLETE check with the trimmed note, empty → null", async () => {
-    await confirmGameCopyCheck("game-1", "meeple-1", "  Neuwertig ");
+    await confirmGameCopyCheck("game-1", "meeple-1", "  Neuwertig ", true);
     expect(prismaMock.gameCopyCheck.create).toHaveBeenLastCalledWith({
       data: expect.objectContaining({ result: "COMPLETE", note: "Neuwertig" }),
     });
 
-    await confirmGameCopyCheck("game-1", "meeple-1", "   ");
+    await confirmGameCopyCheck("game-1", "meeple-1", "   ", true);
     expect(prismaMock.gameCopyCheck.create).toHaveBeenLastCalledWith({
       data: expect.objectContaining({ note: null }),
     });
@@ -169,6 +215,7 @@ describe("reportGameCopyDefect", () => {
         "meeple-1",
         kind,
         "Karte fehlt",
+        true,
       );
 
       expect(outcome).toEqual({ success: true });
@@ -178,6 +225,7 @@ describe("reportGameCopyDefect", () => {
           checkedByMeepleId: "meeple-1",
           result,
           note: `${label}: Karte fehlt`,
+          fullyChecked: true,
         },
       });
       expect(prismaMock.gameCopy.update).toHaveBeenCalledWith({
@@ -198,6 +246,7 @@ describe("reportGameCopyDefect", () => {
       "meeple-1",
       "kaputtx",
       "Riss",
+      true,
     );
 
     expect(result).toEqual({ error: "Unbekannte Mangel-Art." });
@@ -210,6 +259,7 @@ describe("reportGameCopyDefect", () => {
       "meeple-1",
       "beschaedigt",
       "  ",
+      true,
     );
 
     expect(result).toEqual({ error: "Bitte eine Notiz zum Mangel angeben." });

@@ -7,6 +7,15 @@ import {
   screen,
 } from "@testing-library/react";
 
+vi.mock("@/lib/ludothek/game-copy-check-actions", () => ({}));
+vi.mock(
+  "@/lib/events/event-return-actions",
+  () => import("@/lib/__mocks__/event-return-actions"),
+);
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -55,7 +64,7 @@ const TITLE = { id: "bg-1", title: "Catan", imageUrl: null };
 const NO_WARNING = {
   title: "Catan",
   appRequired: null,
-  completeness: null,
+  reports: [],
 };
 
 beforeEach(() => {
@@ -104,7 +113,11 @@ describe("EventLoanTab (#721)", () => {
     expect(returnMock).toHaveBeenCalledWith("event-1", {
       privateEntryId: "e1",
     });
-    expect(await screen.findByText(/Catan zurückgenommen/)).toBeTruthy();
+    // Sofort gebucht, danach der Rückgabe-Dialog (#1079).
+    expect(
+      await screen.findByRole("button", { name: "Wieder ausgeben" }),
+    ).toBeTruthy();
+    expect(screen.getByText(/Catan zurückgenommen./)).toBeTruthy();
   });
 
   it("shows a conflict dialog when the copy is already on loan", async () => {
@@ -189,11 +202,14 @@ describe("EventLoanTab Hinweise vor der Buchung (#1037)", () => {
   const WARNING = {
     title: "Catan",
     appRequired: { message: "App vorher laden." },
-    completeness: {
-      checkPending: true,
-      lastCheck: null,
-      remark: "1 Würfel fehlt",
-    },
+    reports: [
+      {
+        checkedAt: new Date("2026-11-01T10:00:00Z"),
+        result: "INCOMPLETE",
+        note: "1 Würfel fehlt",
+        fullyChecked: false,
+      },
+    ],
   };
 
   async function scanWithWarning() {

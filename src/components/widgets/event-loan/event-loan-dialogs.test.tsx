@@ -2,6 +2,15 @@ import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
+vi.mock("@/lib/ludothek/game-copy-check-actions", () => ({}));
+vi.mock(
+  "@/lib/events/event-return-actions",
+  () => import("@/lib/__mocks__/event-return-actions"),
+);
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
@@ -13,11 +22,8 @@ vi.mock("@/lib/events/event-loan-actions", () => ({
   findIssueCandidatesAction: vi.fn(),
   findOpenLoansForTitleAction: vi.fn(),
   eventLoanNoticeAction: async () => ({
-    value: { title: "Azul", needsCheck: false, openDispute: false },
+    value: { title: "Azul", appRequired: null, reports: [] },
   }),
-}));
-vi.mock("@/lib/events/event-loan-notice-types", () => ({
-  hasEventLoanWarning: () => false,
 }));
 
 const { ControlledEventLoanDialog } = await import("./event-loan-dialogs");
@@ -55,6 +61,12 @@ describe("ControlledEventLoanDialog (#1045)", () => {
       const onClose = await submit(direction, label);
 
       expect(mock).toHaveBeenCalled();
+      if (direction === "return") {
+        expect(onClose).not.toHaveBeenCalled();
+        await act(async () =>
+          screen.getByRole("button", { name: "Weiter" }).click(),
+        );
+      }
       expect(onClose).toHaveBeenCalled();
     },
   );

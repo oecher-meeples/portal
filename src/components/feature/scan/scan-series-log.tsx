@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ActionDialog } from "@/components/ui/action-dialog";
+import { LoanSummaryDialog } from "@/components/widgets/loan-hint/loan-summary-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils/cn";
@@ -153,7 +154,8 @@ export function ScanSeriesLog({
   emptyHint: string;
   children?: ReactNode;
 }) {
-  const { entries, count, choice, pick, cancelChoice, pending, error } = series;
+  const { entries, count, choice, pick, cancelChoice, pending, error, loans } =
+    series;
 
   return (
     <>
@@ -172,6 +174,21 @@ export function ScanSeriesLog({
         <p className="text-sm font-medium" aria-live="polite">
           {countLabel(count)}
         </p>
+        {loans.error && (
+          <p className="text-destructive text-sm">{loans.error}</p>
+        )}
+        {loans.count > 0 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-fit"
+            disabled={pending}
+            onClick={() => void loans.show()}
+          >
+            Serie abschließen ({loans.count} ausgeliehen)
+          </Button>
+        )}
+        <LoanSummaryDialog {...loans.dialog} />
       </Card>
 
       <ScanLogCard

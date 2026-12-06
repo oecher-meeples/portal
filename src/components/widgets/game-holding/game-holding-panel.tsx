@@ -36,6 +36,10 @@ import {
   scanReceiveGame,
   scanTransferGame,
 } from "@/lib/ludothek/scanner-actions";
+import {
+  LoanHintDialog,
+  useLoanHint,
+} from "@/components/widgets/loan-hint/loan-hint-dialog";
 import { ExternalNameForm } from "@/components/widgets/game-holding/external-name-form";
 import { HandoverModeChoice } from "@/components/widgets/game-holding/handover-mode-choice";
 import {
@@ -85,6 +89,7 @@ export function GameHoldingPanel({
   const [giveMode, setGiveMode] = useState<HandoverMode | null>(null);
   const [receiveOpen, setReceiveOpen] = useState(false);
   const { run, pending, error } = useAction({ refresh: false });
+  const hint = useLoanHint();
 
   const isCurrent = loaded?.id === gameCopyId;
   const context = isCurrent ? loaded.context : null;
@@ -123,7 +128,14 @@ export function GameHoldingPanel({
     if (members.length === 0) setMembers(await scanListMembers());
   }
 
-  async function perform(action: () => Promise<{ error?: string }>) {
+  /** Buchungen, die eine Ausleihe ergeben, erst nach dem Hinweis (#1075). */
+  function performLoan(action: () => Promise<{ error?: string }>) {
+    return perform(() => hint.afterHint(gameCopyId, action));
+  }
+
+  async function perform(
+    action: () => Promise<{ error?: string; cancelled?: true }>,
+  ) {
     closePickers();
     const ok = await run(action);
     if (!ok) return;
@@ -158,9 +170,10 @@ export function GameHoldingPanel({
    * Gegenbuchung. Ein Meeple-QR bestätigt die Übergabe direkt (#465). */
   function handleTargetPicked(id: string, source: TargetPickSource) {
     if (targetPicker === "unit") return placeInUnit(id);
-    return perform(() =>
-      scanGiveToMeeple(gameCopyId, id, giveMode!, source === "meeple-qr"),
-    );
+    const mode = giveMode!;
+    const book = () =>
+      scanGiveToMeeple(gameCopyId, id, mode, source === "meeple-qr");
+    return mode === "loan" ? performLoan(book) : perform(book);
   }
 
   if (!isCurrent) {
@@ -219,7 +232,7 @@ export function GameHoldingPanel({
             <Button
               size="sm"
               disabled={pending}
-              onClick={() => perform(() => scanBorrowGame(game.id))}
+              onClick={() => performLoan(() => scanBorrowGame(game.id))}
             >
               Ausleihen
             </Button>
@@ -243,7 +256,9 @@ export function GameHoldingPanel({
             <Button
               size="sm"
               disabled={pending}
-              onClick={() => perform(() => scanReceiveGame(gameCopyId, "loan"))}
+              onClick={() =>
+                performLoan(() => scanReceiveGame(gameCopyId, "loan"))
+              }
             >
               Ausleihen
             </Button>
@@ -326,6 +341,8 @@ export function GameHoldingPanel({
         )}
       </div>
 
+      <LoanHintDialog {...hint.dialog} />
+
       {externalNameOpen && (
         <PickerBox
           title="Name der externen Person"
@@ -334,7 +351,7 @@ export function GameHoldingPanel({
           <ExternalNameForm
             pending={pending}
             onSubmit={(name) =>
-              void perform(() => scanHandOverToExternal(game.id, name))
+              void performLoan(() => scanHandOverToExternal(game.id, name))
             }
           />
         </PickerBox>
@@ -344,9 +361,10 @@ export function GameHoldingPanel({
         <PickerBox title="Erhalten" onCancel={() => setReceiveOpen(false)}>
           <HandoverModeChoice
             value={null}
-            onChange={(mode) =>
-              void perform(() => scanReceiveGame(gameCopyId, mode))
-            }
+            onChange={(mode) => {
+              const book = () => scanReceiveGame(gameCopyId, mode);
+              void (mode === "loan" ? performLoan(book) : perform(book));
+            }}
             descriptions={RECEIVE_MODE_DESCRIPTIONS}
           />
         </PickerBox>
@@ -392,7 +410,7 @@ export function GameHoldingPanel({
             value={null}
             onValueChange={(memberId) => {
               if (!memberId) return;
-              void perform(() => scanLendToMember(game.id, memberId));
+              void performLoan(() => scanLendToMember(game.id, memberId));
             }}
           />
         </PickerBox>

@@ -98,8 +98,9 @@ describe("planBulkBooking (#1042)", () => {
 
 describe("bookInBulk", () => {
   it("lends to oneself, confirmed", async () => {
-    expect(await bookInBulk([], { kind: "borrow" })).toEqual({
+    expect(await bookInBulk([], { kind: "borrow" })).toMatchObject({
       success: true,
+      bookedIds: expect.any(Array),
     });
     expect(closeAndOpen).toHaveBeenCalledWith(
       prismaMock,

@@ -4,6 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import type { ScanModeHandle } from "./use-scan-series";
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 const scanResolveCodeMock = vi.fn();
 vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanResolveCode: (raw: string) => scanResolveCodeMock(raw),

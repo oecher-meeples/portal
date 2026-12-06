@@ -8,6 +8,10 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+vi.mock(
+  "@/lib/ludothek/loan-hint-actions",
+  () => import("@/lib/__mocks__/loan-hint-actions"),
+);
 vi.mock("@/components/ui/code-scanner", () => ({
   CodeScanner: ({ autoStart }: { autoStart?: boolean }) => (
     <div data-autostart={String(Boolean(autoStart))}>camera</div>

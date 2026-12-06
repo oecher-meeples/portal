@@ -14,6 +14,10 @@ import {
   useEventLoanIssue,
   type IssuedTitle,
 } from "@/components/widgets/event-loan/use-event-loan-issue";
+import {
+  EventReturnFollowUpDialog,
+  useEventReturnFollowUp,
+} from "@/components/widgets/event-loan/event-return-follow-up";
 import { useEventLoanReturn } from "@/components/widgets/event-loan/use-event-loan-return";
 import {
   EventLoanNoticeDialog,
@@ -48,11 +52,16 @@ export function EventLoanTab({
 
   const issue = useEventLoanIssue(eventId ?? "", {
     onIssued: (title) => setDone({ mode: "issue", title }),
-    confirmTarget: (target) => notice.confirm(target, "issue"),
+    confirmTarget: (target) => notice.confirm(target),
+  });
+  const followUp = useEventReturnFollowUp(eventId ?? "", {
+    onReissued: (title) => setDone({ mode: "issue", title }),
   });
   const giveBack = useEventLoanReturn(eventId ?? "", {
-    onReturned: (title) => setDone({ mode: "return", title }),
-    confirmTarget: (target) => notice.confirm(target, "return"),
+    onReturned: (title, target) => {
+      setDone({ mode: "return", title });
+      followUp.open(target, title);
+    },
   });
   const busy = lookup.pending || issue.pending || giveBack.pending;
   const error = lookup.error ?? issue.error ?? giveBack.error;
@@ -133,7 +142,7 @@ export function EventLoanTab({
         </div>
         <CodeScanner
           onDetected={(text) => void handleCode(text)}
-          pauseLabel={notice.scanLabel}
+          pauseLabel={followUp.openTitle ?? notice.scanLabel}
         />
         <form
           className="flex items-end gap-2"
@@ -170,6 +179,7 @@ export function EventLoanTab({
       </Card>
       <EventLoanNoticeDialog {...notice.dialog} />
       <EventLoanIssueDialogs issue={issue} />
+      <EventReturnFollowUpDialog {...followUp.dialog} />
       <EventLoanCandidatePicker
         candidates={giveBack.openLoans}
         privateOnly={false}

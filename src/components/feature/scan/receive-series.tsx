@@ -55,6 +55,7 @@ export function ReceiveSeries({ ref }: { ref: Ref<ScanModeHandle> }) {
           const unchanged =
             outcome === "already-mine" || outcome === "from-unit";
           return {
+            loanedCopyId: mode === "loan" && !unchanged ? game.id : undefined,
             label: RECEIVE_OUTCOME_LABELS[outcome],
             tone: unchanged ? "info" : "success",
             counts: unchanged ? 0 : 1,

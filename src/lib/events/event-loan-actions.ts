@@ -1,9 +1,12 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
+import {
+  requireEventLoanAccess,
+  revalidateEventLoanViews,
+} from "@/lib/events/event-loan-access";
 import {
   UserFacingError,
   actionErrorMessage,
@@ -21,10 +24,7 @@ import {
   findOpenLoansForTitle,
   resolveEventLoanCode,
 } from "@/lib/events/event-loans-lookup";
-import {
-  loadEventLoanNotice,
-  type EventLoanDirection,
-} from "@/lib/events/event-loan-notice";
+import { loadLoanHint, loadTitleHint } from "@/lib/ludothek/loan-hints";
 import {
   issuePrivateLoan,
   returnPrivateLoan,
@@ -39,19 +39,6 @@ const EVENT_GAMES = "event:games";
 /** `event:games` dauerhaft oder über eine Helferrolle für die Eventdauer (#739). */
 function requireEventGames(eventId?: string) {
   return requireActionPermission(EVENT_GAMES, { eventRole: { eventId } });
-}
-
-/** Verleih-Aktionen (#840): zusätzlich `event:operate` während eines Events mit Vereinsspielen. */
-function requireEventLoanAccess(eventId?: string) {
-  return requireActionPermission(EVENT_GAMES, {
-    eventRole: { eventId },
-    eventOperate: { eventId },
-  });
-}
-
-function revalidateEventLoanViews() {
-  revalidatePath("/event-ausleihe");
-  revalidatePath("/ludothek", "layout");
 }
 
 async function titleOf(boardGameId: string) {
@@ -118,7 +105,7 @@ export async function returnEventLoanAction(
       target,
       actorMeepleId: actor.meeple.id,
     });
-    revalidateEventLoanViews();
+    // Ohne Neuladen: erst nach dem Rückgabe-Dialog (`finishEventReturnAction`).
     return { success: true, title: await titleOf(loan.boardGameId) };
   } catch (error) {
     return { error: actionErrorMessage(error) };
@@ -133,10 +120,21 @@ export async function resolveEventLoanCodeAction(raw: string) {
 export async function eventLoanNoticeAction(
   eventId: string,
   target: EventLoanTarget,
-  direction: EventLoanDirection,
 ) {
   await requireEventLoanAccess(eventId);
-  return toResult(() => loadEventLoanNotice(target, direction));
+  return toResult(() => loadLoanHint(target));
+}
+
+/** App-Hinweis vor dem Ausgeben eines freigegebenen privaten Spiels (#1075). */
+export async function privateLoanHintAction(loanId: string) {
+  await requireEventLoanAccess();
+  return toResult(async () => {
+    const loan = await prisma.privateEventLoan.findUniqueOrThrow({
+      where: { id: loanId },
+      select: { boardGame: { select: { title: true, traits: true } } },
+    });
+    return loadTitleHint(loan.boardGame);
+  });
 }
 
 export async function findIssueCandidatesAction(

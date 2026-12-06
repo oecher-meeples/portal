@@ -2,9 +2,14 @@
 
 import { ActionButton } from "@/components/ui/action-button";
 import { Card, CardTitle } from "@/components/ui/card";
+import {
+  LoanHintDialog,
+  useLoanHint,
+} from "@/components/widgets/loan-hint/loan-hint-dialog";
 import { MeepleContact } from "@/components/widgets/contact/meeple-contact";
 import {
   issuePrivateLoanAction,
+  privateLoanHintAction,
   returnPrivateLoanAction,
 } from "@/lib/events/event-loan-actions";
 import type { OfferedPrivateLoan } from "@/lib/ludothek/private-event-loans";
@@ -23,6 +28,18 @@ export function PrivateLoansPanel({
   /** Ausgeben/Zurücknehmen nur, wenn das gewählte Event läuft (#741). */
   running: boolean;
 }) {
+  const hint = useLoanHint();
+
+  /** Ausgeben erst nach dem App-Hinweis (#1075). */
+  async function issue(loanId: string) {
+    const result = await privateLoanHintAction(loanId);
+    const loaded = "value" in result ? result.value : undefined;
+    if (!loaded) return { error: result.error };
+    return (await hint.ask(loaded))
+      ? issuePrivateLoanAction(loanId)
+      : { cancelled: true as const };
+  }
+
   if (loans.length === 0) {
     return (
       <p className="text-muted-foreground text-sm">
@@ -58,10 +75,7 @@ export function PrivateLoansPanel({
               </span>
             </span>
             {running && loan.status === "OFFERED" && (
-              <ActionButton
-                size="sm"
-                action={issuePrivateLoanAction.bind(null, loan.id)}
-              >
+              <ActionButton size="sm" action={() => issue(loan.id)}>
                 Ausgeben
               </ActionButton>
             )}
@@ -77,6 +91,7 @@ export function PrivateLoansPanel({
           </li>
         ))}
       </ul>
+      <LoanHintDialog {...hint.dialog} />
     </Card>
   );
 }

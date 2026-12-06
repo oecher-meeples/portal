@@ -4,7 +4,12 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 /** Shape every server action in this project returns on failure. */
-export type ActionResult = { error?: string; success?: true } | void;
+export type ActionResult = {
+  error?: string;
+  success?: true;
+  /** Von der Person abgebrochen: kein Fehler, aber auch kein Erfolg. */
+  cancelled?: true;
+} | void;
 
 /**
  * Runs a server action with the pending/error/refresh bookkeeping that every
@@ -36,6 +41,7 @@ export function useAction(options?: {
         setError(result.error);
         return false;
       }
+      if (result && "cancelled" in result && result.cancelled) return false;
       onSuccess?.();
       if (refresh) router.refresh();
       return true;
