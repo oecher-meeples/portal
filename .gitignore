@@ -54,6 +54,7 @@ next-env.d.ts
 .claude/progress.md
 .claude/plans/*.md
 .claude/agents/
+.claude/worktrees/
 .idea/
 
 public/downloads/How to*.pdf
