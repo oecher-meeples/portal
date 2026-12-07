@@ -1,0 +1,127 @@
+name: Hotfix
+
+# Notfallweg: bringt einen von `release` abgezweigten `hotfix/*`-Branch ohne
+# CI-Wartezeit als Patch-Version nach `release`. Der Push auf `release` startet
+# Docker-Build und Production-Deploy (docker-build.yml); `next build` im
+# Docker-Build ist die einzige Prüfung vor dem Deploy.
+#
+# Danach geht ein Rück-PR mit Auto-Merge nach `develop`. Erst mit dessen
+# Merge-Commit ist `release` wieder Vorfahre von `develop` (release.yml).
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Hotfix-Branch (hotfix/..., von release abgezweigt)"
+        required: true
+        type: string
+      allow_migration:
+        description: "Neue Prisma-Migration erlauben (kein einfaches Zurückrollen)"
+        required: false
+        type: boolean
+        default: false
+
+# Bewusst nicht die Gruppe `release`: ein Release, das bis zu 20 Minuten auf
+# `verify` wartet, darf den Hotfix nicht aufhalten.
+concurrency:
+  group: hotfix
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  hotfix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      BRANCH: ${{ inputs.branch }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # PAT wie in release.yml: Pushes mit GITHUB_TOKEN lösen
+          # docker-build.yml nicht aus und dürfen das Release-Ruleset nicht
+          # umgehen. Auch der Rück-PR braucht ihn, damit die CI anläuft.
+          token: ${{ secrets.SYNC_PR_TOKEN }}
+
+      - name: Hotfix-Branch prüfen
+        id: target
+        env:
+          ALLOW_MIGRATION: ${{ inputs.allow_migration }}
+        run: |
+          if [[ "$BRANCH" != hotfix/* ]]; then
+            echo "::error::'$BRANCH' beginnt nicht mit 'hotfix/'."; exit 1
+          fi
+          git fetch origin develop release --tags
+          SHA=$(git rev-parse --verify --quiet "origin/$BRANCH^{commit}") || {
+            echo "::error::Branch '$BRANCH' gibt es nicht auf origin."; exit 1
+          }
+          if ! git merge-base --is-ancestor origin/release "$SHA"; then
+            echo "::error::$BRANCH enthält den aktuellen release-Stand nicht. Auf release rebasen."; exit 1
+          fi
+          if [ "$SHA" = "$(git rev-parse origin/release)" ]; then
+            echo "::error::release steht bereits auf $SHA."; exit 1
+          fi
+          # Schutz davor, versehentlich Unveröffentlichtes aus develop mitzunehmen.
+          FOREIGN=$(comm -12 \
+            <(git rev-list "origin/release..$SHA" | sort) \
+            <(git rev-list origin/release..origin/develop | sort))
+          if [ -n "$FOREIGN" ]; then
+            echo "::error::$BRANCH enthält unveröffentlichte develop-Commits. Von release abzweigen."
+            git log --no-walk --oneline $FOREIGN
+            exit 1
+          fi
+          MIGRATIONS=$(git diff --name-only origin/release "$SHA" -- prisma/migrations)
+          if [ -n "$MIGRATIONS" ] && [ "$ALLOW_MIGRATION" != "true" ]; then
+            echo "::error::Der Hotfix ändert Migrationen. Falls gewollt, mit 'allow_migration' starten."
+            echo "$MIGRATIONS"
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Nächste Patch-Version berechnen
+        id: version
+        run: bash .github/scripts/next-version.sh patch >> "$GITHUB_OUTPUT"
+
+      # Atomar: Tag und Branch kommen gemeinsam an oder gar nicht.
+      - name: Tag setzen und release fast-forwarden
+        env:
+          SHA: ${{ steps.target.outputs.sha }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" "$SHA" -m "Hotfix $TAG"
+          git push --atomic origin "refs/tags/$TAG" "$SHA:refs/heads/release"
+
+      - name: GitHub Release anlegen
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PR_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+        run: |
+          NOTES_ARGS=()
+          if [ "$PREVIOUS" != "v0.0.0" ]; then
+            NOTES_ARGS=(--notes-start-tag "$PREVIOUS")
+          fi
+          gh release create "$TAG" --title "$TAG (Hotfix)" \
+            --generate-notes "${NOTES_ARGS[@]}"
+
+      # Läuft auch, wenn das GitHub Release scheitert: release ist dann schon
+      # bewegt und muss zurück nach develop.
+      - name: Rück-PR nach develop mit Auto-Merge
+        if: ${{ !cancelled() && steps.version.outputs.tag != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PR_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          URL=$(gh pr list --head "$BRANCH" --base develop --state open --json url --jq '.[0].url // ""')
+          if [ -z "$URL" ]; then
+            URL=$(gh pr create --base develop --head "$BRANCH" \
+              --title "Hotfix $TAG zurück nach develop" \
+              --body "Rück-PR zum Hotfix $TAG. Nur als Merge-Commit mergen, sonst schlägt das nächste Release fehl.")
+          fi
+          echo "Rück-PR: $URL" >> "$GITHUB_STEP_SUMMARY"
+          gh pr merge "$URL" --auto --merge
