@@ -61,6 +61,7 @@ describe("UnitActionsMenu (#1031, #1040)", () => {
           keeperInheritedFrom: null,
           gameCount,
           isEvent,
+          kind: isEvent ? "EVENT" : "BOX",
         }}
         context={{
           moveOptions: units,

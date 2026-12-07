@@ -12,8 +12,9 @@ import {
 import { createStorageUnit } from "@/components/feature/admin-einheiten/actions";
 
 /** Ein gescanntes, noch unbekanntes Einheiten-Etikett
- * (`/admin/einheiten?neu=box-0001`, #549) — Art und Code stehen damit fest. */
-export type ScannedUnitPrefill = { kind: "BOX" | "SHELF"; code: string };
+ * (`/admin/einheiten?neu=e-0001`, #549) — der Code steht damit fest, die Art
+ * steht seit #1120 nicht mehr im Code und wird gewählt. */
+export type ScannedUnitPrefill = { code: string };
 
 export function CreateStorageUnitDialog({
   prefill,
@@ -24,7 +25,7 @@ export function CreateStorageUnitDialog({
   // Nur fürs erste Anlegen — danach ist der Code vergeben, der nächste
   // Dialog vergibt wieder fortlaufend.
   const [scanned, setScanned] = useState(prefill);
-  const [kind, setKind] = useState<CreatableUnitKind>(prefill?.kind ?? "BOX");
+  const [kind, setKind] = useState<CreatableUnitKind>("BOX");
   const [label, setLabel] = useState("");
   const [locationNote, setLocationNote] = useState("");
 
@@ -48,7 +49,7 @@ export function CreateStorageUnitDialog({
       description={
         scanned
           ? `Code ${scanned.code} vom gescannten Etikett.`
-          : "Der Code (z. B. OM-BOX-0004) wird automatisch fortlaufend vergeben."
+          : "Der Code (z. B. OM-E-0004) wird automatisch fortlaufend vergeben."
       }
       submitLabel="Einheit anlegen"
       pendingLabel="Lege an…"
@@ -65,7 +66,7 @@ export function CreateStorageUnitDialog({
       }}
       onReset={reset}
     >
-      {!scanned && <UnitKindPicker value={kind} onChange={setKind} />}
+      <UnitKindPicker value={kind} onChange={setKind} />
 
       <TextField
         id="unit-label"

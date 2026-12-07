@@ -2,27 +2,27 @@ import { loadUnitOverview } from "@/lib/ludothek/unit-overview";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
 import { requireMember } from "@/lib/auth/session";
-import {
-  parseShortId,
-  unitCodeFromShortId,
-  unitKindFromShortId,
-} from "@/lib/short-id/short-id";
+import { parseShortId, unitCodeFromShortId } from "@/lib/short-id/short-id";
+import { isCurrentUnitCode } from "@/lib/inventory/codes";
+import { isUnitCodeTaken } from "@/lib/ludothek/unit-code-lookup";
 import { firstString } from "@/lib/utils/search-params";
 import type { ScannedUnitPrefill } from "@/components/feature/admin-einheiten/create-storage-unit-dialog";
 import { AdminEinheitenView } from "@/components/feature/admin-einheiten/admin-einheiten-view";
 
-/** `?neu=box-0001` (#549): Ziel des Short-ID-Routers für ein gescanntes,
- * noch unbekanntes Einheiten-Etikett — nur für Admins wirksam, und nur,
- * solange der Code tatsächlich noch frei ist. */
-function scannedUnitPrefill(
+/** `?neu=e-0001` (#549): Ziel des Short-ID-Routers für ein gescanntes,
+ * noch unbekanntes Einheiten-Etikett — nur für Admins wirksam, nur für
+ * aktuelle `OM-E-`-Codes (#1120) und nur, solange der Code weder als Code
+ * noch als Alias vergeben ist. */
+async function scannedUnitPrefill(
   neu: string | undefined,
-  existingCodes: Set<string>,
-): ScannedUnitPrefill | undefined {
+): Promise<ScannedUnitPrefill | undefined> {
   const shortId = parseShortId(neu ?? "");
-  if (shortId?.kind !== "box" && shortId?.kind !== "shelf") return undefined;
+  if (shortId?.kind !== "e") return undefined;
   const code = unitCodeFromShortId(shortId);
-  if (existingCodes.has(code)) return undefined;
-  return { kind: unitKindFromShortId(shortId) as "BOX" | "SHELF", code };
+  if (!isCurrentUnitCode(code) || (await isUnitCodeTaken(code))) {
+    return undefined;
+  }
+  return { code };
 }
 
 export default async function AdminEinheitenPage({
@@ -53,10 +53,7 @@ export default async function AdminEinheitenPage({
       isAdmin={isAdmin}
       scannedUnit={
         isAdmin
-          ? scannedUnitPrefill(
-              firstString((await searchParams).neu),
-              new Set(rows.map((unit) => unit.code)),
-            )
+          ? await scannedUnitPrefill(firstString((await searchParams).neu))
           : undefined
       }
     />

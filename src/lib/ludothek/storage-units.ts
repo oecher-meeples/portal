@@ -5,6 +5,7 @@ import { HoldingOrigin } from "@prisma/client";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
 import { normalizeUnitCode } from "@/lib/inventory/codes";
+import { findUnitIdByCode } from "@/lib/ludothek/unit-code-lookup";
 import {
   insertStorageUnit,
   type InsertStorageUnitInput,
@@ -48,11 +49,12 @@ export async function createStorageUnit(input: CreateStorageUnitInput) {
 export async function findStorageUnitByCode(code: string) {
   await requireActionPermission("games:manage");
 
-  const unit = await prisma.storageUnit.findFirst({
-    where: { code: normalizeUnitCode(code), retiredAt: null },
+  const unitId = await findUnitIdByCode(normalizeUnitCode(code));
+  if (!unitId) return null;
+  return prisma.storageUnit.findFirst({
+    where: { id: unitId, retiredAt: null },
     select: { id: true, label: true, code: true },
   });
-  return unit;
 }
 
 /** Walks up from `parentId` to check whether `unitId` would become its own ancestor. */

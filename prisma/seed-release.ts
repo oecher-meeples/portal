@@ -100,15 +100,11 @@ async function ensureLocationUnits(labels: string[], keeperMeepleId: string) {
       continue;
     }
     const codes = await prisma.storageUnit.findMany({
-      where: { kind },
       select: { code: true },
     });
     const created = await prisma.storageUnit.create({
       data: {
-        code: nextUnitCode(
-          kind,
-          codes.map((c) => c.code),
-        ),
+        code: nextUnitCode(codes.map((c) => c.code)),
         kind,
         label,
         keeperMeepleId,

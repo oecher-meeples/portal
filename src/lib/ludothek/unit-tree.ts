@@ -4,6 +4,7 @@
  */
 import type { ShelfCategory, StorageUnitKind } from "@prisma/client";
 import { findUnitAncestor } from "@/lib/ludothek/unit-chain";
+import { matchesUnitCode } from "@/lib/inventory/codes";
 
 export const STORAGE_UNIT_KIND_LABELS: Record<StorageUnitKind, string> = {
   BOX: "Karton",
@@ -119,6 +120,8 @@ function matcher(
     if (filters.occupancy === "filled" && unit.gameCount === 0) return false;
     if (filters.withinUnitId && !isWithin(unit)) return false;
     if (!query) return true;
+    // Code mit optionalem Präfix: `0001`, `e-0001`, `OM-E-0001` (#1120).
+    if (matchesUnitCode(filters.query, unit.code)) return true;
     return [
       unit.code,
       unit.label,

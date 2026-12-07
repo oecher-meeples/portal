@@ -1,4 +1,3 @@
-import type { StorageUnitKind } from "@prisma/client";
 import { isValidInventoryNumber } from "@/lib/ludothek/game-copy-inventory-number";
 
 /**
@@ -15,29 +14,40 @@ export const SHORT_ID_BASE_URL = "https://short.oecher-meeples.org";
 
 /** Präfix-Registry — neue Typen hier ergänzen. `meeple` ist registriert,
  * das Routing folgt in #541. */
-export const SHORT_ID_KINDS = ["inv", "box", "shelf", "meeple"] as const;
+export const SHORT_ID_KINDS = ["inv", "e", "box", "shelf", "meeple"] as const;
 export type ShortIdKind = (typeof SHORT_ID_KINDS)[number];
 
 export type ShortId =
   /** Exemplar per Inventarnummer (`inv-123`). */
   | { kind: "inv"; id: number }
-  /** Aufbewahrungseinheit; `id` ist der Teil hinter `OM-BOX-`/`OM-SHELF-`
-   * in Großbuchstaben (`box-0001` ↔ `OM-BOX-0001`, `shelf-C4` ↔
-   * `OM-SHELF-C4`) — führende Nullen bleiben erhalten, frei vergebene Codes
-   * (vorgedruckte Etiketten) sind alphanumerisch. */
-  | { kind: "box" | "shelf"; id: string }
+  /** Aufbewahrungseinheit; `id` ist der Teil hinter `OM-E-` in
+   * Großbuchstaben (`e-0001` ↔ `OM-E-0001`, #1120) — führende Nullen bleiben
+   * erhalten, frei vergebene Codes sind alphanumerisch. `box`/`shelf` sind
+   * die alten Etiketten (`OM-BOX-…`/`OM-SHELF-…`), die nur noch als Alias
+   * auflösen. */
+  | { kind: UnitShortIdKind; id: string }
   | { kind: "meeple"; id: string };
 
-export type UnitShortId = Extract<ShortId, { kind: "box" | "shelf" }>;
+type UnitShortIdKind = "e" | "box" | "shelf";
+export type UnitShortId = Extract<ShortId, { kind: UnitShortIdKind }>;
 
-const UNIT_KIND_BY_PREFIX = {
+const UNIT_CODE_FAMILY = {
+  e: "E",
   box: "BOX",
   shelf: "SHELF",
-} as const satisfies Record<UnitShortId["kind"], StorageUnitKind>;
+} as const satisfies Record<UnitShortIdKind, string>;
+
+export function isUnitShortId(shortId: ShortId | null): shortId is UnitShortId {
+  return (
+    shortId?.kind === "e" ||
+    shortId?.kind === "box" ||
+    shortId?.kind === "shelf"
+  );
+}
 
 const SLUG_PATTERN = /^([a-z]+)-(.+)$/i;
 const UNIT_ID_PATTERN = /^[A-Z0-9]+$/i;
-const UNIT_CODE_PATTERN = /^OM-(BOX|SHELF)-([A-Z0-9]+)$/i;
+const UNIT_CODE_PATTERN = /^OM-(E|BOX|SHELF)-([A-Z0-9]+)$/i;
 
 /** `inv-123`, `box-0001` — der Teil hinter `/id/`. */
 export function formatShortIdSlug(shortId: ShortId): string {
@@ -125,6 +135,7 @@ export function parseShortId(raw: string): ShortId | null {
         ? { kind, id: inventoryNumber }
         : null;
     }
+    case "e":
     case "box":
     case "shelf":
       return UNIT_ID_PATTERN.test(id) ? { kind, id: id.toUpperCase() } : null;
@@ -155,20 +166,18 @@ export function parseCopySlug(copySlug: string): ShortId | null {
   return parseShortId(/^\d+$/.test(copySlug) ? `inv-${copySlug}` : copySlug);
 }
 
-/** `box-0001` → `OM-BOX-0001` (Format aus `lib/inventory/codes.ts`). */
+/** `e-0001` → `OM-E-0001`, altes `box-0001` → `OM-BOX-0001` (Format aus
+ * `lib/inventory/codes.ts`). */
 export function unitCodeFromShortId(shortId: UnitShortId): string {
-  return `OM-${UNIT_KIND_BY_PREFIX[shortId.kind]}-${shortId.id}`;
+  return `OM-${UNIT_CODE_FAMILY[shortId.kind]}-${shortId.id}`;
 }
 
-/** `OM-BOX-0001` → `box-0001`; `null` für Codes ohne Short-ID (z. B.
- * alte `OM-EVENT-…`-Codes). */
+/** `OM-E-0001` → `e-0001` (alte Codes entsprechend); `null` für frei
+ * vergebene Codes ohne Short-ID. */
 export function shortIdFromUnitCode(code: string): UnitShortId | null {
   const match = UNIT_CODE_PATTERN.exec(code.trim());
   if (!match) return null;
-  const kind = match[1].toUpperCase() === "BOX" ? "box" : "shelf";
+  const family = match[1].toUpperCase();
+  const kind = family === "E" ? "e" : family === "BOX" ? "box" : "shelf";
   return { kind, id: match[2].toUpperCase() };
-}
-
-export function unitKindFromShortId(shortId: UnitShortId): StorageUnitKind {
-  return UNIT_KIND_BY_PREFIX[shortId.kind];
 }

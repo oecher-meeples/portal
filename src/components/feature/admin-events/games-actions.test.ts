@@ -20,11 +20,12 @@ const { createEventShelf, cleanupEventGames } = await import("./games-actions");
 beforeEach(() => {
   requirePermissionMock.mockResolvedValue({ id: "admin" });
   prismaMock.storageUnit.findMany.mockResolvedValue([
-    { code: "OM-SHELF-0001" },
+    { code: "OM-E-0001" },
   ] as never);
+  prismaMock.storageUnitCodeAlias.findMany.mockResolvedValue([]);
   prismaMock.storageUnit.create.mockResolvedValue({
     id: "s",
-    code: "OM-SHELF-0002",
+    code: "OM-E-0002",
   } as never);
 });
 
@@ -47,7 +48,7 @@ describe("createEventShelf (#756)", () => {
     expect(result).toEqual({ success: true });
     expect(prismaMock.storageUnit.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
-        code: "OM-SHELF-0002",
+        code: "OM-E-0002",
         kind: "SHELF",
         label: "Regal A",
         parentUnitId: "unit-event",

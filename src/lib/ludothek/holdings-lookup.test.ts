@@ -152,7 +152,7 @@ describe("getGameZustand", () => {
   it("is nicht-erfasst in Unsortiert", async () => {
     prismaMock.gameHolding.findFirst.mockResolvedValue({
       ...openHolding({ unitId: "unsortiert" }),
-      unit: { id: "unsortiert", code: "OM-BOX-0000" },
+      unit: { id: "unsortiert", code: "OM-E-0000" },
     } as never);
 
     expect(
@@ -164,14 +164,40 @@ describe("getGameZustand", () => {
 describe("resolveScannedCode", () => {
   it("resolves an unknown unit code to unknown, keeping the unit code", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue(null);
 
     expect(
-      await resolveScannedCode("https://short.oecher-meeples.org/id/box-9999"),
+      await resolveScannedCode("https://short.oecher-meeples.org/id/e-9999"),
     ).toEqual({
       kind: "unknown",
-      raw: "https://short.oecher-meeples.org/id/box-9999",
-      unitCode: "OM-BOX-9999",
+      raw: "https://short.oecher-meeples.org/id/e-9999",
+      unitCode: "OM-E-9999",
     });
+  });
+
+  it("does not offer an unknown old prefix for creation (#1120)", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue(null);
+
+    expect(await resolveScannedCode("OM-BOX-9999")).toEqual({
+      kind: "unknown",
+      raw: "OM-BOX-9999",
+    });
+  });
+
+  it("resolves an old code via its alias (#1120)", async () => {
+    prismaMock.storageUnit.findUnique.mockImplementation((async (args: {
+      where: { code?: string };
+    }) =>
+      args.where.code ? null : { id: UNIT_ID, code: "OM-E-0003" }) as never);
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue({
+      storageUnitId: UNIT_ID,
+    } as never);
+    prismaMock.gameCopy.findMany.mockResolvedValue([]);
+
+    const result = await resolveScannedCode("OM-BOX-0007");
+
+    expect(result.kind).toBe("unit");
   });
 
   it("resolves a unit code to its contents", async () => {
@@ -200,6 +226,7 @@ describe("resolveScannedCode", () => {
     expect(result.kind).toBe("unit");
     expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
       where: { code: "OM-BOX-0001" },
+      select: { id: true },
     });
   });
 

@@ -194,7 +194,7 @@
 ### 3.4a Aufbewahrungseinheiten-Verwaltung
 - Tabelle aller Kartons und Regale (Code, Art, Label, Standort-Kette, Verwahrer, Anzahl Spiele)
 - Detailansicht: Inhalt, Bewegungshistorie (`StorageUnitMove`), Aktionen (bearbeiten, Eltern-Einheit setzen, stilllegen — nur wenn leer)
-- **Etiketten-Druckansicht**: QR-Raster für Einheiten, QR-Inhalt ist der reine Code (`OM-BOX-0001`, `OM-SHELF-C4`) — domainunabhängig und offline lesbar
+- **Etiketten-Druckansicht**: QR-Raster für Einheiten, QR-Inhalt ist der reine Code (`OM-E-0001`; alte `OM-BOX-…`/`OM-SHELF-…` gelten als Alias weiter, #1120) — domainunabhängig und offline lesbar
 - Rückholliste "Bestände bei ausgetretenen Mitgliedern"
 
 ### 3.5 Vollständigkeitsprüfung (Prüfbogen)

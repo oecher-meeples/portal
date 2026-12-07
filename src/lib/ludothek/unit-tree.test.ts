@@ -97,6 +97,10 @@ describe("buildUnitTreeRows (#1041)", () => {
     ]);
   });
 
+  it("finds a code with optional prefix and without leading zeros (#1120)", () => {
+    expect(rows({ query: "box-0003" })).toEqual(["box-3", "+1"]);
+  });
+
   it("reveals the hidden units of one level", () => {
     expect(rows({ query: "azul" }, { revealed: [ROOT_LEVEL] })).toEqual([
       "box-3?",

@@ -148,7 +148,7 @@ export function ScanView({
                   ref={manualInputRef}
                   value={manualInput}
                   onChange={(event) => setManualInput(event.target.value)}
-                  placeholder="inv-123, OM-BOX-0001 oder EAN"
+                  placeholder="inv-123, OM-E-0001 oder EAN"
                 />
                 <Button type="submit">Suchen</Button>
               </div>

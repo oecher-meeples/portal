@@ -244,7 +244,7 @@ Es gibt **kein Standortfeld**. Wo ein Exemplar ist, steht in `GameHolding`: jede
 
 **Als Ausleihe zählt ein Aufenthalt genau dann, wenn `meepleId` gesetzt ist und `origin` `LOAN` oder `HANDOVER` ist.** Eine Rückgabe an eine Person (`origin: RETURN`) ist damit ausdrücklich keine Ausleihe — wer ein Spiel zum Einlagern annimmt, hat es nicht ausgeliehen. `confirmedAt` ist leer, solange nur die abgebende Seite den Vorgang eingetragen hat.
 
-Aufbewahrungseinheiten sind Kartons (`OM-BOX-0001`) und vereinseigene Regale (`OM-SHELF-C4`) — strukturell dasselbe, unterschieden über `kind`. Eine Einheit kann in einer anderen stehen (`parentUnitId`) und steht am Ende der Kette bei einem Verwahrer. Der Verein hat kein Vereinsheim: Kartons bei Mitgliedern sind der Normalfall, und deren Inhalt gilt **nicht** als ausgeliehen. `keeperMeepleId` und `locationNote` sind unabhängig — ein Karton steht bei Lea *und* dort im Keller.
+Aufbewahrungseinheiten sind Kartons, Regale, Fächer und digitale Einheiten — strukturell dasselbe, unterschieden über `kind`. Alle tragen einen Code `OM-E-nnnn` aus einem gemeinsamen Zähler (#1120); frühere Codes (`OM-BOX-…`, `OM-SHELF-…`) stehen in `StorageUnitCodeAlias` und lösen weiter auf. Code und Aliase sind zusammen eindeutig. Eine Einheit kann in einer anderen stehen (`parentUnitId`) und steht am Ende der Kette bei einem Verwahrer. Der Verein hat kein Vereinsheim: Kartons bei Mitgliedern sind der Normalfall, und deren Inhalt gilt **nicht** als ausgeliehen. `keeperMeepleId` und `locationNote` sind unabhängig — ein Karton steht bei Lea *und* dort im Keller.
 
 Wer ein Spiel verantwortet, wird abgeleitet und nie gespeichert: Spiel → Karton → Regal → Meeple. Ebenso der Zustand: frei, ausgeliehen, Wartung oder nicht erfasst.
 
@@ -284,7 +284,7 @@ erDiagram
 
     StorageUnit {
         String id PK
-        String code UK "OM-BOX-0001 / OM-SHELF-C4"
+        String code UK "OM-E-0001"
         StorageUnitKind kind "BOX, SHELF"
         String label
         String parentUnitId FK "Karton steht in Regal"
@@ -338,7 +338,7 @@ erDiagram
 | `board_games.bggId` `@unique`; `board_games.slug`/`quantity`/`location`/`condition`/`status`/… entfernt | ✅ migriert |
 | `storage_units`, `storage_unit_moves`, `game_holdings` (`game_holdings.gameCopyId` statt `boardGameId`) | ✅ migriert |
 
-Spiele, deren Standort noch nie erfasst wurde, liegen in der Einheit „Unsortiert" (`OM-BOX-0000`) — sie behauptet keinen echten Ort und hat keinen Verwahrer; ihr Inhalt ist die Arbeitsliste der Ersterfassung.
+Spiele, deren Standort noch nie erfasst wurde, liegen in der Einheit „Unsortiert" (`OM-E-0000`, früher `OM-BOX-0000`) — sie behauptet keinen echten Ort und hat keinen Verwahrer; ihr Inhalt ist die Arbeitsliste der Ersterfassung.
 
 ---
 

@@ -7,8 +7,8 @@ import {
   parseShortId,
   shortenScannedText,
   shortIdFromUnitCode,
+  isUnitShortId,
   unitCodeFromShortId,
-  unitKindFromShortId,
 } from "./short-id";
 
 describe("parseCopySlug (#869)", () => {
@@ -155,9 +155,20 @@ describe("unit code mapping", () => {
     expect(shortId && unitCodeFromShortId(shortId)).toBe("OM-SHELF-0003");
   });
 
-  it("maps the prefix to the storage unit kind", () => {
-    expect(unitKindFromShortId({ kind: "box", id: "1" })).toBe("BOX");
-    expect(unitKindFromShortId({ kind: "shelf", id: "1" })).toBe("SHELF");
+  it("maps the unified e- prefix both ways (#1120)", () => {
+    expect(unitCodeFromShortId({ kind: "e", id: "0001" })).toBe("OM-E-0001");
+    expect(shortIdFromUnitCode("om-e-0001")).toEqual({ kind: "e", id: "0001" });
+    expect(parseShortId("https://short.oecher-meeples.org/id/e-0001")).toEqual({
+      kind: "e",
+      id: "0001",
+    });
+  });
+
+  it("recognises every unit short id kind (#1120)", () => {
+    expect(isUnitShortId({ kind: "e", id: "1" })).toBe(true);
+    expect(isUnitShortId({ kind: "box", id: "1" })).toBe(true);
+    expect(isUnitShortId({ kind: "inv", id: 1 })).toBe(false);
+    expect(isUnitShortId(null)).toBe(false);
   });
 });
 

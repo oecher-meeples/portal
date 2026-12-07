@@ -61,13 +61,14 @@ describe("without the games:manage permission", () => {
 });
 
 describe("createStorageUnit", () => {
-  it("generates the next free code for the given kind", async () => {
+  it("generates the next free OM-E- code (#1120)", async () => {
     prismaMock.storageUnit.findMany.mockResolvedValue([
-      { code: "OM-BOX-0001" },
+      { code: "OM-E-0001" },
     ] as never);
+    prismaMock.storageUnitCodeAlias.findMany.mockResolvedValue([]);
     prismaMock.storageUnit.create.mockResolvedValue({
       id: "unit-2",
-      code: "OM-BOX-0002",
+      code: "OM-E-0002",
     } as never);
 
     const result = await createStorageUnit({
@@ -78,7 +79,7 @@ describe("createStorageUnit", () => {
     expect(result).toEqual({
       success: true,
       id: "unit-2",
-      code: "OM-BOX-0002",
+      code: "OM-E-0002",
     });
   });
 
@@ -91,25 +92,26 @@ describe("createStorageUnit", () => {
 
   it("uses an explicit code instead of generating one", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue(null);
     prismaMock.storageUnit.create.mockResolvedValue({
       id: "unit-3",
-      code: "OM-BOX-9999",
+      code: "OM-E-9999",
     } as never);
 
     const result = await createStorageUnit({
       kind: "BOX",
       label: "Sonderkarton",
-      code: "OM-BOX-9999",
+      code: "OM-E-9999",
     });
 
     expect(result).toEqual({
       success: true,
       id: "unit-3",
-      code: "OM-BOX-9999",
+      code: "OM-E-9999",
     });
     expect(prismaMock.storageUnit.findMany).not.toHaveBeenCalled();
     expect(prismaMock.storageUnit.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ code: "OM-BOX-9999" }),
+      data: expect.objectContaining({ code: "OM-E-9999" }),
     });
   });
 
@@ -121,11 +123,41 @@ describe("createStorageUnit", () => {
     const result = await createStorageUnit({
       kind: "BOX",
       label: "Sonderkarton",
-      code: "OM-BOX-0001",
+      code: "OM-E-0001",
     });
 
     expect(result).toEqual({
-      error: "Der Code „OM-BOX-0001“ ist bereits vergeben.",
+      error: "Der Code „OM-E-0001“ ist bereits vergeben.",
+    });
+    expect(prismaMock.storageUnit.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects an explicit code that lives on as an alias (#1120)", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue({
+      storageUnitId: "other",
+    } as never);
+
+    const result = await createStorageUnit({
+      kind: "BOX",
+      label: "Sonderkarton",
+      code: "OM-E-0004",
+    });
+
+    expect(result).toEqual({
+      error: "Der Code „OM-E-0004“ ist bereits vergeben.",
+    });
+  });
+
+  it("refuses an old prefix for a new unit (#1120)", async () => {
+    const result = await createStorageUnit({
+      kind: "BOX",
+      label: "Alt",
+      code: "OM-BOX-0042",
+    });
+
+    expect(result).toEqual({
+      error: "Neue Einheiten bekommen nur OM-E-Codes.",
     });
     expect(prismaMock.storageUnit.create).not.toHaveBeenCalled();
   });

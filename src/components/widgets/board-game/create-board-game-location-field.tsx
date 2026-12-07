@@ -72,12 +72,8 @@ export function CreateBoardGameLocationField({
 
   async function createAndAssignToSelf() {
     const code = normalizeUnitCode(codeInput);
-    const kind = code.startsWith("OM-SHELF-")
-      ? StorageUnitKind.SHELF
-      : StorageUnitKind.BOX;
-
     const result = await createStorageUnit({
-      kind,
+      kind: StorageUnitKind.BOX,
       label: code,
       code,
       keeperMeepleId: "self",
