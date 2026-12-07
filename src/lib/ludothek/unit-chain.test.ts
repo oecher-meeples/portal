@@ -78,6 +78,18 @@ describe("unitMoveTargets (#1031)", () => {
       { id: "keller", label: "KELLER · keller" },
     ]);
   });
+  it("drops locked targets for units and closed ones for games (#1113)", () => {
+    const flagged = [
+      { ...unit("tresor", null), locked: true },
+      { ...unit("deko", null), acceptsGames: false },
+    ];
+    const ids = (cargo?: { units: boolean; games: boolean }) =>
+      unitMoveTargets("x", flagged, cargo).map((target) => target.id);
+
+    expect(ids()).toEqual(["deko"]);
+    expect(ids({ units: false, games: true })).toEqual(["tresor"]);
+    expect(ids({ units: true, games: true })).toEqual([]);
+  });
 });
 
 describe("resolveUnitKeeper (#1036)", () => {

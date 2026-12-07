@@ -15,6 +15,9 @@ export type UpdateStorageUnitInput = {
   code?: string;
   /** Neue Art (#1120); `EVENT` ist weder wähl- noch änderbar. */
   kind?: StorageUnitKind;
+  /** Sperre und „Kann Spiele aufnehmen“ (#1113); ohne Angabe unverändert. */
+  locked?: boolean;
+  acceptsGames?: boolean;
 };
 
 /** „Bearbeiten“ einer Einheit — ohne Rechteprüfung, die liegt beim
@@ -51,6 +54,8 @@ export async function updateStorageUnitDetails(
         kind,
         locationNote: input.locationNote ?? null,
         category: input.category ?? null,
+        locked: input.locked,
+        acceptsGames: input.acceptsGames,
       },
     });
   });

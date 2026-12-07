@@ -22,6 +22,22 @@ export class HoldingConflictError extends UserFacingError {
   }
 }
 
+/** #1113: gesperrte Einheit umlagern oder eine Einheit hineinstellen. */
+export class UnitLockedError extends UserFacingError {
+  constructor(message: string) {
+    super(message);
+    this.name = "UnitLockedError";
+  }
+}
+
+/** #1113: Spiel in eine Einheit, die keine Spiele aufnimmt. */
+export class UnitRejectsGamesError extends UserFacingError {
+  constructor(label: string) {
+    super(`„${label}“ nimmt keine Spiele auf.`);
+    this.name = "UnitRejectsGamesError";
+  }
+}
+
 export class UnitRetiredError extends UserFacingError {
   constructor(unitId: string) {
     super(`Aufbewahrungseinheit ${unitId} ist stillgelegt.`);

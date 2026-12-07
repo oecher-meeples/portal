@@ -18,7 +18,12 @@ const resolveMock = vi.fn();
 vi.mock("@/lib/ludothek/holding-actions", () => ({
   scanResolveCode: (raw: string) => resolveMock(raw),
   scanListUnits: async () => [
-    { id: "unit-k1", code: "OM-BOX-0001", label: "Kiste 1" },
+    {
+      id: "unit-k1",
+      code: "OM-BOX-0001",
+      label: "Kiste 1",
+      acceptsGames: true,
+    },
   ],
   scanListMeeples: async () => [{ id: "meeple-b", displayName: "Bea" }],
   scanEinlagernUnit: vi.fn(),

@@ -22,6 +22,10 @@ export type UnitTreeNode = {
   parentUnitId: string | null;
   category: ShelfCategory | null;
   retired: boolean;
+  /** Gesperrt (#1113): nicht umlagerbar, kein Ziel für Einheiten. */
+  locked: boolean;
+  /** „Kann Spiele aufnehmen“ (#1113). */
+  acceptsGames: boolean;
   /** Wirksamer Verwahrer (eigener oder geerbter). */
   effectiveKeeperMeepleId: string | null;
   keeperName: string | null;
@@ -216,15 +220,18 @@ export function buildUnitTreeRows<U extends UnitTreeNode>(
  * nicht dorthin, wo sie schon steht.
  */
 export function canDropUnit(
-  units: Pick<UnitTreeNode, "id" | "parentUnitId" | "retired">[],
+  units: Pick<UnitTreeNode, "id" | "parentUnitId" | "retired" | "locked">[],
   draggedId: string,
   targetId: string | null,
 ) {
   const dragged = units.find((unit) => unit.id === draggedId);
-  if (!dragged || dragged.parentUnitId === targetId) return false;
+  if (!dragged || dragged.locked || dragged.parentUnitId === targetId) {
+    return false;
+  }
   if (targetId === null) return true;
   const target = units.find((unit) => unit.id === targetId);
-  if (!target || target.retired) return false;
+  // Gesperrt (#1113): nimmt keine Einheit auf.
+  if (!target || target.retired || target.locked) return false;
   const parentById = new Map(units.map((u) => [u.id, u.parentUnitId]));
   return !findUnitAncestor(targetId, parentById, (id) => id === draggedId);
 }

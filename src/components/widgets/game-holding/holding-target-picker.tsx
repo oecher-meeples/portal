@@ -20,14 +20,18 @@ export function meepleTargets(
   }));
 }
 
+/** Einheiten als Ziel für ein Spiel — ohne solche, die keine Spiele
+ * aufnehmen (#1113). */
 export function unitTargets(
-  units: { id: string; code: string; label: string }[],
+  units: { id: string; code: string; label: string; acceptsGames: boolean }[],
 ): HoldingTarget[] {
-  return units.map((u) => ({
-    id: u.id,
-    label: `${u.label} (${u.code})`,
-    matchValue: u.code,
-  }));
+  return units
+    .filter((u) => u.acceptsGames)
+    .map((u) => ({
+      id: u.id,
+      label: `${u.label} (${u.code})`,
+      matchValue: u.code,
+    }));
 }
 
 /** Wie ein Ziel gewählt wurde. `meeple-qr` ist der persönliche QR-Code des

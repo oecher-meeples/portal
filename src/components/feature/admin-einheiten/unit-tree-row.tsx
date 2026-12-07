@@ -22,6 +22,7 @@ import {
   type UnitTreeRow,
 } from "@/lib/ludothek/unit-tree";
 import { cn } from "@/lib/utils/cn";
+import { UnitLockMarker } from "@/components/entities/unit-lock-marker";
 
 /** Einrückung je Ebene in rem. */
 export const UNIT_INDENT_REM = 1.25;
@@ -49,7 +50,7 @@ export function UnitTreeTableRow({
 }) {
   const { unit, depth } = row;
   const isEvent = unit.kind === "EVENT";
-  const canDrag = isAdmin && !isEvent && !unit.retired;
+  const canDrag = isAdmin && !isEvent && !unit.retired && !unit.locked;
   const {
     setNodeRef: setDragRef,
     listeners,
@@ -108,6 +109,10 @@ export function UnitTreeTableRow({
           <Link href={`/admin/einheiten/${unit.id}`} className="link-brand">
             {unit.code}
           </Link>
+          <UnitLockMarker
+            locked={unit.locked}
+            acceptsGames={unit.acceptsGames}
+          />
         </div>
       </TableCell>
       <TableCell className="whitespace-normal">

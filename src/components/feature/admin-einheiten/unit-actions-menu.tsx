@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { Lock, MoreHorizontal } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,8 @@ import {
   type UnitMoveMode,
 } from "@/components/feature/admin-einheiten/unit-move-dialogs";
 import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
+import { Explained } from "@/components/ui/explained";
+import { UNIT_LOCKED_HINT } from "@/components/entities/unit-lock-marker";
 
 export type MenuUnit = EditableUnit & {
   keeperMeepleId: string | null;
@@ -84,10 +86,18 @@ export function UnitActionsMenu({
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Umlagern</DropdownMenuLabel>
-            {!unit.isEvent && (
+            {!unit.isEvent && !unit.locked && (
               <DropdownMenuItem onClick={() => setDialog("unit")}>
                 Einheit verschieben …
               </DropdownMenuItem>
+            )}
+            {unit.locked && (
+              <Explained text={UNIT_LOCKED_HINT} className="flex">
+                <DropdownMenuItem disabled className="w-full">
+                  <Lock aria-hidden className="size-4" />
+                  Einheit verschieben (gesperrt)
+                </DropdownMenuItem>
+              </Explained>
             )}
             <DropdownMenuItem
               disabled={isEmpty}

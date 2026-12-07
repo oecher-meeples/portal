@@ -98,6 +98,7 @@ src/lib/
 │               ├── range-match.ts      `matchesValueRange` — gemeinsamer Von/Bis-Test für Jahr, Bewertung, Komplexität (#805)
 │               ├── query.ts            Bulk-Query für die Ludothek-Browser/Detailseite (ein Eintrag pro Exemplar, Titel-Felder aus `boardGame`-Relation, kein N+1)
 │               ├── bgg-id.ts           Parsing: BGG-ID, Mechaniken-Liste (Formularfeld ↔ String[])
+│               ├── unit-guards.ts      Sperre und „Kann Spiele aufnehmen“ (#1113): greift in `applyUnitMove`, `closeAndOpen` und beim ersten Aufenthalt eines neuen Exemplars; Ziel-Listen filtern über `unitMoveTargets(…, cargo)`/`unitTargets`
 │               ├── unit-code-lookup.ts Einheiten-Code oder Alias auflösen (`findUnitIdByCode`), Eindeutigkeit über Code **und** Aliase (`isUnitCodeTaken`), Code-Vergabe (`allocateUnitCode`), Code-Wechsel mit Alias (`changeUnitCode`), „Aliase laden“ (`searchUnitsByAlias`) — #1120
 │               ├── storage-unit-update.ts „Bearbeiten“ einer Einheit samt Code- und Art-Wechsel (#1120)
 │               ├── storage-units.ts    Aufbewahrungseinheiten-CRUD (Code explizit oder `allocateUnitCode`, Code-Lookup) — von `admin-einheiten` **und** dem Standort-Feld im Create-Dialog gebraucht, deshalb hier statt in `components/feature/`
@@ -203,6 +204,7 @@ entities/
 ├── lfg-status-pill.tsx         offen / voll / abgelaufen / geschlossen
 ├── membership-state-pill.tsx   aktiv / gekündigt / ausgetreten / anonymisiert
 ├── flea-market-status-pill.tsx Freigabe / Verkauf / reserviert / verkauft
+├── unit-lock-marker.tsx        Schloss „gesperrt“ / „nimmt keine Spiele auf“ an einer Einheit (#1113)
 └── game-copy-check-result-pill.tsx Kontroll-Ergebnis: vollständig / unvollständig / beschädigt / nicht spielbar (#599)
 ```
 

@@ -79,6 +79,8 @@ export default async function AdminEinheitDetailPage({
     parentUnitId: u.parentUnitId,
     retired: u.retiredAt !== null,
     event: u.kind === "EVENT",
+    locked: u.locked,
+    acceptsGames: u.acceptsGames,
   }));
   const activeCount = games.filter((game) => !game.deinventorised).length;
 
@@ -103,6 +105,8 @@ export default async function AdminEinheitDetailPage({
         keeperProfilePictureVisibility:
           keeper?.unit.keeper?.profilePictureVisibility ?? "INTERN",
         retired: unit.retiredAt !== null,
+        locked: unit.locked,
+        acceptsGames: unit.acceptsGames,
       }}
       menuContext={{
         eventTargets,
@@ -111,7 +115,10 @@ export default async function AdminEinheitDetailPage({
         selfMeepleId: currentMeeple.id,
       }}
       games={games}
-      targets={[...eventTargets, ...unitMoveTargets("", moveOptions)]}
+      targets={[
+        ...eventTargets,
+        ...unitMoveTargets("", moveOptions, { units: false, games: true }),
+      ]}
       moves={moves.map((move) => ({
         id: move.id,
         startedAt: formatDateTime(move.startedAt),

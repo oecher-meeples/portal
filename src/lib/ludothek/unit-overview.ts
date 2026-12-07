@@ -63,6 +63,8 @@ export async function loadUnitOverview() {
       locationNote: unit.locationNote,
       category: unit.category,
       retired: unit.retiredAt !== null,
+      locked: unit.locked,
+      acceptsGames: unit.acceptsGames,
       keeperMeepleId: unit.keeperMeepleId,
       effectiveKeeperMeepleId: keeper?.unit.keeperMeepleId ?? null,
       keeperName: keeper?.unit.keeper?.displayName ?? null,
@@ -117,6 +119,8 @@ export async function loadUnitOverview() {
       parentUnitId: row.parentUnitId,
       retired: row.retired,
       event: row.kind === "EVENT",
+      locked: row.locked,
+      acceptsGames: row.acceptsGames,
     })),
   };
 }

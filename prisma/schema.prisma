@@ -1500,6 +1500,12 @@ model StorageUnit {
   /// Kategorie tragen.
   category          ShelfCategory?
   retiredAt         DateTime?
+  /// Gesperrt (#1113): Die Einheit selbst lässt sich nicht umlagern, und
+  /// keine andere Einheit kommt hinein. Spiele dürfen weiter rein und raus.
+  locked            Boolean         @default(false)
+  /// „Kann Spiele aufnehmen“ (#1113): `false` = kein Ziel beim Einlagern
+  /// oder Umlagern von Spielen; was schon darin liegt, bleibt.
+  acceptsGames      Boolean         @default(true)
   /// Gesetzt bei der automatisch verwalteten Event-Einheit (#718).
   eventId           String?         @unique
   /// Für dieses Event angelegtes Event-Regal (#756); `null` bei Dauer-Einheiten,

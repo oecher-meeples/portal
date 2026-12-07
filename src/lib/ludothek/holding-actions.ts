@@ -228,7 +228,13 @@ export async function scanListUnits() {
   return prisma.storageUnit.findMany({
     where: { retiredAt: null },
     orderBy: { label: "asc" },
-    select: { id: true, code: true, label: true },
+    select: {
+      id: true,
+      code: true,
+      label: true,
+      locked: true,
+      acceptsGames: true,
+    },
   });
 }
 

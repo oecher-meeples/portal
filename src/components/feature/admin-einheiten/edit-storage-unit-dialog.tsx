@@ -4,6 +4,8 @@ import { useState } from "react";
 import type { ShelfCategory, StorageUnitKind } from "@prisma/client";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Field, TextField } from "@/components/ui/field";
 import { updateStorageUnit } from "@/components/feature/admin-einheiten/actions";
 import {
@@ -20,6 +22,9 @@ export type EditableUnit = {
   code: string;
   kind: StorageUnitKind;
   label: string;
+  /** #1113 */
+  locked: boolean;
+  acceptsGames: boolean;
   locationNote: string | null;
   /** Feste Regal-Kategorie (#276), manuell vergeben — `null` bis gesetzt. */
   category: ShelfCategory | null;
@@ -39,6 +44,8 @@ export function EditStorageUnitDialog({
   const [label, setLabel] = useState(unit.label);
   const [code, setCode] = useState(unit.code);
   const [kind, setKind] = useState(unit.kind);
+  const [locked, setLocked] = useState(unit.locked);
+  const [acceptsGames, setAcceptsGames] = useState(unit.acceptsGames);
   const [locationNote, setLocationNote] = useState(unit.locationNote ?? "");
   const [category, setCategory] = useState<ShelfCategory | "">(
     unit.category ?? "",
@@ -59,6 +66,8 @@ export function EditStorageUnitDialog({
           label,
           code,
           kind,
+          locked,
+          acceptsGames,
           locationNote: locationNote || undefined,
           category: category || null,
         })
@@ -108,6 +117,32 @@ export function EditStorageUnitDialog({
           ))}
         </NativeSelect>
       </Field>
+      {[
+        {
+          id: "unit-locked",
+          label: "Gesperrt: lässt sich nicht umlagern, keine Einheit hinein",
+          checked: locked,
+          onChange: setLocked,
+        },
+        {
+          id: "unit-accepts-games",
+          label: "Kann Spiele aufnehmen",
+          checked: acceptsGames,
+          onChange: setAcceptsGames,
+        },
+      ].map((toggle) => (
+        <Label
+          key={toggle.id}
+          className="flex items-center gap-2 text-sm font-normal"
+        >
+          <Switch
+            id={toggle.id}
+            checked={toggle.checked}
+            onCheckedChange={toggle.onChange}
+          />
+          {toggle.label}
+        </Label>
+      ))}
     </ActionDialog>
   );
 }

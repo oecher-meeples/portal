@@ -62,6 +62,8 @@ describe("UnitActionsMenu (#1031, #1040)", () => {
           gameCount,
           isEvent,
           kind: isEvent ? "EVENT" : "BOX",
+          locked: false,
+          acceptsGames: true,
         }}
         context={{
           moveOptions: units,

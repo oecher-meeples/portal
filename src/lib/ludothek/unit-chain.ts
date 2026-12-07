@@ -78,14 +78,27 @@ export type UnitMoveOption = {
   retired: boolean;
   /** Event-Einheiten sind hier kein Ziel — sie kommen gesondert dazu. */
   event?: boolean;
+  /** Gesperrt (#1113) — kein Ziel für Einheiten. */
+  locked?: boolean;
+  /** `false` (#1113) — kein Ziel für Spiele. */
+  acceptsGames?: boolean;
 };
+
+/** Was ins Ziel wandert: Einheiten, Spiele oder beides (#1113). */
+export type UnitMoveCargo = { units: boolean; games: boolean };
 
 /**
  * Mögliche Ziele beim Umlagern aus bzw. von `unitId` (#1031): alle aktiven
  * Einheiten außer ihr selbst und allem, was in ihr steht (sonst entstünde ein
- * Kreis). Das Label zeigt Code und vollen Pfad.
+ * Kreis). Wandern Einheiten, fallen gesperrte Ziele weg; wandern Spiele,
+ * solche ohne „Kann Spiele aufnehmen“ (#1113). Das Label zeigt Code und
+ * vollen Pfad.
  */
-export function unitMoveTargets(unitId: string, units: UnitMoveOption[]) {
+export function unitMoveTargets(
+  unitId: string,
+  units: UnitMoveOption[],
+  cargo: UnitMoveCargo = { units: true, games: false },
+) {
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
   const parentById = new Map(units.map((u) => [u.id, u.parentUnitId]));
   return units
@@ -93,6 +106,8 @@ export function unitMoveTargets(unitId: string, units: UnitMoveOption[]) {
       (unit) =>
         !unit.retired &&
         !unit.event &&
+        !(cargo.units && unit.locked) &&
+        !(cargo.games && unit.acceptsGames === false) &&
         !findUnitAncestor(unit.id, parentById, (id) => id === unitId),
     )
     .map((unit) => ({

@@ -90,7 +90,10 @@ export function UnitBrowser({
       targets={[
         ...menuContext.eventTargets,
         // Ein Ziel ohne Ausschluss: Spiele bilden keine Kreise.
-        ...unitMoveTargets("", menuContext.moveOptions),
+        ...unitMoveTargets("", menuContext.moveOptions, {
+          units: false,
+          games: true,
+        }),
       ]}
       canHandOut={isAdmin}
       onRemove={(id) => setSelection((current) => removeGroup(current, id))}

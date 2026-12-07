@@ -50,7 +50,12 @@ type MeepleTarget = {
 /** #540: Weitergabe an das Sammelkonto „Anonymer Meeple" mit Namen. */
 type ExternalTarget = { kind: "external"; externalName: string };
 type Target = UnitTarget | MeepleTarget | ExternalTarget;
-type UnitOption = { id: string; code: string; label: string };
+type UnitOption = {
+  id: string;
+  code: string;
+  label: string;
+  acceptsGames: boolean;
+};
 
 function toUnitTarget(unit: UnitOption): UnitTarget {
   return { kind: "unit", unitId: unit.id, code: unit.code, label: unit.label };
@@ -288,10 +293,12 @@ export function TransferSeries({
                 }}
               />
               <IdCombobox
-                options={units.map((unit) => ({
-                  id: unit.id,
-                  label: `${unit.label} (${unit.code})`,
-                }))}
+                options={units
+                  .filter((unit) => unit.acceptsGames)
+                  .map((unit) => ({
+                    id: unit.id,
+                    label: `${unit.label} (${unit.code})`,
+                  }))}
                 value={null}
                 placeholder="Einheit wählen …"
                 onValueChange={(unitId) => {

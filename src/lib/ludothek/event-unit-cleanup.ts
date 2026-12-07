@@ -101,6 +101,7 @@ async function cleanupInTransaction(
       keeperMeepleId: unit.keeperMeepleId,
       locationNote: unit.locationNote,
       parentUnitId: null,
+      system: true,
     });
   }
 
@@ -178,6 +179,7 @@ async function deleteEventShelf(
       keeperMeepleId: child.keeperMeepleId,
       locationNote: child.locationNote,
       parentUnitId,
+      system: true,
     });
   }
   await tx.storageUnit.delete({ where: { id: shelf.id } });
