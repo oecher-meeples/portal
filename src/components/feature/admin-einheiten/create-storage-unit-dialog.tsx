@@ -5,6 +5,10 @@ import { Plus } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
+import {
+  UnitKindPicker,
+  type CreatableUnitKind,
+} from "@/components/feature/admin-einheiten/unit-kind-picker";
 import { createStorageUnit } from "@/components/feature/admin-einheiten/actions";
 
 /** Ein gescanntes, noch unbekanntes Einheiten-Etikett
@@ -20,7 +24,7 @@ export function CreateStorageUnitDialog({
   // Nur fürs erste Anlegen — danach ist der Code vergeben, der nächste
   // Dialog vergibt wieder fortlaufend.
   const [scanned, setScanned] = useState(prefill);
-  const [kind, setKind] = useState<"BOX" | "SHELF">(prefill?.kind ?? "BOX");
+  const [kind, setKind] = useState<CreatableUnitKind>(prefill?.kind ?? "BOX");
   const [label, setLabel] = useState("");
   const [locationNote, setLocationNote] = useState("");
 
@@ -61,26 +65,7 @@ export function CreateStorageUnitDialog({
       }}
       onReset={reset}
     >
-      {!scanned && (
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={kind === "BOX" ? "default" : "outline"}
-            onClick={() => setKind("BOX")}
-          >
-            Karton
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={kind === "SHELF" ? "default" : "outline"}
-            onClick={() => setKind("SHELF")}
-          >
-            Regal
-          </Button>
-        </div>
-      )}
+      {!scanned && <UnitKindPicker value={kind} onChange={setKind} />}
 
       <TextField
         id="unit-label"

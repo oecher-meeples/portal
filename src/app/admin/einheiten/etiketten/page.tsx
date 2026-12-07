@@ -16,7 +16,7 @@ export default async function AdminEinheitenEtikettenPage() {
     <UnitLabelSheet
       units={units.map((unit) => ({
         ...unit,
-        kind: unit.kind as "BOX" | "SHELF",
+        kind: unit.kind,
       }))}
     />
   );

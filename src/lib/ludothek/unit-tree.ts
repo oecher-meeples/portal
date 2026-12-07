@@ -9,6 +9,8 @@ export const STORAGE_UNIT_KIND_LABELS: Record<StorageUnitKind, string> = {
   BOX: "Karton",
   SHELF: "Regal",
   EVENT: "Event",
+  COMPARTMENT: "Fach",
+  DIGITAL: "Digital",
 };
 
 export type UnitTreeNode = {

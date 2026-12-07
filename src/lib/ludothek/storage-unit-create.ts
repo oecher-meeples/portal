@@ -17,7 +17,9 @@ export type InsertStorageUnitInput = {
 
 /** Event-Einheiten teilen den Box-Zähler (#738) — beim Zählen mitnehmen. */
 function codeFamily(kind: StorageUnitKind): StorageUnitKind[] {
-  return kind === "SHELF" ? ["SHELF"] : ["BOX", "EVENT"];
+  return kind === "SHELF"
+    ? ["SHELF"]
+    : ["BOX", "EVENT", "COMPARTMENT", "DIGITAL"];
 }
 
 /** Legt eine Einheit an (Label-/Code-Prüfung, fortlaufender Code) — ohne Rechteprüfung, die liegt beim Aufrufer. */

@@ -82,6 +82,8 @@ export function UnitFilterBar({
         {select("kind", "Art", [
           { value: "BOX", label: STORAGE_UNIT_KIND_LABELS.BOX },
           { value: "SHELF", label: STORAGE_UNIT_KIND_LABELS.SHELF },
+          { value: "COMPARTMENT", label: STORAGE_UNIT_KIND_LABELS.COMPARTMENT },
+          { value: "DIGITAL", label: STORAGE_UNIT_KIND_LABELS.DIGITAL },
         ])}
         {select("keeper", "Verwahrer", [
           { value: NO_KEEPER, label: "ohne Verwahrer" },

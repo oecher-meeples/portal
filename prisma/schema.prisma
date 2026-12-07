@@ -66,6 +66,10 @@ enum StorageUnitKind {
   /// `StorageUnit`s werden vor Ort per normalem Umlagern als Kind
   /// eingehängt (`parentUnitId`), statt über eine eigene Zuordnungstabelle.
   EVENT
+  /// Fach in einem Regal (#1112) — teilt Code-Präfix und Zähler mit den Boxen.
+  COMPARTMENT
+  /// Rein digitale Einheit ohne physischen Ort (#1112) — Box-Zähler wie oben.
+  DIGITAL
 }
 
 enum BoardGameKind {

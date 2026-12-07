@@ -10,6 +10,7 @@ import {
   CreateStorageUnitDialog,
   type ScannedUnitPrefill,
 } from "@/components/feature/admin-einheiten/create-storage-unit-dialog";
+import { BulkCreateUnitsDialog } from "@/components/feature/admin-einheiten/bulk-create-units-dialog";
 import { PageContainer } from "@/components/ui/page-container";
 import { UnitBrowser } from "@/components/feature/admin-einheiten/unit-browser";
 import type { UnitMenuContext } from "@/components/feature/admin-einheiten/unit-actions-menu";
@@ -44,7 +45,17 @@ export function AdminEinheitenView({
         description="Aufbewahrungseinheiten sind die Kartons/Regal mit QR-Codes, welche für die Einlagerung oder Events verwendet werden."
         action={
           isAdmin ? (
-            <CreateStorageUnitDialog prefill={scannedUnit} />
+            <div className="flex flex-wrap gap-2">
+              <BulkCreateUnitsDialog
+                parentOptions={units
+                  .filter((unit) => !unit.retired)
+                  .map((unit) => ({
+                    id: unit.id,
+                    label: `${unit.label} (${unit.code})`,
+                  }))}
+              />
+              <CreateStorageUnitDialog prefill={scannedUnit} />
+            </div>
           ) : undefined
         }
       />

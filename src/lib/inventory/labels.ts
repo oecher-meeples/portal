@@ -1,3 +1,4 @@
+import type { StorageUnitKind } from "@prisma/client";
 import {
   buildShortIdUrl,
   formatShortIdSlug,
@@ -8,7 +9,7 @@ export type LabelUnit = {
   id: string;
   code: string;
   label: string;
-  kind: "BOX" | "SHELF" | "EVENT";
+  kind: StorageUnitKind;
 };
 
 /** Größenvariante des Etikettenblatts (#758): Raster und Maße in cm. */
