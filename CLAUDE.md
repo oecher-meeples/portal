@@ -143,6 +143,10 @@ Wenn du die Struktur änderst (Schicht, Ordner, geteilter Baustein), **docs/proj
   - Ein einzelner, nicht gestapelter PR wird normal per `gh pr merge --merge` gemergt.
 - Tests: `.test.ts` laufen in Node, `.test.tsx` in jsdom (`vitest.config.ts`, zwei Projekte). Braucht ein `.test.ts` DOM-APIs, in die erste Zeile `// @vitest-environment jsdom`.
 
+## Patchnotes (Pflicht in jedem PR)
+
+Jeder PR legt **eine** Datei `patchnotes/<branch-name>.md` an (`/` durch `-` ersetzt) und pusht sie im selben PR mit. Inhalt: kurze Markdown-Stichpunkte **für Mitglieder**: was sie jetzt sehen oder tun können, was behoben ist. Kein Commit-Jargon, keine Issue-Nummern, keine Dateinamen. Rein technische PRs schreiben „- Interne Verbesserungen im Hintergrund.“. `release.yml` übernimmt beim Release alle neu angelegten Dateien ins GitHub Release, `/system-updates` zeigt sie mit der Versionsnummer an. Regeln und Beispiel: [patchnotes/README.md](patchnotes/README.md).
+
 ## Lizenz-Audit
 
 `pnpm run licenses` (= `pnpm licenses list --prod`) für den Production-Dependency-Baum. **`license-checker` ist bei pnpm unbrauchbar** — es erfasst nur einen Bruchteil der tatsächlichen Pakete (im Audit vom 2026-08-03: 21 von 734) und übersieht dabei die kritischen Funde (AGPL-Pakete). Immer `pnpm licenses`, nie `license-checker`, in diesem Repo.

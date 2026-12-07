@@ -109,3 +109,29 @@ jobs:
           gh release create "${{ steps.version.outputs.tag }}" \
             --title "${{ steps.version.outputs.tag }}" \
             --generate-notes "${NOTES_ARGS[@]}"
+
+      # #1117: Patchnotes für Mitglieder (eine Datei pro PR in patchnotes/)
+      # über die technischen Notes setzen. /system-updates liest nur den
+      # markierten Abschnitt.
+      - name: Patchnotes ins Release übernehmen
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PR_TOKEN }}
+          TAG: ${{ steps.version.outputs.tag }}
+          PREVIOUS: ${{ steps.version.outputs.previous }}
+          SHA: ${{ steps.target.outputs.sha }}
+        run: |
+          if [ "$PREVIOUS" = "v0.0.0" ]; then
+            FILES=$(git ls-tree -r --name-only "$SHA" -- patchnotes/)
+          else
+            FILES=$(git diff --name-only --diff-filter=A "$PREVIOUS" "$SHA" -- patchnotes/)
+          fi
+          FILES=$(echo "$FILES" | grep -E '^patchnotes/.+\.md$' | grep -v '^patchnotes/README\.md$' | sort || true)
+          if [ -z "$FILES" ]; then echo "Keine neuen Patchnotes."; exit 0; fi
+          {
+            echo "<!-- patchnotes:start -->"
+            for FILE in $FILES; do git show "$SHA:$FILE"; echo; done
+            echo "<!-- patchnotes:end -->"
+            echo
+            gh release view "$TAG" --json body --jq .body
+          } > notes.md
+          gh release edit "$TAG" --notes-file notes.md
