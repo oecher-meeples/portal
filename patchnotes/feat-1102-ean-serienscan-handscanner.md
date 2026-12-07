@@ -1,0 +1,1 @@
+- **Ludothek:** Beim EAN-Serienscan kannst du jetzt auch einen Handscanner benutzen. Scanne erst den QR-Code des Exemplars, dann die EAN auf der Schachtel – das Eingabefeld bleibt aktiv, sodass du direkt das nächste Spiel scannen kannst.
