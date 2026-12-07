@@ -17,6 +17,10 @@ import {
   previewUnitTreeMove as libPreviewUnitTreeMove,
   type CreateStorageUnitInput,
 } from "@/lib/ludothek/storage-units";
+import {
+  insertStorageUnitsBulk,
+  type BulkCreateStorageUnitsInput,
+} from "@/lib/ludothek/storage-unit-bulk";
 
 // Thin wrappers so `/admin/einheiten` components keep importing from
 // "./actions" — the implementation moved to lib/ludothek (shared with the
@@ -132,4 +136,18 @@ export async function moveAllUnitGames(
   targetUnitId: string,
 ) {
   return libMoveAllUnitGames(sourceUnitId, targetUnitId);
+}
+
+/** Mehrere Einheiten nach Label-Muster anlegen (#1112). */
+export async function createStorageUnitsBulk(
+  input: BulkCreateStorageUnitsInput,
+) {
+  await requireActionPermission("games:manage");
+
+  const result = await toResult(() => insertStorageUnitsBulk(input));
+  if ("error" in result) return result;
+  if ("error" in result.value) return result.value;
+
+  revalidatePath("/admin/einheiten", "layout");
+  return result.value;
 }

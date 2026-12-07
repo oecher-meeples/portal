@@ -13,6 +13,9 @@ const PREFIXES: Record<StorageUnitKind, string> = {
   SHELF: "OM-SHELF-",
   /** Die Event-Einheit teilt sich Präfix und Zähler mit den Boxen (#738). */
   EVENT: "OM-BOX-",
+  /** Fach und Digital ebenso (#1112) — Etiketten/Short-IDs bleiben `box-…`. */
+  COMPARTMENT: "OM-BOX-",
+  DIGITAL: "OM-BOX-",
 };
 
 const CODE_PATTERN = /^(OM-BOX-|OM-SHELF-)(\d+)$/;
