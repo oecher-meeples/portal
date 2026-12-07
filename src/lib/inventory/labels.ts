@@ -10,6 +10,8 @@ export type LabelUnit = {
   code: string;
   label: string;
   kind: StorageUnitKind;
+  /** Für den Baum ab einer Wurzel-Einheit (#1118). */
+  parentUnitId?: string | null;
 };
 
 /** Größenvariante des Etikettenblatts (#758): Raster und Maße in cm. */

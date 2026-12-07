@@ -17,12 +17,14 @@ import {
 /** Browser-seitiger QR-Download für Einheiten (#1101): ein PNG, eine ZIP
  * mit einem PNG pro Einheit oder ein PDF-Etikettenbogen. */
 
-export type UnitQrSection = { heading?: string; units: LabelUnit[] };
+type QrUnit = Pick<LabelUnit, "id" | "code" | "label">;
+
+export type UnitQrSection = { heading?: string; units: QrUnit[] };
 
 const origin = () => window.location.origin;
 
 export async function downloadUnitQrPng(
-  unit: LabelUnit,
+  unit: QrUnit,
   variant: UnitQrVariant,
 ): Promise<{ success: true } | { error: string }> {
   const label = unitQrLabel(unit, variant, origin());
@@ -32,7 +34,7 @@ export async function downloadUnitQrPng(
 }
 
 export async function downloadUnitQrZip(
-  units: LabelUnit[],
+  units: QrUnit[],
   filename: string,
 ): Promise<{ success: true; count: number }> {
   const zip = new JSZip();
@@ -47,7 +49,7 @@ export async function downloadUnitQrZip(
   return { success: true, count };
 }
 
-async function toPdfLabel(unit: LabelUnit): Promise<PdfLabel | null> {
+async function toPdfLabel(unit: QrUnit): Promise<PdfLabel | null> {
   const label = unitQrLabel(unit, "short-link", origin());
   if (!label) return null;
   const dataUrl = await QRCode.toDataURL(label.content, {

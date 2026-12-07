@@ -32,6 +32,7 @@ import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
 import { Explained } from "@/components/ui/explained";
 import { UNIT_LOCKED_HINT } from "@/components/entities/unit-lock-marker";
 import { PillToggle, type PillOption } from "@/components/ui/pill-toggle";
+import { buildLabelTreeSections } from "@/lib/inventory/label-tree";
 import {
   UNIT_QR_MOVE_HINT,
   UNIT_QR_VARIANT_LABELS,
@@ -61,7 +62,9 @@ export type UnitMenuContext = {
 
 type OpenDialog = UnitMoveMode | "edit" | "keeper" | "retire" | "qr" | null;
 
-const QR_VARIANTS: PillOption<UnitQrVariant>[] = [
+type QrChoice = UnitQrVariant | "tree";
+
+const QR_CHOICES: PillOption<QrChoice>[] = [
   {
     value: "short-link",
     label: UNIT_QR_VARIANT_LABELS["short-link"],
@@ -73,17 +76,46 @@ const QR_VARIANTS: PillOption<UnitQrVariant>[] = [
     label: UNIT_QR_VARIANT_LABELS.move,
     description: UNIT_QR_MOVE_HINT,
   },
+  {
+    value: "tree",
+    label: "Baum ab dieser Einheit",
+    description:
+      "Etiketten für die Einheit und alle Untereinheiten, ein Abschnitt pro Ebene.",
+  },
 ];
 
-/** „QR-Code herunterladen …“ (#1101): PNG mit Label und Code. */
+const TREE_FORMATS: PillOption<"pdf" | "zip">[] = [
+  { value: "pdf", label: "PDF-Bogen" },
+  { value: "zip", label: "ZIP mit PNGs" },
+];
+
+/** „QR-Code herunterladen …“ (#1101): PNG mit Label und Code, oder der
+ * ganze Baum ab dieser Einheit als PDF bzw. ZIP (#1118). */
 function UnitQrDialog({
   unit,
+  units,
   onClose,
 }: {
   unit: MenuUnit;
+  units: UnitMoveOption[];
   onClose: () => void;
 }) {
-  const [variant, setVariant] = useState<UnitQrVariant>("short-link");
+  const [choice, setChoice] = useState<QrChoice>("short-link");
+  const [format, setFormat] = useState<"pdf" | "zip">("pdf");
+
+  async function download() {
+    const qr = await import("@/lib/inventory/unit-qr-export-client");
+    if (choice !== "tree") return qr.downloadUnitQrPng(unit, choice);
+    const sections = buildLabelTreeSections(units, unit.id);
+    const name = `etiketten-${unit.code}`;
+    return format === "pdf"
+      ? qr.downloadUnitQrPdf(sections, `${name}.pdf`)
+      : qr.downloadUnitQrZip(
+          sections.flatMap((section) => section.units),
+          `${name}.zip`,
+        );
+  }
+
   return (
     <ActionDialog
       open
@@ -93,17 +125,22 @@ function UnitQrDialog({
       title={`QR-Code von ${unit.code}`}
       submitLabel="Herunterladen"
       pendingLabel="Erzeuge…"
-      action={async () => {
-        const { downloadUnitQrPng } =
-          await import("@/lib/inventory/unit-qr-export-client");
-        return downloadUnitQrPng(unit, variant);
-      }}
+      action={download}
     >
-      <PillToggle options={QR_VARIANTS} value={variant} onChange={setVariant} />
+      <PillToggle options={QR_CHOICES} value={choice} onChange={setChoice} />
+      {choice === "tree" && (
+        <PillToggle
+          options={TREE_FORMATS}
+          value={format}
+          onChange={setFormat}
+        />
+      )}
       <p className="text-muted-foreground text-sm">
-        {variant === "move"
+        {choice === "move"
           ? `Öffnet „Übergeben“ mit Ziel „${unit.label}“. ${UNIT_QR_MOVE_HINT}`
-          : "Short-Link der Einheit."}
+          : choice === "tree"
+            ? "Jede Einheit mit Untereinheiten bildet einen Abschnitt mit Überschrift."
+            : "Short-Link der Einheit."}
       </p>
     </ActionDialog>
   );
@@ -202,7 +239,9 @@ export function UnitActionsMenu({
           onClose={close}
         />
       )}
-      {dialog === "qr" && <UnitQrDialog unit={unit} onClose={close} />}
+      {dialog === "qr" && (
+        <UnitQrDialog unit={unit} units={context.moveOptions} onClose={close} />
+      )}
       {dialog === "edit" && (
         <EditStorageUnitDialog unit={unit} onClose={close} />
       )}

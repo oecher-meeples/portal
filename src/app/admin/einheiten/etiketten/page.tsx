@@ -9,7 +9,13 @@ export default async function AdminEinheitenEtikettenPage() {
   const units = await prisma.storageUnit.findMany({
     where: { retiredAt: null, kind: { not: "EVENT" } },
     orderBy: { code: "asc" },
-    select: { id: true, code: true, label: true, kind: true },
+    select: {
+      id: true,
+      code: true,
+      label: true,
+      kind: true,
+      parentUnitId: true,
+    },
   });
 
   return (
