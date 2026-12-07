@@ -150,14 +150,18 @@ export async function resolveScannedCode(raw: string): Promise<ResolvedScan> {
     return { kind: "meeple", meeple };
   }
 
-  if (parsed.kind === "unit") {
-    const unitId = await findUnitIdByCode(parsed.value);
+  if (parsed.kind === "unit" || parsed.kind === "unit-id") {
+    // Umlagerungs-Link (#1101) nennt die Einheit direkt per Id.
+    const unitId =
+      parsed.kind === "unit-id"
+        ? parsed.unitId
+        : await findUnitIdByCode(parsed.value);
     const unit = unitId
       ? await prisma.storageUnit.findUnique({ where: { id: unitId } })
       : null;
     if (!unit) {
       // Alte Präfixe legen keine Einheit mehr an (#1120).
-      return isCurrentUnitCode(parsed.value)
+      return parsed.kind === "unit" && isCurrentUnitCode(parsed.value)
         ? { kind: "unknown", raw, unitCode: parsed.value }
         : { kind: "unknown", raw };
     }

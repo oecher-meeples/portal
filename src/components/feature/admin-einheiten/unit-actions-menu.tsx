@@ -31,6 +31,12 @@ import {
 import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
 import { Explained } from "@/components/ui/explained";
 import { UNIT_LOCKED_HINT } from "@/components/entities/unit-lock-marker";
+import { PillToggle, type PillOption } from "@/components/ui/pill-toggle";
+import {
+  UNIT_QR_MOVE_HINT,
+  UNIT_QR_VARIANT_LABELS,
+  type UnitQrVariant,
+} from "@/lib/inventory/unit-qr";
 
 export type MenuUnit = EditableUnit & {
   keeperMeepleId: string | null;
@@ -53,7 +59,55 @@ export type UnitMenuContext = {
   selfMeepleId: string;
 };
 
-type OpenDialog = UnitMoveMode | "edit" | "keeper" | "retire" | null;
+type OpenDialog = UnitMoveMode | "edit" | "keeper" | "retire" | "qr" | null;
+
+const QR_VARIANTS: PillOption<UnitQrVariant>[] = [
+  {
+    value: "short-link",
+    label: UNIT_QR_VARIANT_LABELS["short-link"],
+    description:
+      "Scanner-Felder lesen die Einheit, die Handykamera öffnet die Detailansicht.",
+  },
+  {
+    value: "move",
+    label: UNIT_QR_VARIANT_LABELS.move,
+    description: UNIT_QR_MOVE_HINT,
+  },
+];
+
+/** „QR-Code herunterladen …“ (#1101): PNG mit Label und Code. */
+function UnitQrDialog({
+  unit,
+  onClose,
+}: {
+  unit: MenuUnit;
+  onClose: () => void;
+}) {
+  const [variant, setVariant] = useState<UnitQrVariant>("short-link");
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`QR-Code von ${unit.code}`}
+      submitLabel="Herunterladen"
+      pendingLabel="Erzeuge…"
+      action={async () => {
+        const { downloadUnitQrPng } =
+          await import("@/lib/inventory/unit-qr-export-client");
+        return downloadUnitQrPng(unit, variant);
+      }}
+    >
+      <PillToggle options={QR_VARIANTS} value={variant} onChange={setVariant} />
+      <p className="text-muted-foreground text-sm">
+        {variant === "move"
+          ? `Öffnet „Übergeben“ mit Ziel „${unit.label}“. ${UNIT_QR_MOVE_HINT}`
+          : "Short-Link der Einheit."}
+      </p>
+    </ActionDialog>
+  );
+}
 
 /** Das „…“-Menü einer Aufbewahrungseinheit (#1040), nur mit `games:manage`. */
 export function UnitActionsMenu({
@@ -118,6 +172,9 @@ export function UnitActionsMenu({
               <DropdownMenuItem onClick={() => setDialog("edit")}>
                 Bearbeiten …
               </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDialog("qr")}>
+                QR-Code herunterladen …
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setDialog("keeper")}>
                 Verwahrer zuweisen …
               </DropdownMenuItem>
@@ -145,6 +202,7 @@ export function UnitActionsMenu({
           onClose={close}
         />
       )}
+      {dialog === "qr" && <UnitQrDialog unit={unit} onClose={close} />}
       {dialog === "edit" && (
         <EditStorageUnitDialog unit={unit} onClose={close} />
       )}

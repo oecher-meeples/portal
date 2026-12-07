@@ -55,6 +55,11 @@ export function matchScannedTarget(
     const match = targets.find((target) => target.id === parsed.value);
     return match ? { id: match.id, source: "meeple-qr" } : null;
   }
+  if (parsed.kind === "unit-id") {
+    // Umlagerungs-Link eines Einheiten-QR-Codes (#1101).
+    const match = targets.find((target) => target.id === parsed.unitId);
+    return match ? { id: match.id, source: "scan" } : null;
+  }
 
   const needle = (parsed.kind === "unit" ? parsed.value : text)
     .trim()

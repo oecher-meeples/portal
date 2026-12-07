@@ -38,6 +38,15 @@ const MEEPLES = meepleTargets([
 ]);
 
 describe("matchScannedTarget", () => {
+  it("reads the target unit from a move link (#1101)", () => {
+    expect(
+      matchScannedTarget(
+        UNITS,
+        "https://x.org/scan?modus=uebergeben&ziel=unit-10",
+      ),
+    ).toEqual({ id: "unit-10", source: "scan" });
+  });
+
   it("matches a unit label exactly by code, never by prefix", () => {
     expect(matchScannedTarget(UNITS, "OM-BOX-1")).toEqual({
       id: "unit-1",

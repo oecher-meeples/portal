@@ -96,11 +96,29 @@ export function buildShortIdUrl(shortId: ShortId): string {
 const BARE_SHORT_URL_PATTERN =
   /^(?:https?:\/\/)?short\.oecher-meeples\.org\/([^/?#]+)\/?(?:[?#].*)?$/i;
 
+/** Scanner werten nur den Teil vor `?` und `#` aus (#1101) — Parameter im
+ * Link stören die Erkennung nie. Einzige Ausnahme: der Umlagerungs-Link,
+ * siehe `parseUnitMoveLink`. */
+export function stripQueryAndHash(raw: string): string {
+  return raw.trim().replace(/[?#][\s\S]*$/, "");
+}
+
+/** Umlagerungs-Link eines Einheiten-QR-Codes (#1101,
+ * `…/scan?modus=uebergeben&ziel=<unitId>`, Host egal) → `unitId`; sonst
+ * `null`. Der einzige Link, dessen Parameter ein Scanner auswertet. */
+export function parseUnitMoveLink(raw: string): string | null {
+  const match = /^(?:https?:\/\/[^/?#]+)?\/scan\/?\?([^#]*)/i.exec(raw.trim());
+  if (!match) return null;
+  const params = new URLSearchParams(match[1]);
+  const unitId = params.get("ziel");
+  return params.get("modus") === "uebergeben" && unitId ? unitId : null;
+}
+
 /** Nimmt einen reinen Slug oder eine URL. Bei einer URL zählt der
  * Pfadabschnitt nach `/id/` — der Host wird ignoriert, damit eine lokale
  * Umgebung echte Codes auflöst. Ohne `/id/` gilt nur die Short-Domain. */
 function extractSlug(raw: string): string | null {
-  const value = raw.trim();
+  const value = stripQueryAndHash(raw);
   if (!value.includes("/")) return value || null;
 
   const match =

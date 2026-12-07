@@ -14,6 +14,7 @@ import {
   type LabelUnit,
 } from "@/lib/inventory/labels";
 import { Button } from "@/components/ui/button";
+import { ActionButton } from "@/components/ui/action-button";
 
 function Label({
   unit,
@@ -67,12 +68,15 @@ export function UnitLabelSheet({
   units,
   layout = "standard",
   filterable = true,
+  downloadable = false,
 }: {
   units: LabelUnit[];
   /** Größenvariante: `large` = A4 mit 3 × 4 großen Etiketten (#758). */
   layout?: LabelLayoutName;
   /** Filter „Nur Kartons/Regale“ anzeigen — für die Etikettenseite der Einheiten. */
   filterable?: boolean;
+  /** Massen-Download als PDF oder ZIP (#1101), nur mit `games:manage`. */
+  downloadable?: boolean;
 }) {
   const [selection, setSelection] = useState<LabelSelection>("all");
   const [qrCodes, setQrCodes] = useState<Record<string, string>>({});
@@ -121,7 +125,41 @@ export function UnitLabelSheet({
               {text}
             </Button>
           ))}
-        <Button size="sm" className="ml-auto" onClick={() => window.print()}>
+        {downloadable && (
+          <>
+            <ActionButton
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              action={async () => {
+                const { downloadUnitQrPdf } =
+                  await import("@/lib/inventory/unit-qr-export-client");
+                return downloadUnitQrPdf(
+                  [{ units: selected }],
+                  "etiketten.pdf",
+                );
+              }}
+            >
+              PDF
+            </ActionButton>
+            <ActionButton
+              size="sm"
+              variant="outline"
+              action={async () => {
+                const { downloadUnitQrZip } =
+                  await import("@/lib/inventory/unit-qr-export-client");
+                return downloadUnitQrZip(selected, "etiketten.zip");
+              }}
+            >
+              ZIP (PNG)
+            </ActionButton>
+          </>
+        )}
+        <Button
+          size="sm"
+          className={downloadable ? undefined : "ml-auto"}
+          onClick={() => window.print()}
+        >
           Drucken
         </Button>
       </div>

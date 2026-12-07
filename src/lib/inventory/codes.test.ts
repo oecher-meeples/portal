@@ -81,6 +81,29 @@ describe("parseScannedCode", () => {
     });
   });
 
+  it("reads a move link as the unit id (#1101)", () => {
+    expect(
+      parseScannedCode("https://x.org/scan?modus=uebergeben&ziel=cmx9"),
+    ).toEqual({ kind: "unit-id", unitId: "cmx9" });
+  });
+
+  it.each(["OM-E-0001?x=1", "OM-E-0001#a", "https://x.org/id/e-0001?a"])(
+    "ignores query and hash in %s (#1101)",
+    (raw) => {
+      expect(parseScannedCode(raw)).toEqual({
+        kind: "unit",
+        value: "OM-E-0001",
+      });
+    },
+  );
+
+  it("ignores query and hash after an ean (#1101)", () => {
+    expect(parseScannedCode("4001504311892?x")).toEqual({
+      kind: "ean",
+      value: "4001504311892",
+    });
+  });
+
   it("maps the new unit short id to its code (#1120)", () => {
     expect(
       parseScannedCode("https://short.oecher-meeples.org/id/e-0001"),

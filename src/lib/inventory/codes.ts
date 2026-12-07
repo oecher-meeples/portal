@@ -1,5 +1,7 @@
 import {
   parseShortId,
+  parseUnitMoveLink,
+  stripQueryAndHash,
   unitCodeFromShortId,
   type ShortId,
 } from "@/lib/short-id/short-id";
@@ -84,6 +86,8 @@ export type ScannedCode =
    * Exemplar, anders als die titelbezogene EAN. */
   | { kind: "copy"; inventoryNumber: number }
   | { kind: "unit"; value: string }
+  /** Umlagerungs-Link eines Einheiten-QR-Codes (#1101): Einheit per Id. */
+  | { kind: "unit-id"; unitId: string }
   | { kind: "ean"; value: string }
   | { kind: "meeple"; value: string }
   | { kind: "unknown"; value: string };
@@ -106,7 +110,10 @@ function fromShortId(shortId: ShortId): ScannedCode {
  * printed under its QR (`OM-E-0001`, alte `OM-BOX-…`/`OM-SHELF-…`), a Meeple's personal QR-Code
  * (`OM-MEEPLE-<id>`, #465, until #541) and an EAN-8/13 barcode. */
 export function parseScannedCode(raw: string): ScannedCode {
-  const value = raw.trim();
+  const moveTarget = parseUnitMoveLink(raw);
+  if (moveTarget) return { kind: "unit-id", unitId: moveTarget };
+
+  const value = stripQueryAndHash(raw);
 
   const shortId = parseShortId(value);
   if (shortId) return fromShortId(shortId);

@@ -200,6 +200,23 @@ describe("resolveScannedCode", () => {
     expect(result.kind).toBe("unit");
   });
 
+  it("resolves a move link to its unit by id (#1101)", async () => {
+    prismaMock.storageUnit.findUnique.mockResolvedValue({
+      id: UNIT_ID,
+      code: "OM-E-0001",
+    } as never);
+    prismaMock.gameCopy.findMany.mockResolvedValue([]);
+
+    const result = await resolveScannedCode(
+      `https://x.org/scan?modus=uebergeben&ziel=${UNIT_ID}`,
+    );
+
+    expect(result.kind).toBe("unit");
+    expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
+      where: { id: UNIT_ID },
+    });
+  });
+
   it("resolves a unit code to its contents", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue({
       id: UNIT_ID,
