@@ -133,7 +133,7 @@ src/lib/
                 als signierte URL, `DbClient` ersetzt `PrismaClient | Prisma.TransactionClient`,
                 `blob-upload-token.ts` (Presigned-POST-Upload-Grant mit Größen-/Typ-Policy), `blob-delete.ts` (Blob-Löschung, mehrfach genutzt),
                 `action-result.ts` (`toResult`/`actionErrorMessage`/`UserFacingError` — catch-all für Server Actions mit `unstable_rethrow`),
-                `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`), `cron-run-log.ts` (`withCronRunLog(job, run)` protokolliert jeden Cron-Lauf, #714)
+                `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `linked-text.ts` (`parseLinkedText` — Markdown- und nackte Links, nur http(s)/mailto; Anzeige über `ui/linked-text.tsx`, #1114), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`), `cron-run-log.ts` (`withCronRunLog(job, run)` protokolliert jeden Cron-Lauf, #714)
 ├── system-updates/  Versionshinweise für `/system-updates` (#1117): liest die GitHub Releases und schneidet den
 │               Patchnotes-Abschnitt aus (`releases.ts`); Quelle sind die Dateien in `patchnotes/`, siehe `patchnotes/README.md`
 ```

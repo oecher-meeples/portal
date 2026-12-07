@@ -1,5 +1,6 @@
 "use client";
 
+import { LINKED_TEXT_HINT } from "@/lib/utils/linked-text";
 import { useState } from "react";
 import { Plus } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
@@ -81,6 +82,7 @@ export function CreateStorageUnitDialog({
         value={locationNote}
         onChange={(event) => setLocationNote(event.target.value)}
         placeholder="z. B. Keller links"
+        hint={LINKED_TEXT_HINT}
       />
     </ActionDialog>
   );

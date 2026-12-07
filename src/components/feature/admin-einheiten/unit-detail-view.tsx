@@ -1,4 +1,5 @@
 import { PageHeading } from "@/components/ui/page-heading";
+import { LinkedText } from "@/components/ui/linked-text";
 import { Card, CardTitle } from "@/components/ui/card";
 import { SHELF_CATEGORY_LABELS } from "@/lib/ludothek/shelf-category";
 import {
@@ -83,7 +84,13 @@ export function UnitDetailView({
             <dt className="text-muted-foreground">Label</dt>
             <dd>{unit.label}</dd>
             <dt className="text-muted-foreground">Ortsangabe</dt>
-            <dd>{unit.locationNote ?? "—"}</dd>
+            <dd>
+              {unit.locationNote ? (
+                <LinkedText text={unit.locationNote} />
+              ) : (
+                "—"
+              )}
+            </dd>
             <dt className="text-muted-foreground">Regal-Kategorie</dt>
             <dd>
               {unit.category ? SHELF_CATEGORY_LABELS[unit.category] : "Keine"}
@@ -179,7 +186,13 @@ export function UnitDetailView({
                   <TableCell>{move.startedAt}</TableCell>
                   <TableCell>{move.endedAt ?? "aktuell"}</TableCell>
                   <TableCell>{move.keeperName ?? "—"}</TableCell>
-                  <TableCell>{move.locationNote ?? "—"}</TableCell>
+                  <TableCell>
+                    {move.locationNote ? (
+                      <LinkedText text={move.locationNote} />
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
                   <TableCell>{move.recordedByName}</TableCell>
                 </TableRow>
               ))
