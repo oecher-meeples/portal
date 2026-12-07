@@ -1,5 +1,5 @@
 import { prisma, type DbClient } from "@/lib/utils/prisma";
-import { matchesUnitCode, nextUnitCode } from "@/lib/inventory/codes";
+import { nextUnitCode } from "@/lib/inventory/codes";
 
 /**
  * Einheiten-Codes und ihre Aliase (#1120): Ein Code löst erst über
@@ -77,31 +77,4 @@ export async function changeUnitCode(
   await tx.storageUnitCodeAlias.create({
     data: { code: unit.code, storageUnitId: unit.id },
   });
-}
-
-export type UnitAliasMatch = {
-  id: string;
-  code: string;
-  label: string;
-  alias: string;
-};
-
-/** „Aliase laden“ (#1120): aktive Einheiten, deren alter Code zur Eingabe
- * passt — Präfix optional wie bei der Code-Suche. */
-export async function searchUnitsByAlias(
-  query: string,
-  tx: DbClient = prisma,
-): Promise<UnitAliasMatch[]> {
-  if (!query.trim()) return [];
-  const aliases = await tx.storageUnitCodeAlias.findMany({
-    where: { storageUnit: { retiredAt: null } },
-    select: {
-      code: true,
-      storageUnit: { select: { id: true, code: true, label: true } },
-    },
-    orderBy: { code: "asc" },
-  });
-  return aliases
-    .filter((alias) => matchesUnitCode(query, alias.code))
-    .map((alias) => ({ ...alias.storageUnit, alias: alias.code }));
 }

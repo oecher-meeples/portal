@@ -39,6 +39,9 @@ import {
   type ScanModeHandle,
   type SeriesBooking,
 } from "@/components/feature/scan/use-scan-series";
+import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
+import { UNIT_COMBOBOX_SEARCH } from "@/lib/ludothek/unit-suggestions";
+import { unitTargets } from "@/components/widgets/game-holding/holding-target-picker";
 
 type UnitTarget = { kind: "unit"; unitId: string; code: string; label: string };
 type MeepleTarget = {
@@ -50,14 +53,11 @@ type MeepleTarget = {
 /** #540: Weitergabe an das Sammelkonto „Anonymer Meeple" mit Namen. */
 type ExternalTarget = { kind: "external"; externalName: string };
 type Target = UnitTarget | MeepleTarget | ExternalTarget;
-type UnitOption = {
-  id: string;
-  code: string;
-  label: string;
-  acceptsGames: boolean;
-};
+type UnitOption = UnitMoveOption;
 
-function toUnitTarget(unit: UnitOption): UnitTarget {
+function toUnitTarget(
+  unit: Pick<UnitOption, "id" | "code" | "label">,
+): UnitTarget {
   return { kind: "unit", unitId: unit.id, code: unit.code, label: unit.label };
 }
 
@@ -293,12 +293,8 @@ export function TransferSeries({
                 }}
               />
               <IdCombobox
-                options={units
-                  .filter((unit) => unit.acceptsGames)
-                  .map((unit) => ({
-                    id: unit.id,
-                    label: `${unit.label} (${unit.code})`,
-                  }))}
+                options={unitTargets(units)}
+                {...UNIT_COMBOBOX_SEARCH}
                 value={null}
                 placeholder="Einheit wählen …"
                 onValueChange={(unitId) => {

@@ -98,8 +98,9 @@ src/lib/
 │               ├── range-match.ts      `matchesValueRange` — gemeinsamer Von/Bis-Test für Jahr, Bewertung, Komplexität (#805)
 │               ├── query.ts            Bulk-Query für die Ludothek-Browser/Detailseite (ein Eintrag pro Exemplar, Titel-Felder aus `boardGame`-Relation, kein N+1)
 │               ├── bgg-id.ts           Parsing: BGG-ID, Mechaniken-Liste (Formularfeld ↔ String[])
+│               ├── unit-suggestions.ts Gemeinsame Vorschlagsquelle aller Einlagerungsort-Felder (#1121): Pfad + Code als Anzeige, Suche nur im eigenen Label, im Code und nach „Aliase laden“ in den alten Codes (`unitSuggestions`, `unitMoveTargets`, `matchesUnitOption`, `UNIT_COMBOBOX_SEARCH`)
 │               ├── unit-guards.ts      Sperre und „Kann Spiele aufnehmen“ (#1113): greift in `applyUnitMove`, `closeAndOpen` und beim ersten Aufenthalt eines neuen Exemplars; Ziel-Listen filtern über `unitMoveTargets(…, cargo)`/`unitTargets`
-│               ├── unit-code-lookup.ts Einheiten-Code oder Alias auflösen (`findUnitIdByCode`), Eindeutigkeit über Code **und** Aliase (`isUnitCodeTaken`), Code-Vergabe (`allocateUnitCode`), Code-Wechsel mit Alias (`changeUnitCode`), „Aliase laden“ (`searchUnitsByAlias`) — #1120
+│               ├── unit-code-lookup.ts Einheiten-Code oder Alias auflösen (`findUnitIdByCode`), Eindeutigkeit über Code **und** Aliase (`isUnitCodeTaken`), Code-Vergabe (`allocateUnitCode`), Code-Wechsel mit Alias (`changeUnitCode`) — #1120
 │               ├── storage-unit-update.ts „Bearbeiten“ einer Einheit samt Code- und Art-Wechsel (#1120)
 │               ├── storage-units.ts    Aufbewahrungseinheiten-CRUD (Code explizit oder `allocateUnitCode`, Code-Lookup) — von `admin-einheiten` **und** dem Standort-Feld im Create-Dialog gebraucht, deshalb hier statt in `components/feature/`
 │               └── private-collection.ts  Crowdsourced-Suche über `PrivateGameCollectionEntry` — nie im öffentlichen Pfad (`toPublicGame`)
@@ -269,7 +270,7 @@ widgets/
 
 `GameHoldingPanel`/`GameActionsMenu`/`holding-mini-dialogs.tsx` ("was mache ich mit dem Exemplar in meiner Hand": ausleihen, bestätigen, weitergeben, zurückgeben, einlagern) werden vom Scan-Flow, der Ludothek-Detailseite **und** den Listen-/Kompakt-Zeilen benutzt. `GameHoldingPanel` lag früher in `feature/scan/` und wurde von dort querimportiert — genau der Fehler, den die Schichtenregel verhindert.
 
-Alle `board-game/*-dialog.tsx` werden von mindestens zwei Features eingebunden (`feature/admin-bestand`, `feature/ludothek`, teils `feature/admin-einheiten` für den Standort-Fallback) — deshalb `widgets/`, nicht in einem einzelnen `feature/`-Ordner. Die Server Actions dahinter (`createBoardGame`/`updateBoardGame` in `lib/ludothek/board-games.ts`, `createGameCopy`/`updateGameCopy`/`deinventoriseGameCopy`/`requestCompletenessCheck` in `lib/ludothek/game-copies.ts`, `createStorageUnit`/`findStorageUnitByCode` in `lib/ludothek/storage-units.ts`) liegen konsequent in `lib/`, nicht in `components/feature/`, damit `widgets/` sie importieren darf.
+Alle `board-game/*-dialog.tsx` werden von mindestens zwei Features eingebunden (`feature/admin-bestand`, `feature/ludothek`, teils `feature/admin-einheiten` für den Standort-Fallback) — deshalb `widgets/`, nicht in einem einzelnen `feature/`-Ordner. Die Server Actions dahinter (`createBoardGame`/`updateBoardGame` in `lib/ludothek/board-games.ts`, `createGameCopy`/`updateGameCopy`/`deinventoriseGameCopy`/`requestCompletenessCheck` in `lib/ludothek/game-copies.ts`, `createStorageUnit` in `lib/ludothek/storage-units.ts`) liegen konsequent in `lib/`, nicht in `components/feature/`, damit `widgets/` sie importieren darf.
 
 ## `src/components/feature/` — je ein Anwendungsfall
 

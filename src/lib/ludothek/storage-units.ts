@@ -4,8 +4,6 @@ import { revalidatePath } from "next/cache";
 import { HoldingOrigin } from "@prisma/client";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
-import { normalizeUnitCode } from "@/lib/inventory/codes";
-import { findUnitIdByCode } from "@/lib/ludothek/unit-code-lookup";
 import {
   insertStorageUnit,
   type InsertStorageUnitInput,
@@ -41,20 +39,6 @@ export async function createStorageUnit(input: CreateStorageUnitInput) {
 
   revalidatePath("/admin/einheiten");
   return result;
-}
-
-/** Resolves a scanned/typed unit code against active units — the Ludothek
- * create-dialog's Standort-Feld uses this before offering to create a new
- * one (#121/#122). */
-export async function findStorageUnitByCode(code: string) {
-  await requireActionPermission("games:manage");
-
-  const unitId = await findUnitIdByCode(normalizeUnitCode(code));
-  if (!unitId) return null;
-  return prisma.storageUnit.findFirst({
-    where: { id: unitId, retiredAt: null },
-    select: { id: true, label: true, code: true },
-  });
 }
 
 /** Walks up from `parentId` to check whether `unitId` would become its own ancestor. */

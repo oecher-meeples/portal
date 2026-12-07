@@ -24,7 +24,10 @@ export async function loadUnitOverview() {
   const [units, allGames, memberHoldings, meeples] = await Promise.all([
     prisma.storageUnit.findMany({
       orderBy: { code: "asc" },
-      include: { keeper: { select: { displayName: true } } },
+      include: {
+        keeper: { select: { displayName: true } },
+        codeAliases: { select: { code: true } },
+      },
     }),
     loadUnitGames(),
     prisma.gameHolding.findMany({
@@ -41,6 +44,9 @@ export async function loadUnitOverview() {
   ]);
 
   const unitById = new Map(units.map((unit) => [unit.id, unit]));
+  const aliasesById = new Map(
+    units.map((unit) => [unit.id, unit.codeAliases.map((a) => a.code)]),
+  );
   const games = allGames.filter((game) => !game.deinventorised);
   const textsByUnitId = new Map<string, string[]>();
   for (const game of games) {
@@ -121,6 +127,7 @@ export async function loadUnitOverview() {
       event: row.kind === "EVENT",
       locked: row.locked,
       acceptsGames: row.acceptsGames,
+      aliases: aliasesById.get(row.id) ?? [],
     })),
   };
 }

@@ -225,17 +225,26 @@ export async function scanListMeeples() {
 /** Target list for the Umlagern mini-dialog (#121/#122) — active units only. */
 export async function scanListUnits() {
   await requireActingMeeple();
-  return prisma.storageUnit.findMany({
+  const units = await prisma.storageUnit.findMany({
     where: { retiredAt: null },
     orderBy: { label: "asc" },
     select: {
       id: true,
       code: true,
       label: true,
+      parentUnitId: true,
       locked: true,
       acceptsGames: true,
+      codeAliases: { select: { code: true } },
     },
   });
+  // Pfad (#1121) und alte Codes (#1120) für die Vorschläge der Felder.
+  // Event-Einheiten bleiben Ziel für Spiele (Event-Einlagerung, #539).
+  return units.map(({ codeAliases, ...unit }) => ({
+    ...unit,
+    retired: false,
+    aliases: codeAliases.map((alias) => alias.code),
+  }));
 }
 
 export async function scanEinlagernUnit(

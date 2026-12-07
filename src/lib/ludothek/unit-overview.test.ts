@@ -11,6 +11,7 @@ const unit = (id: string, over: Record<string, unknown> = {}) => ({
   kind: "BOX",
   label: id,
   parentUnitId: null,
+  codeAliases: [],
   locationNote: null,
   category: null,
   retiredAt: null,

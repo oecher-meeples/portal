@@ -13,7 +13,6 @@ import { toResult } from "@/lib/utils/action-result";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   createStorageUnit as libCreateStorageUnit,
-  findStorageUnitByCode as libFindStorageUnitByCode,
   setUnitParent as libSetUnitParent,
   moveUnitContents as libMoveUnitContents,
   moveAllUnitGames as libMoveAllUnitGames,
@@ -33,10 +32,6 @@ import {
 // build time, hence the wrappers instead of a re-export (see #147).
 export async function createStorageUnit(input: CreateStorageUnitInput) {
   return libCreateStorageUnit(input);
-}
-
-export async function findStorageUnitByCode(code: string) {
-  return libFindStorageUnitByCode(code);
 }
 
 export async function updateStorageUnit(

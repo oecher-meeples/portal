@@ -4,7 +4,6 @@ import {
   findUnitAncestor,
   resolveUnitKeeper,
   unitChainLabel,
-  unitMoveTargets,
 } from "./unit-chain";
 
 const UNITS = new Map([
@@ -53,42 +52,6 @@ describe("findUnitAncestor", () => {
 
   it("returns null when nothing on the way matches", () => {
     expect(findUnitAncestor("karton", parentById, () => false)).toBeNull();
-  });
-});
-
-describe("unitMoveTargets (#1031)", () => {
-  const unit = (id: string, parentUnitId: string | null, retired = false) => ({
-    id,
-    code: id.toUpperCase(),
-    label: id,
-    parentUnitId,
-    retired,
-  });
-  const units = [
-    unit("regal", null),
-    unit("box", "regal"),
-    unit("beutel", "box"),
-    unit("keller", null),
-    unit("alt", null, true),
-  ];
-
-  it("excludes the unit itself, its contents and retired units", () => {
-    expect(unitMoveTargets("box", units)).toEqual([
-      { id: "regal", label: "REGAL · regal" },
-      { id: "keller", label: "KELLER · keller" },
-    ]);
-  });
-  it("drops locked targets for units and closed ones for games (#1113)", () => {
-    const flagged = [
-      { ...unit("tresor", null), locked: true },
-      { ...unit("deko", null), acceptsGames: false },
-    ];
-    const ids = (cargo?: { units: boolean; games: boolean }) =>
-      unitMoveTargets("x", flagged, cargo).map((target) => target.id);
-
-    expect(ids()).toEqual(["deko"]);
-    expect(ids({ units: false, games: true })).toEqual(["tresor"]);
-    expect(ids({ units: true, games: true })).toEqual([]);
   });
 });
 

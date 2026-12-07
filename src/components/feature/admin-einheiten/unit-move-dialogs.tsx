@@ -9,10 +9,11 @@ import {
   previewUnitTreeMove,
   setUnitParent,
 } from "@/components/feature/admin-einheiten/actions";
+import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
 import {
+  UNIT_COMBOBOX_SEARCH,
   unitMoveTargets,
-  type UnitMoveOption,
-} from "@/lib/ludothek/unit-chain";
+} from "@/lib/ludothek/unit-suggestions";
 
 /** Auswahlwert für „aus der übergeordneten Einheit herausnehmen“. */
 const TOP_LEVEL = "top-level";
@@ -73,6 +74,7 @@ function AllGamesDialog({
         value={targetId}
         onValueChange={setTargetId}
         placeholder="Ziel suchen …"
+        {...UNIT_COMBOBOX_SEARCH}
       />
     </ActionDialog>
   );
@@ -148,6 +150,7 @@ export function UnitMoveDialogs({
             value={targetId}
             onValueChange={setTargetId}
             placeholder="Ziel suchen …"
+            {...UNIT_COMBOBOX_SEARCH}
           />
         </ActionDialog>
       )}
@@ -164,6 +167,7 @@ export function UnitMoveDialogs({
             value={targetId}
             onValueChange={setTargetId}
             placeholder="Ziel suchen …"
+            {...UNIT_COMBOBOX_SEARCH}
           />
         </ActionDialog>
       )}

@@ -13,7 +13,7 @@ import { UnitFilterBar } from "@/components/feature/admin-einheiten/unit-filter-
 import { UnitGamesPanel } from "@/components/feature/admin-einheiten/unit-games-panel";
 import { UnitTreeTable } from "@/components/feature/admin-einheiten/unit-tree-table";
 import type { UnitMenuContext } from "@/components/feature/admin-einheiten/unit-actions-menu";
-import { unitMoveTargets } from "@/lib/ludothek/unit-chain";
+import { unitMoveTargets } from "@/lib/ludothek/unit-suggestions";
 import type { UnitGame } from "@/lib/ludothek/unit-games";
 import type { UnitOverviewRow } from "@/lib/ludothek/unit-overview";
 import {

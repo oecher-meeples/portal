@@ -21,10 +21,31 @@ afterEach(() => {
 });
 
 const UNITS = unitTargets([
-  { id: "unit-1", code: "OM-BOX-1", label: "Kiste 1", acceptsGames: true },
-  { id: "unit-10", code: "OM-BOX-10", label: "Kiste 10", acceptsGames: true },
+  {
+    id: "unit-1",
+    code: "OM-BOX-1",
+    label: "Kiste 1",
+    acceptsGames: true,
+    parentUnitId: null,
+    retired: false,
+  },
+  {
+    id: "unit-10",
+    code: "OM-BOX-10",
+    label: "Kiste 10",
+    acceptsGames: true,
+    parentUnitId: null,
+    retired: false,
+  },
   // #1113: nimmt keine Spiele auf — taucht als Ziel nicht auf.
-  { id: "deko", code: "OM-E-0099", label: "Deko", acceptsGames: false },
+  {
+    id: "deko",
+    code: "OM-E-0099",
+    label: "Deko",
+    acceptsGames: false,
+    parentUnitId: null,
+    retired: false,
+  },
 ]);
 
 describe("unitTargets (#1113)", () => {

@@ -3,13 +3,8 @@ import { prismaMock } from "@/lib/__mocks__/prisma";
 
 vi.mock("@/lib/utils/prisma", () => ({ prisma: prismaMock }));
 
-const {
-  allocateUnitCode,
-  changeUnitCode,
-  findUnitIdByCode,
-  isUnitCodeTaken,
-  searchUnitsByAlias,
-} = await import("./unit-code-lookup");
+const { allocateUnitCode, changeUnitCode, findUnitIdByCode, isUnitCodeTaken } =
+  await import("./unit-code-lookup");
 
 afterEach(() => {
   vi.resetAllMocks();
@@ -98,32 +93,5 @@ describe("changeUnitCode (#1120)", () => {
     expect(prismaMock.storageUnitCodeAlias.create).toHaveBeenCalledWith({
       data: { code: "OM-E-0005", storageUnitId: "u1" },
     });
-  });
-});
-
-describe("searchUnitsByAlias (#1120)", () => {
-  it("finds active units by old code, prefix optional", async () => {
-    prismaMock.storageUnitCodeAlias.findMany.mockResolvedValue([
-      {
-        code: "OM-BOX-0007",
-        storageUnit: { id: "u1", code: "OM-E-0003", label: "Kiste" },
-      },
-      {
-        code: "OM-SHELF-0002",
-        storageUnit: { id: "u2", code: "OM-E-0004", label: "Regal" },
-      },
-    ] as never);
-
-    expect(await searchUnitsByAlias("0007")).toEqual([
-      { id: "u1", code: "OM-E-0003", label: "Kiste", alias: "OM-BOX-0007" },
-    ]);
-    expect(await searchUnitsByAlias("shelf-0002")).toEqual([
-      { id: "u2", code: "OM-E-0004", label: "Regal", alias: "OM-SHELF-0002" },
-    ]);
-  });
-
-  it("returns nothing for an empty query without querying", async () => {
-    expect(await searchUnitsByAlias("  ")).toEqual([]);
-    expect(prismaMock.storageUnitCodeAlias.findMany).not.toHaveBeenCalled();
   });
 });

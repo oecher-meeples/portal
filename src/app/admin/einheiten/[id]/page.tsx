@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
-import { resolveUnitKeeper, unitMoveTargets } from "@/lib/ludothek/unit-chain";
+import { resolveUnitKeeper } from "@/lib/ludothek/unit-chain";
+import { unitMoveTargets } from "@/lib/ludothek/unit-suggestions";
 import { loadUnitGames } from "@/lib/ludothek/unit-games";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -28,6 +29,7 @@ export default async function AdminEinheitDetailPage({
     prisma.storageUnit.findMany({
       orderBy: { code: "asc" },
       include: {
+        codeAliases: { select: { code: true } },
         keeper: {
           select: {
             displayName: true,
@@ -81,6 +83,7 @@ export default async function AdminEinheitDetailPage({
     event: u.kind === "EVENT",
     locked: u.locked,
     acceptsGames: u.acceptsGames,
+    aliases: u.codeAliases.map((alias) => alias.code),
   }));
   const activeCount = games.filter((game) => !game.deinventorised).length;
 
