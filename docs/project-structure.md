@@ -130,6 +130,8 @@ src/lib/
                 `blob-upload-token.ts` (Presigned-POST-Upload-Grant mit Größen-/Typ-Policy), `blob-delete.ts` (Blob-Löschung, mehrfach genutzt),
                 `action-result.ts` (`toResult`/`actionErrorMessage`/`UserFacingError` — catch-all für Server Actions mit `unstable_rethrow`),
                 `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`), `cron-run-log.ts` (`withCronRunLog(job, run)` protokolliert jeden Cron-Lauf, #714)
+├── system-updates/  Versionshinweise für `/system-updates` (#1117): liest die GitHub Releases und schneidet den
+│               Patchnotes-Abschnitt aus (`releases.ts`); Quelle sind die Dateien in `patchnotes/`, siehe `patchnotes/README.md`
 ```
 
 Spiel-Cover (#1061, #1070) liegen im öffentlichen Präfix `board-game-covers/`: `ludothek/board-game-covers.ts` (`rehostBoardGameCover` nach jedem Speichern, `releaseBoardGameCovers` löscht nur unreferenzierte Bilder), `board-game-cover-source.ts` (Präfix, `showsSameCover` für den BGG-Abgleich), `board-game-cover-backfill.ts` (Nachlauf im Bestand), `board-game-cover-upload.ts` (eigener Upload, UI `widgets/board-game/cover-field.tsx`). `board-game-title-copy.ts` (#1069) dupliziert einen Titel ohne BGG-ID.

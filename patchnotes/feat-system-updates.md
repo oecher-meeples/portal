@@ -1,0 +1,1 @@
+- **Neu: System-Updates.** Im Menü findest du jetzt „System-Updates“. Dort steht, was sich am Portal mit jeder Version geändert hat.

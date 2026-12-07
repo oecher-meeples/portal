@@ -25,6 +25,7 @@ import {
   Wrench,
   ClipboardList,
   Bell,
+  History,
   type LucideIcon,
 } from "lucide-react";
 import type { PermissionKey } from "@/lib/auth/permission-keys";
@@ -258,6 +259,12 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Statistiken",
         href: "/statistiken",
         icon: ChartNoAxesCombined,
+        section: "Mitgliederbereich",
+      },
+      {
+        label: "System-Updates",
+        href: "/system-updates",
+        icon: History,
         section: "Mitgliederbereich",
       },
       {
