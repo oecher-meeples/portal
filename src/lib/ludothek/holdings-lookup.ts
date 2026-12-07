@@ -8,7 +8,12 @@ import {
   type StorageUnit,
 } from "@prisma/client";
 import { prisma } from "@/lib/utils/prisma";
-import { UNSORTIERT_CODE, parseScannedCode } from "@/lib/inventory/codes";
+import {
+  UNSORTIERT_CODE,
+  isCurrentUnitCode,
+  parseScannedCode,
+} from "@/lib/inventory/codes";
+import { findUnitIdByCode } from "@/lib/ludothek/unit-code-lookup";
 import { HoldingConflictError } from "@/lib/ludothek/errors";
 import { MAX_UNIT_CHAIN_DEPTH } from "@/lib/ludothek/unit-chain";
 
@@ -145,12 +150,20 @@ export async function resolveScannedCode(raw: string): Promise<ResolvedScan> {
     return { kind: "meeple", meeple };
   }
 
-  if (parsed.kind === "unit") {
-    const unit = await prisma.storageUnit.findUnique({
-      where: { code: parsed.value },
-    });
+  if (parsed.kind === "unit" || parsed.kind === "unit-id") {
+    // Umlagerungs-Link (#1101) nennt die Einheit direkt per Id.
+    const unitId =
+      parsed.kind === "unit-id"
+        ? parsed.unitId
+        : await findUnitIdByCode(parsed.value);
+    const unit = unitId
+      ? await prisma.storageUnit.findUnique({ where: { id: unitId } })
+      : null;
     if (!unit) {
-      return { kind: "unknown", raw, unitCode: parsed.value };
+      // Alte Präfixe legen keine Einheit mehr an (#1120).
+      return parsed.kind === "unit" && isCurrentUnitCode(parsed.value)
+        ? { kind: "unknown", raw, unitCode: parsed.value }
+        : { kind: "unknown", raw };
     }
     const contents = await prisma.gameCopy.findMany({
       where: { holdings: { some: { unitId: unit.id, endedAt: null } } },

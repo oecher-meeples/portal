@@ -30,6 +30,7 @@ import {
   GIVE_MODE_DESCRIPTIONS,
   type HandoverMode,
 } from "@/lib/ludothek/handover-mode";
+import { UNIT_COMBOBOX_SEARCH } from "@/lib/ludothek/unit-suggestions";
 
 const LABELS: Record<BulkKind, string> = {
   relocate: "Umlagern",
@@ -131,6 +132,7 @@ function BulkDialog({
           value={targetUnitId}
           onValueChange={setTargetUnitId}
           placeholder="Ziel suchen …"
+          {...UNIT_COMBOBOX_SEARCH}
         />
       )}
       {kind === "hand-out" && (

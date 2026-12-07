@@ -49,7 +49,7 @@ src/lib/
 ├── content/    News/Content (`CONTENT_TYPE_LABELS` in `content-types.ts`; inkl. `Post.status` DRAFT/PUBLISHED — Entwürfe werden aus jeder öffentlichen/internen Query gefiltert), LFG.
 │               **Beitragsbilder (#671):** Modell `PostImage` (`postId` nullable bis zum ersten Speichern, `onDelete: Cascade`), Datei im privaten S3-Präfix `blog-images/`. `post-images.ts` (`postImageUrl`/`extractPostImageIds`/`canViewPostImage`, Body speichert `![Alt](/api/blog-images/<id>)`), `post-images-sync.ts` (`syncPostImages` verknüpft beim Speichern und löscht nicht mehr referenzierte Bilder, `deletePostWithImages`), `post-images-cleanup.ts` (täglicher Cron löscht unverknüpfte Bilder > 24 h). Ausgeliefert nur über `app/api/blog-images/[id]/route.ts` (Sichtbarkeit wie der Beitrag, sonst 404; `?format=jpeg` für Instagram). Newsletter bettet Bilder als `cid:`-Anhänge ein (`lib/newsletter/post-email-body.ts`), Instagram baut aus Cover + Body-Bildern ein Karussell (max. 10, `lib/instagram/queue.ts`). Upload-Actions: `feature/admin-news/post-image-actions.ts`, UI: `post-image-field.tsx`. LFG
 ├── events/     Events, Schichten, Kapazität, Schicht-Labels. **Helfersichtbarkeit (#676):** `helper-phase.ts` (`HelperPhase`-Labels, `isHelperPhaseAtLeast`, `helperPhasesAtLeast` für Prisma-Filter). `own-bookings.ts` ist die eine Definition "eigene sichtbare Zuweisung" (`/helfer` + Dashboard-Card, #682). `booking-availability.ts` (`isWithinAvailability`, #684), `planning-status.ts` (Event-Cards im Admin-Dashboard, #681; Prozent via `computeCoveragePercent` in `shift-plan.ts`), `shift-capacity.ts` (`computeShiftFillStatus`: "voll" nur lückenfrei, #677), `helper-role-guide.ts` (PDF-Anleitung je Helferrolle als internes `Download`, #672), `helfer-days.ts` (Tagesfilter/Schichtzeit-Grenzen, #674), `shift-defaults.ts` (Default-Ziel-Zeitraum je Tag), `shift-matrix.ts` (Tag×Rolle-Matrix-Diff + Gruppierung nach Tag, #693), `helper-overview.ts` (Helfer-Übersicht: Gruppierung je Person + Auslastung je Tag, #692), `helper-identity.ts` (Meeple-oder-Gast-Identität: `helperKey`/`isGuest`/`helperDisplayName` mit „ (Gast)", Vorrang `meepleId`, #698), `guest-import-csv.ts` + `guest-import.ts` (CSV-Import von Gast-Helfern: Parser im Browser, Upsert über `Guest.nameKey`, #698), `shift-plan-export.ts` (Seitenmodell des Schichtplan-Exports: verschmolzene Blöcke, graue Felder, Rollen ohne Schichtplanung mit `capacity = 0`) + `shift-plan-pdf.ts` (PDF-Rendering mit `pdf-lib`, A4 quer, serverseitig statt Headless-Browser, #697)
-├── inventory/  Code-Format (OM-BOX-…), Bestandsregeln, Ersatzteillager-Schreibseite (`spare-part-listings.ts`) und -Leseseite (`spare-parts.ts`)
+├── inventory/  Code-Format (`OM-E-…`, ein Zähler für alle Arten, #1120; `matchesUnitCode` für die Code-Suche mit optionalem Präfix), Einheiten-QR-Download (#1101: Inhalt/Dateiname `unit-qr.ts`, PDF-Etikettenbogen mit Abschnitten `unit-label-pdf.ts`, Baum ab einer Wurzel-Einheit in Abschnitten `label-tree.ts` (#1118), Browser-Download `unit-qr-export-client.ts`), Bestandsregeln, Ersatzteillager-Schreibseite (`spare-part-listings.ts`) und -Leseseite (`spare-parts.ts`)
 ├── legal/      Rechtliches-Dokumente (Satzung/Datenschutz/Impressum/Beitragsordnung, feste Slugs): PDF-Text-Extraktion
 │               ohne Gliederungslogik (`pdf-extract.ts`, via `unpdf`), Zod-Validierung der `sections`-Json-Spalte in `actions.ts`
 ├── links/      Kuratierte „Wichtige Links" fürs Dashboard (`ImportantLink`) — Reihenfolge nach `createdAt`, keine manuelle Sortierung
@@ -98,12 +98,16 @@ src/lib/
 │               ├── range-match.ts      `matchesValueRange` — gemeinsamer Von/Bis-Test für Jahr, Bewertung, Komplexität (#805)
 │               ├── query.ts            Bulk-Query für die Ludothek-Browser/Detailseite (ein Eintrag pro Exemplar, Titel-Felder aus `boardGame`-Relation, kein N+1)
 │               ├── bgg-id.ts           Parsing: BGG-ID, Mechaniken-Liste (Formularfeld ↔ String[])
-│               ├── storage-units.ts    Aufbewahrungseinheiten-CRUD (Code explizit oder `nextUnitCode`, Code-Lookup) — von `admin-einheiten` **und** dem Standort-Feld im Create-Dialog gebraucht, deshalb hier statt in `components/feature/`
+│               ├── unit-suggestions.ts Gemeinsame Vorschlagsquelle aller Einlagerungsort-Felder (#1121): Pfad + Code als Anzeige, Suche nur im eigenen Label, im Code und nach „Aliase laden“ in den alten Codes (`unitSuggestions`, `unitMoveTargets`, `matchesUnitOption`, `UNIT_COMBOBOX_SEARCH`)
+│               ├── unit-guards.ts      Sperre und „Kann Spiele aufnehmen“ (#1113): greift in `applyUnitMove`, `closeAndOpen` und beim ersten Aufenthalt eines neuen Exemplars; Ziel-Listen filtern über `unitMoveTargets(…, cargo)`/`unitTargets`
+│               ├── unit-code-lookup.ts Einheiten-Code oder Alias auflösen (`findUnitIdByCode`), Eindeutigkeit über Code **und** Aliase (`isUnitCodeTaken`), Code-Vergabe (`allocateUnitCode`), Code-Wechsel mit Alias (`changeUnitCode`) — #1120
+│               ├── storage-unit-update.ts „Bearbeiten“ einer Einheit samt Code- und Art-Wechsel (#1120)
+│               ├── storage-units.ts    Aufbewahrungseinheiten-CRUD (Code explizit oder `allocateUnitCode`, Code-Lookup) — von `admin-einheiten` **und** dem Standort-Feld im Create-Dialog gebraucht, deshalb hier statt in `components/feature/`
 │               └── private-collection.ts  Crowdsourced-Suche über `PrivateGameCollectionEntry` — nie im öffentlichen Pfad (`toPublicGame`)
 ├── markt/      Kleinanzeigen-Marktplatz: Anzeigen-Form, Preis-/Zustand-Filter über `searchParams`
 ├── spielemeta/ Client der Spielemeta-API (`client.ts`, #668): EAN-Titelsuche + EAN-Lookup, Bearer-Key `EAN_API_KEY`, Fehler als `SpielemetaError`
 ├── short-id/   QR-Short-IDs (Epic #542, `https://short.oecher-meeples.org/id/<präfix>-<id>`): Präfix-Registry, `buildShortIdUrl`/
-│               `parseShortId` (ignoriert alles vor `/id/`), Einheiten-Code-Mapping `box-0001` ↔ `OM-BOX-0001` `parseScanEntry`/`shortenScannedText` für Handscanner-Eingaben in Textfeldern (#1076) (`short-id.ts`, rein,
+│               `parseShortId` (ignoriert alles vor `/id/`), Einheiten-Code-Mapping `e-0001` ↔ `OM-E-0001` (alte `box-`/`shelf-`-Etiketten lösen als Alias auf, #1120), `parseScanEntry`/`shortenScannedText` für Handscanner-Eingaben in Textfeldern (#1076) (`short-id.ts`, rein,
 │               client-sicher); Router-Ziel je Präfix und Recht (`resolve.ts`, `resolveShortId`)
 ├── statistics/ Anonymisierte Auswertungen — Verleih (`loan-stats.ts`), Bestand (`inventory-stats.ts`), Exemplar-Kontrollen pro Berliner Monat (`check-stats.ts`, #599) — reine Zählwerte, keine Meeple-Referenzen
 ├── members/    Mitglieder, Mitgliedsstatus, Direktkontakt-Links (`contact.ts`), `memberFullName()` (`member-display-name.ts`),
@@ -129,7 +133,7 @@ src/lib/
                 als signierte URL, `DbClient` ersetzt `PrismaClient | Prisma.TransactionClient`,
                 `blob-upload-token.ts` (Presigned-POST-Upload-Grant mit Größen-/Typ-Policy), `blob-delete.ts` (Blob-Löschung, mehrfach genutzt),
                 `action-result.ts` (`toResult`/`actionErrorMessage`/`UserFacingError` — catch-all für Server Actions mit `unstable_rethrow`),
-                `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`), `cron-run-log.ts` (`withCronRunLog(job, run)` protokolliert jeden Cron-Lauf, #714)
+                `sorted-unique.ts` (`sortedUniqueLabels` — Kern von `tagLabelsByType`/`contributorNamesByRole`), `escape-html.ts` (`escapeHtml`, auch Anführungszeichen), `linked-text.ts` (`parseLinkedText` — Markdown- und nackte Links, nur http(s)/mailto; Anzeige über `ui/linked-text.tsx`, #1114), `site-url.ts` (`siteUrl()`), `cron-auth.ts` (`requireCronAuth(request)` für `app/api/cron/*`), `cron-run-log.ts` (`withCronRunLog(job, run)` protokolliert jeden Cron-Lauf, #714)
 ├── system-updates/  Versionshinweise für `/system-updates` (#1117): liest die GitHub Releases und schneidet den
 │               Patchnotes-Abschnitt aus (`releases.ts`); Quelle sind die Dateien in `patchnotes/`, siehe `patchnotes/README.md`
 ```
@@ -201,6 +205,7 @@ entities/
 ├── lfg-status-pill.tsx         offen / voll / abgelaufen / geschlossen
 ├── membership-state-pill.tsx   aktiv / gekündigt / ausgetreten / anonymisiert
 ├── flea-market-status-pill.tsx Freigabe / Verkauf / reserviert / verkauft
+├── unit-lock-marker.tsx        Schloss „gesperrt“ / „nimmt keine Spiele auf“ an einer Einheit (#1113)
 └── game-copy-check-result-pill.tsx Kontroll-Ergebnis: vollständig / unvollständig / beschädigt / nicht spielbar (#599)
 ```
 
@@ -265,7 +270,7 @@ widgets/
 
 `GameHoldingPanel`/`GameActionsMenu`/`holding-mini-dialogs.tsx` ("was mache ich mit dem Exemplar in meiner Hand": ausleihen, bestätigen, weitergeben, zurückgeben, einlagern) werden vom Scan-Flow, der Ludothek-Detailseite **und** den Listen-/Kompakt-Zeilen benutzt. `GameHoldingPanel` lag früher in `feature/scan/` und wurde von dort querimportiert — genau der Fehler, den die Schichtenregel verhindert.
 
-Alle `board-game/*-dialog.tsx` werden von mindestens zwei Features eingebunden (`feature/admin-bestand`, `feature/ludothek`, teils `feature/admin-einheiten` für den Standort-Fallback) — deshalb `widgets/`, nicht in einem einzelnen `feature/`-Ordner. Die Server Actions dahinter (`createBoardGame`/`updateBoardGame` in `lib/ludothek/board-games.ts`, `createGameCopy`/`updateGameCopy`/`deinventoriseGameCopy`/`requestCompletenessCheck` in `lib/ludothek/game-copies.ts`, `createStorageUnit`/`findStorageUnitByCode` in `lib/ludothek/storage-units.ts`) liegen konsequent in `lib/`, nicht in `components/feature/`, damit `widgets/` sie importieren darf.
+Alle `board-game/*-dialog.tsx` werden von mindestens zwei Features eingebunden (`feature/admin-bestand`, `feature/ludothek`, teils `feature/admin-einheiten` für den Standort-Fallback) — deshalb `widgets/`, nicht in einem einzelnen `feature/`-Ordner. Die Server Actions dahinter (`createBoardGame`/`updateBoardGame` in `lib/ludothek/board-games.ts`, `createGameCopy`/`updateGameCopy`/`deinventoriseGameCopy`/`requestCompletenessCheck` in `lib/ludothek/game-copies.ts`, `createStorageUnit` in `lib/ludothek/storage-units.ts`) liegen konsequent in `lib/`, nicht in `components/feature/`, damit `widgets/` sie importieren darf.
 
 ## `src/components/feature/` — je ein Anwendungsfall
 

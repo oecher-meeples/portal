@@ -61,67 +61,76 @@ describe("resolveShortId — inv", () => {
   });
 });
 
-describe("resolveShortId — units", () => {
-  it.each(["box-0001", "shelf-0001"])(
-    "redirects a known unit %s to the filtered ludothek",
+describe("resolveShortId — units (#1120)", () => {
+  function unitByCode(codes: Record<string, string>) {
+    prismaMock.storageUnit.findUnique.mockImplementation((async (args: {
+      where: { code?: string; id?: string };
+    }) => {
+      if (args.where.code) {
+        const id = codes[args.where.code];
+        return id ? { id } : null;
+      }
+      const code = Object.keys(codes).find(
+        (key) => codes[key] === args.where.id,
+      );
+      return code ? { code } : null;
+    }) as never);
+  }
+
+  it("redirects a known unit to the filtered ludothek", async () => {
+    unitByCode({ "OM-E-0001": "unit-1" });
+
+    const result = await resolveShortId("e-0001", GUEST);
+
+    expect(result).toEqual({
+      kind: "redirect",
+      href: "/ludothek?einheit=e-0001",
+    });
+  });
+
+  it.each(["box-0007", "shelf-0012"])(
+    "resolves the old label %s via its alias to the current code",
     async (slug) => {
-      prismaMock.storageUnit.findUnique.mockResolvedValue({
-        id: "unit-1",
+      unitByCode({ "OM-E-0003": "unit-1" });
+      prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue({
+        storageUnitId: "unit-1",
       } as never);
 
       const result = await resolveShortId(slug, GUEST);
 
       expect(result).toEqual({
         kind: "redirect",
-        href: `/ludothek?einheit=${slug}`,
+        href: "/ludothek?einheit=e-0003",
       });
     },
   );
 
-  it("looks the unit up by its stored code", async () => {
-    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+  it("sends a manager to the unit create dialog for an unknown e- code", async () => {
+    unitByCode({});
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue(null);
 
-    await resolveShortId("shelf-0012", GUEST);
+    const result = await resolveShortId("e-0042", ADMIN);
 
-    expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
-      where: { code: "OM-SHELF-0012" },
-      select: { id: true },
-    });
-  });
-
-  it("resolves the event unit's box code regardless of the unit kind (#738)", async () => {
-    prismaMock.storageUnit.findUnique.mockResolvedValue({
-      id: "unit-event",
-      kind: "EVENT",
-    } as never);
-
-    const result = await resolveShortId("box-0007", GUEST);
-
-    expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
-      where: { code: "OM-BOX-0007" },
-      select: { id: true },
-    });
     expect(result).toEqual({
       kind: "redirect",
-      href: "/ludothek?einheit=box-0007",
+      href: "/admin/einheiten?neu=e-0042",
     });
   });
 
-  it("sends a manager to the unit create dialog for an unknown code", async () => {
-    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+  it("does not offer to create a unit for an unknown old prefix", async () => {
+    unitByCode({});
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue(null);
 
     const result = await resolveShortId("box-0042", ADMIN);
 
-    expect(result).toEqual({
-      kind: "redirect",
-      href: "/admin/einheiten?neu=box-0042",
-    });
+    expect(result).toEqual({ kind: "not-found" });
   });
 
   it("is not found for everyone else", async () => {
-    prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    unitByCode({});
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue(null);
 
-    const result = await resolveShortId("box-0042", GUEST);
+    const result = await resolveShortId("e-0042", GUEST);
 
     expect(result).toEqual({ kind: "not-found" });
   });

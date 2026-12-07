@@ -1,4 +1,5 @@
 import { PageHeading } from "@/components/ui/page-heading";
+import { LinkedText } from "@/components/ui/linked-text";
 import { Card, CardTitle } from "@/components/ui/card";
 import { SHELF_CATEGORY_LABELS } from "@/lib/ludothek/shelf-category";
 import {
@@ -23,6 +24,7 @@ import { UnitGameList } from "@/components/feature/admin-einheiten/unit-game-lis
 import { UnitBulkMenu } from "@/components/feature/admin-einheiten/unit-bulk-menu";
 import type { IdOption } from "@/components/ui/id-combobox";
 import type { ProfilePictureVisibility, StorageUnitKind } from "@prisma/client";
+import { UnitLockMarker } from "@/components/entities/unit-lock-marker";
 
 export type UnitDetail = MenuUnit & {
   kind: StorageUnitKind;
@@ -82,11 +84,24 @@ export function UnitDetailView({
             <dt className="text-muted-foreground">Label</dt>
             <dd>{unit.label}</dd>
             <dt className="text-muted-foreground">Ortsangabe</dt>
-            <dd>{unit.locationNote ?? "—"}</dd>
+            <dd>
+              {unit.locationNote ? (
+                <LinkedText text={unit.locationNote} />
+              ) : (
+                "—"
+              )}
+            </dd>
             <dt className="text-muted-foreground">Regal-Kategorie</dt>
             <dd>
               {unit.category ? SHELF_CATEGORY_LABELS[unit.category] : "Keine"}
             </dd>
+            <dt className="text-muted-foreground">Umlagern</dt>
+            <dd className="flex items-center gap-1.5">
+              {unit.locked ? "gesperrt" : "möglich"}
+              <UnitLockMarker locked={unit.locked} acceptsGames />
+            </dd>
+            <dt className="text-muted-foreground">Spiele aufnehmen</dt>
+            <dd>{unit.acceptsGames ? "ja" : "nein"}</dd>
           </dl>
           <div className="flex items-center justify-between gap-2">
             <p className="text-muted-foreground flex items-center gap-1.5">
@@ -171,7 +186,13 @@ export function UnitDetailView({
                   <TableCell>{move.startedAt}</TableCell>
                   <TableCell>{move.endedAt ?? "aktuell"}</TableCell>
                   <TableCell>{move.keeperName ?? "—"}</TableCell>
-                  <TableCell>{move.locationNote ?? "—"}</TableCell>
+                  <TableCell>
+                    {move.locationNote ? (
+                      <LinkedText text={move.locationNote} />
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
                   <TableCell>{move.recordedByName}</TableCell>
                 </TableRow>
               ))

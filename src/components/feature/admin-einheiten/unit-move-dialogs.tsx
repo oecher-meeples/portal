@@ -9,10 +9,11 @@ import {
   previewUnitTreeMove,
   setUnitParent,
 } from "@/components/feature/admin-einheiten/actions";
+import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
 import {
+  UNIT_COMBOBOX_SEARCH,
   unitMoveTargets,
-  type UnitMoveOption,
-} from "@/lib/ludothek/unit-chain";
+} from "@/lib/ludothek/unit-suggestions";
 
 /** Auswahlwert für „aus der übergeordneten Einheit herausnehmen“. */
 const TOP_LEVEL = "top-level";
@@ -73,6 +74,7 @@ function AllGamesDialog({
         value={targetId}
         onValueChange={setTargetId}
         placeholder="Ziel suchen …"
+        {...UNIT_COMBOBOX_SEARCH}
       />
     </ActionDialog>
   );
@@ -102,7 +104,16 @@ export function UnitMoveDialogs({
   const unit = units.find((candidate) => candidate.id === unitId);
   if (!unit) return null;
   const childCount = countChildUnits(unitId, units);
-  const targets = unitMoveTargets(unitId, units);
+  const unitTargets = unitMoveTargets(unitId, units);
+  // „Nur Inhalt“ nimmt Untereinheiten und Spiele mit (#1113).
+  const contentTargets = unitMoveTargets(unitId, units, {
+    units: childCount > 0,
+    games: gameCount > 0,
+  });
+  const gameTargets = unitMoveTargets(unitId, units, {
+    units: false,
+    games: true,
+  });
 
   const dialogProps = {
     open: true,
@@ -132,11 +143,14 @@ export function UnitMoveDialogs({
               ...(unit.parentUnitId
                 ? [{ id: TOP_LEVEL, label: "Keine übergeordnete Einheit" }]
                 : []),
-              ...targets.filter((target) => target.id !== unit.parentUnitId),
+              ...unitTargets.filter(
+                (target) => target.id !== unit.parentUnitId,
+              ),
             ]}
             value={targetId}
             onValueChange={setTargetId}
             placeholder="Ziel suchen …"
+            {...UNIT_COMBOBOX_SEARCH}
           />
         </ActionDialog>
       )}
@@ -149,10 +163,11 @@ export function UnitMoveDialogs({
           action={() => moveUnitContents(unitId, targetId!)}
         >
           <IdCombobox
-            options={targets}
+            options={contentTargets}
             value={targetId}
             onValueChange={setTargetId}
             placeholder="Ziel suchen …"
+            {...UNIT_COMBOBOX_SEARCH}
           />
         </ActionDialog>
       )}
@@ -160,7 +175,7 @@ export function UnitMoveDialogs({
       {mode === "all-games" && (
         <AllGamesDialog
           unit={unit}
-          targets={[...eventTargets, ...targets]}
+          targets={[...eventTargets, ...gameTargets]}
           onClose={onClose}
         />
       )}

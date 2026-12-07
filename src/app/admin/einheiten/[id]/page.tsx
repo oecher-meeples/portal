@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/utils/prisma";
-import { resolveUnitKeeper, unitMoveTargets } from "@/lib/ludothek/unit-chain";
+import { resolveUnitKeeper } from "@/lib/ludothek/unit-chain";
+import { unitMoveTargets } from "@/lib/ludothek/unit-suggestions";
 import { loadUnitGames } from "@/lib/ludothek/unit-games";
 import { loadEventMoveTargets } from "@/lib/ludothek/unit-tree-move";
 import { hasPermission } from "@/lib/auth/permissions";
@@ -28,6 +29,7 @@ export default async function AdminEinheitDetailPage({
     prisma.storageUnit.findMany({
       orderBy: { code: "asc" },
       include: {
+        codeAliases: { select: { code: true } },
         keeper: {
           select: {
             displayName: true,
@@ -79,6 +81,9 @@ export default async function AdminEinheitDetailPage({
     parentUnitId: u.parentUnitId,
     retired: u.retiredAt !== null,
     event: u.kind === "EVENT",
+    locked: u.locked,
+    acceptsGames: u.acceptsGames,
+    aliases: u.codeAliases.map((alias) => alias.code),
   }));
   const activeCount = games.filter((game) => !game.deinventorised).length;
 
@@ -103,6 +108,8 @@ export default async function AdminEinheitDetailPage({
         keeperProfilePictureVisibility:
           keeper?.unit.keeper?.profilePictureVisibility ?? "INTERN",
         retired: unit.retiredAt !== null,
+        locked: unit.locked,
+        acceptsGames: unit.acceptsGames,
       }}
       menuContext={{
         eventTargets,
@@ -111,7 +118,10 @@ export default async function AdminEinheitDetailPage({
         selfMeepleId: currentMeeple.id,
       }}
       games={games}
-      targets={[...eventTargets, ...unitMoveTargets("", moveOptions)]}
+      targets={[
+        ...eventTargets,
+        ...unitMoveTargets("", moveOptions, { units: false, games: true }),
+      ]}
       moves={moves.map((move) => ({
         id: move.id,
         startedAt: formatDateTime(move.startedAt),

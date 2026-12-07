@@ -1,16 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import type { ShelfCategory } from "@prisma/client";
 import { requireActionPermission } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
+import {
+  updateStorageUnitDetails,
+  type UpdateStorageUnitInput,
+} from "@/lib/ludothek/storage-unit-update";
 import { moveStorageUnit } from "@/lib/ludothek/holdings";
 import { retireUnit } from "@/lib/ludothek/unit-retire";
 import { toResult } from "@/lib/utils/action-result";
 import { hasPermission } from "@/lib/auth/permissions";
 import {
   createStorageUnit as libCreateStorageUnit,
-  findStorageUnitByCode as libFindStorageUnitByCode,
   setUnitParent as libSetUnitParent,
   moveUnitContents as libMoveUnitContents,
   moveAllUnitGames as libMoveAllUnitGames,
@@ -32,39 +34,17 @@ export async function createStorageUnit(input: CreateStorageUnitInput) {
   return libCreateStorageUnit(input);
 }
 
-export async function findStorageUnitByCode(code: string) {
-  return libFindStorageUnitByCode(code);
-}
-
-export type UpdateStorageUnitInput = {
-  label: string;
-  locationNote?: string | null;
-  /** Feste Regal-Kategorie (#276) — `null`/`undefined` löscht sie wieder. */
-  category?: ShelfCategory | null;
-};
-
 export async function updateStorageUnit(
   id: string,
   input: UpdateStorageUnitInput,
 ) {
   await requireActionPermission("games:manage");
 
-  const label = input.label.trim();
-  if (!label) {
-    return { error: "Bitte ein Label angeben." };
-  }
-
-  await prisma.storageUnit.update({
-    where: { id },
-    data: {
-      label,
-      locationNote: input.locationNote ?? null,
-      category: input.category ?? null,
-    },
-  });
+  const result = await updateStorageUnitDetails(id, input);
+  if ("error" in result) return result;
 
   revalidatePath("/admin/einheiten", "layout");
-  return { success: true as const };
+  return result;
 }
 
 export async function retireStorageUnit(id: string) {

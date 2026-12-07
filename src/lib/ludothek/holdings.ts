@@ -15,6 +15,7 @@ import {
   requireNoteForAnonymous,
 } from "@/lib/ludothek/holding-settlement";
 import { applyUnitMove } from "@/lib/ludothek/unit-move";
+import { requireUnitAcceptsGames } from "@/lib/ludothek/unit-guards";
 import {
   GameDeinventarisedError,
   GameNotFoundError,
@@ -105,6 +106,9 @@ export async function closeAndOpen(
   await requireNoOpenDispute(tx, gameCopyId);
   if ("vereinsmitgliedId" in target) {
     await requireNoteForAnonymous(tx, target.vereinsmitgliedId, note);
+  } else {
+    // #1113: „Kann Spiele aufnehmen“ = aus → kein neues Spiel hinein.
+    await requireUnitAcceptsGames(tx, target.unitId, previous.unitId);
   }
   const now = new Date();
   await endHolding(tx, previous, recordedByMeepleId, now);

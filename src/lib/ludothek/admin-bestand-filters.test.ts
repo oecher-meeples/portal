@@ -37,7 +37,7 @@ describe("gameCopyAdminWhere", () => {
         { status: { not: "DEINVENTARISED" } },
         {
           holdings: {
-            some: { endedAt: null, unit: { code: "OM-BOX-0000" } },
+            some: { endedAt: null, unit: { code: "OM-E-0000" } },
           },
         },
       ],

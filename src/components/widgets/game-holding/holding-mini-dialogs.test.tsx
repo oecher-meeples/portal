@@ -24,8 +24,8 @@ const scanListMeeplesMock = vi.fn().mockResolvedValue([
   { id: "meeple-2", displayName: "Max Demo" },
 ]);
 const scanListUnitsMock = vi.fn().mockResolvedValue([
-  { id: "unit-1", code: "OM-BOX-0001", label: "Karton 1" },
-  { id: "unit-2", code: "OM-SHELF-0002", label: "Regal 2" },
+  { id: "unit-1", code: "OM-BOX-0001", label: "Karton 1", acceptsGames: true },
+  { id: "unit-2", code: "OM-SHELF-0002", label: "Regal 2", acceptsGames: true },
 ]);
 
 vi.mock("@/lib/ludothek/holding-actions", () => ({

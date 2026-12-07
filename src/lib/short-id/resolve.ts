@@ -1,8 +1,11 @@
 import { prisma } from "@/lib/utils/prisma";
+import { isCurrentUnitCode } from "@/lib/inventory/codes";
+import { findUnitIdByCode } from "@/lib/ludothek/unit-code-lookup";
 import {
   copyDetailPath,
   formatShortIdSlug,
   parseShortId,
+  shortIdFromUnitCode,
   unitCodeFromShortId,
   unitCreatePath,
   type ShortId,
@@ -50,22 +53,28 @@ async function resolveInventoryNumber(
   );
 }
 
-/** Einheit: bekannt → Ludothek nach Einheit gefiltert (für alle, auch
- * Gäste); unbekannt → Anlegen (mit Recht) oder 404 — die Ludothek-Suche
- * findet keine Einheiten-Codes, ein Such-Fallback brächte nichts. Eine
- * ausgemusterte Einheit (`retiredAt`) gilt als bekannt: ihr Code wird nie
- * wiederverwendet (`nextUnitCode`). */
+/** Einheit: bekannt (Code oder Alias, #1120) → Ludothek nach Einheit
+ * gefiltert (für alle, auch Gäste), immer mit dem aktuellen Code; unbekannt
+ * → Anlegen (mit Recht, nur für `e-…`) oder 404 — die Ludothek-Suche findet
+ * keine Einheiten-Codes, ein Such-Fallback brächte nichts. Eine ausgemusterte
+ * Einheit (`retiredAt`) gilt als bekannt: ihr Code wird nie wiederverwendet. */
 async function resolveUnit(
   shortId: UnitShortId,
   viewer: ShortIdViewer,
 ): Promise<ShortIdResolution> {
-  const slug = formatShortIdSlug(shortId);
-  const unit = await prisma.storageUnit.findUnique({
-    where: { code: unitCodeFromShortId(shortId) },
-    select: { id: true },
-  });
-  if (unit) return redirectTo(`/ludothek?einheit=${slug}`);
-  return viewer.canManageGames
+  const code = unitCodeFromShortId(shortId);
+  const unitId = await findUnitIdByCode(code);
+  const unit = unitId
+    ? await prisma.storageUnit.findUnique({
+        where: { id: unitId },
+        select: { code: true },
+      })
+    : null;
+  if (unit) {
+    const current = shortIdFromUnitCode(unit.code) ?? shortId;
+    return redirectTo(`/ludothek?einheit=${formatShortIdSlug(current)}`);
+  }
+  return viewer.canManageGames && isCurrentUnitCode(code)
     ? redirectTo(unitCreatePath(shortId))
     : NOT_FOUND;
 }
@@ -85,6 +94,7 @@ export async function resolveShortId(
   switch (shortId.kind) {
     case "inv":
       return resolveInventoryNumber(shortId, viewer);
+    case "e":
     case "box":
     case "shelf":
       return resolveUnit(shortId, viewer);

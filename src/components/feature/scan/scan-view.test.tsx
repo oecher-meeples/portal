@@ -80,8 +80,11 @@ function enterEinlagernMode(unit: { id: string; code: string; label: string }) {
   });
 }
 
-const UNIT_A = { id: "unit-a", code: "OM-BOX-0001", label: "Kiste A" };
-const UNIT_B = { id: "unit-b", code: "OM-BOX-0002", label: "Kiste B" };
+const unit = (id: string, code: string, label: string) => ({
+  ...{ id, code, label, acceptsGames: true },
+});
+const UNIT_A = unit("unit-a", "OM-BOX-0001", "Kiste A");
+const UNIT_B = unit("unit-b", "OM-BOX-0002", "Kiste B");
 
 const GAME_1 = {
   id: "copy-1",

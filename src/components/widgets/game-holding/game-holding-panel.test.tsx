@@ -41,7 +41,7 @@ vi.mock("@/lib/ludothek/holding-actions", () => ({
   }),
   scanListMeeples: async () => [{ id: "m-2", displayName: "Maria Demo" }],
   scanListUnits: async () => [
-    { id: "unit-1", code: "OM-BOX-0001", label: "Kiste A" },
+    { id: "unit-1", code: "OM-BOX-0001", label: "Kiste A", acceptsGames: true },
   ],
   scanGiveToMeeple: (...args: unknown[]) => scanGiveToMeepleMock(...args),
   scanBorrowGame: vi.fn(),

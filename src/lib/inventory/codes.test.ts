@@ -1,36 +1,71 @@
 import { describe, expect, it } from "vitest";
 import {
   buildMeepleCode,
+  isCurrentUnitCode,
+  matchesUnitCode,
   nextUnitCode,
   normalizeUnitCode,
   parseScannedCode,
 } from "./codes";
 
-describe("nextUnitCode", () => {
-  it("starts at 0001 for boxes", () => {
-    expect(nextUnitCode("BOX", [])).toBe("OM-BOX-0001");
+describe("nextUnitCode (#1120)", () => {
+  it("starts at OM-E-0001", () => {
+    expect(nextUnitCode([])).toBe("OM-E-0001");
   });
 
-  it("continues counting up for shelves with a different prefix", () => {
-    expect(nextUnitCode("SHELF", ["OM-SHELF-0001", "OM-SHELF-0002"])).toBe(
-      "OM-SHELF-0003",
-    );
-  });
-
-  it("only counts codes of the requested kind", () => {
-    expect(nextUnitCode("BOX", ["OM-SHELF-0001", "OM-SHELF-0002"])).toBe(
-      "OM-BOX-0001",
-    );
+  it("shares one counter for every kind and ignores old prefixes", () => {
+    expect(
+      nextUnitCode(["OM-E-0001", "OM-E-0002", "OM-BOX-0003", "OM-SHELF-0004"]),
+    ).toBe("OM-E-0003");
   });
 
   it("fills a gap left by a retired unit instead of only appending", () => {
-    expect(
-      nextUnitCode("BOX", ["OM-BOX-0001", "OM-BOX-0003", "OM-BOX-0004"]),
-    ).toBe("OM-BOX-0002");
+    expect(nextUnitCode(["OM-E-0001", "OM-E-0003", "OM-E-0004"])).toBe(
+      "OM-E-0002",
+    );
   });
 
-  it("ignores the fixed OM-BOX-0000 code for Unsortiert", () => {
-    expect(nextUnitCode("BOX", ["OM-BOX-0000"])).toBe("OM-BOX-0001");
+  it("ignores the fixed OM-E-0000 code for Unsortiert", () => {
+    expect(nextUnitCode(["OM-E-0000"])).toBe("OM-E-0001");
+  });
+});
+
+describe("isCurrentUnitCode (#1120)", () => {
+  it.each(["OM-E-0001", "om-e-c4"])("accepts %s", (code) => {
+    expect(isCurrentUnitCode(code)).toBe(true);
+  });
+
+  it.each(["OM-BOX-0001", "OM-SHELF-0001", "0001", "Regal"])(
+    "rejects %s",
+    (code) => {
+      expect(isCurrentUnitCode(code)).toBe(false);
+    },
+  );
+});
+
+describe("matchesUnitCode (#1120)", () => {
+  it.each(["0001", "1", "e-0001", "E-0001", "OM-E-0001", "om-e-00"])(
+    "finds OM-E-0001 with %s",
+    (query) => {
+      expect(matchesUnitCode(query, "OM-E-0001")).toBe(true);
+    },
+  );
+
+  it("requires a given prefix to match", () => {
+    expect(matchesUnitCode("box-0001", "OM-E-0001")).toBe(false);
+    expect(matchesUnitCode("box-0001", "OM-BOX-0001")).toBe(true);
+    expect(matchesUnitCode("OM-SHELF-0001", "OM-BOX-0001")).toBe(false);
+  });
+
+  it("finds an old code by number alone", () => {
+    expect(matchesUnitCode("0007", "OM-BOX-0007")).toBe(true);
+  });
+
+  it("does not match unrelated text or an empty query", () => {
+    expect(matchesUnitCode("Regal", "OM-E-0001")).toBe(false);
+    expect(matchesUnitCode("0002", "OM-E-0001")).toBe(false);
+    expect(matchesUnitCode("  ", "OM-E-0001")).toBe(false);
+    expect(matchesUnitCode("e-", "OM-E-0001")).toBe(false);
   });
 });
 
@@ -43,6 +78,39 @@ describe("parseScannedCode", () => {
     expect(parseScannedCode(raw)).toEqual({
       kind: "copy",
       inventoryNumber: 123,
+    });
+  });
+
+  it("reads a move link as the unit id (#1101)", () => {
+    expect(
+      parseScannedCode("https://x.org/scan?modus=uebergeben&ziel=cmx9"),
+    ).toEqual({ kind: "unit-id", unitId: "cmx9" });
+  });
+
+  it.each(["OM-E-0001?x=1", "OM-E-0001#a", "https://x.org/id/e-0001?a"])(
+    "ignores query and hash in %s (#1101)",
+    (raw) => {
+      expect(parseScannedCode(raw)).toEqual({
+        kind: "unit",
+        value: "OM-E-0001",
+      });
+    },
+  );
+
+  it("ignores query and hash after an ean (#1101)", () => {
+    expect(parseScannedCode("4001504311892?x")).toEqual({
+      kind: "ean",
+      value: "4001504311892",
+    });
+  });
+
+  it("maps the new unit short id to its code (#1120)", () => {
+    expect(
+      parseScannedCode("https://short.oecher-meeples.org/id/e-0001"),
+    ).toEqual({ kind: "unit", value: "OM-E-0001" });
+    expect(parseScannedCode("om-e-0001")).toEqual({
+      kind: "unit",
+      value: "OM-E-0001",
     });
   });
 
@@ -132,6 +200,13 @@ describe("normalizeUnitCode (#547)", () => {
       normalizeUnitCode("https://short.oecher-meeples.org/id/box-0007"),
     ).toBe("OM-BOX-0007");
   });
+
+  it.each(["0001", "1", "e-0001", "OM-E-0001"])(
+    "adds the optional prefix to %s (#1120)",
+    (raw) => {
+      expect(normalizeUnitCode(raw)).toBe("OM-E-0001");
+    },
+  );
 
   it("upper-cases a typed code", () => {
     expect(normalizeUnitCode(" om-shelf-c4 ")).toBe("OM-SHELF-C4");

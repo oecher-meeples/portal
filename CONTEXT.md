@@ -118,7 +118,7 @@ Eine BGG-Mechanik (z. B. „Worker Placement“) oder BGG-Kategorie (z. B. „Pa
 _Avoid_: Mechaniken/Kategorien als freie Strings am Titel; den Anzeigenamen als Schlüssel verwenden
 
 **Aufbewahrungseinheit**:
-Ein mit QR-Code etikettiertes physisches Behältnis für Spiele — entweder ein **Karton** (`OM-BOX-0001`, wandert als Ganzes) oder ein **Regal** (`OM-SHELF-C4`, vereinseigen, wird bei Events aufgebaut). Eine Einheit kann in einer anderen stehen (Karton im Regal) und steht am Ende der Kette bei einem Meeple.
+Ein mit QR-Code etikettiertes physisches Behältnis für Spiele — z. B. ein **Karton** (wandert als Ganzes), ein **Regal** (vereinseigen, wird bei Events aufgebaut) oder ein **Fach** darin. Der Code ist für alle Arten `OM-E-0001` (#1120); alte Etiketten mit `OM-BOX-…`/`OM-SHELF-…` gelten als Alias weiter. Eine Einheit kann in einer anderen stehen (Karton im Regal) und steht am Ende der Kette bei einem Meeple.
 _Avoid_: Lager, Ort, Location, Box vs. Shelf als getrennte Konzepte
 
 **Aufenthalt**:

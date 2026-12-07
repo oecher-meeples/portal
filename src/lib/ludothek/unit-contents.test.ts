@@ -53,23 +53,45 @@ describe("resolveUnitFilter (#550)", () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue({
       id: "shelf-1",
       label: "Regal Keller",
-      code: "OM-SHELF-0001",
+      code: "OM-E-0001",
     } as never);
 
-    const result = await resolveUnitFilter("shelf-0001");
+    const result = await resolveUnitFilter("e-0001");
 
     expect(prismaMock.storageUnit.findUnique).toHaveBeenCalledWith({
-      where: { code: "OM-SHELF-0001" },
-      select: { id: true, label: true, code: true },
+      where: { code: "OM-E-0001" },
+      select: { id: true },
     });
     expect(result).toEqual({
-      unit: { id: "shelf-1", label: "Regal Keller", code: "OM-SHELF-0001" },
+      unit: { id: "shelf-1", label: "Regal Keller", code: "OM-E-0001" },
       gameCopyIds: new Set(["copy-on-shelf", "copy-in-box"]),
     });
   });
 
+  it("resolves an old label via its alias (#1120)", async () => {
+    mockUnitTree();
+    prismaMock.storageUnit.findUnique.mockImplementation((async (args: {
+      where: { code?: string };
+    }) =>
+      args.where.code
+        ? null
+        : {
+            id: "shelf-1",
+            label: "Regal Keller",
+            code: "OM-E-0001",
+          }) as never);
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue({
+      storageUnitId: "shelf-1",
+    } as never);
+
+    const result = await resolveUnitFilter("shelf-0001");
+
+    expect(result?.unit.code).toBe("OM-E-0001");
+  });
+
   it("returns null for an unknown unit", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue(null);
+    prismaMock.storageUnitCodeAlias.findUnique.mockResolvedValue(null);
 
     expect(await resolveUnitFilter("box-9999")).toBeNull();
   });

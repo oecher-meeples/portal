@@ -23,6 +23,8 @@ function node(
     parentUnitId,
     category: null,
     retired: false,
+    locked: false,
+    acceptsGames: true,
     effectiveKeeperMeepleId: null,
     keeperName: null,
     locationChain: "",
@@ -97,6 +99,10 @@ describe("buildUnitTreeRows (#1041)", () => {
     ]);
   });
 
+  it("finds a code with optional prefix and without leading zeros (#1120)", () => {
+    expect(rows({ query: "box-0003" })).toEqual(["box-3", "+1"]);
+  });
+
   it("reveals the hidden units of one level", () => {
     expect(rows({ query: "azul" }, { revealed: [ROOT_LEVEL] })).toEqual([
       "box-3?",
@@ -147,5 +153,15 @@ describe("canDropUnit", () => {
     expect(canDropUnit(units, "box-1", "keller")).toBe(true);
     expect(canDropUnit(units, "box-1", "event")).toBe(true);
     expect(canDropUnit(units, "box-3", null)).toBe(true);
+  });
+  it("refuses to drag a locked unit or drop into one (#1113)", () => {
+    const locked = units.map((unit) =>
+      unit.id === "keller" || unit.id === "box-1"
+        ? { ...unit, locked: true }
+        : unit,
+    );
+    expect(canDropUnit(locked, "box-1", null)).toBe(false);
+    expect(canDropUnit(locked, "box-3", "keller")).toBe(false);
+    expect(canDropUnit(locked, "box-3", "regal")).toBe(true);
   });
 });

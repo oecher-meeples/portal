@@ -68,7 +68,7 @@ beforeEach(() => {
     unit("other-root", "OM-BOX-0003", { eventId: "event-2" }),
     unit("loose", "OM-REG-0002", { createdForEventId: "event-1" }),
     unit("gone", "OM-BOX-0004", { retiredAt: new Date() }),
-    unit("unsortiert", "OM-BOX-0000"),
+    unit("unsortiert", "OM-E-0000"),
   ] as never);
   prismaMock.event.findUnique.mockResolvedValue({
     id: "event-1",

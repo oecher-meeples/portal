@@ -1500,6 +1500,12 @@ model StorageUnit {
   /// Kategorie tragen.
   category          ShelfCategory?
   retiredAt         DateTime?
+  /// Gesperrt (#1113): Die Einheit selbst lässt sich nicht umlagern, und
+  /// keine andere Einheit kommt hinein. Spiele dürfen weiter rein und raus.
+  locked            Boolean         @default(false)
+  /// „Kann Spiele aufnehmen“ (#1113): `false` = kein Ziel beim Einlagern
+  /// oder Umlagern von Spielen; was schon darin liegt, bleibt.
+  acceptsGames      Boolean         @default(true)
   /// Gesetzt bei der automatisch verwalteten Event-Einheit (#718).
   eventId           String?         @unique
   /// Für dieses Event angelegtes Event-Regal (#756); `null` bei Dauer-Einheiten,
@@ -1515,11 +1521,27 @@ model StorageUnit {
   keeper          Meeple?           @relation("StorageUnitKeeper", fields: [keeperMeepleId], references: [id], onDelete: SetNull)
   moves           StorageUnitMove[]
   holdings        GameHolding[]
+  codeAliases     StorageUnitCodeAlias[]
 
   @@index([parentUnitId])
   @@index([keeperMeepleId])
   @@index([createdForEventId])
   @@map("storage_units")
+}
+
+/// Früherer Code einer Einheit (#1120): gedruckte Etiketten mit altem Code
+/// (`OM-BOX-…`, `OM-SHELF-…`) lösen weiter auf. Code und Aliase sind zusammen
+/// eindeutig — geprüft in `lib/ludothek/unit-code-lookup.ts`.
+model StorageUnitCodeAlias {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  storageUnitId String
+  createdAt     DateTime @default(now())
+
+  storageUnit StorageUnit @relation(fields: [storageUnitId], references: [id], onDelete: Cascade)
+
+  @@index([storageUnitId])
+  @@map("storage_unit_code_aliases")
 }
 
 /// Lean history of where a unit stood, so "who had this box when" is answerable

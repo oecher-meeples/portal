@@ -1,7 +1,7 @@
 import { StorageUnitKind } from "@prisma/client";
 import { prisma, type DbClient } from "@/lib/utils/prisma";
 import { MAX_UNIT_CHAIN_DEPTH } from "@/lib/ludothek/unit-chain";
-import { nextUnitCode } from "@/lib/inventory/codes";
+import { allocateUnitCode } from "@/lib/ludothek/unit-code-lookup";
 import { eventUnitLabel } from "@/lib/ludothek/event-unit-label";
 import { eventOperationWindow } from "@/lib/events/upcoming";
 
@@ -14,7 +14,7 @@ type EventUnitSource = {
 /**
  * Die Event-Einheit eines Events (#273, #718) — gefunden über `eventId`, nicht
  * über den Code, damit eine Titel-/Datumsänderung sie nicht verwaist. Der Code
- * ist ein fortlaufender Box-Code (`OM-BOX-nnnn`, #738), entsteht beim Anlegen
+ * ist ein fortlaufender Code (`OM-E-nnnn`, #738/#1120), entsteht beim Anlegen
  * und bleibt unverändert; das Label (`<Titel> · <Datum>`) folgt dem Event.
  * Eine stillgelegte Einheit wird zurückgeholt.
  */
@@ -34,16 +34,9 @@ export async function ensureEventUnit(
     });
   }
 
-  const codes = await tx.storageUnit.findMany({
-    where: { code: { startsWith: "OM-BOX-" } },
-    select: { code: true },
-  });
   return tx.storageUnit.create({
     data: {
-      code: nextUnitCode(
-        StorageUnitKind.BOX,
-        codes.map((u) => u.code),
-      ),
+      code: await allocateUnitCode(tx),
       kind: StorageUnitKind.EVENT,
       label,
       eventId: event.id,

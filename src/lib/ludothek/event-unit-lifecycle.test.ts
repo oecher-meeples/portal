@@ -21,6 +21,7 @@ const tx = prismaMock as never;
 
 beforeEach(() => {
   prismaMock.storageUnit.findMany.mockResolvedValue([]);
+  prismaMock.storageUnitCodeAlias.findMany.mockResolvedValue([]);
   prismaMock.gameHolding.count.mockResolvedValue(0);
 });
 
@@ -28,17 +29,18 @@ describe("ensureEventUnit (#273, #718, #738)", () => {
   it("creates the unit with the next box code, title/date label and eventId", async () => {
     prismaMock.storageUnit.findUnique.mockResolvedValue(null);
     prismaMock.storageUnit.findMany.mockResolvedValue([
-      { code: "OM-BOX-0000" },
-      { code: "OM-BOX-0001" },
-      { code: "OM-BOX-0003" },
+      { code: "OM-E-0000" },
+      { code: "OM-E-0001" },
+      { code: "OM-E-0003" },
     ] as never);
+    prismaMock.storageUnitCodeAlias.findMany.mockResolvedValue([]);
     prismaMock.storageUnit.create.mockResolvedValue({ id: "u" } as never);
 
     await ensureEventUnit(EVENT);
 
     expect(prismaMock.storageUnit.create).toHaveBeenCalledWith({
       data: {
-        code: "OM-BOX-0002",
+        code: "OM-E-0002",
         kind: "EVENT",
         label: LABEL,
         eventId: EVENT.id,

@@ -22,21 +22,15 @@ afterEach(() => {
 });
 
 describe("CreateStorageUnitDialog — gescanntes Etikett (#549)", () => {
-  it("opens immediately with the scanned code and kind fixed", async () => {
+  it("opens immediately with the scanned code fixed and the kind chosen (#1120)", async () => {
     const user = userEvent.setup();
-    render(
-      <CreateStorageUnitDialog
-        prefill={{ kind: "SHELF", code: "OM-SHELF-0007" }}
-      />,
-    );
+    render(<CreateStorageUnitDialog prefill={{ code: "OM-E-0007" }} />);
 
     await screen.findByRole("dialog");
     expect(
-      screen.getByText("Code OM-SHELF-0007 vom gescannten Etikett."),
+      screen.getByText("Code OM-E-0007 vom gescannten Etikett."),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Karton" }),
-    ).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Regal" }));
 
     await user.type(screen.getByLabelText(/Label/), "Regal Keller");
     await user.click(
@@ -47,7 +41,7 @@ describe("CreateStorageUnitDialog — gescanntes Etikett (#549)", () => {
       expect(createStorageUnitMock).toHaveBeenCalledWith({
         kind: "SHELF",
         label: "Regal Keller",
-        code: "OM-SHELF-0007",
+        code: "OM-E-0007",
         locationNote: undefined,
       }),
     );

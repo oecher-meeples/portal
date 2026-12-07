@@ -5,10 +5,22 @@ import { IdCombobox } from "@/components/ui/id-combobox";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
 import { parseScannedCode } from "@/lib/inventory/codes";
 import { shortenScannedText } from "@/lib/short-id/short-id";
+import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
+import {
+  UNIT_COMBOBOX_SEARCH,
+  unitSuggestions,
+  type UnitSuggestion,
+} from "@/lib/ludothek/unit-suggestions";
 
 /** Ein wählbares Ziel. Gegen `matchValue` wird ein gescannter Text
- * abgeglichen (Einheiten: der Code, Personen: der Anzeigename). */
-export type HoldingTarget = { id: string; label: string; matchValue: string };
+ * abgeglichen (Einheiten: der Code, Personen: der Anzeigename). Einheiten
+ * tragen zusätzlich die Felder der Vorschlagsquelle (#1121): gesucht wird im
+ * eigenen Label und Code, nach „Aliase laden“ auch in den alten Codes. */
+export type HoldingTarget = {
+  id: string;
+  label: string;
+  matchValue: string;
+} & Partial<Pick<UnitSuggestion, "ownLabel" | "code" | "aliases">>;
 
 export function meepleTargets(
   meeples: { id: string; displayName: string }[],
@@ -20,14 +32,12 @@ export function meepleTargets(
   }));
 }
 
-export function unitTargets(
-  units: { id: string; code: string; label: string }[],
-): HoldingTarget[] {
-  return units.map((u) => ({
-    id: u.id,
-    label: `${u.label} (${u.code})`,
-    matchValue: u.code,
-  }));
+/** Einheiten als Ziel für ein Spiel, mit vollem Pfad (#1121) — ohne
+ * solche, die keine Spiele aufnehmen (#1113). */
+export function unitTargets(units: UnitMoveOption[]): HoldingTarget[] {
+  return unitSuggestions(units, { cargo: { units: false, games: true } }).map(
+    (suggestion) => ({ ...suggestion, matchValue: suggestion.code }),
+  );
 }
 
 /** Wie ein Ziel gewählt wurde. `meeple-qr` ist der persönliche QR-Code des
@@ -51,13 +61,22 @@ export function matchScannedTarget(
     const match = targets.find((target) => target.id === parsed.value);
     return match ? { id: match.id, source: "meeple-qr" } : null;
   }
+  if (parsed.kind === "unit-id") {
+    // Umlagerungs-Link eines Einheiten-QR-Codes (#1101).
+    const match = targets.find((target) => target.id === parsed.unitId);
+    return match ? { id: match.id, source: "scan" } : null;
+  }
 
   const needle = (parsed.kind === "unit" ? parsed.value : text)
     .trim()
     .toLowerCase();
   if (!needle) return null;
   const exact = targets.find(
-    (target) => target.matchValue.toLowerCase() === needle,
+    (target) =>
+      target.matchValue.toLowerCase() === needle ||
+      // Altes Etikett (#1120): der Code lebt als Alias weiter.
+      (parsed.kind === "unit" &&
+        target.aliases?.some((alias) => alias.toLowerCase() === needle)),
   );
   if (exact) return { id: exact.id, source: "scan" };
   if (parsed.kind === "unit") return null;
@@ -111,7 +130,10 @@ export function HoldingTargetPicker({
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <IdCombobox
-            options={targets.map(({ id, label }) => ({ id, label }))}
+            options={targets}
+            {...(targets.some((target) => target.code)
+              ? UNIT_COMBOBOX_SEARCH
+              : {})}
             value={value}
             onValueChange={(id) => {
               setScanError(null);

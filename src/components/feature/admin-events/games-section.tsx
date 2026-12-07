@@ -31,7 +31,7 @@ function CreateShelfDialog({ eventId }: { eventId: string }) {
         </Button>
       }
       title="Regal für dieses Event anlegen"
-      description="Das Regal hängt unter der Event-Einheit; der Code (OM-SHELF-nnnn) wird automatisch vergeben."
+      description="Das Regal hängt unter der Event-Einheit; der Code (OM-E-nnnn) wird automatisch vergeben."
       submitLabel="Regal anlegen"
       pendingLabel="Lege an…"
       canSubmit={Boolean(label.trim())}

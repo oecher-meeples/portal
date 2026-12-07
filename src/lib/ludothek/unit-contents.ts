@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/utils/prisma";
 import { findUnitAncestor } from "@/lib/ludothek/unit-chain";
-import { parseShortId, unitCodeFromShortId } from "@/lib/short-id/short-id";
+import {
+  isUnitShortId,
+  parseShortId,
+  unitCodeFromShortId,
+} from "@/lib/short-id/short-id";
+import { findUnitIdByCode } from "@/lib/ludothek/unit-code-lookup";
 
 /** `StorageUnit.id` → `parentUnitId` aller Einheiten — Grundlage jedes
  * Kettenaufstiegs über `findUnitAncestor`. */
@@ -49,12 +54,15 @@ export async function getGameCopyIdsInUnitTree(
  * unbekannter Short-ID. */
 export async function resolveUnitFilter(slug: string) {
   const shortId = parseShortId(slug);
-  if (shortId?.kind !== "box" && shortId?.kind !== "shelf") return null;
+  if (!isUnitShortId(shortId)) return null;
 
-  const unit = await prisma.storageUnit.findUnique({
-    where: { code: unitCodeFromShortId(shortId) },
-    select: { id: true, label: true, code: true },
-  });
+  const unitId = await findUnitIdByCode(unitCodeFromShortId(shortId));
+  const unit = unitId
+    ? await prisma.storageUnit.findUnique({
+        where: { id: unitId },
+        select: { id: true, label: true, code: true },
+      })
+    : null;
   if (!unit) return null;
 
   return { unit, gameCopyIds: await getGameCopyIdsInUnitTree(unit.id) };

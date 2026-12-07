@@ -37,6 +37,8 @@ function unit(
     locationNote: null,
     category: null,
     retired: false,
+    locked: false,
+    acceptsGames: true,
     keeperMeepleId: null,
     effectiveKeeperMeepleId: null,
     keeperName: null,

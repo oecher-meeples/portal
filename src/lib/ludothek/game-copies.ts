@@ -30,6 +30,7 @@ import {
 import { nextDisplayLanguage } from "@/lib/ludothek/game-copy-display-language";
 
 import type { DbClient } from "@/lib/utils/prisma";
+import { requireUnitAcceptsGames } from "@/lib/ludothek/unit-guards";
 
 type Tx = DbClient;
 
@@ -142,6 +143,7 @@ export async function createGameCopyTx(
     placement?.unitId || placement?.vereinsmitgliedId
       ? placement
       : { unitId: (await ensureUnsortiertUnit(tx)).id };
+  if (target.unitId) await requireUnitAcceptsGames(tx, target.unitId, null);
 
   await tx.gameHolding.create({
     data: {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { Lock, MoreHorizontal } from "lucide-react";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,15 @@ import {
   type UnitMoveMode,
 } from "@/components/feature/admin-einheiten/unit-move-dialogs";
 import type { UnitMoveOption } from "@/lib/ludothek/unit-chain";
+import { Explained } from "@/components/ui/explained";
+import { UNIT_LOCKED_HINT } from "@/components/entities/unit-lock-marker";
+import { PillToggle, type PillOption } from "@/components/ui/pill-toggle";
+import { buildLabelTreeSections } from "@/lib/inventory/label-tree";
+import {
+  UNIT_QR_MOVE_HINT,
+  UNIT_QR_VARIANT_LABELS,
+  type UnitQrVariant,
+} from "@/lib/inventory/unit-qr";
 
 export type MenuUnit = EditableUnit & {
   keeperMeepleId: string | null;
@@ -51,7 +60,91 @@ export type UnitMenuContext = {
   selfMeepleId: string;
 };
 
-type OpenDialog = UnitMoveMode | "edit" | "keeper" | "retire" | null;
+type OpenDialog = UnitMoveMode | "edit" | "keeper" | "retire" | "qr" | null;
+
+type QrChoice = UnitQrVariant | "tree";
+
+const QR_CHOICES: PillOption<QrChoice>[] = [
+  {
+    value: "short-link",
+    label: UNIT_QR_VARIANT_LABELS["short-link"],
+    description:
+      "Scanner-Felder lesen die Einheit, die Handykamera öffnet die Detailansicht.",
+  },
+  {
+    value: "move",
+    label: UNIT_QR_VARIANT_LABELS.move,
+    description: UNIT_QR_MOVE_HINT,
+  },
+  {
+    value: "tree",
+    label: "Baum ab dieser Einheit",
+    description:
+      "Etiketten für die Einheit und alle Untereinheiten, ein Abschnitt pro Ebene.",
+  },
+];
+
+const TREE_FORMATS: PillOption<"pdf" | "zip">[] = [
+  { value: "pdf", label: "PDF-Bogen" },
+  { value: "zip", label: "ZIP mit PNGs" },
+];
+
+/** „QR-Code herunterladen …“ (#1101): PNG mit Label und Code, oder der
+ * ganze Baum ab dieser Einheit als PDF bzw. ZIP (#1118). */
+function UnitQrDialog({
+  unit,
+  units,
+  onClose,
+}: {
+  unit: MenuUnit;
+  units: UnitMoveOption[];
+  onClose: () => void;
+}) {
+  const [choice, setChoice] = useState<QrChoice>("short-link");
+  const [format, setFormat] = useState<"pdf" | "zip">("pdf");
+
+  async function download() {
+    const qr = await import("@/lib/inventory/unit-qr-export-client");
+    if (choice !== "tree") return qr.downloadUnitQrPng(unit, choice);
+    const sections = buildLabelTreeSections(units, unit.id);
+    const name = `etiketten-${unit.code}`;
+    return format === "pdf"
+      ? qr.downloadUnitQrPdf(sections, `${name}.pdf`)
+      : qr.downloadUnitQrZip(
+          sections.flatMap((section) => section.units),
+          `${name}.zip`,
+        );
+  }
+
+  return (
+    <ActionDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`QR-Code von ${unit.code}`}
+      submitLabel="Herunterladen"
+      pendingLabel="Erzeuge…"
+      action={download}
+    >
+      <PillToggle options={QR_CHOICES} value={choice} onChange={setChoice} />
+      {choice === "tree" && (
+        <PillToggle
+          options={TREE_FORMATS}
+          value={format}
+          onChange={setFormat}
+        />
+      )}
+      <p className="text-muted-foreground text-sm">
+        {choice === "move"
+          ? `Öffnet „Übergeben“ mit Ziel „${unit.label}“. ${UNIT_QR_MOVE_HINT}`
+          : choice === "tree"
+            ? "Jede Einheit mit Untereinheiten bildet einen Abschnitt mit Überschrift."
+            : "Short-Link der Einheit."}
+      </p>
+    </ActionDialog>
+  );
+}
 
 /** Das „…“-Menü einer Aufbewahrungseinheit (#1040), nur mit `games:manage`. */
 export function UnitActionsMenu({
@@ -84,10 +177,18 @@ export function UnitActionsMenu({
         <DropdownMenuContent align="end" className="w-auto">
           <DropdownMenuGroup>
             <DropdownMenuLabel>Umlagern</DropdownMenuLabel>
-            {!unit.isEvent && (
+            {!unit.isEvent && !unit.locked && (
               <DropdownMenuItem onClick={() => setDialog("unit")}>
                 Einheit verschieben …
               </DropdownMenuItem>
+            )}
+            {unit.locked && (
+              <Explained text={UNIT_LOCKED_HINT} className="flex">
+                <DropdownMenuItem disabled className="w-full">
+                  <Lock aria-hidden className="size-4" />
+                  Einheit verschieben (gesperrt)
+                </DropdownMenuItem>
+              </Explained>
             )}
             <DropdownMenuItem
               disabled={isEmpty}
@@ -107,6 +208,9 @@ export function UnitActionsMenu({
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => setDialog("edit")}>
                 Bearbeiten …
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => setDialog("qr")}>
+                QR-Code herunterladen …
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setDialog("keeper")}>
                 Verwahrer zuweisen …
@@ -134,6 +238,9 @@ export function UnitActionsMenu({
           gameCount={copyCount}
           onClose={close}
         />
+      )}
+      {dialog === "qr" && (
+        <UnitQrDialog unit={unit} units={context.moveOptions} onClose={close} />
       )}
       {dialog === "edit" && (
         <EditStorageUnitDialog unit={unit} onClose={close} />

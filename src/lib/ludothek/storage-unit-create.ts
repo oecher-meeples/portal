@@ -1,12 +1,16 @@
 import type { StorageUnitKind } from "@prisma/client";
 import { prisma, type DbClient } from "@/lib/utils/prisma";
-import { nextUnitCode } from "@/lib/inventory/codes";
+import { isCurrentUnitCode, normalizeUnitCode } from "@/lib/inventory/codes";
+import {
+  allocateUnitCode,
+  isUnitCodeTaken,
+} from "@/lib/ludothek/unit-code-lookup";
 
 export type InsertStorageUnitInput = {
   kind: StorageUnitKind;
   label: string;
   /** Explicit code (e.g. from a pre-printed label) — auto-generated via
-   * `nextUnitCode` when omitted, see #121/#122. */
+   * `allocateUnitCode` when omitted, see #121/#122. */
   code?: string;
   keeperMeepleId?: string | null;
   parentUnitId?: string | null;
@@ -14,13 +18,6 @@ export type InsertStorageUnitInput = {
   /** Markiert ein für dieses Event angelegtes Event-Regal (#756). */
   createdForEventId?: string | null;
 };
-
-/** Event-Einheiten teilen den Box-Zähler (#738) — beim Zählen mitnehmen. */
-function codeFamily(kind: StorageUnitKind): StorageUnitKind[] {
-  return kind === "SHELF"
-    ? ["SHELF"]
-    : ["BOX", "EVENT", "COMPARTMENT", "DIGITAL"];
-}
 
 /** Legt eine Einheit an (Label-/Code-Prüfung, fortlaufender Code) — ohne Rechteprüfung, die liegt beim Aufrufer. */
 export async function insertStorageUnit(
@@ -32,26 +29,17 @@ export async function insertStorageUnit(
     return { error: "Bitte ein Label angeben." };
   }
 
-  const explicitCode = input.code?.trim();
-  let code: string;
-  if (explicitCode) {
-    const existing = await tx.storageUnit.findUnique({
-      where: { code: explicitCode },
-      select: { id: true },
-    });
-    if (existing) {
-      return { error: `Der Code „${explicitCode}“ ist bereits vergeben.` };
-    }
-    code = explicitCode;
-  } else {
-    const existingCodes = (
-      await tx.storageUnit.findMany({
-        where: { kind: { in: codeFamily(input.kind) } },
-        select: { code: true },
-      })
-    ).map((u) => u.code);
-    code = nextUnitCode(input.kind, existingCodes);
+  const explicitCode = input.code?.trim()
+    ? normalizeUnitCode(input.code)
+    : undefined;
+  if (explicitCode && !isCurrentUnitCode(explicitCode)) {
+    // Alte Präfixe (`OM-BOX-…`) leben nur als Alias weiter (#1120).
+    return { error: "Neue Einheiten bekommen nur OM-E-Codes." };
   }
+  if (explicitCode && (await isUnitCodeTaken(explicitCode, tx))) {
+    return { error: `Der Code „${explicitCode}“ ist bereits vergeben.` };
+  }
+  const code = explicitCode ?? (await allocateUnitCode(tx));
 
   const unit = await tx.storageUnit.create({
     data: {

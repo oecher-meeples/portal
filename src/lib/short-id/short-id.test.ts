@@ -7,8 +7,10 @@ import {
   parseShortId,
   shortenScannedText,
   shortIdFromUnitCode,
+  isUnitShortId,
+  parseUnitMoveLink,
+  stripQueryAndHash,
   unitCodeFromShortId,
-  unitKindFromShortId,
 } from "./short-id";
 
 describe("parseCopySlug (#869)", () => {
@@ -155,9 +157,20 @@ describe("unit code mapping", () => {
     expect(shortId && unitCodeFromShortId(shortId)).toBe("OM-SHELF-0003");
   });
 
-  it("maps the prefix to the storage unit kind", () => {
-    expect(unitKindFromShortId({ kind: "box", id: "1" })).toBe("BOX");
-    expect(unitKindFromShortId({ kind: "shelf", id: "1" })).toBe("SHELF");
+  it("maps the unified e- prefix both ways (#1120)", () => {
+    expect(unitCodeFromShortId({ kind: "e", id: "0001" })).toBe("OM-E-0001");
+    expect(shortIdFromUnitCode("om-e-0001")).toEqual({ kind: "e", id: "0001" });
+    expect(parseShortId("https://short.oecher-meeples.org/id/e-0001")).toEqual({
+      kind: "e",
+      id: "0001",
+    });
+  });
+
+  it("recognises every unit short id kind (#1120)", () => {
+    expect(isUnitShortId({ kind: "e", id: "1" })).toBe(true);
+    expect(isUnitShortId({ kind: "box", id: "1" })).toBe(true);
+    expect(isUnitShortId({ kind: "inv", id: 1 })).toBe(false);
+    expect(isUnitShortId(null)).toBe(false);
   });
 });
 
@@ -177,4 +190,42 @@ describe("shortenScannedText (#1076)", () => {
       expect(shortenScannedText(raw)).toBe(raw);
     },
   );
+});
+
+describe("Scanner ignorieren ?… und #… (#1101)", () => {
+  it.each([
+    "e-0001?x=1",
+    "e-0001#top",
+    "short.oecher-meeples.org/e-0001?utm=print",
+    "https://short.oecher-meeples.org/e-0001#a",
+    "https://short.oecher-meeples.org/id/e-0001?ziel=abc",
+    "http://localhost:3002/id/e-0001/?a=b#c",
+  ])("reads %s as e-0001", (raw) => {
+    expect(parseShortId(raw)).toEqual({ kind: "e", id: "0001" });
+  });
+
+  it("strips query and hash", () => {
+    expect(stripQueryAndHash(" OM-E-0001?a=b#c ")).toBe("OM-E-0001");
+    expect(stripQueryAndHash("inv-12#x")).toBe("inv-12");
+    expect(stripQueryAndHash("kiste")).toBe("kiste");
+  });
+});
+
+describe("parseUnitMoveLink (#1101)", () => {
+  it.each([
+    "https://neu.oecher-meeples.org/scan?modus=uebergeben&ziel=cmx9",
+    "http://localhost:3002/scan/?ziel=cmx9&modus=uebergeben#x",
+    "/scan?modus=uebergeben&ziel=cmx9",
+  ])("reads the target from %s", (raw) => {
+    expect(parseUnitMoveLink(raw)).toBe("cmx9");
+  });
+
+  it.each([
+    "https://x.org/scan?modus=erhalten&ziel=cmx9",
+    "https://x.org/scan?modus=uebergeben",
+    "https://x.org/ludothek?modus=uebergeben&ziel=cmx9",
+    "e-0001",
+  ])("ignores %s", (raw) => {
+    expect(parseUnitMoveLink(raw)).toBeNull();
+  });
 });

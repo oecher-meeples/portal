@@ -21,15 +21,53 @@ afterEach(() => {
 });
 
 const UNITS = unitTargets([
-  { id: "unit-1", code: "OM-BOX-1", label: "Kiste 1" },
-  { id: "unit-10", code: "OM-BOX-10", label: "Kiste 10" },
+  {
+    id: "unit-1",
+    code: "OM-BOX-1",
+    label: "Kiste 1",
+    acceptsGames: true,
+    parentUnitId: null,
+    retired: false,
+  },
+  {
+    id: "unit-10",
+    code: "OM-BOX-10",
+    label: "Kiste 10",
+    acceptsGames: true,
+    parentUnitId: null,
+    retired: false,
+  },
+  // #1113: nimmt keine Spiele auf — taucht als Ziel nicht auf.
+  {
+    id: "deko",
+    code: "OM-E-0099",
+    label: "Deko",
+    acceptsGames: false,
+    parentUnitId: null,
+    retired: false,
+  },
 ]);
+
+describe("unitTargets (#1113)", () => {
+  it("leaves out units that take no games", () => {
+    expect(UNITS.map((target) => target.id)).toEqual(["unit-1", "unit-10"]);
+  });
+});
 const MEEPLES = meepleTargets([
   { id: "m-1", displayName: "Max Demo" },
   { id: "m-2", displayName: "Maria Demo" },
 ]);
 
 describe("matchScannedTarget", () => {
+  it("reads the target unit from a move link (#1101)", () => {
+    expect(
+      matchScannedTarget(
+        UNITS,
+        "https://x.org/scan?modus=uebergeben&ziel=unit-10",
+      ),
+    ).toEqual({ id: "unit-10", source: "scan" });
+  });
+
   it("matches a unit label exactly by code, never by prefix", () => {
     expect(matchScannedTarget(UNITS, "OM-BOX-1")).toEqual({
       id: "unit-1",

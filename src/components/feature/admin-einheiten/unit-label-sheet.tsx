@@ -14,6 +14,9 @@ import {
   type LabelUnit,
 } from "@/lib/inventory/labels";
 import { Button } from "@/components/ui/button";
+import { IdCombobox } from "@/components/ui/id-combobox";
+import { buildLabelTreeSections } from "@/lib/inventory/label-tree";
+import { ActionButton } from "@/components/ui/action-button";
 
 function Label({
   unit,
@@ -67,19 +70,39 @@ export function UnitLabelSheet({
   units,
   layout = "standard",
   filterable = true,
+  downloadable = false,
 }: {
   units: LabelUnit[];
   /** Größenvariante: `large` = A4 mit 3 × 4 großen Etiketten (#758). */
   layout?: LabelLayoutName;
   /** Filter „Nur Kartons/Regale“ anzeigen — für die Etikettenseite der Einheiten. */
   filterable?: boolean;
+  /** Massen-Download als PDF oder ZIP (#1101), nur mit `games:manage`. */
+  downloadable?: boolean;
 }) {
   const [selection, setSelection] = useState<LabelSelection>("all");
+  /** Wurzel-Einheit des Baums (#1118); `null` = flache Auswahl. */
+  const [rootId, setRootId] = useState<string | null>(null);
   const [qrCodes, setQrCodes] = useState<Record<string, string>>({});
   const config = LABEL_LAYOUTS[layout];
 
-  const selected = selectLabels(units, selection);
+  const sections = rootId ? buildLabelTreeSections(units, rootId) : null;
+  const selected = sections
+    ? sections.flatMap((section) => section.units)
+    : selectLabels(units, selection);
   const pages = paginateLabels(selected, labelsPerPage(config));
+  const grid = {
+    gridTemplateColumns: `repeat(${config.columns}, ${config.cellCm[0]}cm)`,
+    gap: `${config.gapCm}cm`,
+  };
+  const renderLabel = (unit: LabelUnit) => (
+    <Label
+      key={unit.id}
+      unit={unit}
+      qrDataUrl={qrCodes[unit.id] ?? null}
+      layoutName={layout}
+    />
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -99,7 +122,7 @@ export function UnitLabelSheet({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, layout]);
+  }, [selection, layout, rootId]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -115,36 +138,89 @@ export function UnitLabelSheet({
             <Button
               key={value}
               size="sm"
-              variant={selection === value ? "default" : "outline"}
-              onClick={() => setSelection(value)}
+              variant={!rootId && selection === value ? "default" : "outline"}
+              onClick={() => {
+                setRootId(null);
+                setSelection(value);
+              }}
             >
               {text}
             </Button>
           ))}
-        <Button size="sm" className="ml-auto" onClick={() => window.print()}>
+        {filterable && (
+          <div className="w-64">
+            <IdCombobox
+              options={[...units]
+                .sort((a, b) => a.code.localeCompare(b.code))
+                .map((unit) => ({
+                  id: unit.id,
+                  label: `${unit.code} · ${unit.label}`,
+                }))}
+              value={rootId}
+              onValueChange={setRootId}
+              placeholder="Baum ab Einheit …"
+            />
+          </div>
+        )}
+        {downloadable && (
+          <>
+            <ActionButton
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              action={async () => {
+                const { downloadUnitQrPdf } =
+                  await import("@/lib/inventory/unit-qr-export-client");
+                return downloadUnitQrPdf(
+                  sections ?? [{ units: selected }],
+                  "etiketten.pdf",
+                );
+              }}
+            >
+              PDF
+            </ActionButton>
+            <ActionButton
+              size="sm"
+              variant="outline"
+              action={async () => {
+                const { downloadUnitQrZip } =
+                  await import("@/lib/inventory/unit-qr-export-client");
+                return downloadUnitQrZip(selected, "etiketten.zip");
+              }}
+            >
+              ZIP (PNG)
+            </ActionButton>
+          </>
+        )}
+        <Button
+          size="sm"
+          className={downloadable ? undefined : "ml-auto"}
+          onClick={() => window.print()}
+        >
           Drucken
         </Button>
       </div>
 
-      {pages.map((page, pageIndex) => (
-        <div
-          key={pageIndex}
-          className="grid justify-center print:break-after-page"
-          style={{
-            gridTemplateColumns: `repeat(${config.columns}, ${config.cellCm[0]}cm)`,
-            gap: `${config.gapCm}cm`,
-          }}
-        >
-          {page.map((unit) => (
-            <Label
-              key={unit.id}
-              unit={unit}
-              qrDataUrl={qrCodes[unit.id] ?? null}
-              layoutName={layout}
-            />
+      {sections
+        ? sections.map((section) => (
+            <section key={section.units[0].id} className="flex flex-col gap-2">
+              <h2 className="border-b border-black pb-1 text-sm font-semibold">
+                {section.heading}
+              </h2>
+              <div className="grid justify-center" style={grid}>
+                {section.units.map(renderLabel)}
+              </div>
+            </section>
+          ))
+        : pages.map((page, pageIndex) => (
+            <div
+              key={pageIndex}
+              className="grid justify-center print:break-after-page"
+              style={grid}
+            >
+              {page.map(renderLabel)}
+            </div>
           ))}
-        </div>
-      ))}
 
       <style>{`
         @media print {
