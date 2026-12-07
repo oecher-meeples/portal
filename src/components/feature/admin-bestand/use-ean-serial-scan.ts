@@ -6,6 +6,8 @@ import {
 } from "@/lib/ludothek/title-correction-actions";
 import { parseShortId } from "@/lib/short-id/short-id";
 
+type ScanSource = "camera" | "keyboard";
+
 type ScanCopy = { inventoryNumber: number; boardGameId: string; title: string };
 
 /** Eine Zeile je gescanntem QR-Code; `ean` bleibt leer, bis sie gescannt ist. */
@@ -60,7 +62,21 @@ export function useEanSerialScan() {
   const [collision, setCollision] = useState<TitleCollision | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const busy = useRef(false);
+  // Refs statt State, damit direkt aufeinanderfolgende Eingaben den neuesten
+  // Stand sehen (#1102).
+  const copyRef = useRef<ScanCopy | null>(null);
+  const collisionRef = useRef(false);
+  /** Handscanner-Eingaben, die während einer Speicherung eintreffen. */
+  const queue = useRef<string[]>([]);
 
+  const selectCopy = (next: ScanCopy | null) => {
+    copyRef.current = next;
+    setCopy(next);
+  };
+  const showCollision = (next: TitleCollision | null) => {
+    collisionRef.current = next !== null;
+    setCollision(next);
+  };
   const addLog = (line: string) => {
     console.info("[ean-serienscan]", line);
     setLog((lines) =>
@@ -85,13 +101,14 @@ export function useEanSerialScan() {
       ean: null,
       status: "wartet auf EAN",
     };
+    const hadCopy = copyRef.current !== null;
     setEntries((previous) => [
       entry,
       ...previous.map((old, index) =>
-        index === 0 && copy ? { ...old, status: "ohne EAN" } : old,
+        index === 0 && hadCopy ? { ...old, status: "ohne EAN" } : old,
       ),
     ]);
-    setCopy(result.copy);
+    selectCopy(result.copy);
     setHint(null);
   }
 
@@ -103,7 +120,7 @@ export function useEanSerialScan() {
     }
     const [conflict] = result.conflicts;
     if (conflict) {
-      setCollision({ boardGameId: current.boardGameId, conflict });
+      showCollision({ boardGameId: current.boardGameId, conflict });
       updateLatest({ ean: conflict.value, status: "Kollision" });
     } else if (result.added.length > 0) {
       updateLatest({ ean: result.added[0], status: "hinzugefügt" });
@@ -111,30 +128,61 @@ export function useEanSerialScan() {
       updateLatest({ ean, status: "schon vorhanden" });
     }
     setHint(null);
-    setCopy(null);
+    selectCopy(null);
   }
 
-  async function handleDetected(text: string) {
-    if (busy.current || cooldown.running.current || collision) return;
+  async function processCode(text: string, source: ScanSource) {
+    const current = copyRef.current;
     const shortId = parseShortId(text);
     // Derselbe Aufkleber liegt noch im Bild.
-    if (shortId?.kind === "inv" && shortId.id === copy?.inventoryNumber) return;
-    if (!shortId && !copy) {
+    if (shortId?.kind === "inv" && shortId.id === current?.inventoryNumber) {
+      return;
+    }
+    if (!shortId && !current) {
       setHint("Zuerst den QR-Code eines Exemplars scannen.");
-      cooldown.start();
+      if (source === "camera") cooldown.start();
       return;
     }
     busy.current = true;
     try {
-      if (shortId || !copy) await scanCopy(text);
-      else await scanEan(copy, text);
+      if (shortId || !current) await scanCopy(text);
+      else await scanEan(current, text);
     } catch (caught) {
       addLog(`Speichern fehlgeschlagen: ${String(caught)}`);
       setHint("Das hat nicht geklappt. Bitte erneut scannen.");
     } finally {
       busy.current = false;
-      cooldown.start();
+      if (source === "camera") cooldown.start();
     }
+  }
+
+  /** Arbeitet wartende Handscanner-Eingaben der Reihe nach ab. */
+  async function drainQueue() {
+    while (!busy.current && !collisionRef.current) {
+      const next = queue.current.shift();
+      if (next === undefined) return;
+      await processCode(next, "keyboard");
+    }
+  }
+
+  /**
+   * Kamera-Codes unterliegen der Scanpause und werden verworfen, solange
+   * gespeichert wird. Handscanner-Eingaben (#1102) umgehen die Pause und
+   * warten in einer Schlange, statt verloren zu gehen.
+   */
+  async function handleDetected(
+    text: string,
+    { source = "camera" }: { source?: ScanSource } = {},
+  ) {
+    if (source === "keyboard") {
+      queue.current.push(text);
+      return drainQueue();
+    }
+    if (busy.current || cooldown.running.current || collisionRef.current) {
+      return;
+    }
+    await processCode(text, "camera");
+    await drainQueue();
   }
 
   function closeCollision(merged: boolean) {
@@ -143,20 +191,22 @@ export function useEanSerialScan() {
         status: merged ? "durch Zusammenführen übernommen" : "verworfen",
       });
     }
-    setCollision(null);
+    showCollision(null);
     cooldown.start();
+    void drainQueue();
   }
 
   function skip() {
     updateLatest({ status: "übersprungen" });
-    setCopy(null);
+    selectCopy(null);
   }
 
   function reset() {
-    setCopy(null);
+    selectCopy(null);
+    queue.current = [];
     setHint(null);
     setEntries([]);
-    setCollision(null);
+    showCollision(null);
     setLog([]);
     cooldown.stop();
   }

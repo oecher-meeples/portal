@@ -145,3 +145,75 @@ describe("EanSerialScanDialog (#1011)", () => {
     ).toBeVisible();
   });
 });
+
+const QR_URL = "https://short.oecher-meeples.org/id/inv-7";
+const handscanner = () => screen.getByLabelText("Handscanner");
+
+describe("EanSerialScanDialog mit Handscanner (#1102)", () => {
+  it("speichert QR-Code und direkt folgende EAN ohne Scanpause", async () => {
+    const user = await openScanner();
+    expect(handscanner()).toHaveFocus();
+
+    await user.type(handscanner(), `${QR_URL}{Enter}${EAN}{Enter}`);
+
+    expect(resolveMock).toHaveBeenCalledWith(QR_URL);
+    expect(changeMock).toHaveBeenCalledWith("t", { add: [EAN] });
+    expect(entries()).toEqual([`inv-7 · Azul${EAN} · hinzugefügt`]);
+    expect(handscanner()).toHaveValue("");
+    expect(handscanner()).toHaveFocus();
+  });
+
+  it("stellt Eingaben während einer Speicherung zurück statt sie zu verwerfen", async () => {
+    let finish: (value: unknown) => void = () => {};
+    resolveMock.mockReturnValueOnce(new Promise((done) => (finish = done)));
+    const user = await openScanner();
+
+    await user.type(handscanner(), `${QR_URL}{Enter}`);
+    await user.type(handscanner(), `${EAN}{Enter}`);
+    expect(changeMock).not.toHaveBeenCalled();
+    await act(async () =>
+      finish({
+        success: true,
+        copy: { inventoryNumber: 7, boardGameId: "t", title: "Azul" },
+      }),
+    );
+
+    expect(changeMock).toHaveBeenCalledWith("t", { add: [EAN] });
+  });
+
+  it("ignoriert ein leeres Enter", async () => {
+    const user = await openScanner();
+
+    await user.type(handscanner(), "   {Enter}");
+
+    expect(resolveMock).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Zuerst den QR-Code/)).not.toBeInTheDocument();
+    expect(handscanner()).toHaveValue("");
+  });
+
+  it("behält den Fokus nach „Exemplar überspringen“", async () => {
+    const user = await openScanner();
+
+    await user.type(handscanner(), `${QR_URL}{Enter}`);
+    await user.click(
+      screen.getByRole("button", { name: "Exemplar überspringen" }),
+    );
+
+    expect(handscanner()).toHaveFocus();
+  });
+
+  it("fokussiert das Feld nach dem Kollisionsdialog wieder", async () => {
+    changeMock.mockResolvedValue({
+      success: true,
+      added: [],
+      conflicts: [{ value: EAN, current: { title: "Azul" } }],
+    });
+    const user = await openScanner();
+
+    await user.type(handscanner(), `${QR_URL}{Enter}${EAN}{Enter}`);
+    await user.click(screen.getByRole("button", { name: "Verwerfen" }));
+    await wait(0);
+
+    expect(handscanner()).toHaveFocus();
+  });
+});
