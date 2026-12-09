@@ -27,7 +27,7 @@ on:
         description: "deployment reason for manual deployments"
         required: true
         type: string
-        
+
 concurrency:
   group: deploy-${{ inputs.environment }}
   cancel-in-progress: false
