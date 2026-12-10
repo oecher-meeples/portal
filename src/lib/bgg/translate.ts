@@ -8,20 +8,17 @@ export class TranslationApiError extends Error {
   }
 }
 
-const MYMEMORY_API_BASE = "https://api.mymemory.translated.net/get";
-const TRANSLATE_TIMEOUT_MS = 8000;
+const DEFAULT_API_URL = "https://translate.rodnoc.it";
+// Nur ein Sicherheitsnetz für einen hängenden Dienst: rund 6.700 Zeichen
+// brauchen etwa 25 s.
+const TRANSLATE_TIMEOUT_MS = 120_000;
 
 /**
- * Übersetzt englischen Fließtext (die BGG-Beschreibung) ins Deutsche via die
- * kostenlose MyMemory-API (#184) — kein API-Key, keine Kreditkarte, kein
- * Abrechnungskonto überhaupt. Recherche zu Alternativen: DeepL Free lässt
- * sich seit Kurzem nicht mehr neu abschließen (nur noch Pro/Growth), Azure-
- * und Google-Translate verlangen beide eine Kreditkarte schon bei der
- * Anmeldung zum jeweiligen Free-Tier (Google bucht dazu automatisch über die
- * Freigrenze hinaus ab). MyMemory hat strukturell kein Abrechnungsmodell —
- * schlimmstenfalls schlägt eine Anfrage fehl, es kann nie eine Rechnung
- * entstehen. `TRANSLATION_CONTACT_EMAIL` ist optional (keine Registrierung,
- * nur ein Query-Param) und hebt das Tageslimit von 5.000 auf 50.000 Zeichen.
+ * Übersetzt englischen Fließtext (die BGG-Beschreibung) ins Deutsche über
+ * unsere LibreTranslate-Instanz ohne Mengenlimit (#1166). Der
+ * Produktivserver ist dort per IP freigegeben; alle anderen brauchen HTTP
+ * Basic Auth (`TRANSLATE_API_USER`/`TRANSLATE_API_PASSWORD`). Ein
+ * LibreTranslate-`api_key` ist nicht nötig.
  *
  * Mechaniken/Kategorien sind kurze Fachbegriffe und bekommen ihre deutschen
  * Anzeigenamen aus dem Tag-Register (`Tag.displayName`), nicht über eine
@@ -31,15 +28,28 @@ export async function translateToGerman(text: string): Promise<string> {
   const trimmed = text.trim();
   if (!trimmed) return text;
 
-  const params = new URLSearchParams({ q: trimmed, langpair: "en|de" });
-  const contactEmail = process.env.TRANSLATION_CONTACT_EMAIL;
-  if (contactEmail) {
-    params.set("de", contactEmail);
+  const baseUrl = process.env.TRANSLATE_API_URL || DEFAULT_API_URL;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  const user = process.env.TRANSLATE_API_USER;
+  const password = process.env.TRANSLATE_API_PASSWORD;
+  if (user && password) {
+    const credentials = Buffer.from(`${user}:${password}`).toString("base64");
+    headers.Authorization = `Basic ${credentials}`;
   }
 
   let response: Response;
   try {
-    response = await fetch(`${MYMEMORY_API_BASE}?${params.toString()}`, {
+    response = await fetch(`${baseUrl}/translate`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        q: trimmed,
+        source: "en",
+        target: "de",
+        format: "text",
+      }),
       signal: AbortSignal.timeout(TRANSLATE_TIMEOUT_MS),
     });
   } catch (error) {
@@ -58,18 +68,12 @@ export async function translateToGerman(text: string): Promise<string> {
     );
   }
 
-  const json = (await response.json()) as {
-    responseStatus?: number | string;
-    responseData?: { translatedText?: string };
-  };
-
-  // MyMemory signalisiert eine ausgeschöpfte Tagesquote nur im JSON-Body
-  // (responseStatus), nicht immer über den HTTP-Statuscode.
-  if (Number(json.responseStatus) !== 200) {
+  const json = (await response.json()) as { translatedText?: string };
+  if (!json.translatedText) {
     throw new TranslationApiError(
-      `MyMemory-Übersetzung fehlgeschlagen (Status ${json.responseStatus}).`,
+      "Der Übersetzungsdienst hat keine Übersetzung geliefert.",
     );
   }
 
-  return json.responseData?.translatedText ?? text;
+  return json.translatedText;
 }

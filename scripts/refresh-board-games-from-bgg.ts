@@ -54,7 +54,7 @@ async function translateGameData(data: BggGameData): Promise<BggGameData> {
     const description = await translateToGerman(data.description);
     return { ...data, description };
   } catch (error) {
-    // Schlägt die Übersetzung fehl (z. B. MyMemorys Tageslimit), bleibt die
+    // Schlägt die Übersetzung fehl (z. B. Dienst nicht erreichbar), bleibt die
     // englische Beschreibung stehen statt sie zu leeren — analog zu
     // `translateBggGameData()` in `board-games-bgg-import.ts` (#184).
     console.warn(`  Übersetzung fehlgeschlagen für "${data.title}":`, error);

@@ -42,8 +42,8 @@ export async function searchBggGamesAction(query: string) {
  * `mapItem()` verdrahtet, damit die englischen BGG-Fixtures/-Tests
  * unverändert bleiben. Mechaniken/Kategorien bekommen ihre deutschen
  * Anzeigenamen aus dem Tag-Register (`resolveBggTagLabels`), die
- * Beschreibung über die MyMemory-API. Schlägt die Übersetzung fehl (z. B.
- * MyMemorys knappes Tageslimit ohne `TRANSLATION_CONTACT_EMAIL`), bleibt der
+ * Beschreibung über die Translate-API. Schlägt die Übersetzung fehl (z. B.
+ * Dienst nicht erreichbar), bleibt der
  * englische Original-Text stehen statt die Beschreibung leer zu lassen —
  * so geht beim Import nichts verloren, der Admin übersetzt später über den
  * "Übersetzen"-Button im Titel-Editor (`translateDescription()` unten).
