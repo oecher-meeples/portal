@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TranslationApiError, translateToGerman } from "./translate";
 
 function mockFetchOnce(ok: boolean, status: number, body: unknown) {
@@ -12,48 +12,62 @@ function mockFetchOnce(ok: boolean, status: number, body: unknown) {
 }
 
 describe("translateToGerman", () => {
+  beforeEach(() => {
+    vi.stubEnv("TRANSLATE_API_URL", "");
+    vi.stubEnv("TRANSLATE_API_USER", "portal");
+    vi.stubEnv("TRANSLATE_API_PASSWORD", "geheim");
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
 
-  it("returns the translated text from a successful MyMemory response", async () => {
-    mockFetchOnce(true, 200, {
-      responseStatus: 200,
-      responseData: { translatedText: "Baue einen modernen Zoo." },
-    });
+  it("returns the translated text from a successful response", async () => {
+    mockFetchOnce(true, 200, { translatedText: "Baue einen modernen Zoo." });
 
     const result = await translateToGerman("Build a modern zoo.");
 
     expect(result).toBe("Baue einen modernen Zoo.");
   });
 
-  it("requests no API key — just text and language pair", async () => {
-    const fetchMock = mockFetchOnce(true, 200, {
-      responseStatus: 200,
-      responseData: { translatedText: "…" },
-    });
+  it("posts the text with Basic Auth and without an API key", async () => {
+    const fetchMock = mockFetchOnce(true, 200, { translatedText: "…" });
 
     await translateToGerman("Build a modern zoo.");
 
     const [url, options] = fetchMock.mock.calls[0];
-    expect(url).toBe(
-      "https://api.mymemory.translated.net/get?q=Build+a+modern+zoo.&langpair=en%7Cde",
+    expect(url).toBe("https://translate.rodnoc.it/translate");
+    expect(options.headers.Authorization).toBe(
+      `Basic ${Buffer.from("portal:geheim").toString("base64")}`,
     );
-    expect(options.headers).toBeUndefined();
+    expect(JSON.parse(options.body)).toEqual({
+      q: "Build a modern zoo.",
+      source: "en",
+      target: "de",
+      format: "text",
+    });
   });
 
-  it("adds the optional contact email to raise the daily quota", async () => {
-    vi.stubEnv("TRANSLATION_CONTACT_EMAIL", "kontakt@oecher-meeples.org");
-    const fetchMock = mockFetchOnce(true, 200, {
-      responseStatus: 200,
-      responseData: { translatedText: "…" },
-    });
+  it("uses TRANSLATE_API_URL when set", async () => {
+    vi.stubEnv("TRANSLATE_API_URL", "http://localhost:5000");
+    const fetchMock = mockFetchOnce(true, 200, { translatedText: "…" });
 
     await translateToGerman("Build a modern zoo.");
 
-    const [url] = fetchMock.mock.calls[0];
-    expect(url).toContain("de=kontakt%40oecher-meeples.org");
+    expect(fetchMock.mock.calls[0][0]).toBe("http://localhost:5000/translate");
+  });
+
+  it("sends no Authorization header without credentials (IP allowlist)", async () => {
+    vi.stubEnv("TRANSLATE_API_USER", "");
+    vi.stubEnv("TRANSLATE_API_PASSWORD", "");
+    const fetchMock = mockFetchOnce(true, 200, { translatedText: "…" });
+
+    await translateToGerman("Build a modern zoo.");
+
+    expect(fetchMock.mock.calls[0][1].headers).toEqual({
+      "Content-Type": "application/json",
+    });
   });
 
   it("returns the input unchanged and skips the API call for blank text", async () => {
@@ -73,17 +87,6 @@ describe("translateToGerman", () => {
     );
   });
 
-  it("throws TranslationApiError when the daily quota is exhausted (HTTP 200, responseStatus != 200)", async () => {
-    mockFetchOnce(true, 200, {
-      responseStatus: 403,
-      responseData: { translatedText: "MYMEMORY WARNING: DAILY LIMIT" },
-    });
-
-    await expect(translateToGerman("Build a modern zoo.")).rejects.toThrow(
-      TranslationApiError,
-    );
-  });
-
   it("translates a fetch timeout into a readable TranslationApiError", async () => {
     const timeoutError = new Error("The operation was aborted");
     timeoutError.name = "TimeoutError";
@@ -94,11 +97,11 @@ describe("translateToGerman", () => {
     );
   });
 
-  it("falls back to the original text when the response has no translation", async () => {
-    mockFetchOnce(true, 200, { responseStatus: 200, responseData: {} });
+  it("throws TranslationApiError when the response has no translation", async () => {
+    mockFetchOnce(true, 200, {});
 
-    const result = await translateToGerman("Build a modern zoo.");
-
-    expect(result).toBe("Build a modern zoo.");
+    await expect(translateToGerman("Build a modern zoo.")).rejects.toThrow(
+      TranslationApiError,
+    );
   });
 });

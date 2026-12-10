@@ -129,7 +129,7 @@ async function refreshOne(
 
   const { data, descriptionTranslationFailed } = await translateGameData(raw);
   const mapped = bggDataToTitleInput(candidates[0].bggId, data);
-  // Schlägt die Übersetzung fehl (z. B. MyMemorys Tageslimit), bleibt eine
+  // Schlägt die Übersetzung fehl (z. B. Dienst nicht erreichbar), bleibt eine
   // bereits vorhandene (vermutlich deutsche) Beschreibung aus einem früheren
   // Lauf stehen, statt sie mit frischem, unübersetztem Englisch zu
   // überschreiben — nur ohne jede bisherige Beschreibung wird die englische

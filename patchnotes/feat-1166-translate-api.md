@@ -1,0 +1,2 @@
+﻿- Spielbeschreibungen werden jetzt ohne Tageslimit ins Deutsche übersetzt, auch sehr lange Texte.
+- Bei langen Beschreibungen kann die Übersetzung etwas dauern. Der Dienst bekommt dafür jetzt deutlich mehr Zeit, statt früh abzubrechen.
