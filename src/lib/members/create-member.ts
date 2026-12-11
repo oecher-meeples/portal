@@ -74,6 +74,7 @@ export async function createMember(
     nameForSlug,
     async (candidate) =>
       (await prisma.member.findUnique({ where: { slug: candidate } })) !== null,
+    "mitglied",
   );
 
   const member = await prisma.member.create({

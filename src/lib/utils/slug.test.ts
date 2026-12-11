@@ -6,9 +6,13 @@ describe("slugify", () => {
     expect(slugify("Arche Nova")).toBe("arche-nova");
   });
 
-  it("strips umlauts and other diacritics rather than transliterating them", () => {
-    // Documents actual behaviour: no ä→ae transliteration happens here.
-    expect(slugify("Käsekästchen")).toBe("ksekstchen");
+  it("transliterates German umlauts and sharp s", () => {
+    expect(slugify("Käsekästchen")).toBe("kaesekaestchen");
+    expect(slugify("Über die Straße")).toBe("ueber-die-strasse");
+  });
+
+  it("drops other diacritics but keeps the letter", () => {
+    expect(slugify("Orléans Çà Łódź")).toBe("orleans-ca-lodz");
   });
 
   it("strips punctuation and special characters", () => {
@@ -23,9 +27,11 @@ describe("slugify", () => {
     expect(slugify("  Azul  ")).toBe("azul");
   });
 
-  it("returns an empty string for an empty or purely special-character input", () => {
-    expect(slugify("")).toBe("");
-    expect(slugify("!!!")).toBe("");
+  it("falls back instead of returning an empty slug", () => {
+    for (const input of ["", "???", "!!!", "上海", " - "]) {
+      expect(slugify(input)).toBe("spiel");
+    }
+    expect(slugify("???", "event")).toBe("event");
   });
 
   it("keeps digits", () => {
@@ -39,6 +45,14 @@ describe("uniqueSlug", () => {
 
     expect(await uniqueSlug("Arche Nova", isTaken)).toBe("arche-nova");
     expect(isTaken).toHaveBeenCalledTimes(1);
+  });
+
+  it("numbers the fallback like any other slug", async () => {
+    const taken = new Set(["spiel"]);
+
+    expect(await uniqueSlug("???", async (slug) => taken.has(slug))).toBe(
+      "spiel-2",
+    );
   });
 
   it("appends -2 on the first collision", async () => {
