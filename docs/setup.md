@@ -194,6 +194,33 @@ Legt die Einheit „Unsortiert" (`OM-BOX-0000`) an, wandelt jeden vorhandenen `l
 
 ---
 
+## Demodaten und Testkonten
+
+`pnpm db:seed` legt Demodaten an, mit denen sich jede Funktion von Hand testen lässt. Der Seed kann beliebig oft laufen: Er verdoppelt nichts und zieht die Datumswerte (laufendes und kommendes Event, Fristen, Einladungen) auf „heute“ nach. `prisma/seed-coverage.test.ts` schlägt fehl, wenn ein neues Prisma-Model keine Demodaten und keine begründete Ausnahme hat.
+
+Passwort aller Konten außer Admin: `demo1234` (`SEED_DEMO_PASSWORD`). Admin: `admin` (`SEED_ADMIN_PASSWORD`).
+
+| Konto | Wer testet damit was |
+|---|---|
+| `admin@jan-herwig.de` | Admin-Bereich: Mitglieder, Rollen, Einladungen, Systemhinweise, Statistik, Login-Sperren |
+| `vorstand@oecher-meeples.org` | Mitgliederverwaltung, Änderungs- und Löschanträge |
+| `kassenwart@oecher-meeples.org` | Bankdaten samt Zugriffsprotokoll, Beiträge, Bring-&-Buy-Freigaben |
+| `spielewart@oecher-meeples.org` | Bestand, Ausleihen, Einheiten, Kontrollen, Ersatzteile |
+| `redakteur@oecher-meeples.org` | Beiträge, Umfragen, Newsletter |
+| `demo1@jan-herwig.de` (Lea) | Mitgliedersicht: eigene Spiele, Helfer-Schichten, Erklärbär, LFG |
+| `demo2@jan-herwig.de` (Tobias) | zweite Mitgliedersicht: Übergaben, unbestätigte Schichten, offener Löschantrag |
+| `vater.musterfamilie@jan-herwig.de` | Familienkonto mit Kindern |
+| `jugend@oecher-meeples.org` | Sicht eines minderjährigen Mitglieds |
+| `kuendigung@oecher-meeples.org` | Austritt in Kürze mit offener Ausleihe |
+| `flohmarktkasse@oecher-meeples.org` | Systemkonto der Kassenschicht am laufenden Event |
+| `klaus.ausgetreten@jan-herwig.de` | ausgetretenes Mitglied |
+
+Ohne Konto: Self-Service der externen Flohmarkt-Verkäuferin unter `/bringbuy/verkaeufer/demo-verkaeufer-token`.
+
+Nicht abgedeckt, weil dafür echte Zugänge oder Dateien nötig sind: Instagram-Verbindung, Beitragsbilder und LFG-Anhänge.
+
+---
+
 ## Nützliche Befehle
 
 | Befehl                               | Beschreibung                               |
