@@ -5,8 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { MergeBoardGameDialog } from "./merge-board-game-dialog";
 
 const pushMock = vi.fn();
+const refreshMock = vi.fn();
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: pushMock, refresh: vi.fn() }),
+  useRouter: () => ({ push: pushMock, refresh: refreshMock }),
 }));
 
 const previewMock = vi.fn();
@@ -59,12 +60,13 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderDialog(otherId?: string) {
+function renderDialog(otherId?: string, stayOnPage = false) {
   return render(
     <MergeBoardGameDialog
       boardGameId="z"
       boardGameTitle="Carcassonne"
       otherId={otherId}
+      stayOnPage={stayOnPage}
       open
       onOpenChange={vi.fn()}
     />,
@@ -112,6 +114,26 @@ describe("MergeBoardGameDialog (#892)", () => {
       "v1",
     );
     await waitFor(() => expect(pushMock).toHaveBeenCalledWith("/ludothek/z"));
+  });
+
+  it("refreshes the page it stays on (#1106)", async () => {
+    const user = userEvent.setup();
+    mergeMock.mockResolvedValue({
+      success: true,
+      value: { survivorSlug: "z", droppedSlug: "q" },
+    });
+    previewMock.mockResolvedValue({
+      success: true,
+      value: { ...PREVIEW, conflicts: [] },
+    });
+    renderDialog("q", true);
+
+    await user.click(
+      await screen.findByRole("button", { name: "Zusammenführen" }),
+    );
+
+    await waitFor(() => expect(refreshMock).toHaveBeenCalled());
+    expect(pushMock).not.toHaveBeenCalled();
   });
 
   it("shows a merge error inside the dialog", async () => {

@@ -59,3 +59,19 @@ describe("UnitLabelSheet large layout (#758)", () => {
     expect(screen.getByText("Regal links")).toBeInTheDocument();
   });
 });
+
+describe("UnitLabelSheet QR codes (#1163)", () => {
+  it("regenerates them when the units change", async () => {
+    const toDataURL = vi.mocked((await import("qrcode")).default.toDataURL);
+    const { rerender } = render(<UnitLabelSheet units={[unit(1)]} />);
+    await screen.findByRole("img", { name: "OM-BOX-0001" });
+    toDataURL.mockClear();
+
+    rerender(<UnitLabelSheet units={[unit(1), unit(2)]} />);
+
+    expect(
+      await screen.findByRole("img", { name: "OM-BOX-0002" }),
+    ).toBeInTheDocument();
+    expect(toDataURL).toHaveBeenCalledTimes(2);
+  });
+});
