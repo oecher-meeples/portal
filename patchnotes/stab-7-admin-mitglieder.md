@@ -1,0 +1,1 @@
+- Admins können unvollständige Mitgliederdaten bearbeiten, ohne zuerst alle fehlenden Felder ausfüllen zu müssen.
