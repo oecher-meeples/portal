@@ -19,6 +19,7 @@ import { useAction } from "@/components/ui/use-action";
 import { DeinventoriseBoardGameDialog } from "@/components/widgets/board-game/deinventorise-board-game-dialog";
 import { EditBoardGameExemplarDialog } from "@/components/widgets/board-game/edit-board-game-exemplar-dialog";
 import {
+  BggVersionsNotice,
   EditionSelect,
   germanFirst,
   useUnsavedBggVersions,
@@ -117,7 +118,9 @@ function VersionPicker({
   onManual: () => void;
 }) {
   const [wanted, setWanted] = useState(false);
-  const { versions, loading } = useUnsavedBggVersions(wanted ? row.id : null);
+  const { versions, loading, notice, retryIfFailed } = useUnsavedBggVersions(
+    wanted ? row.id : null,
+  );
 
   function select(choice: EditionChoice) {
     if (choice.kind === "manual") return onManual();
@@ -136,14 +139,14 @@ function VersionPicker({
         options={row.versions}
         bggVersions={germanFirst(versions)}
         onSelect={select}
-        onFocus={() => setWanted(true)}
+        bggNotice={notice}
+        onFocus={() => {
+          setWanted(true);
+          retryIfFailed();
+        }}
         className={cn("w-full min-w-0", !copy.versionId && WARN_CLASS)}
       />
-      {loading && (
-        <span className="text-muted-foreground text-xs">
-          Versionen von BGG werden geladen …
-        </span>
-      )}
+      <BggVersionsNotice loading={loading} notice={notice} />
     </div>
   );
 }

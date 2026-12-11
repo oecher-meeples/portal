@@ -5,6 +5,7 @@ import { ActionDialog } from "@/components/ui/action-dialog";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/field";
 import { IdCombobox } from "@/components/ui/id-combobox";
+import { LoadingHint } from "@/components/ui/spinner";
 import {
   loadSwapCopies,
   swapInventoryNumbers,
@@ -12,22 +13,35 @@ import {
 } from "@/lib/ludothek/inventory-number-swap";
 import { copyLabelFor } from "@/lib/ludothek/copy-label";
 
-/** Alle tauschbaren Exemplare; `null`, solange nichts geladen ist oder die
- * Berechtigung fehlt. */
-function useSwapCopies() {
-  const [copies, setCopies] = useState<SwapCopy[] | null>(null);
+const LOAD_FAILED = "Die Exemplare konnten nicht geladen werden.";
+const DIALOG_TITLE = "Inventarnummer tauschen";
+
+type SwapCopies =
+  | { status: "loading" | "denied" | "error" }
+  | { status: "ok"; copies: SwapCopy[] };
+
+/** Alle tauschbaren Exemplare; `denied` ohne Berechtigung. */
+function useSwapCopies(): SwapCopies {
+  const [state, setState] = useState<SwapCopies>({ status: "loading" });
   useEffect(() => {
     let cancelled = false;
     loadSwapCopies()
       .then((result) => {
-        if (!cancelled && result.success) setCopies(result.copies);
+        if (cancelled) return;
+        setState(
+          result.success
+            ? { status: "ok", copies: result.copies }
+            : { status: "denied" },
+        );
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setState({ status: "error" });
+      });
     return () => {
       cancelled = true;
     };
   }, []);
-  return copies;
+  return state;
 }
 
 const label = (copy: SwapCopy) =>
@@ -82,7 +96,7 @@ function SwapDialog({
       refresh
       open
       onOpenChange={onOpenChange}
-      title="Inventarnummer tauschen"
+      title={DIALOG_TITLE}
       description="Für falsch beklebte Schachteln: Nur die Nummern wechseln. Zustand, Version, Wert, Standort und Historie bleiben beim Exemplar."
       submitLabel="Nummern tauschen"
       canSubmit={Boolean(first && second)}
@@ -139,12 +153,32 @@ export function SwapInventoryNumberDialog({
   copyId: string;
   onOpenChange: (open: boolean) => void;
 }) {
-  const copies = useSwapCopies();
-  if (!copies) return null;
+  const state = useSwapCopies();
+  if (state.status === "denied") return null;
+  if (state.status !== "ok") {
+    return (
+      <ActionDialog
+        open
+        onOpenChange={onOpenChange}
+        title={DIALOG_TITLE}
+        submitLabel="Nummern tauschen"
+        canSubmit={false}
+        action={async () => undefined}
+      >
+        {state.status === "loading" ? (
+          <LoadingHint className="text-sm">
+            Exemplare werden geladen …
+          </LoadingHint>
+        ) : (
+          <p className="text-destructive text-sm">{LOAD_FAILED}</p>
+        )}
+      </ActionDialog>
+    );
+  }
   return (
     <SwapDialog
-      firstCopies={copies.filter((copy) => copy.id === copyId)}
-      secondCopies={copies}
+      firstCopies={state.copies.filter((copy) => copy.id === copyId)}
+      secondCopies={state.copies}
       onOpenChange={onOpenChange}
     />
   );
@@ -160,11 +194,14 @@ export function SwapInventoryNumberSuggestion({
   boardGameId: string;
   otherBoardGameId: string;
 }) {
-  const copies = useSwapCopies();
+  const state = useSwapCopies();
   const [open, setOpen] = useState(false);
-  const own = copies?.filter((copy) => copy.boardGameId === boardGameId) ?? [];
-  const other =
-    copies?.filter((copy) => copy.boardGameId === otherBoardGameId) ?? [];
+  if (state.status === "error") {
+    return <p className="text-destructive text-sm">{LOAD_FAILED}</p>;
+  }
+  const copies = state.status === "ok" ? state.copies : [];
+  const own = copies.filter((copy) => copy.boardGameId === boardGameId);
+  const other = copies.filter((copy) => copy.boardGameId === otherBoardGameId);
   if (own.length === 0 || other.length === 0) return null;
 
   return (

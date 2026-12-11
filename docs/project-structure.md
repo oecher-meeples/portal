@@ -179,6 +179,7 @@ Design-System-Bausteine (shadcn-Stil auf Base-UI) plus fachfreie Bausteine mit V
 | `bar-row.tsx` | `BarRow` — beschriftete Balkenzeile (Label, Wert, relativer Balken) ohne Chart-Library; von den Statistiken (inkl. Seitenaufrufe) geteilt |
 | `column-chart.tsx` | `ColumnChart` — Säulendiagramm für Zeitreihen ohne Chart-Library (HTML/CSS, Server-Komponente, `sr-only`-Tabelle), #599 |
 | `history-list.tsx` | `HistoryList` — Überschrift + Liste mit Limit (Default 5), „Alle anzeigen" lokal, optionaler Hinweis; Aufenthalts- und Kontroll-Historie (#599) |
+| `spinner.tsx` | `Spinner` und `LoadingHint` (Zeile „lädt …“ unter einem Feld oder in einem Dialog) — statt `Loader2` pro Feature (#1023) |
 | `card-click-affordance.tsx` | Dauerhaft sichtbarer Klick-Hinweis (#876): `CardClickAffordance` (Chevron-Badge am rechten Rand) in jeder Karte mit `CARD_HOVER_CLASS`; `ClippedCardBody` für `size="flush"`-Karten, die dafür `overflow-visible` brauchen |
 | `page-heading`, `page-title`, `stat-tile` (inkl. `StatValue`), `status-pill`, `pill-toggle`, `placeholder-media`, `instagram-icon` | Layout-/Anzeige-Primitives |
 | `icon-badge` (`ICON_BADGE_CLASS`, `EYEBROW_CLASS`), CSS-Utilities `link-brand` / `brand-underline` (`globals.css`) | Gelb/Schwarz-Kontrast im Lightmode: Gelb nur als Fläche/Unterstreichung, nie als Textfarbe auf Weiß |

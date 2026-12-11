@@ -6,6 +6,7 @@ import { PlusIcon, SearchIcon, XIcon } from "lucide-react";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { LoadingHint, Spinner } from "@/components/ui/spinner";
 import { ScanSearchDialog } from "@/components/ui/scan-search-dialog";
 import { handleScanEnter } from "@/components/ui/scan-enter";
 import { parseScanEntry, shortenScannedText } from "@/lib/short-id/short-id";
@@ -17,6 +18,9 @@ type SearchOptions = {
   publisher?: string[];
   excludeBoardGameId?: string;
 };
+
+const SEARCH_FAILED =
+  "Die EAN-Suche ist fehlgeschlagen. Bitte erneut versuchen.";
 
 /** Sucht der Reihe nach mit jedem Titel, bis einer Treffer liefert (#197-
  * Folgeanfrage) — z. B. wenn der (meist englische) Haupttitel nichts findet,
@@ -76,9 +80,14 @@ export function EanField({
   hideHint?: boolean;
 }) {
   const [draft, setDraft] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
+  // Die Suche beim Mount läuft schon beim ersten Rendern.
+  const [isSearching, setIsSearching] = useState(() =>
+    Boolean(autoSearchOnMount && values.length === 0 && title?.trim()),
+  );
   const [candidates, setCandidates] = useState<EanSearchResult[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  /** Fehlgeschlagene Suche, getrennt von „nichts gefunden“ (#1023). */
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   function addEans(added: string[]) {
     const next = [...values];
@@ -125,7 +134,7 @@ export function EanField({
       },
     );
     if (!result.success) {
-      setMessage(result.error);
+      setSearchError(result.error);
       return;
     }
     applyResults(result.results);
@@ -137,16 +146,12 @@ export function EanField({
 
     setIsSearching(true);
     setMessage(null);
+    setSearchError(null);
     setCandidates(null);
     try {
       await runSearch(trimmedTitle);
     } catch (err) {
-      setMessage(
-        caughtActionErrorText(
-          err,
-          "Die EAN-Suche ist fehlgeschlagen. Bitte erneut versuchen.",
-        ),
-      );
+      setSearchError(caughtActionErrorText(err, SEARCH_FAILED));
     } finally {
       setIsSearching(false);
     }
@@ -160,14 +165,23 @@ export function EanField({
     searchWithFallback([trimmedTitle, ...(alternateTitles ?? [])], {
       publisher: publisherForSorting,
       excludeBoardGameId: boardGameId,
-    }).then((result) => {
-      if (cancelled) return;
-      if (!result.success) {
-        setMessage(result.error);
-        return;
-      }
-      applyResults(result.results);
-    });
+    })
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.success) {
+          setSearchError(result.error);
+          return;
+        }
+        applyResults(result.results);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setSearchError(caughtActionErrorText(err, SEARCH_FAILED));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsSearching(false);
+      });
     return () => {
       cancelled = true;
     };
@@ -234,7 +248,7 @@ export function EanField({
           disabled={isSearching || !title?.trim()}
           onClick={handleSearch}
         >
-          <SearchIcon className="size-4" />
+          {isSearching ? <Spinner /> : <SearchIcon className="size-4" />}
         </Button>
         <ScanSearchDialog
           onScanned={(text) => {
@@ -242,7 +256,9 @@ export function EanField({
           }}
         />
       </div>
+      {isSearching && <LoadingHint>Suche läuft …</LoadingHint>}
       {message && <p className="text-muted-foreground text-xs">{message}</p>}
+      {searchError && <p className="text-destructive text-xs">{searchError}</p>}
       {candidates && candidates.length > 0 && (
         <fieldset className="flex flex-col gap-1 rounded-md border p-2">
           <legend className="text-muted-foreground px-1 text-xs">
