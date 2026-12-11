@@ -120,8 +120,9 @@ export function MergeBoardGameDialog({
       onMerged?.();
       if (!stayOnPage) {
         router.push(`/ludothek/${result.value.survivorSlug}`);
-        router.refresh();
       }
+      // Auch wer stehen bleibt, zeigt sonst den alten Stand (#1106).
+      router.refresh();
       return { success: true as const };
     }
     return result;
