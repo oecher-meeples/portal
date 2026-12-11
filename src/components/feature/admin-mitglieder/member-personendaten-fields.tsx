@@ -105,6 +105,7 @@ export function MemberPersonendatenFields({
   onChange,
   isAdmin = false,
   hasGuardian = false,
+  markMissing = false,
 }: {
   idPrefix: string;
   form: MemberPersonendatenForm;
@@ -118,11 +119,19 @@ export function MemberPersonendatenFields({
   isAdmin?: boolean;
   /** Verknüpfte Erziehungsberechtigte (#611) — E-Mail dann keine Pflicht. */
   hasGuardian?: boolean;
+  /** Bearbeiten (#1093): nichts ist Pflicht, leere Angaben sind nur markiert.
+   * Ohne das Flag (Neuanlage) gelten die Pflichtfelder. */
+  markMissing?: boolean;
 }) {
   const category = formContributionCategory(form.birthDate);
   const emailRequired = emailRequiredFor(form.birthDate, hasGuardian);
   const showDemoAddressButton =
     isAdmin && process.env.NODE_ENV === "development";
+  const missing = (key: keyof MemberPersonendatenForm) =>
+    markMissing && !form[key].trim() ? (
+      <span className="text-amber-700">fehlt</span>
+    ) : undefined;
+  const required = !markMissing;
   const age = form.birthDate
     ? ageInYears(new Date(form.birthDate), new Date())
     : null;
@@ -132,28 +141,31 @@ export function MemberPersonendatenFields({
       <TextField
         id={`${idPrefix}-firstname`}
         label="Vorname"
+        hint={missing("firstName")}
         value={form.firstName}
         onChange={(event) => onChange("firstName", event.target.value)}
       />
       <TextField
         id={`${idPrefix}-lastname`}
         label="Nachname"
+        hint={missing("lastName")}
         value={form.lastName}
         onChange={(event) => onChange("lastName", event.target.value)}
       />
       <TextField
         id={`${idPrefix}-email`}
         label="E-Mail"
+        hint={missing("email")}
         type="email"
         value={form.email}
         onChange={(event) => onChange("email", event.target.value)}
         fieldClassName="col-span-2"
-        required={emailRequired}
+        required={required && emailRequired}
       />
       <DatePicker
         id={`${idPrefix}-birthdate`}
         label="Geburtsdatum"
-        labelHint={age !== null ? `(${age} Jahre)` : undefined}
+        labelHint={age !== null ? `(${age} Jahre)` : missing("birthDate")}
         value={form.birthDate}
         onChange={(value) => onChange("birthDate", value)}
         validate={birthDateValidator()}
@@ -168,6 +180,7 @@ export function MemberPersonendatenFields({
       <DatePicker
         id={`${idPrefix}-joinedat`}
         label="Beigetreten"
+        labelHint={missing("joinedAt")}
         value={form.joinedAt}
         onChange={(value) => onChange("joinedAt", value)}
       />
@@ -181,17 +194,19 @@ export function MemberPersonendatenFields({
       <TextField
         id={`${idPrefix}-street`}
         label="Straße"
+        hint={missing("street")}
         value={form.street}
         onChange={(event) => onChange("street", event.target.value)}
         fieldClassName="col-span-2"
-        required
+        required={required}
       />
       <TextField
         id={`${idPrefix}-postalcode`}
         label="PLZ"
+        hint={missing("postalCode")}
         value={form.postalCode}
         onChange={(event) => onChange("postalCode", event.target.value)}
-        required
+        required={required}
       />
       <TextField
         id={`${idPrefix}-city`}
@@ -216,9 +231,10 @@ export function MemberPersonendatenFields({
             )}
           </span>
         }
+        hint={missing("city")}
         value={form.city}
         onChange={(event) => onChange("city", event.target.value)}
-        required
+        required={required}
       />
     </div>
   );

@@ -19,22 +19,27 @@ beforeEach(() => {
 });
 
 describe("updateMember", () => {
-  it("refuses a blank email for an adult (no birth date, safe default)", async () => {
-    const result = await updateMember("member-1", { email: "  ", ...ADDRESS });
-
-    expect(result).toEqual({ error: "Bitte eine E-Mail-Adresse angeben." });
-    expect(prismaMock.member.update).not.toHaveBeenCalled();
-  });
-
-  it("allows a blank email for a child with a linked guardian, even without a birth date (#611)", async () => {
-    prismaMock.memberGuardian.count.mockResolvedValue(1);
-
-    const result = await updateMember("member-1", { email: "", ...ADDRESS });
+  it("saves a member with nothing but an email (#1093)", async () => {
+    const result = await updateMember("member-1", {
+      email: "neu@example.com",
+    });
 
     expect(result).toEqual({ success: true });
-    expect(prismaMock.memberGuardian.count).toHaveBeenCalledWith({
-      where: { childMemberId: "member-1" },
-    });
+    expect(prismaMock.member.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          email: "neu@example.com",
+          street: null,
+          birthDate: null,
+        }),
+      }),
+    );
+  });
+
+  it("allows a blank email for a member without login (#1093)", async () => {
+    const result = await updateMember("member-1", { email: "  " });
+
+    expect(result).toEqual({ success: true });
     expect(prismaMock.member.update).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ email: null }),
@@ -42,24 +47,15 @@ describe("updateMember", () => {
     );
   });
 
-  it("still refuses a blank email without a linked guardian (#611)", async () => {
-    prismaMock.memberGuardian.count.mockResolvedValue(0);
+  it("refuses to clear the email of a member with login (#614)", async () => {
+    prismaMock.member.findUnique.mockResolvedValue({
+      email: "alt@example.com",
+      meeple: { neonAuthUserId: "user-1" },
+    } as never);
 
-    const result = await updateMember("member-1", { email: "", ...ADDRESS });
+    const result = await updateMember("member-1", { email: "" });
 
-    expect(result).toEqual({ error: "Bitte eine E-Mail-Adresse angeben." });
-    expect(prismaMock.member.update).not.toHaveBeenCalled();
-  });
-
-  it("refuses an incomplete address", async () => {
-    const result = await updateMember("member-1", {
-      email: "erika@example.com",
-      street: "Hauptstr. 1",
-    });
-
-    expect(result).toEqual({
-      error: "Bitte eine vollständige Adresse angeben.",
-    });
+    expect(result).toHaveProperty("error");
     expect(prismaMock.member.update).not.toHaveBeenCalled();
   });
 
@@ -170,47 +166,5 @@ describe("updateMember", () => {
         data: expect.not.objectContaining({ joinedAt: expect.anything() }),
       }),
     );
-  });
-
-  describe("MiniMeeple/JungMeeple ohne eigene E-Mail (#373-Nachtrag)", () => {
-    it("keeps a MiniMeeple (< 13) without an email, stored as null", async () => {
-      const result = await updateMember("member-1", {
-        email: "",
-        birthDate: new Date("2019-01-01"),
-        ...ADDRESS,
-      });
-
-      expect(result).toEqual({ success: true });
-      expect(prismaMock.member.update).toHaveBeenCalledWith(
-        expect.objectContaining({
-          data: expect.objectContaining({ email: null }),
-        }),
-      );
-    });
-
-    it("still requires an address for a MiniMeeple", async () => {
-      const result = await updateMember("member-1", {
-        email: "",
-        birthDate: new Date("2019-01-01"),
-      });
-
-      expect(result).toEqual({
-        error: "Bitte eine vollständige Adresse angeben.",
-      });
-      expect(prismaMock.member.update).not.toHaveBeenCalled();
-    });
-
-    it("still requires an email for an 18-year-old", async () => {
-      const result = await updateMember("member-1", {
-        email: "",
-        birthDate: new Date("2007-01-01"),
-        ...ADDRESS,
-      });
-
-      expect(result).toEqual({
-        error: "Bitte eine E-Mail-Adresse angeben.",
-      });
-      expect(prismaMock.member.update).not.toHaveBeenCalled();
-    });
   });
 });
