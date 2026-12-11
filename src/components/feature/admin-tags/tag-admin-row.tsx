@@ -31,6 +31,9 @@ export function TagAdminRow({
               {row.bggId === null && (
                 <Badge variant="warning">ohne BGG-ID</Badge>
               )}
+              {row.duplicateLabel && (
+                <Badge variant="warning">Name doppelt</Badge>
+              )}
             </div>
             <span className="text-muted-foreground text-xs">
               {row.titleCount} Titel

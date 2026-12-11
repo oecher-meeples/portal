@@ -1,4 +1,5 @@
 import type { TagType } from "@prisma/client";
+import { tagLabel, tagLabelKey } from "@/lib/ludothek/taxonomy/tags-read";
 import { prisma } from "@/lib/utils/prisma";
 
 export type AdminTagRow = {
@@ -9,6 +10,8 @@ export type AdminTagRow = {
   displayName: string | null;
   bggId: number | null;
   titleCount: number;
+  /** Ein anderer Tag desselben Typs heißt genauso (#1162). */
+  duplicateLabel: boolean;
 };
 
 export async function listTagsForAdmin(): Promise<AdminTagRow[]> {
@@ -24,8 +27,19 @@ export async function listTagsForAdmin(): Promise<AdminTagRow[]> {
     orderBy: { name: "asc" },
   });
 
-  return rows.map(({ _count, ...row }) => ({
-    ...row,
-    titleCount: _count.boardGames,
-  }));
+  const keyOf = (row: (typeof rows)[number]) =>
+    `${row.type}:${tagLabelKey(tagLabel(row))}`;
+  const labelCounts = new Map<string, number>();
+  for (const row of rows) {
+    labelCounts.set(keyOf(row), (labelCounts.get(keyOf(row)) ?? 0) + 1);
+  }
+
+  return rows.map((row) => {
+    const { _count, ...fields } = row;
+    return {
+      ...fields,
+      titleCount: _count.boardGames,
+      duplicateLabel: labelCounts.get(keyOf(row))! > 1,
+    };
+  });
 }
