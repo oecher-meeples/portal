@@ -78,7 +78,12 @@ describe("useCodeScanner — Protokoll (#571)", () => {
     const onDetected = vi.fn();
     decodeMock.mockImplementationOnce(async (_device, _video, callback) => {
       callback(null, new Error("not found"));
-      callback({ getText: () => "4002051694104", getBarcodeFormat: () => 2 });
+      const read = {
+        getText: () => "4002051694104",
+        getBarcodeFormat: () => 2,
+      };
+      callback(read);
+      callback(read);
       return { stop: vi.fn() };
     });
     const { result } = renderHook(() =>
@@ -97,5 +102,78 @@ describe("useCodeScanner — Protokoll (#571)", () => {
     expect(lines.join("\n")).toMatch(
       /fehlgeschlagen: Error: Permission denied/,
     );
+  });
+});
+
+describe("useCodeScanner — Doppellesung (#571)", () => {
+  beforeEach(() => decodeMock.mockReset());
+
+  type Read = { getText: () => string; getBarcodeFormat: () => number };
+  type Callback = (result: Read | null, error?: Error) => void;
+
+  const read = (text: string): Read => ({
+    getText: () => text,
+    getBarcodeFormat: () => 2,
+  });
+
+  async function scanning() {
+    let callback!: Callback;
+    decodeMock.mockImplementationOnce(async (_device, _video, given) => {
+      callback = given;
+      return { stop: vi.fn() };
+    });
+    const onDetected = vi.fn();
+    const hook = renderHook(() => useCodeScanner({ onDetected }));
+    (hook.result.current.videoRef as { current: unknown }).current =
+      document.createElement("video");
+    await act(() => hook.result.current.start());
+    return {
+      onDetected,
+      scan: (result: Read | null) =>
+        act(() => callback(result, result ? undefined : new Error("none"))),
+    };
+  }
+
+  it("ignores a single read", async () => {
+    const { scan, onDetected } = await scanning();
+
+    scan(read("111"));
+
+    expect(onDetected).not.toHaveBeenCalled();
+  });
+
+  it("accepts the second equal read, misses in between do not matter", async () => {
+    const { scan, onDetected } = await scanning();
+
+    scan(read("111"));
+    scan(null);
+    scan(null);
+    scan(read("111"));
+
+    expect(onDetected).toHaveBeenCalledExactlyOnceWith("111");
+  });
+
+  it("starts over after a different read", async () => {
+    const { scan, onDetected } = await scanning();
+
+    scan(read("111"));
+    scan(read("222"));
+    scan(read("111"));
+    expect(onDetected).not.toHaveBeenCalled();
+
+    scan(read("111"));
+    expect(onDetected).toHaveBeenCalledExactlyOnceWith("111");
+  });
+
+  it("counts a read after two seconds as the first one again", async () => {
+    const { scan, onDetected } = await scanning();
+    const now = vi.spyOn(Date, "now").mockReturnValue(10_000);
+
+    scan(read("111"));
+    now.mockReturnValue(12_001);
+    scan(read("111"));
+
+    expect(onDetected).not.toHaveBeenCalled();
+    now.mockRestore();
   });
 });
