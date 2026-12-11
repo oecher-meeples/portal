@@ -18,7 +18,7 @@ import {
 import { upsertBoardGameVersion } from "@/lib/ludothek/taxonomy/versions";
 import { findOrCreateBoardGameTitle } from "@/lib/ludothek/board-games";
 import { isCatalogStub } from "@/lib/ludothek/board-game-stub";
-import { translateBggGameData } from "@/lib/ludothek/board-games-bgg-import";
+import { translateBggGameData } from "@/lib/ludothek/bgg-game-translation";
 import { sleep } from "@/lib/utils/sleep";
 import type { BggCollectionEntry } from "@/lib/bgg/collection";
 
