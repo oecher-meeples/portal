@@ -1,0 +1,1 @@
+- Der Scanner übernimmt einen Code erst, wenn er ihn zweimal gleich gelesen hat. Das soll falsch erkannte Codes verhindern.

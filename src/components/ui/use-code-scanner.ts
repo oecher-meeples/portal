@@ -21,7 +21,11 @@ async function createReader() {
     ],
   ]);
   return {
-    reader: new BrowserMultiFormatReader(hints),
+    // Standard sind 500 ms Pause nach einem Treffer; so lange soll die zweite,
+    // bestätigende Lesung nicht auf sich warten lassen.
+    reader: new BrowserMultiFormatReader(hints, {
+      delayBetweenScanSuccess: 100,
+    }),
     formatName: (format: number | undefined) =>
       format === undefined ? "unbekannt" : String(BarcodeFormat[format]),
   };
@@ -38,6 +42,9 @@ function videoSize(video: HTMLVideoElement | null) {
 // dieselbe Erkennung innerhalb dieses Fensters ignorieren wir, ein neuer Code
 // (oder derselbe nach Ablauf) löst wieder aus.
 const REDETECT_COOLDOWN_MS = 1500;
+
+/** Ein Code zählt erst nach zwei gleichen Lesungen in diesem Abstand (#571). */
+const CONFIRM_WINDOW_MS = 2000;
 
 /**
  * Kamera-Track beenden, ohne dass ein Fehler des Browsers (Chrome/Android:
@@ -83,6 +90,8 @@ export function useCodeScanner({
   });
   const controlsRef = useRef<IScannerControls | null>(null);
   const lastDetectionRef = useRef<{ text: string; at: number } | null>(null);
+  /** Erste Lesung, die noch auf ihre Bestätigung wartet. */
+  const pendingRef = useRef<{ text: string; at: number } | null>(null);
   // Zählt Start/Stop-Wechsel hoch (#572): ein `stop()` während des laufenden
   // `start()` macht dessen Ergebnis ungültig, statt es später zu überschreiben.
   const runRef = useRef(0);
@@ -91,6 +100,7 @@ export function useCodeScanner({
 
   function stop() {
     runRef.current += 1;
+    pendingRef.current = null;
     stopControls(controlsRef.current);
     controlsRef.current = null;
     setStatus("idle");
@@ -115,7 +125,10 @@ export function useCodeScanner({
         videoRef.current,
         (result, error) => {
           if (result) {
-            if (pausedRef.current) return;
+            if (pausedRef.current) {
+              pendingRef.current = null;
+              return;
+            }
             const text = result.getText();
             const now = Date.now();
             const last = lastDetectionRef.current;
@@ -126,9 +139,21 @@ export function useCodeScanner({
             ) {
               return;
             }
+            const format = formatName(result.getBarcodeFormat?.());
+            const pending = pendingRef.current;
+            if (
+              pending?.text !== text ||
+              now - pending.at > CONFIRM_WINDOW_MS
+            ) {
+              if (pending) log(`Verworfene Einzellesung: „${pending.text}“`);
+              pendingRef.current = { text, at: now };
+              log(`Erste Lesung: ${format} „${text}“`);
+              return;
+            }
+            pendingRef.current = null;
             lastDetectionRef.current = { text, at: now };
             log(
-              `Erkannt: ${formatName(result.getBarcodeFormat?.())} „${text}“ nach ${now - searchingSince} ms, ${misses} Fehlversuche, Video ${videoSize(videoRef.current)}`,
+              `Erkannt: ${format} „${text}“ nach ${now - searchingSince} ms, ${misses} Fehlversuche, Video ${videoSize(videoRef.current)}`,
             );
             searchingSince = now;
             misses = 0;
