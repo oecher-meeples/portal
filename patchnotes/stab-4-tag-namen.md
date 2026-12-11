@@ -1,0 +1,1 @@
+- Behoben: Tags mit gleichem Anzeigenamen verlieren beim Bearbeiten eines Spiels nicht mehr ihre Verknüpfung.
