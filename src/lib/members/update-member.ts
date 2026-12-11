@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/utils/prisma";
-import { requiresEmail } from "@/lib/members/contribution";
 import {
   findMemberEmailConflict,
   syncLoginEmail,
@@ -21,36 +20,28 @@ export type UpdateMemberInput = {
 
 export type UpdateMemberResult = { error: string } | { success: true };
 
-/** Personendaten-Bearbeitung für eine bestehende `Member`-Zeile (#343) —
- * IBAN/Bankdaten bleiben ausgenommen (eigener Änderungsantrag-Flow, siehe
+/** Personendaten-Bearbeitung durch die Mitgliederverwaltung (#343). Pflicht
+ * ist nur, was die Datenbank verlangt — importierte Mitglieder mit Lücken
+ * bleiben bearbeitbar (#1093); Neuanlage und Antrag prüfen weiter selbst. IBAN/Bankdaten bleiben ausgenommen (eigener Änderungsantrag-Flow, siehe
  * `pending-changes.ts`), ebenso Kündigungsstatus (eigene Dialoge). */
 export async function updateMember(
   memberId: string,
   input: UpdateMemberInput,
 ): Promise<UpdateMemberResult> {
   const email = input.email.trim().toLowerCase();
-  // MiniMeeple/JungMeeple (< 18, aus birthDate) und Mitglieder mit
-  // verknüpften Erziehungsberechtigten (#611) dürfen ohne eigene E-Mail
-  // geführt werden — ein:e Erziehungsberechtigte:r handelt für sie.
-  if (
-    !email &&
-    requiresEmail({
-      birthDate: input.birthDate ?? null,
-      selbstgewaehlterBeitrag: null,
-      hasGuardian:
-        (await prisma.memberGuardian.count({
-          where: { childMemberId: memberId },
-        })) > 0,
-    })
-  ) {
-    return { error: "Bitte eine E-Mail-Adresse angeben." };
-  }
-  if (
-    !input.street?.trim() ||
-    !input.postalCode?.trim() ||
-    !input.city?.trim()
-  ) {
-    return { error: "Bitte eine vollständige Adresse angeben." };
+  // #614: Ein Login braucht eine Adresse — sie zu leeren, ließe die alte als
+  // Login-E-Mail zurück.
+  if (!email) {
+    const current = await prisma.member.findUnique({
+      where: { id: memberId },
+      select: { email: true, meeple: { select: { neonAuthUserId: true } } },
+    });
+    if (current?.email && current.meeple?.neonAuthUserId) {
+      return {
+        error:
+          "Das Mitglied hat ein Login, die E-Mail-Adresse kann nicht geleert werden.",
+      };
+    }
   }
 
   if (email) {

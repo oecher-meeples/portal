@@ -72,3 +72,20 @@ describe("MemberEditDialog — profile page link (#387)", () => {
     expect(link).toHaveAttribute("href", "/profil/erika-musterfrau");
   });
 });
+
+describe("MemberEditDialog — lückenhafte Stammdaten (#1093)", () => {
+  it("marks missing fields and still allows saving", async () => {
+    const user = userEvent.setup();
+    render(<MemberEditDialog member={MEMBER} isAdmin={false} />);
+
+    await user.click(
+      screen.getByRole("button", {
+        name: `Vereinsmitglied „${MEMBER.displayName}“ bearbeiten`,
+      }),
+    );
+
+    // Geburtsdatum, Straße, PLZ, Ort.
+    expect(await screen.findAllByText("fehlt")).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Speichern" })).toBeEnabled();
+  });
+});
