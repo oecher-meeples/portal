@@ -139,7 +139,7 @@ export async function exportShiftPlanPdf(
   });
   return {
     success: true as const,
-    filename: `schichtplan-${slugify(event.title)}${colorful ? "-bunt" : ""}.pdf`,
+    filename: `schichtplan-${slugify(event.title, "event")}${colorful ? "-bunt" : ""}.pdf`,
     base64: Buffer.from(bytes).toString("base64"),
   };
 }

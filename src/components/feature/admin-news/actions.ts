@@ -10,6 +10,7 @@ import {
   findActionActor,
 } from "@/lib/auth/action-guards";
 import { prisma } from "@/lib/utils/prisma";
+import { uniqueSlug } from "@/lib/utils/slug";
 import { TYPE_TO_DB, type ContentType } from "@/lib/content/content-types";
 import {
   canManagePostType,
@@ -52,15 +53,6 @@ export type PostInput = {
   surveyEditLink?: string;
   surveyAnalysisLink?: string;
 };
-
-function slugify(title: string) {
-  return title
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
-}
 
 function validatePostInput(input: PostInput) {
   if (!input.title || !input.type || !input.date || !input.body) {
@@ -168,7 +160,11 @@ export async function createPost(input: PostInput) {
   const surveyDetails = buildSurveyDetailsUpdate(input, false);
   const post = await prisma.post.create({
     data: {
-      slug: slugify(input.title),
+      slug: await uniqueSlug(
+        input.title,
+        async (slug) => (await prisma.post.count({ where: { slug } })) > 0,
+        "beitrag",
+      ),
       ...toPostData(input),
       ...(queueForInstagram
         ? { instagramDetails: { create: { status: InstagramStatus.PENDING } } }
