@@ -15,8 +15,15 @@ export type TagLinkRow = {
 
 /** Anzeigename eines Tags: der gepflegte deutsche `displayName`, sonst der
  * BGG-Originalname. */
-export function tagLabel(tag: TagLinkRow["tag"]): string {
+export function tagLabel(
+  tag: Pick<TagLinkRow["tag"], "name" | "displayName">,
+): string {
   return tag.displayName?.trim() || tag.name;
+}
+
+/** Vergleichsschlüssel zweier Anzeigenamen. */
+export function tagLabelKey(label: string): string {
+  return label.trim().toLowerCase();
 }
 
 /** Mechaniken und Kategorien als Anzeigenamen, alphabetisch sortiert und
