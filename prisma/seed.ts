@@ -34,6 +34,7 @@ import {
 } from "./seed-departed";
 import { seedDemoBusyCopy, seedDemoLoanHistory } from "./seed-loans";
 import { seedDemoChecks } from "./seed-checks";
+import { seedDemoFeatures } from "./seed-demo-features";
 import { seedBoardGameTraitTexts } from "./seed-board-game-traits";
 import { seedTagDisplayNames } from "./seed-tags";
 import { seedDemoLfgPosts } from "./seed-lfg";
@@ -493,19 +494,19 @@ async function seedDemoData(adminMeepleId: string) {
   // `seed-loans.ts`) — bewusst inklusive des ausgetretenen Mitglieds, aber
   // ohne das anonymisierte Alt-Meeple (das hat kein `Member` mehr) und ohne
   // das Sammelkonto "Anonymer Meeple".
+  const activeMemberIds = [
+    ...roleMemberIds,
+    ...demoMeepleMemberIds,
+    ...familyMemberIds,
+  ];
   await seedDemoLoanHistory(
-    [
-      adminMember.id,
-      ...roleMemberIds,
-      ...demoMeepleMemberIds,
-      ...familyMemberIds,
-      resignedMemberId,
-    ],
+    [adminMember.id, ...activeMemberIds, resignedMemberId],
     spielewartMeepleId,
   );
   await seedDemoBusyCopy(demoMeepleMemberIds, spielewartMeepleId);
   // Nach den Aufenthalten: Kontrollen nur an Exemplaren im Lager (#599).
   await seedDemoChecks(spielewartMeepleId);
+  await seedDemoFeatures(meepleIdByKey, activeMemberIds);
 }
 
 main()

@@ -1,3 +1,5 @@
+import { demoDate } from "./demo-time";
+
 /**
  * Demo-Mitspieler-Gesuche (LFG, "Looking For Group") — decken die
  * unterschiedlichen Zustände ab: offen mit fixem Termin, offen mit
@@ -25,7 +27,7 @@ export const DEMO_LFG_POSTS: DemoLfgPost[] = [
     gameTitle: "Catan",
     description:
       "Suche noch 2-3 Mitspieler:innen für einen entspannten Catan-Abend. Anfänger:innen willkommen, ich erkläre gerne die Regeln.",
-    plannedAt: new Date("2026-09-10T19:00:00+02:00"),
+    plannedAt: demoDate(10, 19),
     location: "Vereinsheim",
     maxParticipants: 4,
     createdByKey: "lea",
@@ -46,7 +48,7 @@ export const DEMO_LFG_POSTS: DemoLfgPost[] = [
     title: "Spieleerklärer:innen für öffentlichen Brettspieltag gesucht",
     description:
       "Für unseren nächsten öffentlichen Brettspieltag suchen wir noch ein paar Meeples, die Lust haben, Gästen Spiele zu erklären.",
-    plannedAt: new Date("2026-09-20T14:00:00+02:00"),
+    plannedAt: demoDate(20, 14),
     location: "Mefferdatisstr. 16, 52062 Aachen",
     maxParticipants: 6,
     createdByKey: "spielewart",
@@ -57,10 +59,30 @@ export const DEMO_LFG_POSTS: DemoLfgPost[] = [
     gameTitle: "Siebzehn und Vier",
     description:
       "Kurze, kurzweilige Kartenspielrunde für zwischendurch. Dauert nicht lang, perfekt für den Feierabend.",
-    plannedAt: new Date("2026-08-20T18:30:00+02:00"),
+    plannedAt: demoDate(-12, 18, 30),
     location: "Vereinsheim",
     maxParticipants: 5,
     createdByKey: "vorstand",
-    closedAt: new Date("2026-08-21T09:00:00+02:00"),
+    closedAt: demoDate(-11, 9),
+  },
+  {
+    id: "demo-lfg-voll",
+    title: "Azul-Runde (voll besetzt)",
+    gameTitle: "Azul",
+    description: "Alle Plätze sind vergeben.",
+    plannedAt: demoDate(5, 19),
+    location: "Vereinsheim",
+    maxParticipants: 1,
+    createdByKey: "lea",
+  },
+  {
+    id: "demo-lfg-abgelaufen",
+    title: "Carcassonne am letzten Dienstag",
+    gameTitle: "Carcassonne",
+    description: "Der Termin liegt in der Vergangenheit.",
+    plannedAt: demoDate(-7, 19),
+    location: "Vereinsheim",
+    maxParticipants: 4,
+    createdByKey: "tobias",
   },
 ];
