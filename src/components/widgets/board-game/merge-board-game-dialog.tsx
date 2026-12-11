@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ActionDialog } from "@/components/ui/action-dialog";
 import { Field } from "@/components/ui/field";
 import { IdCombobox, type IdOption } from "@/components/ui/id-combobox";
+import { LoadingHint } from "@/components/ui/spinner";
 import {
   CompareRowsPanel,
   NO_VALUE,
@@ -79,6 +80,7 @@ export function MergeBoardGameDialog({
   const [preview, setPreview] = useState<BoardGameMergePreview | null>(null);
   const [previewError, setPreviewError] = useState<string | null>(null);
   const [choices, setChoices] = useState<MergeFieldChoices>({});
+  const [loading, setLoading] = useState<string | null>(null);
 
   async function loadPreview(id: string | null) {
     setOtherId(id);
@@ -86,7 +88,9 @@ export function MergeBoardGameDialog({
     setPreviewError(null);
     setChoices({});
     if (!id) return;
+    setLoading("Vergleich wird geladen …");
     const result = await previewBoardGameMerge(boardGameId, id);
+    setLoading(null);
     if ("error" in result && result.error) setPreviewError(result.error);
     else if ("value" in result && result.value) setPreview(result.value);
   }
@@ -96,7 +100,9 @@ export function MergeBoardGameDialog({
       await loadPreview(presetOtherId);
       return;
     }
+    setLoading("Titel werden geladen …");
     const result = await listMergeTitleOptions(boardGameId);
+    setLoading(null);
     if ("options" in result) setOptions(result.options);
     else setPreviewError(result.error);
   }
@@ -174,6 +180,7 @@ export function MergeBoardGameDialog({
             />
           </Field>
         )}
+        {loading && <LoadingHint className="text-sm">{loading}</LoadingHint>}
         {previewError && (
           <p className="text-destructive text-sm">{previewError}</p>
         )}

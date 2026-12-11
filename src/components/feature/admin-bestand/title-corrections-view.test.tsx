@@ -52,7 +52,9 @@ vi.mock("@/lib/ludothek/board-games", () => ({
 }));
 vi.mock("@/lib/ludothek/taxonomy/version-actions", () => ({
   getBoardGameEditions: vi.fn().mockResolvedValue([]),
-  getUnsavedBggVersions: vi.fn().mockResolvedValue([]),
+  getUnsavedBggVersions: vi
+    .fn()
+    .mockResolvedValue({ status: "ok", versions: [] }),
 }));
 vi.mock("@/lib/ludothek/board-game-alternate-names", () => ({}));
 vi.mock("@/components/feature/admin-bestand/ean-serial-scan-dialog", () => ({

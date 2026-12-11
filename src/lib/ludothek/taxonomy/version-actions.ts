@@ -28,29 +28,38 @@ export async function getBoardGameEditions(
   return versions.map(toEditionOption);
 }
 
+export type UnsavedBggVersionsResult = {
+  /** Trennt „es gibt keine“ von „BGG antwortet nicht“ (#1023). */
+  status: "ok" | "no-bgg-id" | "error";
+  versions: BggVersion[];
+};
+
 /** BGG-Versionen eines Titels, die noch nicht als Version gespeichert sind —
  * im Exemplar-Dialog direkt auswählbar. Ohne BGG-ID oder bei einem
  * BGG-Fehler leer: die Auswahl gespeicherter oder manueller Versionen bleibt
  * davon unberührt. */
 export async function getUnsavedBggVersions(
   boardGameId: string,
-): Promise<BggVersion[]> {
+): Promise<UnsavedBggVersionsResult> {
   const user = (await findActionActor("games:manage"))?.user;
-  if (!user) return [];
+  if (!user) return { status: "error", versions: [] };
 
   const game = await prisma.boardGame.findUnique({
     where: { id: boardGameId },
     select: { bggId: true, versions: { select: { bggVersionId: true } } },
   });
-  if (!game?.bggId) return [];
+  if (!game?.bggId) return { status: "no-bgg-id", versions: [] };
 
   const saved = new Set(game.versions.map((v) => v.bggVersionId));
   try {
     const data = await fetchBggGame(game.bggId);
-    return data.versions.filter(
-      (v) => v.bggVersionId === null || !saved.has(v.bggVersionId),
-    );
+    return {
+      status: "ok",
+      versions: data.versions.filter(
+        (v) => v.bggVersionId === null || !saved.has(v.bggVersionId),
+      ),
+    };
   } catch {
-    return [];
+    return { status: "error", versions: [] };
   }
 }

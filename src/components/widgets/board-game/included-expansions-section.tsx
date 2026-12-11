@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { LoadingHint } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { useAction } from "@/components/ui/use-action";
 import {
@@ -18,6 +19,7 @@ type Loaded = { options: CopyExpansionOption[]; bggError: string | null };
  */
 export function IncludedExpansionsSection({ copyId }: { copyId: string }) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [failed, setFailed] = useState(false);
   const { run, pending, error } = useAction({ refresh: true });
 
   /** Hochzählen lädt die Schalterstellungen neu. */
@@ -27,17 +29,29 @@ export function IncludedExpansionsSection({ copyId }: { copyId: string }) {
     let cancelled = false;
     loadCopyExpansionOptions(copyId)
       .then((result) => {
-        if (!cancelled && result.success) setLoaded(result);
+        if (cancelled) return;
+        if (result.success) setLoaded(result);
+        setFailed(!result.success);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
     return () => {
       cancelled = true;
     };
   }, [copyId, revision]);
 
-  if (!loaded || (loaded.options.length === 0 && !loaded.bggError)) {
-    return null;
+  if (failed) {
+    return (
+      <p className="text-destructive text-sm">
+        Die Erweiterungen konnten nicht geladen werden.
+      </p>
+    );
   }
+  if (!loaded) {
+    return <LoadingHint>Erweiterungen werden geladen …</LoadingHint>;
+  }
+  if (loaded.options.length === 0 && !loaded.bggError) return null;
 
   async function toggle(option: CopyExpansionOption, included: boolean) {
     if (await run(() => setCopyExpansion(copyId, option, included))) {

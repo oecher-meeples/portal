@@ -14,7 +14,7 @@ vi.mock("@/lib/ludothek/taxonomy/contributor-actions", () => ({
 }));
 vi.mock("@/lib/ludothek/taxonomy/version-actions", () => ({
   getBoardGameEditions: async () => [],
-  getUnsavedBggVersions: async () => [],
+  getUnsavedBggVersions: async () => ({ status: "ok", versions: [] }),
 }));
 import "@testing-library/jest-dom/vitest";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

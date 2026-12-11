@@ -46,7 +46,8 @@ describe("getUnsavedBggVersions", () => {
     const result = await getUnsavedBggVersions("game-1");
 
     expect(fetchBggGameMock).toHaveBeenCalledWith(342942);
-    expect(result.map((v) => v.bggVersionId)).toEqual([2, null]);
+    expect(result.status).toBe("ok");
+    expect(result.versions.map((v) => v.bggVersionId)).toEqual([2, null]);
   });
 
   it("returns nothing for a title without BGG id", async () => {
@@ -55,24 +56,33 @@ describe("getUnsavedBggVersions", () => {
       versions: [],
     } as never);
 
-    expect(await getUnsavedBggVersions("game-1")).toEqual([]);
+    expect(await getUnsavedBggVersions("game-1")).toEqual({
+      status: "no-bgg-id",
+      versions: [],
+    });
     expect(fetchBggGameMock).not.toHaveBeenCalled();
   });
 
-  it("returns nothing when BGG fails", async () => {
+  it("reports a BGG failure instead of an empty list", async () => {
     prismaMock.boardGame.findUnique.mockResolvedValue({
       bggId: 342942,
       versions: [],
     } as never);
     fetchBggGameMock.mockRejectedValue(new Error("BGG down"));
 
-    expect(await getUnsavedBggVersions("game-1")).toEqual([]);
+    expect(await getUnsavedBggVersions("game-1")).toEqual({
+      status: "error",
+      versions: [],
+    });
   });
 
   it("returns nothing without games:manage", async () => {
     requireGamesManagePermissionMock.mockResolvedValue(null);
 
-    expect(await getUnsavedBggVersions("game-1")).toEqual([]);
+    expect(await getUnsavedBggVersions("game-1")).toEqual({
+      status: "error",
+      versions: [],
+    });
     expect(prismaMock.boardGame.findUnique).not.toHaveBeenCalled();
   });
 });
