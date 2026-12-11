@@ -1,0 +1,3 @@
+- Behoben: Der Hinweis zur Testumgebung am Logo erscheint wieder zuverlässig.
+- Behoben: Nach dem Zusammenführen zweier Spiele zeigt die Seite sofort den neuen Stand.
+- Behoben: QR-Codes auf den Einheiten-Etiketten passen immer zur aktuellen Auswahl.
