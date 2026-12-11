@@ -17,7 +17,7 @@ vi.mock("@/lib/bgg/client", async () => ({
   fetchBggExpansions: (...args: unknown[]) => expansionsMock(...args),
   fetchBggGame: (...args: unknown[]) => gameMock(...args),
 }));
-vi.mock("@/lib/ludothek/board-games-bgg-import", () => ({
+vi.mock("@/lib/ludothek/bgg-game-translation", () => ({
   translateBggGameData: async (data: unknown) => ({ data }),
 }));
 vi.mock("@/lib/ludothek/board-game-versions", () => ({

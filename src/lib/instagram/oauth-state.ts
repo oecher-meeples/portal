@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { requireEnv } from "@/lib/utils/require-env";
 
 const STATE_COOKIE_NAME = "instagram_oauth_state";
 
 function sign(userId: string, nonce: string): string {
-  const secret = process.env.BETTER_AUTH_SECRET ?? "";
-  return createHmac("sha256", secret)
+  return createHmac("sha256", requireEnv("BETTER_AUTH_SECRET"))
     .update(`${userId}:${nonce}`)
     .digest("hex");
 }

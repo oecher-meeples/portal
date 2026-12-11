@@ -52,7 +52,7 @@ vi.mock("@/lib/ludothek/taxonomy/versions", () => ({
 }));
 
 const translateBggGameDataMock = vi.fn();
-vi.mock("@/lib/ludothek/board-games-bgg-import", () => ({
+vi.mock("@/lib/ludothek/bgg-game-translation", () => ({
   translateBggGameData: (...args: unknown[]) =>
     translateBggGameDataMock(...args),
 }));

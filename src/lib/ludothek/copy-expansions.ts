@@ -13,7 +13,7 @@ import { isCatalogStub } from "@/lib/ludothek/board-game-stub";
 import { findOrCreateBoardGameTitle } from "@/lib/ludothek/board-game-title-lookup";
 import { bggDataToTitleInput } from "@/lib/ludothek/board-game-versions";
 import { rehostBoardGameCover } from "@/lib/ludothek/board-game-covers";
-import { translateBggGameData } from "@/lib/ludothek/board-games-bgg-import";
+import { translateBggGameData } from "@/lib/ludothek/bgg-game-translation";
 import { prisma } from "@/lib/utils/prisma";
 
 /**
