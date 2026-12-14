@@ -8,6 +8,15 @@ import { Input } from "@/components/ui/input";
 
 const LONG_PRESS_MS = 350;
 
+/** Capture ist nur Komfort; ungültige Pointer-IDs (jsdom, synthetische Events) werfen NotFoundError. */
+function capturePointer(element: HTMLElement, pointerId: number) {
+  try {
+    element.setPointerCapture?.(pointerId);
+  } catch {
+    /* ohne Capture weiter */
+  }
+}
+
 /**
  * Passwort-Input mit Augen-Button im Feld (#633).
  * - Kurzer Tap: Passwort dauerhaft sichtbar, erneuter Tap versteckt es wieder.
@@ -33,7 +42,7 @@ export function PasswordInput({
   function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>) {
     didLongPress.current = false;
     if (pinned) return;
-    event.currentTarget.setPointerCapture?.(event.pointerId);
+    capturePointer(event.currentTarget, event.pointerId);
     timer.current = setTimeout(() => {
       didLongPress.current = true;
       setPeeking(true);
