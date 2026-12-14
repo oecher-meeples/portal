@@ -104,16 +104,22 @@ export function UnitLabelSheet({
     />
   );
 
+  // Als String, damit der Effekt am Inhalt hängt und nicht an der bei jedem
+  // Rendern neuen Liste — geänderte Einheiten bekommen so neue Codes (#1163).
+  const qrRequests = JSON.stringify(
+    selected.map((unit) => [unit.id, unitLabelQrContent(unit)]),
+  );
+
   useEffect(() => {
     let cancelled = false;
+    const requests = JSON.parse(qrRequests) as [string, string | null][];
     Promise.all(
-      selected.flatMap((unit) => {
-        const content = unitLabelQrContent(unit);
+      requests.flatMap(([id, content]) => {
         if (!content) return [];
         return QRCode.toDataURL(content, {
           margin: 0,
           width: config.qrPx,
-        }).then((dataUrl) => [unit.id, dataUrl] as const);
+        }).then((dataUrl) => [id, dataUrl] as const);
       }),
     ).then((entries) => {
       if (!cancelled) setQrCodes(Object.fromEntries(entries));
@@ -121,8 +127,7 @@ export function UnitLabelSheet({
     return () => {
       cancelled = true;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, layout, rootId]);
+  }, [qrRequests, config.qrPx]);
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,4 +1,6 @@
 overrides:
+  # GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f: cross-spawn transitiv über cross-env (#1159)
+  cross-spawn@<7.1.1: ^7.1.1
   # GHSA-wq5f-xc86-pv6w: librsvg-Schwachstelle, transitiv über next/@vercel/og/better-auth
   sharp: ">=0.35.5"
   postcss: ">=8.5.18"

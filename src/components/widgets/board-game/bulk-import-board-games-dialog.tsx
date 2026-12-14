@@ -4,7 +4,8 @@ import { caughtActionErrorText } from "@/components/ui/stale-deployment";
 import { shortenScannedText } from "@/lib/short-id/short-id";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import {
   Dialog,
   DialogContent,
@@ -221,7 +222,7 @@ export function BulkImportBoardGamesDialog() {
                 />
                 {isImporting && (
                   <div className="bg-background/80 absolute inset-0 top-6 flex flex-col items-center justify-center gap-2 rounded-md">
-                    <Loader2 className="text-foreground size-6 animate-spin" />
+                    <Spinner className="text-foreground size-6" />
                     <p className="text-muted-foreground text-sm">
                       Importiere …
                     </p>

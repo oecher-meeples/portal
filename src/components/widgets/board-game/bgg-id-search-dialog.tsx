@@ -15,12 +15,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchInput } from "@/components/ui/search-input";
+import { LoadingHint } from "@/components/ui/spinner";
 import { BggSearchResultTable } from "@/components/widgets/board-game/bgg-search-result-table";
 import { searchBggGamesAction } from "@/lib/ludothek/board-games-bgg-import";
 import type { BggSearchResult } from "@/lib/bgg/client";
 
 /** Ab so vielen Treffern gibt es ein Suchfeld über der Liste (#1057). */
 const FILTER_FROM = 6;
+const NO_RESULTS = "Keine Treffer auf BoardGameGeek gefunden.";
 
 function matches(result: BggSearchResult, filter: string) {
   const term = filter.trim().toLocaleLowerCase("de");
@@ -69,7 +71,7 @@ export function BggIdSearchDialog({
         return;
       }
       if (result.results.length === 0) {
-        setError("Keine Treffer auf BoardGameGeek gefunden.");
+        setError(NO_RESULTS);
         return;
       }
       setResults(result.results);
@@ -126,8 +128,18 @@ export function BggIdSearchDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {isLoading && <p className="text-muted-foreground text-sm">Suche…</p>}
-        {error && <p className="text-destructive text-sm">{error}</p>}
+        {isLoading && <LoadingHint className="text-sm">Suche…</LoadingHint>}
+        {error && (
+          <p
+            className={
+              error === NO_RESULTS
+                ? "text-muted-foreground text-sm"
+                : "text-destructive text-sm"
+            }
+          >
+            {error}
+          </p>
+        )}
 
         {offerNewSearch && (
           <div className="flex gap-2">

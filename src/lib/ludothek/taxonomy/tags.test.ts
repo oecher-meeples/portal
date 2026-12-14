@@ -13,6 +13,7 @@ type Row = { id: string; bggId: number | null; name: string };
 function fakeTx(
   existing: Record<string, Row> = {},
   firstMatch: Row | null = null,
+  linked: { tag: Row & { displayName: string | null } }[] = [],
 ) {
   const tag = {
     findUnique: vi.fn(
@@ -35,6 +36,7 @@ function fakeTx(
     ),
   };
   const boardGameTag = {
+    findMany: vi.fn(async () => linked),
     createMany: vi.fn(async () => ({ count: 0 })),
     deleteMany: vi.fn(async () => ({ count: 0 })),
   };
@@ -109,6 +111,24 @@ describe("replaceTagsByLabel", () => {
     expect(tag.create).not.toHaveBeenCalled();
     expect(boardGameTag.createMany).toHaveBeenCalledWith({
       data: [{ boardGameId: "game-1", tagId: "t1" }],
+      skipDuplicates: true,
+    });
+  });
+
+  it("keeps every linked tag that shares a label", async () => {
+    const { tx, tag, boardGameTag } = fakeTx({}, null, [
+      { tag: { id: "t1", bggId: 1, name: "Drafting", displayName: "Draften" } },
+      { tag: { id: "t2", bggId: 2, name: "Draften", displayName: null } },
+    ]);
+
+    await replaceTagsByLabel(tx, "game-1", "MECHANIC", ["Draften"]);
+
+    expect(tag.findFirst).not.toHaveBeenCalled();
+    expect(boardGameTag.createMany).toHaveBeenCalledWith({
+      data: [
+        { boardGameId: "game-1", tagId: "t1" },
+        { boardGameId: "game-1", tagId: "t2" },
+      ],
       skipDuplicates: true,
     });
   });

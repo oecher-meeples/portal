@@ -1,0 +1,1 @@
+- Behoben: Spiele, Events, Profile und Beiträge mit Umlauten oder nur Sonderzeichen im Namen bekommen jetzt immer eine lesbare, aufrufbare Adresse.

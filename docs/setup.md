@@ -194,6 +194,24 @@ Legt die Einheit „Unsortiert" (`OM-BOX-0000`) an, wandelt jeden vorhandenen `l
 
 ---
 
+## Demodaten und Testkonten
+
+`pnpm db:seed` (Profil `develop`) spielt einen **anonymisierten Demo-Snapshot** ein: `prisma/seed-data/snapshot/` (`data.json.gz` + `bucket/` mit Profilbildern und Link-Icons). Er braucht eine leere, migrierte Datenbank (`prisma migrate reset`) und läuft auch beim ersten Start von Staging (`SEED_PROFILE=develop`, `SEED_ONLY_IF_EMPTY`). Beim Einspielen werden alle Datums-/Zeitwerte um die seit dem Export vergangenen Tage nachgezogen, damit Event und Fristen relativ zu „heute“ liegen. `prisma/seed-coverage.test.ts` schlägt fehl, wenn ein Prisma-Model im Snapshot keine Daten und keine begründete Ausnahme hat.
+
+**Snapshot neu erzeugen:** Datenbank (lokal) und Bucket so herrichten, wie der Demo-Stand aussehen soll — nur anonymisierte Daten, keine echten Personen —, dann `pnpm run db:snapshot:export`. Der Export lässt Sitzungs-/Protokolltabellen und Bucket-Downloads weg, prüft alle Fremdschlüssel und kopiert die referenzierten Bucket-Dateien.
+
+Passwort aller Konten: `demo1234`. Gesetzte `SEED_DEMO_PASSWORD` gilt für alle Konten, `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` für den Systemadmin.
+
+| Konto | Rolle |
+|---|---|
+| `admin@example.invalid` | Systemadmin |
+| `vorstand@example.invalid` | Vorstand (Greta Dietrich) |
+| `spielewart@example.invalid` | Spielewart (Ida Fischer) |
+| `redakteur@example.invalid` | Redakteur und Vorstand (Ida Ibsen) |
+| `demo-konto-N@example.invalid` | übrige Meeples |
+
+---
+
 ## Nützliche Befehle
 
 | Befehl                               | Beschreibung                               |

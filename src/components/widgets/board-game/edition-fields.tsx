@@ -7,6 +7,7 @@ import { parseCommaSeparatedList } from "@/lib/ludothek/bgg-id";
 import { ContributorNamesField } from "@/components/widgets/board-game/contributor-names-field";
 import {
   bggOptionValue,
+  BggVersionsNotice,
   EditionSelect,
   germanFirst,
   NEW_EDITION,
@@ -119,7 +120,14 @@ export function EditionFields({
       <Field
         label="Version"
         htmlFor={`${idPrefix}-edition`}
-        hint={loaded.loading && "Versionen von BGG werden geladen …"}
+        hint={
+          loaded.notice && (
+            <BggVersionsNotice
+              loading={loaded.loading}
+              notice={loaded.notice}
+            />
+          )
+        }
       >
         <EditionSelect
           id={`${idPrefix}-edition`}
@@ -127,6 +135,8 @@ export function EditionFields({
           onSelect={handleSelect}
           options={options}
           bggVersions={sortedBggVersions}
+          bggNotice={loaded.notice}
+          onFocus={loaded.retryIfFailed}
           size="md"
           className="w-full"
         />

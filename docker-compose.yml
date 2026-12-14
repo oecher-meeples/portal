@@ -43,6 +43,10 @@ services:
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:-}
       # release = echter Vereinsbestand, develop = Demo-Daten (#603).
       SEED_PROFILE: ${SEED_PROFILE:-release}
+      # true = bei jedem Containerstart Datenbank + Bucket leeren und den
+      # Demo-Snapshot neu einspielen. Nur Staging (ENVIRONMENT=preview, sonst
+      # bricht der Seed ab).
+      SEED_RESET: ${SEED_RESET:-false}
       # An empty string here would beat the seed script's own "demo1234"
       # fallback (`??` only catches null/undefined, not ""), leaving demo
       # accounts with an empty password hash — so default matches the code.

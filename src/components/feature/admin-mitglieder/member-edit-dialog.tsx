@@ -16,7 +16,6 @@ import { ActionButton } from "@/components/ui/action-button";
 import { useAction } from "@/components/ui/use-action";
 import {
   MemberPersonendatenFields,
-  personendatenFormCanSubmit,
   personendatenFormToInput,
   type MemberPersonendatenForm,
 } from "@/components/feature/admin-mitglieder/member-personendaten-fields";
@@ -107,14 +106,10 @@ export function MemberEditDialog({
             }
             isAdmin={isAdmin}
             hasGuardian={member.hasGuardian}
+            markMissing
           />
           {error && <p className="text-destructive text-sm">{error}</p>}
-          <Button
-            onClick={handleSave}
-            disabled={
-              pending || !personendatenFormCanSubmit(form, member.hasGuardian)
-            }
-          >
+          <Button onClick={handleSave} disabled={pending}>
             {pending ? "Speichere…" : "Speichern"}
           </Button>
 

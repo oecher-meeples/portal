@@ -19,3 +19,4 @@ ADR 0008 trennte Titel (`BoardGame`) und Exemplar (`GameCopy`), ließ die Detail
 - `/ludothek/[slug]/page.tsx` löst über `BoardGame.slug` auf; `buildLudothekGames()` liefert pro Exemplar weiterhin eine Zeile, die Seite gruppiert client-seitig nach `boardGameId` für die Exemplar-Tabelle.
 - Alle internen Links (`GameCard`, `GameListRow`, `GameCompactRow`, `RelatedGameCard`) zeigen auf `boardGameSlug`, nicht mehr auf `slug` (Exemplar).
 - Wer eine alte `/ludothek/<exemplar-slug>`-URL aus der Zeit vor #121 offen hat, bekommt eine 404 — akzeptiert, siehe Begründung oben.
+- Nachtrag (#1144): `slugify()` transliteriert Umlaute (`ä→ae`, `ß→ss`) und liefert nie einen leeren Slug, sondern notfalls `spiel`, `event`, `mitglied` oder `beitrag`. Eine Migration hat leere Slugs repariert, ein `CHECK (slug <> '')` verhindert neue. Bestehende Slugs bleiben unverändert.
