@@ -293,12 +293,11 @@ Kein Ordner importiert aus einem anderen. Geteiltes wandert nach `widgets/`, `en
 
 ## `prisma/seed-data/` & `scripts/` — Demo- und Release-Daten
 
-`prisma/seed.ts` legt immer den Grundbestand an; `SEED_PROFILE` wählt danach `develop` (Demo-Daten, lokaler Default) oder `release` (Vereinsbestand, Docker-Default, #603).
+`SEED_PROFILE` wählt `develop` (Demo-Snapshot, lokaler Default) oder `release` (Grundbestand + Vereinsbestand, Docker-Default, #603).
 
 - `prisma/seed-data/release-inventory.csv` — bereinigter Vereinsbestand ohne Personendaten (inkl. Wert je Exemplar), erzeugt von `scripts/build-release-inventory.ts` aus dem Export der Tabelle „Inventar Spiele"; `bggId`/`bggMatch` per `scripts/enrich-release-inventory-bgg.ts` vorbefüllt (`exact`/`picked`/`fuzzy`, deutsche Edition bevorzugt, siehe `isGermanVersion` in `lib/ludothek/board-game-versions.ts`), von Hand korrigierbar (`manual`); `unsure` = bewusst ohne BGG-Verknüpfung, trägt der Spielewart nach. Regeln (Zustand → Kontroll-Ergebnis, Platz → Standort, Wert → Cent) in `release-inventory.ts`, Anlage in `prisma/seed-release.ts`.
 - `prisma/seed-data/release-board-games.json` — committete BGG-Titeldaten je `bggId` inkl. gewählter deutscher Edition (`release-board-games.ts`); `release-descriptions-de.json` — deutsche Kurzbeschreibungen, gepflegt mit `scripts/release-descriptions-de.ts`, getrennt, damit ein erneuter BGG-Abruf sie nie überschreibt.
-- `prisma/seed-data/demo-games.ts` — Demo-Titel inkl. ihrer BGG-Version (`version`); `demo-editions.ts` legt die Version samt Verlagen an und übernimmt bei bestehender DB ältere Demo-Versionen ohne BGG-Bezug.
-- `scripts/lib/demo-games-seed-file.ts` — Lesen/Schreiben von `demo-games.ts` und Versionswahl (`pickDemoVersion`), geteilt von `refresh-demo-games-seed.ts` (alle Felder) und `backfill-demo-game-versions.ts` (nur die Version).
+- `prisma/seed-data/snapshot/` — Demo-Snapshot (`data.json.gz`, `bucket/`), eingespielt von `prisma/seed-snapshot.ts` (Dateipfade in `seed-snapshot-files.ts`), erzeugt von `scripts/export-demo-snapshot.ts` (`pnpm run db:snapshot:export`). Ersetzt die früheren handgeschriebenen Demo-Seeds; `seed.ts` ergänzt danach nur Rechte, Rollen und Texte aus dem Code.
 
 ## Wartungsregeln
 

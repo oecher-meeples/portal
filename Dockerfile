@@ -98,6 +98,8 @@ COPY --from=build /app/db-tools/seed.cjs ./db/seed.cjs
 COPY --from=build /app/prisma/seed-data/release-inventory.csv ./db/prisma/seed-data/release-inventory.csv
 COPY --from=build /app/prisma/seed-data/release-board-games.json ./db/prisma/seed-data/release-board-games.json
 COPY --from=build /app/prisma/seed-data/release-descriptions-de.json ./db/prisma/seed-data/release-descriptions-de.json
+# Demo-Snapshot (Profil develop, prisma/seed-snapshot.ts): Daten + Bucket-Dateien.
+COPY --from=build /app/prisma/seed-data/snapshot ./db/prisma/seed-data/snapshot
 COPY docker/app/entrypoint.sh /usr/local/bin/entrypoint
 RUN chmod 0755 /usr/local/bin/entrypoint
 

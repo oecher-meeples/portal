@@ -196,28 +196,19 @@ Legt die Einheit „Unsortiert" (`OM-BOX-0000`) an, wandelt jeden vorhandenen `l
 
 ## Demodaten und Testkonten
 
-`pnpm db:seed` legt Demodaten an, mit denen sich jede Funktion von Hand testen lässt. Der Seed kann beliebig oft laufen: Er verdoppelt nichts und zieht die Datumswerte (laufendes und kommendes Event, Fristen, Einladungen) auf „heute“ nach. `prisma/seed-coverage.test.ts` schlägt fehl, wenn ein neues Prisma-Model keine Demodaten und keine begründete Ausnahme hat.
+`pnpm db:seed` (Profil `develop`) spielt einen **anonymisierten Demo-Snapshot** ein: `prisma/seed-data/snapshot/` (`data.json.gz` + `bucket/` mit Profilbildern und Link-Icons). Er braucht eine leere, migrierte Datenbank (`prisma migrate reset`) und läuft auch beim ersten Start von Staging (`SEED_PROFILE=develop`, `SEED_ONLY_IF_EMPTY`). Beim Einspielen werden alle Datums-/Zeitwerte um die seit dem Export vergangenen Tage nachgezogen, damit Event und Fristen relativ zu „heute“ liegen. `prisma/seed-coverage.test.ts` schlägt fehl, wenn ein Prisma-Model im Snapshot keine Daten und keine begründete Ausnahme hat.
 
-Passwort aller Konten außer Admin: `demo1234` (`SEED_DEMO_PASSWORD`). Admin: `admin` (`SEED_ADMIN_PASSWORD`).
+**Snapshot neu erzeugen:** Datenbank (lokal) und Bucket so herrichten, wie der Demo-Stand aussehen soll — nur anonymisierte Daten, keine echten Personen —, dann `pnpm run db:snapshot:export`. Der Export lässt Sitzungs-/Protokolltabellen und Bucket-Downloads weg, prüft alle Fremdschlüssel und kopiert die referenzierten Bucket-Dateien.
 
-| Konto | Wer testet damit was |
+Passwort aller Konten: `demo1234`. Gesetzte `SEED_DEMO_PASSWORD` gilt für alle Konten, `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` für den Systemadmin.
+
+| Konto | Rolle |
 |---|---|
-| `admin@jan-herwig.de` | Admin-Bereich: Mitglieder, Rollen, Einladungen, Systemhinweise, Statistik, Login-Sperren |
-| `vorstand@oecher-meeples.org` | Mitgliederverwaltung, Änderungs- und Löschanträge |
-| `kassenwart@oecher-meeples.org` | Bankdaten samt Zugriffsprotokoll, Beiträge, Bring-&-Buy-Freigaben |
-| `spielewart@oecher-meeples.org` | Bestand, Ausleihen, Einheiten, Kontrollen, Ersatzteile |
-| `redakteur@oecher-meeples.org` | Beiträge, Umfragen, Newsletter |
-| `demo1@jan-herwig.de` (Lea) | Mitgliedersicht: eigene Spiele, Helfer-Schichten, Erklärbär, LFG |
-| `demo2@jan-herwig.de` (Tobias) | zweite Mitgliedersicht: Übergaben, unbestätigte Schichten, offener Löschantrag |
-| `vater.musterfamilie@jan-herwig.de` | Familienkonto mit Kindern |
-| `jugend@oecher-meeples.org` | Sicht eines minderjährigen Mitglieds |
-| `kuendigung@oecher-meeples.org` | Austritt in Kürze mit offener Ausleihe |
-| `flohmarktkasse@oecher-meeples.org` | Systemkonto der Kassenschicht am laufenden Event |
-| `klaus.ausgetreten@jan-herwig.de` | ausgetretenes Mitglied |
-
-Ohne Konto: Self-Service der externen Flohmarkt-Verkäuferin unter `/bringbuy/verkaeufer/demo-verkaeufer-token`.
-
-Nicht abgedeckt, weil dafür echte Zugänge oder Dateien nötig sind: Instagram-Verbindung, Beitragsbilder und LFG-Anhänge.
+| `admin@example.invalid` | Systemadmin |
+| `vorstand@example.invalid` | Vorstand (Greta Dietrich) |
+| `spielewart@example.invalid` | Spielewart (Ida Fischer) |
+| `redakteur@example.invalid` | Redakteur und Vorstand (Ida Ibsen) |
+| `demo-konto-N@example.invalid` | übrige Meeples |
 
 ---
 

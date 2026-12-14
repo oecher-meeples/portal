@@ -187,7 +187,7 @@ aber in der jeweiligen Situation nötig:
 | `POSTGRES_USER`, `POSTGRES_DB`                    | `meeples`                                          | DB-User und -Name                                                                         |
 | `DATABASE_URL`                                    | aus `POSTGRES_*` gebaut, Host `postgres:5432`      | Nur setzen, um statt des Containers eine **externe** Postgres-Instanz zu nutzen           |
 | `BETTER_AUTH_TRUSTED_ORIGINS`                     | leer                                               | Weitere Origins (kommagetrennt), die `/api/auth` aufrufen dürfen                          |
-| `SEED_PROFILE`                                    | `release`                                          | `release` = Vereinsbestand, `develop` = Demo-Daten beim ersten Start ([7](#7-erster-start-migration-und-seed)) |
+| `SEED_PROFILE`                                    | `release`                                          | `release` = Vereinsbestand, `develop` = Demo-Snapshot beim ersten Start ([7](#7-erster-start-migration-und-seed)) |
 | `S3_BUCKET`                                       | `meeples`                                          | Bucket-Name                                                                               |
 | `S3_ENDPOINT`                                     | `http://seaweedfs:8333`                            | Endpoint, über den die **App** SeaweedFS im Compose-Netz erreicht                         |
 | `S3_REGION`                                       | `us-east-1`                                        | Region für das AWS-SDK der App und für `seaweedfs-init`; der Default passt                |
@@ -313,6 +313,25 @@ Nach dem ersten Login das Admin-Passwort im Portal ändern und
 ignoriert, und eine Änderung dort ändert **nicht** das bestehende Passwort.
 Demo-Daten lassen sich nicht nachträglich auf eine schon genutzte Datenbank
 seeden; dafür braucht es eine leere DB.
+
+### Staging regelmäßig zurücksetzen
+
+Für eine öffentliche Staging-Instanz, die jeder verändern darf, setzt ein
+**Reset** Datenbank _und_ Bucket auf den Demo-Snapshot zurück (alle Tabellen
+geleert, alle Bucket-Objekte gelöscht, Snapshot neu eingespielt, Sitzungen
+ungültig). Er läuft nur mit `SEED_PROFILE=develop` **und**
+`ENVIRONMENT=preview` — sonst bricht der Seed ab, eine Produktionsinstanz kann
+so nie geleert werden. Zwei Auslöser, einzeln oder zusammen, als
+GitHub-Variablen der Umgebung `preview`:
+
+- **`SEED_RESET=true`** — bei jedem Containerstart, also bei jedem Deploy (und
+  nach einem Absturz/Neustart des Containers).
+- **`STAGING_RESET_CRON`** (z. B. `0 3 * * *`, UTC) — täglich per Host-Cron:
+  stoppt die App, leert und seedet in einem Einmal-Container, startet die App
+  wieder. `deploy.yml` installiert den Eintrag mit; er ersetzt wie bisher die
+  gesamte Crontab des Deploy-Users. Wird die Variable entfernt, bleibt der
+  Eintrag bis zum nächsten Deploy mit `ENABLE_CRON` bzw. von Hand entfernen
+  (`crontab -e`).
 
 ## 8. Reverse Proxy und TLS
 
