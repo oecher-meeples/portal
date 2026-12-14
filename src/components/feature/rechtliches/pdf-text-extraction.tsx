@@ -10,7 +10,7 @@ import type { EditableSection } from "@/components/feature/rechtliches/legal-doc
  * suffixing but against the sections already in the editor, not the DB
  * (see the plan's "Getroffene Annahmen"). */
 export function uniqueLocalId(heading: string, existingIds: string[]) {
-  const base = slugify(heading) || "section";
+  const base = slugify(heading, "section");
   let id = base;
   let suffix = 2;
   while (existingIds.includes(id)) {

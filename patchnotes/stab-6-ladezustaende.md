@@ -1,0 +1,1 @@
+- Beim Nachladen von Auswahllisten siehst du jetzt, ob noch geladen wird, nichts vorhanden ist oder ein Fehler aufgetreten ist, und kannst es erneut versuchen.

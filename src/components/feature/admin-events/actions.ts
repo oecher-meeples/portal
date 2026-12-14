@@ -51,13 +51,17 @@ async function syncEventDays(eventId: string, input: EventInput) {
 }
 
 async function uniqueEventSlug(title: string, excludeId?: string) {
-  return uniqueSlug(title, async (slug) => {
-    const existing = await prisma.event.findUnique({
-      where: { slug },
-      select: { id: true },
-    });
-    return existing !== null && existing.id !== excludeId;
-  });
+  return uniqueSlug(
+    title,
+    async (slug) => {
+      const existing = await prisma.event.findUnique({
+        where: { slug },
+        select: { id: true },
+      });
+      return existing !== null && existing.id !== excludeId;
+    },
+    "event",
+  );
 }
 
 function validateEventInput(input: EventInput) {

@@ -18,7 +18,7 @@ vi.mock("@/lib/ludothek/taxonomy/contributor-actions", () => ({
 }));
 vi.mock("@/lib/ludothek/taxonomy/version-actions", () => ({
   getBoardGameEditions: async () => [],
-  getUnsavedBggVersions: async () => [],
+  getUnsavedBggVersions: async () => ({ status: "ok", versions: [] }),
 }));
 vi.mock("@/lib/ludothek/ean-search", () => ({
   searchEanForBoardGame: vi

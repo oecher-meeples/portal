@@ -26,6 +26,8 @@ describe("updateTagDisplayName", () => {
   it("stores the trimmed display name", async () => {
     prismaMock.tag.findUnique.mockResolvedValueOnce({ id: "t1" } as never);
 
+    prismaMock.tag.findMany.mockResolvedValueOnce([]);
+
     const result = await updateTagDisplayName("t1", "  Arbeitereinsatz ");
 
     expect(result).toEqual({ success: true });
@@ -38,12 +40,30 @@ describe("updateTagDisplayName", () => {
   it("clears the display name for an empty value", async () => {
     prismaMock.tag.findUnique.mockResolvedValueOnce({ id: "t1" } as never);
 
+    prismaMock.tag.findMany.mockResolvedValueOnce([]);
+
     await updateTagDisplayName("t1", "   ");
 
     expect(prismaMock.tag.update).toHaveBeenCalledWith({
       where: { id: "t1" },
       data: { displayName: null },
     });
+  });
+
+  it("refuses a label another tag of the type already shows", async () => {
+    prismaMock.tag.findUnique.mockResolvedValueOnce({
+      id: "t1",
+      type: "MECHANIC",
+      name: "Drafting",
+    } as never);
+    prismaMock.tag.findMany.mockResolvedValueOnce([
+      { type: "MECHANIC", name: "Card Drafting", displayName: "Draften" },
+    ] as never);
+
+    const result = await updateTagDisplayName("t1", "draften");
+
+    expect(result).toHaveProperty("error");
+    expect(prismaMock.tag.update).not.toHaveBeenCalled();
   });
 
   it("reports a missing tag", async () => {

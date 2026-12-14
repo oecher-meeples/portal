@@ -18,12 +18,6 @@ vi.mock("next/cache", () => ({
   updateTag: (...args: unknown[]) => updateTagMock(...args),
   revalidatePath: (...args: unknown[]) => revalidatePathMock(...args),
 }));
-const verifyLinkedEventOrUnpublishMock = vi.fn();
-vi.mock("@/lib/content/termin-posts", () => ({
-  verifyLinkedEventOrUnpublish: (...args: unknown[]) =>
-    verifyLinkedEventOrUnpublishMock(...args),
-}));
-
 const resolveActorMock = vi.fn();
 vi.mock("@/lib/auth/action-guards", async () =>
   (await import("@/lib/__mocks__/action-guards")).actionGuardsFrom((...args) =>
@@ -46,12 +40,8 @@ const { getCurrentUser } = await import("@/lib/auth/server");
 const { getSessionTier } = await import("@/lib/auth/session");
 const { hasPermission } = await import("@/lib/auth/permissions");
 const { getAllContentWithCalendar } = await import("@/lib/content/calendar");
-const {
-  loadMoreNews,
-  refreshCalendarFeed,
-  subscribeOwnInternalCalendar,
-  verifyLinkedEventOrUnpublish,
-} = await import("@/components/feature/news/actions");
+const { loadMoreNews, refreshCalendarFeed, subscribeOwnInternalCalendar } =
+  await import("@/components/feature/news/actions");
 const { NEWS_PAGE_SIZE } = await import("@/lib/content/content-types");
 
 const PUBLIC_ITEM = {
@@ -160,17 +150,6 @@ describe("subscribeOwnInternalCalendar (#439)", () => {
 
     expect(result).toHaveProperty("error");
     expect(generateMemberCalendarTokenMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("verifyLinkedEventOrUnpublish (#463)", () => {
-  it("delegates straight through to the lib implementation", async () => {
-    verifyLinkedEventOrUnpublishMock.mockResolvedValue({ stillExists: true });
-
-    const result = await verifyLinkedEventOrUnpublish("post-1");
-
-    expect(verifyLinkedEventOrUnpublishMock).toHaveBeenCalledWith("post-1");
-    expect(result).toEqual({ stillExists: true });
   });
 });
 

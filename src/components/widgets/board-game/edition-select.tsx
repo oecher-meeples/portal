@@ -2,12 +2,16 @@
 
 import { useEffect, useState, type ComponentProps } from "react";
 import { NativeSelect } from "@/components/ui/native-select";
+import { LoadingHint } from "@/components/ui/spinner";
 import {
   editionFilterOptions,
   matchesEditionFilter,
   NO_EDITION_FILTER,
 } from "@/lib/ludothek/edition-filters";
-import { getUnsavedBggVersions } from "@/lib/ludothek/taxonomy/version-actions";
+import {
+  getUnsavedBggVersions,
+  type UnsavedBggVersionsResult,
+} from "@/lib/ludothek/taxonomy/version-actions";
 import type { EditionOption } from "@/lib/ludothek/taxonomy/edition-options";
 import { selectRelevantVersions } from "@/lib/ludothek/board-game-versions";
 import { describeVersion } from "@/lib/ludothek/taxonomy/version-label";
@@ -26,49 +30,89 @@ export type EditionChoice =
 /** Lädt per Server Action die Daten zu `key`, solange `key` gesetzt ist.
  * `loadedFor` ist der Schlüssel der zuletzt abgeschlossenen Abfrage — daraus
  * leitet der Aufrufer „lädt noch" ab, statt im Effect einen Lade-State zu
- * setzen. Fehler lassen den bisherigen Wert stehen: beide Listen sind
- * optional, die Auswahl bleibt bedienbar. */
+ * setzen. Fehler lassen den bisherigen Wert stehen und setzen `failed`;
+ * `retry` fragt erneut. */
 export function useLoadedFor<T>(
   key: string | null,
   load: (key: string) => Promise<T>,
   initial: T,
 ) {
   const [value, setValue] = useState<T>(initial);
-  const [loadedFor, setLoadedFor] = useState<string | null>(null);
+  const [settled, setSettled] = useState({ request: "", failed: false });
+  const [attempt, setAttempt] = useState(0);
+  const request = `${key}#${attempt}`;
 
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
     load(key)
       .then((loaded) => {
-        if (!cancelled) setValue(loaded);
+        if (cancelled) return;
+        setValue(loaded);
+        setSettled({ request, failed: false });
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoadedFor(key);
+      .catch(() => {
+        if (!cancelled) setSettled({ request, failed: true });
       });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `load` ist eine stabile Server Action, neu geladen wird nur bei neuem Schlüssel
-  }, [key]);
+  }, [request]);
 
-  return { value, loadedFor };
+  const done = settled.request === request;
+  return {
+    value,
+    loadedFor: done ? key : null,
+    failed: done && settled.failed,
+    retry: () => setAttempt((current) => current + 1),
+  };
 }
 
-const NO_BGG_VERSIONS: BggVersion[] = [];
+const NOT_LOADED: UnsavedBggVersionsResult = { status: "ok", versions: [] };
 
-/** Noch nicht gespeicherte BGG-Versionen eines Titels; `null` lädt nicht. */
+/** Noch nicht gespeicherte BGG-Versionen eines Titels; `null` lädt nicht.
+ * `notice` sagt, warum (noch) keine in der Liste stehen (#1023). */
 export function useUnsavedBggVersions(boardGameId: string | null) {
-  const { value, loadedFor } = useLoadedFor(
+  const { value, loadedFor, failed, retry } = useLoadedFor(
     boardGameId,
     getUnsavedBggVersions,
-    NO_BGG_VERSIONS,
+    NOT_LOADED,
   );
+  const loading = boardGameId !== null && loadedFor !== boardGameId;
+  const status = failed ? "error" : value.status;
+
+  let notice: string | null = null;
+  if (loading) notice = "Versionen von BGG werden geladen …";
+  else if (boardGameId === null) notice = null;
+  else if (status === "error") notice = "BGG nicht erreichbar.";
+  else if (status === "no-bgg-id") notice = "Titel hat keine BGG-ID.";
+  else if (value.versions.length === 0) {
+    notice = "Keine weiteren Versionen auf BGG.";
+  }
+
   return {
-    versions: value,
-    loading: boardGameId !== null && loadedFor !== boardGameId,
+    versions: status === "ok" ? value.versions : NOT_LOADED.versions,
+    loading,
+    notice,
+    /** Nach einem BGG-Fehler beim erneuten Öffnen noch einmal versuchen. */
+    retryIfFailed: () => {
+      if (!loading && status === "error") retry();
+    },
   };
+}
+
+/** Der Hinweis unter dem Feld, beim Laden mit Spinner. */
+export function BggVersionsNotice({
+  loading,
+  notice,
+}: {
+  loading: boolean;
+  notice: string | null;
+}) {
+  if (!notice) return null;
+  if (loading) return <LoadingHint>{notice}</LoadingHint>;
+  return <span className="text-muted-foreground text-xs">{notice}</span>;
 }
 
 /** Deutsche Versionen zuerst (meist die relevanten), dann der Rest. */
@@ -122,6 +166,7 @@ export function EditionSelect({
   bggVersions,
   onSelect,
   onFocus,
+  bggNotice,
   ...props
 }: Omit<
   ComponentProps<typeof NativeSelect>,
@@ -133,6 +178,8 @@ export function EditionSelect({
   /** Bereits sortiert (`germanFirst`), Index = Wert des Eintrags. */
   bggVersions: BggVersion[];
   onSelect: (choice: EditionChoice) => void;
+  /** Gesperrter Eintrag statt BGG-Versionen (lädt, keine, Fehler). */
+  bggNotice?: string | null;
 }) {
   const [filter, setFilter] = useState(NO_EDITION_FILTER);
   const bggEntries = bggVersions.map((version, index) => ({
@@ -220,6 +267,7 @@ export function EditionSelect({
             ))}
           </optgroup>
         )}
+        {bggNotice && <option disabled>{bggNotice}</option>}
         <option value={NEW_EDITION}>Neue Version manuell eingeben …</option>
       </NativeSelect>
     </div>

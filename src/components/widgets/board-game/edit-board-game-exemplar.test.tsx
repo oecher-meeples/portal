@@ -1,6 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { EditBoardGameExemplar } from "@/components/widgets/board-game/edit-board-game-exemplar";
 import { EMPTY_BOARD_GAME_FORM } from "@/components/widgets/board-game/board-game-form-values";
@@ -18,8 +24,8 @@ vi.mock("@/lib/ludothek/taxonomy/version-actions", () => ({
     getUnsavedBggVersionsMock(boardGameId),
 }));
 const getUnsavedBggVersionsMock = vi.fn<
-  (boardGameId: string) => Promise<unknown[]>
->(async () => []);
+  (boardGameId: string) => Promise<{ status: string; versions: unknown[] }>
+>(async () => ({ status: "ok", versions: [] }));
 
 afterEach(() => {
   cleanup();
@@ -127,17 +133,20 @@ describe("EditBoardGameExemplar", () => {
 
   describe("Version", () => {
     it("offers BGG versions that are not saved yet and applies the chosen one", async () => {
-      getUnsavedBggVersionsMock.mockResolvedValue([
-        {
-          bggVersionId: 7,
-          name: "Deutsche Ausgabe",
-          yearPublished: 2022,
-          publisher: ["Feuerland Spiele"],
-          productCode: null,
-          languages: ["German"],
-          publisherLinks: [{ bggId: 10, name: "Feuerland Spiele" }],
-        },
-      ]);
+      getUnsavedBggVersionsMock.mockResolvedValue({
+        status: "ok",
+        versions: [
+          {
+            bggVersionId: 7,
+            name: "Deutsche Ausgabe",
+            yearPublished: 2022,
+            publisher: ["Feuerland Spiele"],
+            productCode: null,
+            languages: ["German"],
+            publisherLinks: [{ bggId: 10, name: "Feuerland Spiele" }],
+          },
+        ],
+      });
       const user = userEvent.setup();
       const onChange = vi.fn();
       render(
@@ -162,6 +171,49 @@ describe("EditBoardGameExemplar", () => {
           editionLanguages: "German",
           bggVersion: expect.objectContaining({ bggVersionId: 7 }),
         }),
+      );
+    });
+
+    it.each([
+      ["ok", "Keine weiteren Versionen auf BGG."],
+      ["no-bgg-id", "Titel hat keine BGG-ID."],
+      ["error", "BGG nicht erreichbar."],
+    ])("says why BGG offers nothing (%s)", async (status, notice) => {
+      getUnsavedBggVersionsMock.mockResolvedValue({ status, versions: [] });
+      render(
+        <EditBoardGameExemplar
+          idPrefix="test"
+          values={EMPTY_BOARD_GAME_FORM}
+          onChange={vi.fn()}
+          boardGameId="game-1"
+        />,
+      );
+
+      expect(
+        await screen.findByRole("option", { name: notice }),
+      ).toBeDisabled();
+    });
+
+    it("asks BGG again on the next focus after a failure", async () => {
+      getUnsavedBggVersionsMock.mockResolvedValue({
+        status: "error",
+        versions: [],
+      });
+      const user = userEvent.setup();
+      render(
+        <EditBoardGameExemplar
+          idPrefix="test"
+          values={EMPTY_BOARD_GAME_FORM}
+          onChange={vi.fn()}
+          boardGameId="game-1"
+        />,
+      );
+      await screen.findByRole("option", { name: "BGG nicht erreichbar." });
+
+      await user.click(screen.getByLabelText("Version"));
+
+      await waitFor(() =>
+        expect(getUnsavedBggVersionsMock).toHaveBeenCalledTimes(2),
       );
     });
 

@@ -2,7 +2,7 @@
 
 import { Children, useCallback, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Spinner } from "@/components/ui/spinner";
 import { useInfiniteScroll } from "@/components/ui/use-infinite-scroll";
 
 /** Karten des LFG-Tabs „Das möchten andere spielen“ (#960): umbrechende
@@ -51,7 +51,7 @@ export function WantedCardList({
           className="text-muted-foreground flex items-center justify-center gap-2 py-2 text-sm"
           role="status"
         >
-          <Loader2 className="size-4 animate-spin" aria-hidden />
+          <Spinner />
           Lädt weitere Spiele …
         </p>
       )}

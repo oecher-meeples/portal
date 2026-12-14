@@ -44,6 +44,17 @@ describe("extractPdfText", () => {
     expect(extractTextMock).not.toHaveBeenCalled();
   });
 
+  it("aborts a hanging fetch with a readable message", async () => {
+    global.fetch = vi
+      .fn()
+      .mockRejectedValue(new DOMException("timeout", "TimeoutError"));
+
+    await expect(extractPdfText(FILE_URL)).rejects.toThrow("keine Antwort");
+    expect(global.fetch).toHaveBeenCalledWith(FILE_URL, {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it("throws when the extracted text is empty", async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

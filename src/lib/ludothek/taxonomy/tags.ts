@@ -4,7 +4,7 @@ import {
   normalizeTaxonomyName,
   taxonomyDedupKey,
 } from "@/lib/ludothek/taxonomy/normalize";
-import { tagLabel } from "@/lib/ludothek/taxonomy/tags-read";
+import { tagLabel, tagLabelKey } from "@/lib/ludothek/taxonomy/tags-read";
 import { upsertTaxonomyEntry } from "@/lib/ludothek/taxonomy/upsert";
 
 import type { DbClient } from "@/lib/utils/prisma";
@@ -75,9 +75,26 @@ export async function replaceTagsByLabel(
   type: TagType,
   labels: string[],
 ) {
+  // Der Editor kennt nur Anzeigenamen. Was schon verknüpft ist, bleibt es,
+  // auch wenn mehrere Tags gleich heißen (#1162).
+  const linked = await tx.boardGameTag.findMany({
+    where: { boardGameId, tag: { type } },
+    select: { tag: { select: { id: true, name: true, displayName: true } } },
+  });
   await tx.boardGameTag.deleteMany({ where: { boardGameId, tag: { type } } });
 
   for (const label of labels) {
+    const kept = linked.filter(
+      ({ tag }) => tagLabelKey(tagLabel(tag)) === tagLabelKey(label),
+    );
+    if (kept.length > 0) {
+      await tx.boardGameTag.createMany({
+        data: kept.map(({ tag }) => ({ boardGameId, tagId: tag.id })),
+        skipDuplicates: true,
+      });
+      continue;
+    }
+
     const existing = await tx.tag.findFirst({
       where: {
         type,

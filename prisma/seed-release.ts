@@ -74,7 +74,7 @@ export function releaseCondition(
 export function releaseCopySlug(
   row: Pick<ReleaseInventoryRow, "title" | "inventoryNumber">,
 ) {
-  const base = slugify(row.title) || "spiel";
+  const base = slugify(row.title);
   return row.inventoryNumber === null ? base : `${base}-${row.inventoryNumber}`;
 }
 

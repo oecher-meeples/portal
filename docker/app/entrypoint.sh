@@ -17,8 +17,15 @@ echo "[entrypoint] prisma migrate deploy"
 cd /app/db
 node node_modules/prisma/build/index.js migrate deploy
 
-echo "[entrypoint] seed (only if database is empty, SEED_PROFILE=${SEED_PROFILE:-release})"
-SEED_ONLY_IF_EMPTY=true SEED_PROFILE="${SEED_PROFILE:-release}" node seed.cjs
+if [ "${SEED_RESET:-false}" = "true" ]; then
+  # Staging: Datenbank + Bucket leeren und den Demo-Snapshot neu einspielen
+  # (der Seed verweigert das außerhalb von ENVIRONMENT=preview).
+  echo "[entrypoint] seed RESET (SEED_PROFILE=${SEED_PROFILE:-release})"
+  SEED_PROFILE="${SEED_PROFILE:-release}" node seed.cjs
+else
+  echo "[entrypoint] seed (only if database is empty, SEED_PROFILE=${SEED_PROFILE:-release})"
+  SEED_ONLY_IF_EMPTY=true SEED_PROFILE="${SEED_PROFILE:-release}" node seed.cjs
+fi
 
 cd /app
 echo "[entrypoint] starting Next.js on ${HOSTNAME}:${PORT}"

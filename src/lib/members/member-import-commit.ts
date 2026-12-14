@@ -34,6 +34,7 @@ async function writePlan(tx: DbClient, plan: ImportPlan): Promise<number> {
       async (candidate) =>
         usedSlugs.has(candidate) ||
         (await tx.member.findUnique({ where: { slug: candidate } })) !== null,
+      "mitglied",
     );
     usedSlugs.add(slug);
     const created = await tx.member.create({
