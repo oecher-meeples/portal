@@ -192,4 +192,5 @@ jobs:
     uses: ./.github/workflows/deploy.yml
     with:
       environment: ${{ (github.event_name == 'workflow_dispatch' && inputs.deploy_environment) || (github.ref_name == 'release' && 'production') || 'preview' }}
+      reason: automatic after build of ${{ github.ref_name }}
     secrets: inherit
