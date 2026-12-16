@@ -112,6 +112,9 @@ async function resyncSequences() {
 /** Spalten, die beim Nachziehen der Daten unverändert bleiben (Alter bleibt Alter). */
 const DATES_NOT_SHIFTED = new Set(["birthDate"]);
 
+/** Umweg beim Verschieben der Datumswerte (siehe `shiftDatesToToday`). */
+const SHIFT_DETOUR_DAYS = 36_500;
+
 /**
  * Zieht alle Datums-/Zeitwerte um die seit dem Export vergangenen Tage nach,
  * damit Events, Fristen und Ausleihen relativ zu „heute" so liegen wie beim
@@ -134,10 +137,15 @@ async function shiftDatesToToday(exportedAt: string) {
     async (tx) => {
       for (const { table_name, column_name } of columns) {
         if (DATES_NOT_SHIFTED.has(column_name)) continue;
-        await tx.$executeRawUnsafe(
-          `UPDATE ${quote(table_name)} SET ${quote(column_name)} = ${quote(column_name)} + ($1 || ' days')::interval WHERE ${quote(column_name)} IS NOT NULL`,
-          String(days),
-        );
+        // In zwei Schritten über einen Umweg: ein einzelnes `+ n Tage` stößt
+        // bei Eindeutigkeitsregeln auf (Event-ID, Datum) an, wenn n kleiner
+        // als die Spanne ist — der erste Tag landet kurz auf dem zweiten.
+        for (const step of [days + SHIFT_DETOUR_DAYS, -SHIFT_DETOUR_DAYS]) {
+          await tx.$executeRawUnsafe(
+            `UPDATE ${quote(table_name)} SET ${quote(column_name)} = ${quote(column_name)} + ($1 || ' days')::interval WHERE ${quote(column_name)} IS NOT NULL`,
+            String(step),
+          );
+        }
       }
     },
     { timeout: TRANSACTION_TIMEOUT_MS, maxWait: 30_000 },
